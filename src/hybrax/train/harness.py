@@ -1003,10 +1003,10 @@ def _build_loss_and_grad(
 
     Returns ``(loss_and_grad, store_arrays)``, to be called as
     ``loss_and_grad(params, batch_indices, step, store_arrays=store_arrays)``.
-    It returns ``((loss, (per_target, per_sample, fail_time)), grads)`` for the
-    batch of processes that ``batch_indices`` selects from ``store``. ``solver``
-    holds the solve settings (``max_steps``, ``rtol``, ``atol``, ``ode_solver``,
-    ``use_jump_ts``, ``microbatch_size``).
+    For the selected batch it returns ``((loss, aux), grads)``, where ``aux``
+    contains per-target loss, per-sample loss, per-sample failure times, and
+    per-sample flags for solves that failed without usable observations.
+    ``solver`` holds the integration settings.
 
     The function is not jitted. The batched step jits it together with the
     optimizer update, and worker processes jit it on its own for one-process
@@ -1032,22 +1032,25 @@ def _build_loss_and_grad(
                 current_store.controls_store.jump_ts_lengths[batch.process_indices],
             )
         wrapper = eqx.combine(params, trainable_static)
-        # `*_pred` swallows the prediction outputs (unused in training); the
-        # trailing element is the per-sample fail_time (see build_batched_loss_fn).
-        total_loss, per_sample_per_target, per_sample, *_pred, fail_time = (
-            _BATCHED_LOSS_FN(
-                wrapper,
-                batch,
-                current_store.Cin_controlled_Inflows,
-                current_store.Cin_modeled_Inflows,
-                jump_ts_rows,
-                max_solver_steps=solver["max_steps"],
-                solver_rtol=solver["rtol"],
-                solver_atol=solver["atol"],
-                ode_solver=solver["ode_solver"],
-                step=step,
-                microbatch_size=solver["microbatch_size"],
-            )
+        (
+            total_loss,
+            per_sample_per_target,
+            per_sample,
+            *_pred,
+            measurement_valid,
+            fail_time,
+        ) = _BATCHED_LOSS_FN(
+            wrapper,
+            batch,
+            current_store.Cin_controlled_Inflows,
+            current_store.Cin_modeled_Inflows,
+            jump_ts_rows,
+            max_solver_steps=solver["max_steps"],
+            solver_rtol=solver["rtol"],
+            solver_atol=solver["atol"],
+            ode_solver=solver["ode_solver"],
+            step=step,
+            microbatch_size=solver["microbatch_size"],
         )
         total_loss, per_target, per_sample = _validate_batched_loss_outputs(
             total_loss,
@@ -1056,7 +1059,20 @@ def _build_loss_and_grad(
             n_targets=len(wrapper.loss_module.loss_names),
             batch_size=int(batch.process_indices.shape[0]),
         )
-        return total_loss, (per_target, per_sample, fail_time)
+        # The first measurement initializes the ODE state. A failed solve
+        # needs a later valid observation to inform the fit to the trajectory.
+        after_initial = batch.t_measured > batch.t_measured[:, :1]
+        has_observations = jnp.any(
+            batch.mask_measured & (measurement_valid & after_initial)[..., None],
+            axis=(1, 2),
+        )
+        failed_without_observations = jnp.isfinite(fail_time) & ~has_observations
+        return total_loss, (
+            per_target,
+            per_sample,
+            fail_time,
+            failed_without_observations,
+        )
 
     def loss_and_grad(params, batch_indices, step, *, store_arrays):
         return eqx.filter_value_and_grad(_loss_fn, has_aux=True)(
@@ -1596,11 +1612,11 @@ def train_collection(
         loss_and_grad, store_arrays = _build_loss_and_grad(*gradient_context)
 
         def _step_fn(params, opt_state, batch_indices, step, *, store_arrays):
-            (loss, (per_target, per_sample, fail_time)), grads = loss_and_grad(
+            (loss, aux), grads = loss_and_grad(
                 params, batch_indices, step, store_arrays=store_arrays
             )
             params, opt_state, grad_norm = _update(params, opt_state, grads)
-            return params, loss, per_target, per_sample, opt_state, grad_norm, fail_time
+            return params, loss, opt_state, grad_norm, aux
 
         # Bind outside filter_jit so the store arrays become dynamic inputs,
         # rather than compiler constants whose payload grows with the full store.
@@ -1618,15 +1634,20 @@ def train_collection(
             outputs, grads = pool.mean_gradient(params, batch_indices, step)
             params, opt_state, grad_norm = update(params, opt_state, grads)
             losses, aux = zip(*outputs, strict=True)
-            per_target, per_sample, fail_time = zip(*aux, strict=True)
+            per_target, per_sample, fail_time, failed_without_observations = zip(
+                *aux, strict=True
+            )
             return (
                 params,
                 np.mean(losses),
-                np.mean(per_target, axis=0),
-                np.concatenate(per_sample),
                 opt_state,
                 grad_norm,
-                np.concatenate(fail_time),
+                (
+                    np.mean(per_target, axis=0),
+                    np.concatenate(per_sample),
+                    np.concatenate(fail_time),
+                    np.concatenate(failed_without_observations),
+                ),
             )
 
         return _step_fn
@@ -1775,18 +1796,20 @@ def train_collection(
         (
             _warmup_trainable,
             warmup_loss,
-            _warmup_pt,
-            _warmup_ps,
             _warmup_opt_state,
             _warmup_grad_norm,
-            _warmup_fail,
+            (_, _, _, warmup_failed_without_observations),
         ) = step_fn(
             trainable_params,
             optimizer_state,
             warmup_batch_indices,
             jnp.asarray(0, dtype=jnp.int32),
         )
-        jax.block_until_ready(warmup_loss)
+        warmup_loss, warmup_failed_without_observations = jax.device_get(
+            (warmup_loss, warmup_failed_without_observations)
+        )
+        if np.all(warmup_failed_without_observations):
+            warmup_loss = math.nan
         warmup_compile_seconds = time.perf_counter() - warmup_t0
         logger.info(
             "JIT compilation done in %.1fs, warmup loss=%.6g",
@@ -1810,11 +1833,9 @@ def train_collection(
             (
                 trainable_params,
                 loss,
-                per_target_loss,
-                per_sample_loss,
                 optimizer_state,
                 grad_norm,
-                per_sample_fail,
+                aux,
             ) = step_fn(
                 trainable_params,
                 optimizer_state,
@@ -1822,16 +1843,19 @@ def train_collection(
                 jnp.asarray(step, dtype=jnp.int32),
             )
             # One device->host fetch for every value the host loop needs.
-            loss, per_target_loss, per_sample_loss, grad_norm, per_sample_fail = (
-                jax.device_get(
-                    (loss, per_target_loss, per_sample_loss, grad_norm, per_sample_fail)
-                )
-            )
+            loss, grad_norm, aux = jax.device_get((loss, grad_norm, aux))
             step_dt = time.perf_counter() - t0
-            loss = float(loss)
+            per_target_loss, per_sample_loss, per_sample_fail, failed_without_obs = aux
+            batch_missing = bool(np.all(failed_without_obs))
+            if batch_missing:
+                loss = math.nan
+                per_target_loss = np.full(per_target_loss.shape, math.nan)
+                per_sample_loss = np.full(per_sample_loss.shape, math.nan)
+            else:
+                loss = float(loss)
+                epoch_losses.append(loss)
             grad_norm = float(grad_norm)
             epoch_training_seconds += step_dt
-            epoch_losses.append(loss)
 
             per_target_values = tuple(per_target_loss.tolist())
             per_process_values = tuple(per_sample_loss.tolist())
@@ -1850,7 +1874,9 @@ def train_collection(
             holdout_loss, holdout_per_target, holdout_predictions = (None, None, None)
             failed_holdout_names: tuple[str, ...] = ()
             holdout_per_process = None
-            if step in checkpoint_boundaries:
+            epoch_end = batch_in_epoch == batches_per_epoch
+            epoch_missing = epoch_end and not epoch_losses
+            if step in checkpoint_boundaries and not epoch_missing:
                 # The step only returns the trainable half; the full wrapper is
                 # needed for holdout evaluation and checkpoints only.
                 wrapper = eqx.combine(trainable_params, trainable_static)
@@ -1864,10 +1890,11 @@ def train_collection(
                 if holdout_loss is not None:
                     holdout_per_target_so_far[step] = holdout_per_target
 
-            epoch_end = batch_in_epoch == batches_per_epoch
-            epoch_mean_loss = (
-                sum(epoch_losses) / len(epoch_losses) if epoch_end else None
-            )
+            epoch_mean_loss = None
+            if epoch_end:
+                epoch_mean_loss = (
+                    sum(epoch_losses) / len(epoch_losses) if epoch_losses else math.nan
+                )
             epoch_time_seconds = epoch_training_seconds if epoch_end else None
             run_log.record_step(
                 StepRecord(
@@ -1895,6 +1922,11 @@ def train_collection(
                     failed_holdout_names=failed_holdout_names,
                 )
             )
+            if epoch_missing:
+                raise RuntimeError(
+                    f"Epoch {epoch} ended at step {step} without usable observations "
+                    "after initialization because all training ODE solves failed."
+                )
             if epoch_end:
                 epoch_losses = []
                 epoch_training_seconds = 0.0

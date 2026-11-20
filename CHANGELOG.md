@@ -57,6 +57,9 @@ public API; such entries are marked **Breaking**.
 
 ### Fixed
 
+- Training reports missing loss for batches where every ODE solve fails before any
+  target observation after initialization. It aborts if this lasts an entire epoch.
+
 - An `estimate_all_scales` hook that wrote into the control metadata of
   `runtime_data` no longer changes the full training store, and with it later
   LOO folds or ensemble models.

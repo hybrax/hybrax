@@ -1225,7 +1225,13 @@ def test_train_step_routes_batch_rows_cin_and_jump_times(monkeypatch):
             + jnp.sum(jump_rows, axis=1)
         )
         loss = jnp.mean(values) + 0 * wrapper.reaction_module.model.weight.sum()
-        return loss, values[:, None], values, jnp.full(values.shape, jnp.inf)
+        return (
+            loss,
+            values[:, None],
+            values,
+            jnp.ones_like(batch.t_measured, dtype=bool),
+            jnp.full(values.shape, jnp.inf),
+        )
 
     monkeypatch.setattr(harness_module, "_BATCHED_LOSS_FN", fingerprint)
     result = train_collection(
@@ -2280,6 +2286,67 @@ class _P2BlowUp(_LinearReactionModule):
             SCL_modeled_Inflows_rates=jnp.zeros((0,), dtype=state.dtype),
             SCL_modeled_Outflows_rates=jnp.zeros(0),
         )
+
+
+@pytest.mark.parametrize("recover", [False, True])
+def test_training_epoch_with_failed_solves(tmp_path, monkeypatch, recover):
+    def failed_solve_loss(wrapper, batch, *args, **kwargs):
+        # All solves fail. In the recovery case p4 reaches a measurement
+        # after the initial condition, so the second batch has a usable loss.
+        fail_time = ((batch.process_indices == 3) & recover).astype(
+            batch.t_measured.dtype
+        )
+        measurement_valid = batch.t_measured <= fail_time[:, None]
+        # Give even missing batches a gradient, as a custom loss can do.
+        losses = fail_time + wrapper.reaction_module.model.weight.sum()
+        return losses.mean(), losses[:, None], losses, measurement_valid, fail_time
+
+    monkeypatch.setattr(harness_module, "_BATCHED_LOSS_FN", failed_solve_loss)
+    store = TrainingDataStore.from_collection(
+        _make_multi_process_collection(4),
+        target_variable_order=["biomass"],
+        target_source="reactor_components",
+    )
+    metrics = tmp_path / "metrics.csv"
+    module = _LinearReactionModule()
+
+    def train():
+        return train_collection(
+            store,
+            reaction_module=module,
+            loss_module=_biomass_loss(),
+            config=TrainHarnessConfig(
+                epochs=2,
+                batch_size=2,
+                shuffle_batches=False,
+                optimizer_name="sgd",
+                learning_rate=0.1,
+                metrics_csv=str(metrics),
+            ),
+        )
+
+    if recover:
+        result = train()
+        weight = result.trained_wrapper.reaction_module.model.weight
+        np.testing.assert_allclose(weight, module.model.weight - 0.4, atol=1e-7)
+    else:
+        with pytest.raises(RuntimeError, match="Epoch 1 ended at step 2"):
+            train()
+
+    rows = pd.read_csv(metrics)
+    assert rows["n_failed_samples"].eq(2).all()
+    loss_columns = ["mean_loss", "per_target_loss"]
+    assert rows.loc[0, loss_columns].isna().all()
+    assert rows.loc[0, "per_process_loss"] == "nan;nan"
+    if recover:
+        assert rows["mean_loss"].isna().tolist() == [True, False, True, False]
+        assert (
+            rows.loc[[1, 3], "epoch_mean_loss"].tolist()
+            == rows.loc[[1, 3], "mean_loss"].tolist()
+        )
+    else:
+        assert len(rows) == 2
+        assert rows["mean_loss"].isna().all()
 
 
 def test_failed_holdout_solve_is_never_selected(tmp_path):

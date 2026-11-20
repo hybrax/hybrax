@@ -195,6 +195,20 @@ in hybrax.format or the solver enforces it.
 
 ---
 
+## 10. ODE failures leave no trajectory observations
+
+A failed ODE solve contributes only observations at or before the failure cutoff.
+The first observation initializes the solver. If every solve in a batch fails and
+only those initial observations remain, the training log reports `NaN` for the
+batch loss. The optimizer still applies its update, so training can recover on
+a later batch.
+
+The epoch mean skips these batches. If every batch in an epoch has missing loss
+for this reason, training stops with an error. Check `failed_processes` in
+`metrics.csv` to see which solves failed.
+
+---
+
 ## The general diagnostic
 
 When a model fits the concentrations but something feels wrong, **plot the rates**.
