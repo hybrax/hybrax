@@ -1225,13 +1225,7 @@ def test_train_step_routes_batch_rows_cin_and_jump_times(monkeypatch):
             + jnp.sum(jump_rows, axis=1)
         )
         loss = jnp.mean(values) + 0 * wrapper.reaction_module.model.weight.sum()
-        return (
-            loss,
-            values[:, None],
-            values,
-            jnp.ones_like(batch.t_measured, dtype=bool),
-            jnp.full(values.shape, jnp.inf),
-        )
+        return loss, values[:, None], values, jnp.full(values.shape, jnp.inf)
 
     monkeypatch.setattr(harness_module, "_BATCHED_LOSS_FN", fingerprint)
     result = train_collection(
@@ -2296,10 +2290,9 @@ def test_training_epoch_with_failed_solves(tmp_path, monkeypatch, recover):
         fail_time = ((batch.process_indices == 3) & recover).astype(
             batch.t_measured.dtype
         )
-        measurement_valid = batch.t_measured <= fail_time[:, None]
         # Give even missing batches a gradient, as a custom loss can do.
         losses = fail_time + wrapper.reaction_module.model.weight.sum()
-        return losses.mean(), losses[:, None], losses, measurement_valid, fail_time
+        return losses.mean(), losses[:, None], losses, fail_time
 
     monkeypatch.setattr(harness_module, "_BATCHED_LOSS_FN", failed_solve_loss)
     store = TrainingDataStore.from_collection(
