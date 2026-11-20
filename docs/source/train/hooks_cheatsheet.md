@@ -34,8 +34,8 @@ custom module isn't doing anything".
 | [`build_optimizer`](train.md#hook-build_optimizer) | train setup | `optax.GradientTransformation` | clip + adam/sgd |
 | [`build_solver`](train.md#hook-build_solver) | train and prediction setup | `diffrax.AbstractSolver` instance | `diffrax.Tsit5()` |
 
-**Setup order:** `build_learning_rate` → `build_optimizer` → `estimate_all_scales` →
-`build_reaction_module` → `build_loss_module`.
+**Setup order:** `estimate_all_scales` → `build_reaction_module` →
+`build_loss_module` → `build_learning_rate` → `build_optimizer`.
 
 That ordering is why scales arrive at the reaction module as `**scale_kwargs`: they
 already exist by the time it is built.
