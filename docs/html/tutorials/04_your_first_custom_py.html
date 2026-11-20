@@ -438,9 +438,9 @@ about that size, so values like these are the easiest for it to learn.</p>
 each form is used during training.</p>
 <img class="theme-diagram diagram-light" src="../_static/diagram_scaling_light.svg" alt="Diffrax integrates the scaled state. For each derivative it multiplies by the scales and calls physical_rhs, which divides the concentrations by their scales for the neural network, multiplies the network's scaled rates by the rate scales, and runs the mass balance in physical units. Diffrax divides the resulting derivative by the scales. The loss compares predicted and measured concentrations, both scaled; its gradients update the network weights.">
 <img class="theme-diagram diagram-dark" src="../_static/diagram_scaling_dark.svg" alt="Diffrax integrates the scaled state. For each derivative it multiplies by the scales and calls physical_rhs, which divides the concentrations by their scales for the neural network, multiplies the network's scaled rates by the rate scales, and runs the mass balance in physical units. Diffrax divides the resulting derivative by the scales. The loss compares predicted and measured concentrations, both scaled; its gradients update the network weights.">
-<p>Diffrax, the ODE solver library hybrax uses, integrates the scaled state <code class="docutils literal notranslate"><span class="pre">ỹ</span></code>. Here <code class="docutils literal notranslate"><span class="pre">y</span></code>
+<p>Diffrax, the ODE solver library Hybrax uses, integrates the scaled state <code class="docutils literal notranslate"><span class="pre">ỹ</span></code>. Here <code class="docutils literal notranslate"><span class="pre">y</span></code>
 holds the concentrations and the other integrated quantities, such as volume, and <code class="docutils literal notranslate"><span class="pre">s</span></code>
-holds their scales. Each time diffrax needs a derivative, hybrax multiplies <code class="docutils literal notranslate"><span class="pre">ỹ</span></code> by <code class="docutils literal notranslate"><span class="pre">s</span></code>
+holds their scales. Each time diffrax needs a derivative, Hybrax multiplies <code class="docutils literal notranslate"><span class="pre">ỹ</span></code> by <code class="docutils literal notranslate"><span class="pre">s</span></code>
 and passes the physical state <code class="docutils literal notranslate"><span class="pre">y</span></code> to <code class="docutils literal notranslate"><span class="pre">physical_rhs</span></code>, the function that computes the
 derivatives. <code class="docutils literal notranslate"><span class="pre">physical_rhs</span></code> divides the concentrations by their scales again to get
 <code class="docutils literal notranslate"><span class="pre">c̃</span></code> for the neural net, multiplies the net’s output <code class="docutils literal notranslate"><span class="pre">q̃</span></code> by the rate scales to get
@@ -454,9 +454,9 @@ that size becomes a realistic physical rate.</p>
 </section>
 <section id="the-custom-py-file">
 <h2>The <code class="docutils literal notranslate"><span class="pre">custom.py</span></code> file<a class="headerlink" href="#the-custom-py-file" title="Link to this heading">¶</a></h2>
-<p>First, how the two hooks fit together. When training starts, hybrax calls
+<p>First, how the two hooks fit together. When training starts, Hybrax calls
 <code class="docutils literal notranslate"><span class="pre">estimate_all_scales</span></code>, which reads the prepared data and returns an <code class="docutils literal notranslate"><span class="pre">EstimatedScales</span></code>
-object with one <code class="docutils literal notranslate"><span class="pre">SCALE_*</span></code> field per group of quantities. hybrax then calls
+object with one <code class="docutils literal notranslate"><span class="pre">SCALE_*</span></code> field per group of quantities. Hybrax then calls
 <code class="docutils literal notranslate"><span class="pre">build_reaction_module</span></code> with those fields as keyword arguments, together with the seed,
 the config and some information about the data, such as the target names. Our builder
 keeps only the <code class="docutils literal notranslate"><span class="pre">SCALE_*</span></code> fields, passes them on to <code class="docutils literal notranslate"><span class="pre">BatchReactionModule</span></code> and
@@ -470,7 +470,7 @@ order, and the network returns <code class="docutils literal notranslate"><span 
 rates are declared in the dataset. PV stands for process variable, such as pH or
 temperature. This batch process has no feeds and no process variables, so
 <code class="docutils literal notranslate"><span class="pre">estimate_all_scales</span></code> returns only three scales: the concentrations, the rates, and the
-volume scale (<code class="docutils literal notranslate"><span class="pre">SCALE_V_in_cumulative</span></code>), which is the initial volume, 1 L. hybrax fills
+volume scale (<code class="docutils literal notranslate"><span class="pre">SCALE_V_in_cumulative</span></code>), which is the initial volume, 1 L. Hybrax fills
 the scales for the missing feeds and process variables with empty arrays.</p>
 <p>Here is the whole file. The sections below go through its two parts: the reaction module
 and the scale estimation.</p>
@@ -811,9 +811,9 @@ train hooks default: build_learning_rate, build_optimizer, build_loss_module, bu
 </div>
 </div>
 </div>
-<p>The first two lines list the hooks hybrax found in <code class="docutils literal notranslate"><span class="pre">custom.py</span></code> and the ones it uses the
+<p>The first two lines list the hooks Hybrax found in <code class="docutils literal notranslate"><span class="pre">custom.py</span></code> and the ones it uses the
 defaults for. Here it found <code class="docutils literal notranslate"><span class="pre">estimate_all_scales</span></code> and <code class="docutils literal notranslate"><span class="pre">build_reaction_module</span></code>.</p>
-<p>The <code class="docutils literal notranslate"><span class="pre">RhsOde</span></code> table shows the mass balance hybrax built from the data: one specific rate
+<p>The <code class="docutils literal notranslate"><span class="pre">RhsOde</span></code> table shows the mass balance Hybrax built from the data: one specific rate
 per species, multiplied by biomass, with no feeds or dilution in this batch process.</p>
 <p>The <code class="docutils literal notranslate"><span class="pre">RateModule</span></code> table lists every array in the reaction module. The MLP weights are
 trainable and the scales are frozen. A field you forgot to mark with <code class="docutils literal notranslate"><span class="pre">trainable_field()</span></code>
@@ -834,8 +834,8 @@ model. <code class="docutils literal notranslate"><span class="pre">hxt.print_tr
 <code class="docutils literal notranslate"><span class="pre">hxt.print_scale_values</span></code> print the individual tables for it.</p>
 <div class="warning admonition">
 <p class="admonition-title">A misspelled hook name is silent</p>
-<p>hybrax finds hooks by their exact name. A function called <code class="docutils literal notranslate"><span class="pre">build_reaction_modul</span></code> (one
-letter short) raises no error. hybrax uses the default module instead, and yours never
+<p>Hybrax finds hooks by their exact name. A function called <code class="docutils literal notranslate"><span class="pre">build_reaction_modul</span></code> (one
+letter short) raises no error. Hybrax uses the default module instead, and yours never
 runs. The only sign is that the hook appears in the <code class="docutils literal notranslate"><span class="pre">train</span> <span class="pre">hooks</span> <span class="pre">default</span></code> line. If a
 change to <code class="docutils literal notranslate"><span class="pre">custom.py</span></code> seems to have no effect, check that line first. See
 <a class="reference internal" href="../troubleshooting/silent_failures.html"><span class="std std-doc">Silent failures</span></a>.</p>
@@ -942,7 +942,7 @@ has no feeds or samples, so the <code class="docutils literal notranslate"><span
 <section id="what-you-learned">
 <h2>What you learned<a class="headerlink" href="#what-you-learned" title="Link to this heading">¶</a></h2>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">custom.py</span></code> is a plain Python file. hybrax finds hooks in it by name and uses the
+<li><p><code class="docutils literal notranslate"><span class="pre">custom.py</span></code> is a plain Python file. Hybrax finds hooks in it by name and uses the
 default for any hook it does not find.</p></li>
 <li><p>The ODE is solved in SCL, and a reaction module always returns SCL rates.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">trainable_field()</span></code> marks a field as trainable. Everything else is frozen.</p></li>

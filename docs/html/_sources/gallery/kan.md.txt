@@ -247,7 +247,7 @@ print(
 This page's training data (`data.json`) comes from
 `hybrax/docs/source/_data/generate.py`'s `build_demo_batch`, a real,
 known kinetic model (Monod growth, fixed biomass yield plus maintenance,
-Luedeking-Piret product formation). hybrax multiplies each of the model's
+Luedeking-Piret product formation). Hybrax multiplies each of the model's
 three predicted numbers by the current biomass automatically, outside the
 reaction module entirely, so what the KAN itself needs to learn is a
 per-biomass rate. Written that way, all three

@@ -1,6 +1,6 @@
-# hybrax docs
+# Hybrax docs
 
-The Sphinx project for hybrax's documentation site, under `source/`.
+The Sphinx project for Hybrax's documentation site, under `source/`.
 
 ## Building
 

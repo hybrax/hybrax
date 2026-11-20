@@ -160,7 +160,7 @@ shows the controlled-axis case for real.
 cumulative inflow volume, modeled and controlled feed cumulative volumes and rates, feed
 composition matrices, controlled PVs, and the biological rate vector.
 Only `SCALE_V_in_cumulative` is required. Leave out any axis your data has no entries
-on, such as the feed axes of a batch process: hybrax fills it with an empty array. If you
+on, such as the feed axes of a batch process: Hybrax fills it with an empty array. If you
 leave out an axis your data does have, setup stops with an error that names the field.
 
 Exact field names and shapes are in the

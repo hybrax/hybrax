@@ -1,6 +1,6 @@
 # Contributors
 
-hybrax is built and maintained by:
+Hybrax is built and maintained by:
 
 ## Main contributors
 

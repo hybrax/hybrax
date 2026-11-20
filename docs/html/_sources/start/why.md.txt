@@ -90,7 +90,7 @@ two](../gallery/fed_batch.md) (most popular).
 
 ## See also
 
-- [Install](install.md): get hybrax set up.
+- [Install](install.md): get Hybrax set up.
 - [Quickstart](quickstart.md): see the whole loop run in ten minutes.
 - [Concepts and vocabulary](concepts.md): the terms used throughout these docs.
 - [Design rationale](../under_the_hood/design_rationale.md): the architectural

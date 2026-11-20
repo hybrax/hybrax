@@ -1,6 +1,6 @@
 # Installation
 
-> Install hybrax from PyPI into a Python ≥ 3.12 environment, or clone the repo for an
+> Install Hybrax from PyPI into a Python ≥ 3.12 environment, or clone the repo for an
 > editable development install, and check that `hybrax --help` runs.
 
 ## Requirements
@@ -35,7 +35,7 @@ pin the version in your own projects (for example `hybrax==0.1.0`).
 
 ### Development install
 
-To work on hybrax itself, or to follow the examples in the repository, clone it and
+To work on Hybrax itself, or to follow the examples in the repository, clone it and
 install it editable, so your checkout and your imports are the same thing:
 
 ```bash

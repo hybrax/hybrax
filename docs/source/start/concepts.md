@@ -134,7 +134,7 @@ See [The pseudobatch transform](../format/pseudobatch_transform.md) for details.
 | **run directory** | Everything one training run produced, and it is self-contained: it bundles the config, the `custom.py`, and the prepared data, so it can be re-run later. |
 | **checkpoint** | A snapshot inside the run directory. Also self-contained. |
 | **`custom.py`** | One optional file where you define hooks. A missing hook falls back to a default. |
-| **hook** | A named function hybrax looks for in your `custom.py`: see [the cheat sheet](../train/hooks_cheatsheet.md). |
+| **hook** | A named function Hybrax looks for in your `custom.py`: see [the cheat sheet](../train/hooks_cheatsheet.md). |
 | **trainable / frozen** | Which parameters the optimizer touches, declared with field tags. **Untagged array leaves default to frozen.** |
 | **fold** | One split in cross-validation: some processes held out, the rest trained on. |
 | **holdout** | Processes excluded from training and scored separately. |

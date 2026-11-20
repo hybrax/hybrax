@@ -121,9 +121,9 @@ each form is used during training.
 <img class="theme-diagram diagram-light" src="../_static/diagram_scaling_light.svg" alt="Diffrax integrates the scaled state. For each derivative it multiplies by the scales and calls physical_rhs, which divides the concentrations by their scales for the neural network, multiplies the network's scaled rates by the rate scales, and runs the mass balance in physical units. Diffrax divides the resulting derivative by the scales. The loss compares predicted and measured concentrations, both scaled; its gradients update the network weights.">
 <img class="theme-diagram diagram-dark" src="../_static/diagram_scaling_dark.svg" alt="Diffrax integrates the scaled state. For each derivative it multiplies by the scales and calls physical_rhs, which divides the concentrations by their scales for the neural network, multiplies the network's scaled rates by the rate scales, and runs the mass balance in physical units. Diffrax divides the resulting derivative by the scales. The loss compares predicted and measured concentrations, both scaled; its gradients update the network weights.">
 
-Diffrax, the ODE solver library hybrax uses, integrates the scaled state `ỹ`. Here `y`
+Diffrax, the ODE solver library Hybrax uses, integrates the scaled state `ỹ`. Here `y`
 holds the concentrations and the other integrated quantities, such as volume, and `s`
-holds their scales. Each time diffrax needs a derivative, hybrax multiplies `ỹ` by `s`
+holds their scales. Each time diffrax needs a derivative, Hybrax multiplies `ỹ` by `s`
 and passes the physical state `y` to `physical_rhs`, the function that computes the
 derivatives. `physical_rhs` divides the concentrations by their scales again to get
 `c̃` for the neural net, multiplies the net's output `q̃` by the rate scales to get
@@ -138,9 +138,9 @@ that size becomes a realistic physical rate.
 
 ## The `custom.py` file
 
-First, how the two hooks fit together. When training starts, hybrax calls
+First, how the two hooks fit together. When training starts, Hybrax calls
 `estimate_all_scales`, which reads the prepared data and returns an `EstimatedScales`
-object with one `SCALE_*` field per group of quantities. hybrax then calls
+object with one `SCALE_*` field per group of quantities. Hybrax then calls
 `build_reaction_module` with those fields as keyword arguments, together with the seed,
 the config and some information about the data, such as the target names. Our builder
 keeps only the `SCALE_*` fields, passes them on to `BatchReactionModule` and
@@ -155,7 +155,7 @@ order, and the network returns `[q_biomass, q_glucose, q_product]`, in the order
 rates are declared in the dataset. PV stands for process variable, such as pH or
 temperature. This batch process has no feeds and no process variables, so
 `estimate_all_scales` returns only three scales: the concentrations, the rates, and the
-volume scale (`SCALE_V_in_cumulative`), which is the initial volume, 1 L. hybrax fills
+volume scale (`SCALE_V_in_cumulative`), which is the initial volume, 1 L. Hybrax fills
 the scales for the missing feeds and process variables with empty arrays.
 
 Here is the whole file. The sections below go through its two parts: the reaction module
@@ -312,10 +312,10 @@ tables = [line for line in dry_run if line.startswith(("+", "|")) or not line.st
 print("\n".join(tables).strip())
 ```
 
-The first two lines list the hooks hybrax found in `custom.py` and the ones it uses the
+The first two lines list the hooks Hybrax found in `custom.py` and the ones it uses the
 defaults for. Here it found `estimate_all_scales` and `build_reaction_module`.
 
-The `RhsOde` table shows the mass balance hybrax built from the data: one specific rate
+The `RhsOde` table shows the mass balance Hybrax built from the data: one specific rate
 per species, multiplied by biomass, with no feeds or dilution in this batch process.
 
 The `RateModule` table lists every array in the reaction module. The MLP weights are
@@ -343,8 +343,8 @@ model. `hxt.print_trainable_structure`, `hxt.print_reaction_schema` and
 
 :::{admonition} A misspelled hook name is silent
 :class: warning
-hybrax finds hooks by their exact name. A function called `build_reaction_modul` (one
-letter short) raises no error. hybrax uses the default module instead, and yours never
+Hybrax finds hooks by their exact name. A function called `build_reaction_modul` (one
+letter short) raises no error. Hybrax uses the default module instead, and yours never
 runs. The only sign is that the hook appears in the `train hooks default` line. If a
 change to `custom.py` seems to have no effect, check that line first. See
 [Silent failures](../troubleshooting/silent_failures.md).
@@ -495,7 +495,7 @@ has no feeds or samples, so the `volume_changes` panel is empty and the volume s
 
 ## What you learned
 
-- `custom.py` is a plain Python file. hybrax finds hooks in it by name and uses the
+- `custom.py` is a plain Python file. Hybrax finds hooks in it by name and uses the
   default for any hook it does not find.
 - The ODE is solved in SCL, and a reaction module always returns SCL rates.
 - `trainable_field()` marks a field as trainable. Everything else is frozen.

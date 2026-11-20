@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to hybrax are listed here. The format follows
+All notable changes to Hybrax are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/). Before 1.0, minor releases can break the
 public API; such entries are marked **Breaking**.
@@ -21,7 +21,7 @@ public API; such entries are marked **Breaking**.
 ### Changed
 
 - **Breaking:** `EstimatedScales` takes keyword arguments only. Every field except
-  `SCALE_V_in_cumulative` is optional: hybrax fills an omitted axis with an empty
+  `SCALE_V_in_cumulative` is optional: Hybrax fills an omitted axis with an empty
   array when the dataset has no entries on it, and raises an error that names the
   field when it does.
 - **Breaking:** building a `HybridOdeWrapper` now requires `SCALE_V_in_cumulative` to
@@ -143,9 +143,9 @@ public API; such entries are marked **Breaking**.
 
 ### Changed
 
-- pandas and sympy are no longer capped at the next minor version, so hybrax installs
+- pandas and sympy are no longer capped at the next minor version, so Hybrax installs
   alongside newer releases of both.
-- jax now needs at least 0.9, the oldest version hybrax is tested with. The upper
+- jax now needs at least 0.9, the oldest version Hybrax is tested with. The upper
   bound (`<0.10.1`) stays.
 - jaxlib is no longer a direct dependency; jax installs the matching jaxlib itself.
 - Training updates spend far less time outside the compiled step: the batch is
@@ -184,7 +184,7 @@ public API; such entries are marked **Breaking**.
 - **Breaking:** a `loo` run directory now always holds `prepared.json.gz`. Before,
   it held a plain `prepared.json` when the input was plain JSON, which is what
   `hybrax prepare` writes. Only code that opens `prepared.json` in a LOO run
-  directory directly breaks; hybrax itself reads either name, and existing LOO
+  directory directly breaks; Hybrax itself reads either name, and existing LOO
   run directories keep their plain file and still resume.
 - LOO setup is faster: the runtime producer computes control spline derivatives with
   NumPy and checks flow spline signs in batches, instead of compiling small JAX

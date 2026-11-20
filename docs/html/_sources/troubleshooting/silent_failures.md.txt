@@ -3,7 +3,7 @@
 > The handful of ways to get a confident, plausible, wrong answer with no exception
 > anywhere. Got an error instead? That's the better outcome: see [Errors](errors.md).
 
-hybrax is built on "fail fast over silent fallbacks", and mostly it does. What
+Hybrax is built on "fail fast over silent fallbacks", and mostly it does. What
 follows is the residue: the cases that cannot or do not raise. They are worth knowing
 before you need them, because none of them announce themselves.
 
@@ -11,7 +11,7 @@ before you need them, because none of them announce themselves.
 
 ## 1. A misspelled hook name
 
-**The failure.** `custom.py` defines `build_reaction_modul`. hybrax looks hooks up by
+**The failure.** `custom.py` defines `build_reaction_modul`. Hybrax looks hooks up by
 plain attribute lookup, finds nothing, and uses the default MLP. Nothing raises. Your
 module never runs.
 

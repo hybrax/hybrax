@@ -40,7 +40,7 @@ run/
     └── retention.json  best checkpoint ranking, when retention is enabled
 ```
 
-You can copy a run directory to another machine and load it, provided hybrax is
+You can copy a run directory to another machine and load it, provided Hybrax is
 installed.
 
 ## Loading

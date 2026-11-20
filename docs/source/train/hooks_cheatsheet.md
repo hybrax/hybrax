@@ -1,11 +1,11 @@
 # Customization
 
-> Every hook hybrax looks for, what it does, when it fires, and what happens if you
+> Every hook Hybrax looks for, what it does, when it fires, and what happens if you
 > omit it.
 
 ## How discovery works
 
-`custom.py` is a plain Python module. hybrax looks up each hook **by name**, with an
+`custom.py` is a plain Python module. Hybrax looks up each hook **by name**, with an
 ordinary attribute lookup. There is no registration, no decorator and no base class for
 the file itself.
 

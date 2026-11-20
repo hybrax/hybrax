@@ -224,7 +224,7 @@ itself unaffected.
   targets; see [Configuration](../train/config.md#target_source).
 - **A `RateModule` with modeled process variables must return
   `SCALE_modeled_PVs` from `estimate_all_scales`.** It is required only for a dataset
-  that has modeled process variables (for a PV-free dataset hybrax fills in an empty
+  that has modeled process variables (for a PV-free dataset Hybrax fills in an empty
   scale), so a hook copied from a page like [Glutamine Degradation](glutamine_decay.md)
   that never set it raises an error naming `SCALE_modeled_PVs` the moment a modeled PV
   is added; add the axis explicitly, as this page's `custom.py` does.

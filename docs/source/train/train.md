@@ -408,7 +408,7 @@ concentration plot and obvious in the rate one.
 - **`--epochs` overrides the config**, which is what you want while iterating.
 - **`batch_size` greater than the process count** raises rather than clamping.
 - **Stateful modules need `train.allow_stateful_models: true`.**
-- **x64 is on globally.** Importing hybrax enables JAX double precision.
+- **x64 is on globally.** Importing `hybrax` enables JAX double precision.
 
 ## See also
 

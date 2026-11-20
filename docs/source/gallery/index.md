@@ -47,7 +47,7 @@ needed at all.
 ## Paper Demo
 
 Each entry below borrows its shape from a real published hybrid model and rebuilds it inside
-hybrax's own architecture and training loop, as closely as that allows.
+Hybrax's own architecture and training loop, as closely as that allows.
 
 | Entry | Demonstrates |
 |---|---|

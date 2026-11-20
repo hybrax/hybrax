@@ -3,7 +3,7 @@
 > Error message → what it means → what to do. If nothing raised but the answer is wrong,
 > see [Silent failures](silent_failures.md) instead.
 
-hybrax prefers failing loudly to falling back quietly, so most of what you meet
+Hybrax prefers failing loudly to falling back quietly, so most of what you meet
 here is the design working. Search this page for a fragment of your message.
 
 ## Getting data in

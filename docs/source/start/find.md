@@ -1,6 +1,6 @@
 # Which page do I need?
 
-> Every feature in hybrax, indexed by the thing you are trying to do.
+> Every feature in Hybrax, indexed by the thing you are trying to do.
 
 This page is deliberately a lookup table, not a reading order. Nothing here needs to be
 learned; scan for your row.

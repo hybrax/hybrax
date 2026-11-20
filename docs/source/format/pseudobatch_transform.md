@@ -13,7 +13,7 @@ kernelspec:
 # The pseudobatch transform
 
 > Remove dilution effects from concentration data with Hesselberg-Thomsen et al.'s
-> pseudobatch transform. **Note:** hybrax does not rely on it for training, but it
+> pseudobatch transform. **Note:** Hybrax does not rely on it for training, but it
 > provides utilities for calculating it.
 
 In a fed-batch run a measured concentration moves for two reasons: the cells did
