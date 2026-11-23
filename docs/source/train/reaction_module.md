@@ -69,8 +69,9 @@ hxt.print_reaction_schema(wrapper)
 ```
 
 which prints each axis with its shape *and its biological names*, so you know that index
-0 of `SCL_modeled_RMCs` is biomass. There is a worked example in
-[Tutorial 4](../tutorials/04_your_first_custom_py.md#check-what-is-actually-being-trained).
+0 of `SCL_modeled_RMCs` is biomass. `hybrax train --config train-config.json --dry-run`
+prints the same table before any training. There is a worked example in
+[Tutorial 4](../tutorials/04_your_first_custom_py.md#check-the-setup-before-training).
 
 | Field | What it is |
 |---|---|

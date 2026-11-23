@@ -67,6 +67,7 @@ learned; scan for your row.
 | do a cheap holdout check without a full LOO run | [Ordinary training holdouts](../train/train.md#hold-out-processes-in-ordinary-training), worked: [Gallery](../gallery/loo.md) |
 | average several models and get a spread | [Forward](../train/forward.md) |
 | load a trained model in Python and predict | [The Python API](../train/save_load_predict.md) |
+| check what training would build, without training | `hybrax train --dry-run`: [Training](../train/train.md#check-the-setup-without-training) |
 | see which parameters are actually being trained | `print_trainable_structure`: [The Reaction Module](../train/reaction_module.md) |
 | map array indices back to biological names | `print_reaction_schema`: [The Reaction Module](../train/reaction_module.md) |
 

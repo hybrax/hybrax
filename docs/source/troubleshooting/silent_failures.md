@@ -19,7 +19,14 @@ module never runs.
 
 **How to catch it.** Every `prepare`, `train` and `loo` run logs which hooks it found at
 startup: `<stage> hooks detected: ...` and `<stage> hooks default: ...`. A hook you meant
-to customise showing up in the `default` line is the tell. Failing that:
+to customise showing up in the `default` line is the tell. To see that line and the
+resulting model before training anything:
+
+```bash
+hybrax train --config train-config.json --dry-run
+```
+
+For a run that already finished:
 
 ```python
 import hybrax.train as hxt
