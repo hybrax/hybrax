@@ -510,10 +510,14 @@ that two runs disagree, because most of the time they were not run on the same t
 <h2>Inspection<a class="headerlink" href="#inspection" title="Link to this heading">¶</a></h2>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">hxt</span><span class="o">.</span><span class="n">print_trainable_structure</span><span class="p">(</span><span class="n">wrapper</span><span class="p">)</span>   <span class="c1"># what is optimized, what is frozen</span>
 <span class="n">hxt</span><span class="o">.</span><span class="n">print_reaction_schema</span><span class="p">(</span><span class="n">wrapper</span><span class="p">)</span>       <span class="c1"># which array index is which species</span>
+<span class="n">hxt</span><span class="o">.</span><span class="n">print_scale_values</span><span class="p">(</span><span class="n">wrapper</span><span class="p">)</span>          <span class="c1"># the RAW &lt;-&gt; SCL scale of every entry</span>
 </pre></div>
 </div>
 <p>Run the first before any long training: an untagged field is silently frozen and will
-never move. Run the second whenever you are about to index into a state or rate vector.</p>
+never move. Run the second whenever you are about to index into a state or rate vector.
+To get a wrapper before training, use
+<code class="docutils literal notranslate"><span class="pre">hxt.build_untrained_wrapper(&quot;train-config.json&quot;)</span></code>, or run
+<code class="docutils literal notranslate"><span class="pre">hybrax</span> <span class="pre">train</span> <span class="pre">--config</span> <span class="pre">train-config.json</span> <span class="pre">--dry-run</span></code> to print all three tables.</p>
 </section>
 <section id="gotchas">
 <h2>Gotchas<a class="headerlink" href="#gotchas" title="Link to this heading">¶</a></h2>

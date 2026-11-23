@@ -397,6 +397,7 @@ overview of what Hybrax can do, see the
 core.</p>
 </div></blockquote>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>hybrax<span class="w"> </span>train<span class="w"> </span>--config<span class="w"> </span>train-config.json<span class="w"> </span><span class="o">[</span>--overwrite<span class="o">]</span><span class="w"> </span><span class="o">[</span>--epochs<span class="w"> </span>N<span class="o">]</span><span class="w"> </span><span class="o">[</span>--init-from<span class="w"> </span>PATH<span class="o">]</span>
+hybrax<span class="w"> </span>train<span class="w"> </span>--config<span class="w"> </span>train-config.json<span class="w"> </span>--dry-run
 </pre></div>
 </div>
 <section id="setup-in-order">
@@ -426,6 +427,17 @@ failure stops training with the process and flow names. This check excludes
 modeled flows and discrete events.
 Passing does not certify the coupled model’s integration accuracy, because that
 solve also adapts its steps to the state dynamics.</p>
+<section id="check-the-setup-without-training">
+<h3>Check the setup without training<a class="headerlink" href="#check-the-setup-without-training" title="Link to this heading">¶</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">--dry-run</span></code> runs everything above except the flow check, prints the tables training
+shows at startup, and exits without training or writing to the output directory:
+the detected hooks, the trainable structure of the reaction and loss modules (with
+element counts), the reaction schema, and the estimated scale values. It also works
+when the output directory already holds a completed run, so you can check an edited
+<code class="docutils literal notranslate"><span class="pre">custom.py</span></code> before re-running. It cannot be combined with <code class="docutils literal notranslate"><span class="pre">--overwrite</span></code> or
+<code class="docutils literal notranslate"><span class="pre">--init-from</span></code>. In Python, <code class="docutils literal notranslate"><span class="pre">hxt.build_untrained_wrapper(&quot;train-config.json&quot;)</span></code> returns
+the same untrained wrapper.</p>
+</section>
 </section>
 <section id="what-one-step-does">
 <h2>What one step does<a class="headerlink" href="#what-one-step-does" title="Link to this heading">¶</a></h2>
@@ -836,7 +848,10 @@ the previous output before starting fresh.</p></li>
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">Training</a><ul>
-<li><a class="reference internal" href="#setup-in-order">Setup, in order</a></li>
+<li><a class="reference internal" href="#setup-in-order">Setup, in order</a><ul>
+<li><a class="reference internal" href="#check-the-setup-without-training">Check the setup without training</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#what-one-step-does">What one step does</a></li>
 <li><a class="reference internal" href="#the-knobs-that-matter">The knobs that matter</a></li>
 <li><a class="reference internal" href="#hook-build-solver">Hook: <code class="docutils literal notranslate"><span class="pre">build_solver</span></code></a></li>

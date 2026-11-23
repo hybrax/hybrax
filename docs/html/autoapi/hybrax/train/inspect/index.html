@@ -393,7 +393,7 @@ overview of what Hybrax can do, see the
           <section id="module-hybrax.train.inspect">
 <span id="hybrax-train-inspect"></span><h1>hybrax.train.inspect<a class="headerlink" href="#module-hybrax.train.inspect" title="Link to this heading">¶</a></h1>
 <p>Read-only introspection helpers for trained modules and wrappers.</p>
-<p>Two responsibilities:</p>
+<p>Three responsibilities:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">format_trainable_structure</span></code> / <code class="docutils literal notranslate"><span class="pre">print_trainable_structure</span></code>: render a
 table of every array leaf on a <code class="xref py py-class docutils literal notranslate"><span class="pre">RateModule</span></code> subclass,
@@ -404,6 +404,9 @@ tables for the <code class="xref py py-class docutils literal notranslate"><span
 of a wrapper, with names sourced from <code class="code docutils literal notranslate"><span class="pre">rhs_ode</span></code>.
 Lets a user cross-reference each SCL vector slot with the underlying
 hybrax.format entity it represents.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">format_scale_values</span></code> / <code class="docutils literal notranslate"><span class="pre">print_scale_values</span></code>: render every RAW &lt;-&gt; SCL
+scale (and offset) value of a reaction module, labelled with the same
+<code class="code docutils literal notranslate"><span class="pre">rhs_ode</span></code> names, so implausible scales are easy to spot before training.</p></li>
 </ul>
 <section id="functions">
 <h2>Functions<a class="headerlink" href="#functions" title="Link to this heading">¶</a></h2>
@@ -413,11 +416,17 @@ hybrax.format entity it represents.</p></li>
 <tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.inspect.format_reaction_schema" title="hybrax.train.inspect.format_reaction_schema"><code class="xref py py-obj docutils literal notranslate"><span class="pre">format_reaction_schema</span></code></a>(rhs_ode, controls)</p></td>
 <td><p>Return labeled tables for ReactionInputs + ReactionOutputs axes.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.inspect.format_trainable_structure" title="hybrax.train.inspect.format_trainable_structure"><code class="xref py py-obj docutils literal notranslate"><span class="pre">format_trainable_structure</span></code></a>(module, *[, name_width, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.inspect.format_scale_values" title="hybrax.train.inspect.format_scale_values"><code class="xref py py-obj docutils literal notranslate"><span class="pre">format_scale_values</span></code></a>(module, rhs_ode)</p></td>
+<td><p>Return a table of every non-empty <code class="docutils literal notranslate"><span class="pre">SCALE_*</span></code> value of <code class="docutils literal notranslate"><span class="pre">module</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.inspect.format_trainable_structure" title="hybrax.train.inspect.format_trainable_structure"><code class="xref py py-obj docutils literal notranslate"><span class="pre">format_trainable_structure</span></code></a>(module, *[, name_width, ...])</p></td>
 <td><p>Return a tabular string of (name, shape, status) for the full module.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.inspect.print_reaction_schema" title="hybrax.train.inspect.print_reaction_schema"><code class="xref py py-obj docutils literal notranslate"><span class="pre">print_reaction_schema</span></code></a>(wrapper)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.inspect.print_reaction_schema" title="hybrax.train.inspect.print_reaction_schema"><code class="xref py py-obj docutils literal notranslate"><span class="pre">print_reaction_schema</span></code></a>(wrapper)</p></td>
 <td><p>Print the labeled ReactionInputs / ReactionOutputs tables.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.inspect.print_scale_values" title="hybrax.train.inspect.print_scale_values"><code class="xref py py-obj docutils literal notranslate"><span class="pre">print_scale_values</span></code></a>(wrapper)</p></td>
+<td><p>Print the scale-values table of <code class="docutils literal notranslate"><span class="pre">wrapper.reaction_module</span></code>.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.inspect.print_trainable_structure" title="hybrax.train.inspect.print_trainable_structure"><code class="xref py py-obj docutils literal notranslate"><span class="pre">print_trainable_structure</span></code></a>(module, *[, title])</p></td>
 <td><p>Print the trainable-structure table.</p></td>
@@ -450,10 +459,34 @@ row with shape <code class="docutils literal notranslate"><span class="pre">(n_r
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="hybrax.train.inspect.format_scale_values">
+<span class="sig-prename descclassname"><span class="pre">hybrax.train.inspect.</span></span><span class="sig-name descname"><span class="pre">format_scale_values</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">module</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rhs_ode</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/inspect.html#format_scale_values"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.inspect.format_scale_values" title="Link to this definition">¶</a></dt>
+<dd><p>Return a table of every non-empty <code class="docutils literal notranslate"><span class="pre">SCALE_*</span></code> value of <code class="docutils literal notranslate"><span class="pre">module</span></code>.</p>
+<p>One row per array element: the scale <code class="docutils literal notranslate"><span class="pre">s</span></code> and, for an
+<code class="xref py py-class docutils literal notranslate"><span class="pre">AffineScaler</span></code>, the offset <code class="docutils literal notranslate"><span class="pre">b</span></code> (<code class="docutils literal notranslate"><span class="pre">SCL</span> <span class="pre">=</span> <span class="pre">(RAW</span> <span class="pre">-</span> <span class="pre">b)</span> <span class="pre">/</span> <span class="pre">s</span></code>). 2-D Cin
+elements are labelled <code class="docutils literal notranslate"><span class="pre">inflow/species</span></code>. Lists the base
+<code class="xref py py-class docutils literal notranslate"><span class="pre">RateModule</span></code> scale fields, which it always holds as scalers; extra
+<code class="docutils literal notranslate"><span class="pre">SCALE_*</span></code> fields of a subclass and composed properties such as
+<code class="docutils literal notranslate"><span class="pre">SCALE_state</span></code> are not listed.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>module</strong> (<a class="reference internal" href="../model_api/index.html#hybrax.train.model_api.RateModule" title="hybrax.train.model_api.RateModule"><em>hybrax.train.model_api.RateModule</em></a>)</p></li>
+<li><p><strong>rhs_ode</strong> (<a class="reference internal" href="../../format/mechanistic/index.html#hybrax.format.mechanistic.RhsOde" title="hybrax.format.mechanistic.RhsOde"><em>hybrax.format.mechanistic.RhsOde</em></a>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>str</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="hybrax.train.inspect.format_trainable_structure">
 <span class="sig-prename descclassname"><span class="pre">hybrax.train.inspect.</span></span><span class="sig-name descname"><span class="pre">format_trainable_structure</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">module</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">name_width</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shape_width</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">status_width</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">title</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'RateModule'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/inspect.html#format_trainable_structure"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.inspect.format_trainable_structure" title="Link to this definition">¶</a></dt>
 <dd><p>Return a tabular string of (name, shape, status) for the full module.</p>
-<p>Status is <code class="docutils literal notranslate"><span class="pre">trainable</span></code> or <code class="docutils literal notranslate"><span class="pre">frozen</span></code>.</p>
+<p>Status is <code class="docutils literal notranslate"><span class="pre">trainable</span></code> or <code class="docutils literal notranslate"><span class="pre">frozen</span></code>. A footer gives the total number of
+trainable and frozen array elements.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -475,6 +508,20 @@ row with shape <code class="docutils literal notranslate"><span class="pre">(n_r
 <span class="sig-prename descclassname"><span class="pre">hybrax.train.inspect.</span></span><span class="sig-name descname"><span class="pre">print_reaction_schema</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">wrapper</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/inspect.html#print_reaction_schema"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.inspect.print_reaction_schema" title="Link to this definition">¶</a></dt>
 <dd><p>Print the labeled ReactionInputs / ReactionOutputs tables.</p>
 <p>Sources names from <code class="code docutils literal notranslate"><span class="pre">wrapper.rhs_ode</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>wrapper</strong> (<a class="reference internal" href="../wrapper/index.html#hybrax.train.wrapper.HybridOdeWrapper" title="hybrax.train.wrapper.HybridOdeWrapper"><em>hybrax.train.wrapper.HybridOdeWrapper</em></a>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="hybrax.train.inspect.print_scale_values">
+<span class="sig-prename descclassname"><span class="pre">hybrax.train.inspect.</span></span><span class="sig-name descname"><span class="pre">print_scale_values</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">wrapper</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/inspect.html#print_scale_values"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.inspect.print_scale_values" title="Link to this definition">¶</a></dt>
+<dd><p>Print the scale-values table of <code class="docutils literal notranslate"><span class="pre">wrapper.reaction_module</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>wrapper</strong> (<a class="reference internal" href="../wrapper/index.html#hybrax.train.wrapper.HybridOdeWrapper" title="hybrax.train.wrapper.HybridOdeWrapper"><em>hybrax.train.wrapper.HybridOdeWrapper</em></a>)</p>
@@ -564,8 +611,10 @@ row with shape <code class="docutils literal notranslate"><span class="pre">(n_r
 <li><a class="reference internal" href="#functions">Functions</a></li>
 <li><a class="reference internal" href="#module-contents">Module Contents</a><ul>
 <li><a class="reference internal" href="#hybrax.train.inspect.format_reaction_schema"><code class="docutils literal notranslate"><span class="pre">format_reaction_schema()</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.inspect.format_scale_values"><code class="docutils literal notranslate"><span class="pre">format_scale_values()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.inspect.format_trainable_structure"><code class="docutils literal notranslate"><span class="pre">format_trainable_structure()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.inspect.print_reaction_schema"><code class="docutils literal notranslate"><span class="pre">print_reaction_schema()</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.inspect.print_scale_values"><code class="docutils literal notranslate"><span class="pre">print_scale_values()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.inspect.print_trainable_structure"><code class="docutils literal notranslate"><span class="pre">print_trainable_structure()</span></code></a></li>
 </ul>
 </li>

@@ -5,7 +5,9 @@
 
 ## What it is
 
-An `eqx.Module` with one required method:
+The docs call it the reaction module, after the `build_reaction_module` hook that
+creates it. In code it is a subclass of `RateModule` (itself an `eqx.Module`), with one
+required method:
 
 ```python
 def __call__(self, t: jax.Array, inputs: ReactionInputs) -> ReactionOutputs
@@ -69,8 +71,9 @@ hxt.print_reaction_schema(wrapper)
 ```
 
 which prints each axis with its shape *and its biological names*, so you know that index
-0 of `SCL_modeled_RMCs` is biomass. There is a worked example in
-[Tutorial 4](../tutorials/04_your_first_custom_py.md#check-what-is-actually-being-trained).
+0 of `SCL_modeled_RMCs` is biomass. `hybrax train --config train-config.json --dry-run`
+prints the same table before any training. There is a worked example in
+[Tutorial 4](../tutorials/04_your_first_custom_py.md#check-the-setup-before-training).
 
 | Field | What it is |
 |---|---|
@@ -162,9 +165,17 @@ field you forgot to tag is silently never optimized. The resolution rule is *fir
 explicit tag on the path wins*, and it applies to the whole wrapper: including the loss
 module, so trainable loss parameters are optimized alongside the model.
 
-Check before committing to a long run:
+Check before committing to a long run, without training anything:
+
+```bash
+hybrax train --config train-config.json --dry-run
+```
+
+This runs the full training setup and prints the trainable structure, the reaction
+schema and the scale values. In Python:
 
 ```python
+wrapper = hxt.build_untrained_wrapper("train-config.json")
 hxt.print_trainable_structure(wrapper)
 ```
 

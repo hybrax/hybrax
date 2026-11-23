@@ -433,7 +433,9 @@ overview of what Hybrax can do, see the
 <span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.json_io</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_json</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.serialization</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">NumpyEncoder</span><span class="p">,</span>
+    <span class="n">_open_json_file</span><span class="p">,</span>
     <span class="n">_process_collection_to_dict</span><span class="p">,</span>
+    <span class="n">_resolve_existing_json_path</span><span class="p">,</span>
     <span class="n">load_process_collection</span><span class="p">,</span>
 <span class="p">)</span>
 
@@ -514,6 +516,21 @@ overview of what Hybrax can do, see the
 <span class="k">def</span><span class="w"> </span><span class="nf">file_hash</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Exact-bytes sha256 of a file, prefixed ``sha256:``."""</span>
     <span class="n">digest</span> <span class="o">=</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">())</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"sha256:</span><span class="si">{</span><span class="n">digest</span><span class="si">}</span><span class="s2">"</span></div>
+
+
+
+<div class="viewcode-block" id="raw_hash">
+<a class="viewcode-back" href="../../../autoapi/hybrax/train/serialization/index.html#hybrax.train.serialization.raw_hash">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">raw_hash</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""sha256 of a prepared file's JSON bytes, prefixed ``sha256:``.</span>
+
+<span class="sd">    ``.json.gz`` files are hashed decompressed, so a prepared file and the gzipped</span>
+<span class="sd">    copy a run bundles hash equal. Much cheaper than :func:`content_hash` (no</span>
+<span class="sd">    parsing), but any byte change, such as re-saving equal data, changes it.</span>
+<span class="sd">    """</span>
+    <span class="k">with</span> <span class="n">_open_json_file</span><span class="p">(</span><span class="n">_resolve_existing_json_path</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)),</span> <span class="s2">"rb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+        <span class="n">digest</span> <span class="o">=</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">file_digest</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="s2">"sha256"</span><span class="p">)</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
     <span class="k">return</span> <span class="sa">f</span><span class="s2">"sha256:</span><span class="si">{</span><span class="n">digest</span><span class="si">}</span><span class="s2">"</span></div>
 
 
@@ -776,6 +793,12 @@ overview of what Hybrax can do, see the
     <span class="k">return</span> <span class="n">recorded</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">recorded</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">recorded</span> <span class="k">else</span> <span class="kc">None</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_recorded_prepared_raw_hash</span><span class="p">(</span><span class="n">document</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The ``inputs.prepared_input.raw_hash`` a run recorded, if any."""</span>
+    <span class="n">prepared_input</span> <span class="o">=</span> <span class="n">document</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"inputs"</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"prepared_input"</span><span class="p">,</span> <span class="p">{})</span>
+    <span class="k">return</span> <span class="n">prepared_input</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"raw_hash"</span><span class="p">)</span>
+
+
 <div class="viewcode-block" id="PreparedInputCache">
 <a class="viewcode-back" href="../../../autoapi/hybrax/train/serialization/index.html#hybrax.train.serialization.PreparedInputCache">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">PreparedInputCache</span><span class="p">:</span>
@@ -788,11 +811,12 @@ overview of what Hybrax can do, see the
 <span class="sd">    every :func:`reconstruct_training` /</span>
 <span class="sd">    :func:`~hybrax.train.harness.forward_from_collection` call of a forward run.</span>
 
-<span class="sd">    Collections are loaded once per path and hashed once, when first needed.</span>
-<span class="sd">    Stores are keyed by content hash, because separate training runs bundle their</span>
-<span class="sd">    own copy of the prepared file: equal copies are loaded and hashed once each</span>
-<span class="sd">    but share one store. Collections the cache did not load are hashed afresh on</span>
-<span class="sd">    every call.</span>
+<span class="sd">    Files are identified by their cheap :func:`raw_hash`: files with equal bytes,</span>
+<span class="sd">    such as a run's bundled ``prepared.json.gz`` and the ``prepared.json`` it was</span>
+<span class="sd">    copied from, are loaded once and share one collection and one</span>
+<span class="sd">    :func:`content_hash`, computed when first needed. Stores are keyed by content</span>
+<span class="sd">    hash, so files with equal data but different bytes share a store too.</span>
+<span class="sd">    Collections the cache did not load are hashed afresh on every call.</span>
 
 <span class="sd">    Do not mutate collections returned by the cache or stores built by it; they</span>
 <span class="sd">    are shared between models. Entries never expire, so use a fresh cache after</span>
@@ -800,30 +824,60 @@ overview of what Hybrax can do, see the
 <span class="sd">    """</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_collections</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">Path</span><span class="p">,</span> <span class="n">BioProcessCollection</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_hashes</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">Path</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_raw_hashes</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">Path</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_collections</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">BioProcessCollection</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_content_hashes</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_stores</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="nb">str</span><span class="p">],</span> <span class="n">TrainingDataStore</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+
+<div class="viewcode-block" id="PreparedInputCache.raw_hash">
+<a class="viewcode-back" href="../../../autoapi/hybrax/train/serialization/index.html#hybrax.train.serialization.PreparedInputCache.raw_hash">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">raw_hash</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">""":func:`raw_hash` of the file at ``path``, computed on first use."""</span>
+        <span class="n">key</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">realpath</span><span class="p">(</span><span class="n">path</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_raw_hashes</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_raw_hashes</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">raw_hash</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_raw_hashes</span><span class="p">[</span><span class="n">key</span><span class="p">]</span></div>
+
 
 <div class="viewcode-block" id="PreparedInputCache.collection">
 <a class="viewcode-back" href="../../../autoapi/hybrax/train/serialization/index.html#hybrax.train.serialization.PreparedInputCache.collection">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">collection</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">BioProcessCollection</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""The collection at ``path``, loaded on first use."""</span>
-        <span class="n">key</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">realpath</span><span class="p">(</span><span class="n">path</span><span class="p">))</span>
-        <span class="k">if</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collections</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_collections</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">load_process_collection</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collections</span><span class="p">[</span><span class="n">key</span><span class="p">]</span></div>
+<span class="w">        </span><span class="sd">"""The collection at ``path``, loaded on first use of its bytes."""</span>
+        <span class="n">raw</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">raw_hash</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">raw</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collections</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_collections</span><span class="p">[</span><span class="n">raw</span><span class="p">]</span> <span class="o">=</span> <span class="n">load_process_collection</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">))</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collections</span><span class="p">[</span><span class="n">raw</span><span class="p">]</span></div>
 
 
 <div class="viewcode-block" id="PreparedInputCache.content_hash">
 <a class="viewcode-back" href="../../../autoapi/hybrax/train/serialization/index.html#hybrax.train.serialization.PreparedInputCache.content_hash">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">content_hash</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">collection</span><span class="p">:</span> <span class="n">BioProcessCollection</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">""":func:`content_hash` of ``collection``; cached if this cache loaded it."""</span>
-        <span class="k">for</span> <span class="n">path</span><span class="p">,</span> <span class="n">cached</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collections</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="k">for</span> <span class="n">raw</span><span class="p">,</span> <span class="n">cached</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collections</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
             <span class="k">if</span> <span class="n">cached</span> <span class="ow">is</span> <span class="n">collection</span><span class="p">:</span>
-                <span class="k">if</span> <span class="n">path</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_hashes</span><span class="p">:</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">_hashes</span><span class="p">[</span><span class="n">path</span><span class="p">]</span> <span class="o">=</span> <span class="n">content_hash</span><span class="p">(</span><span class="n">collection</span><span class="p">)</span>
-                <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_hashes</span><span class="p">[</span><span class="n">path</span><span class="p">]</span>
+                <span class="k">if</span> <span class="n">raw</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_content_hashes</span><span class="p">:</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">_content_hashes</span><span class="p">[</span><span class="n">raw</span><span class="p">]</span> <span class="o">=</span> <span class="n">content_hash</span><span class="p">(</span><span class="n">collection</span><span class="p">)</span>
+                <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_content_hashes</span><span class="p">[</span><span class="n">raw</span><span class="p">]</span>
         <span class="k">return</span> <span class="n">content_hash</span><span class="p">(</span><span class="n">collection</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="PreparedInputCache.matches">
+<a class="viewcode-back" href="../../../autoapi/hybrax/train/serialization/index.html#hybrax.train.serialization.PreparedInputCache.matches">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">matches</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">raw_hash</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">content_hash</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Whether the file at ``path`` holds the recorded data.</span>
+
+<span class="sd">        Compares the cheap raw hash first. Equal bytes imply equal data, so on a</span>
+<span class="sd">        match the recorded ``content_hash`` is cached for the file without</span>
+<span class="sd">        computing it. Otherwise (or with no recorded ``raw_hash``) the file is</span>
+<span class="sd">        loaded and its content hash compared.</span>
+<span class="sd">        """</span>
+        <span class="n">raw</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">raw_hash</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">raw</span> <span class="o">==</span> <span class="n">raw_hash</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_content_hashes</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="n">content_hash</span><span class="p">)</span>
+            <span class="k">return</span> <span class="kc">True</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">content_hash</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">collection</span><span class="p">(</span><span class="n">path</span><span class="p">))</span> <span class="o">==</span> <span class="n">content_hash</span></div>
 
 
 <div class="viewcode-block" id="PreparedInputCache.store">
@@ -854,8 +908,15 @@ overview of what Hybrax can do, see the
 
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_require_content_hash</span><span class="p">(</span><span class="n">actual</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">document</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">where</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Verify a run's recorded prepared ``content_hash`` — before any hook runs.</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_require_recorded_input</span><span class="p">(</span>
+    <span class="n">inputs</span><span class="p">:</span> <span class="n">PreparedInputCache</span><span class="p">,</span> <span class="n">prepared</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">document</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">where</span><span class="p">:</span> <span class="n">Path</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Verify a run's recorded prepared input — before any hook runs.</span>
+
+<span class="sd">    Checks the recorded ``raw_hash`` first and falls back to the recorded</span>
+<span class="sd">    ``content_hash`` (see :meth:`PreparedInputCache.matches`); runs trained before</span>
+<span class="sd">    ``raw_hash`` was recorded always take the content-hash path. Returns the</span>
+<span class="sd">    verified content hash.</span>
 
 <span class="sd">    On the shared reconstruction path a *missing* record is an error too: a model</span>
 <span class="sd">    whose training input is not pinned cannot be shown to be rebuilt from the data</span>
@@ -868,12 +929,14 @@ overview of what Hybrax can do, see the
             <span class="sa">f</span><span class="s2">"run </span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2"> records no inputs.prepared_input.content_hash; its model "</span>
             <span class="s2">"cannot be reconstructed from unverified training input"</span>
         <span class="p">)</span>
-    <span class="k">if</span> <span class="n">actual</span> <span class="o">!=</span> <span class="n">recorded</span><span class="p">:</span>
+    <span class="n">raw</span> <span class="o">=</span> <span class="n">_recorded_prepared_raw_hash</span><span class="p">(</span><span class="n">document</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">inputs</span><span class="o">.</span><span class="n">matches</span><span class="p">(</span><span class="n">prepared</span><span class="p">,</span> <span class="n">raw_hash</span><span class="o">=</span><span class="n">raw</span><span class="p">,</span> <span class="n">content_hash</span><span class="o">=</span><span class="n">recorded</span><span class="p">):</span>
+        <span class="n">actual</span> <span class="o">=</span> <span class="n">inputs</span><span class="o">.</span><span class="n">content_hash</span><span class="p">(</span><span class="n">inputs</span><span class="o">.</span><span class="n">collection</span><span class="p">(</span><span class="n">prepared</span><span class="p">))</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"prepared.json data for run </span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2"> differs from the run's record: "</span>
             <span class="sa">f</span><span class="s2">"recorded </span><span class="si">{</span><span class="n">recorded</span><span class="si">}</span><span class="s2">, got </span><span class="si">{</span><span class="n">actual</span><span class="si">}</span><span class="s2">"</span>
         <span class="p">)</span>
-    <span class="k">return</span> <span class="n">actual</span>
+    <span class="k">return</span> <span class="n">recorded</span>
 
 
 <div class="viewcode-block" id="ReconstructedTraining">
@@ -937,10 +1000,8 @@ overview of what Hybrax can do, see the
 
     <span class="n">inputs</span> <span class="o">=</span> <span class="n">inputs</span> <span class="ow">or</span> <span class="n">PreparedInputCache</span><span class="p">()</span>
     <span class="n">prepared</span> <span class="o">=</span> <span class="n">_resolve_prepared</span><span class="p">(</span><span class="n">run_dir</span><span class="p">,</span> <span class="n">config</span><span class="p">)</span>
+    <span class="n">verified_hash</span> <span class="o">=</span> <span class="n">_require_recorded_input</span><span class="p">(</span><span class="n">inputs</span><span class="p">,</span> <span class="n">prepared</span><span class="p">,</span> <span class="n">document</span><span class="p">,</span> <span class="n">where</span><span class="o">=</span><span class="n">run_dir</span><span class="p">)</span>
     <span class="n">collection</span> <span class="o">=</span> <span class="n">inputs</span><span class="o">.</span><span class="n">collection</span><span class="p">(</span><span class="n">prepared</span><span class="p">)</span>
-    <span class="n">verified_hash</span> <span class="o">=</span> <span class="n">_require_content_hash</span><span class="p">(</span>
-        <span class="n">inputs</span><span class="o">.</span><span class="n">content_hash</span><span class="p">(</span><span class="n">collection</span><span class="p">),</span> <span class="n">document</span><span class="p">,</span> <span class="n">where</span><span class="o">=</span><span class="n">run_dir</span>
-    <span class="p">)</span>
 
     <span class="c1"># An explicit custom_py overrides the run's own, unchecked.</span>
     <span class="k">if</span> <span class="n">custom_py</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>

@@ -19,7 +19,14 @@ module never runs.
 
 **How to catch it.** Every `prepare`, `train` and `loo` run logs which hooks it found at
 startup: `<stage> hooks detected: ...` and `<stage> hooks default: ...`. A hook you meant
-to customise showing up in the `default` line is the tell. Failing that:
+to customise showing up in the `default` line is the tell. To see that line and the
+resulting model before training anything:
+
+```bash
+hybrax train --config train-config.json --dry-run
+```
+
+For a run that already finished:
 
 ```python
 import hybrax.train as hxt
@@ -48,8 +55,8 @@ stiffness, bad architecture or a bad learning rate: anything except the actual c
 compare loss values between a scaled and an unscaled run: their losses are in different
 units. Compare physical-space R² per target instead.
 [Tutorial 4](../tutorials/04_your_first_custom_py.md#did-it-help) does this on the demo
-dataset; there the smallest-magnitude target (product) is the one that improves. That run
-also changes the network and learning rate, so it does not isolate scaling.
+dataset; there the smallest-magnitude target (product) is the one that improves, and the
+unscaled runs depend far more on the seed.
 
 Also check `grad_norm_curve.png`. A raw gradient norm that stays above `grad_clip_norm`
 for the whole run means most updates are being clipped.
@@ -192,6 +199,20 @@ in hybrax.format or the solver enforces it.
 
 **Fix.** If you want the constraint enforced, write the penalty. See
 [The Loss Module](../train/loss_module.md#adding-a-physical-penalty).
+
+---
+
+## 10. ODE failures leave no trajectory observations
+
+A failed ODE solve contributes only observations at or before the failure cutoff.
+The first observation initializes the solver. If every solve in a batch fails and
+only those initial observations remain, the training log reports `NaN` for the
+batch loss. The optimizer still applies its update, so training can recover on
+a later batch.
+
+The epoch mean skips these batches. If every batch in an epoch has missing loss
+for this reason, training stops with an error. Check `failed_processes` in
+`metrics.csv` to see which solves failed.
 
 ---
 

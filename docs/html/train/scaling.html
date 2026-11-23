@@ -393,29 +393,48 @@ overview of what Hybrax can do, see the
           <section class="tex2jax_ignore mathjax_ignore" id="scaling">
 <h1>Scaling<a class="headerlink" href="#scaling" title="Link to this heading">¶</a></h1>
 <blockquote>
-<div><p>One number per semantic axis that makes every quantity in the solve roughly 1, which
-is the difference between a model that trains and one that thrashes. This hook is
-optional and silent, and it is the most consequential thing you can add.</p>
+<div><p>Scaling divides each kind of quantity by a typical size. The numbers the network reads
+and produces, the errors in the loss and the solver’s tolerances are then on a similar
+footing across species. The hook is optional, and leaving it out raises no error or
+warning.</p>
 </div></blockquote>
 <section id="the-problem">
 <h2>The problem<a class="headerlink" href="#the-problem" title="Link to this heading">¶</a></h2>
 <p>A bioprocess state vector might hold biomass at 5 g/L, glucose at 20 g/L, product at
 0.4 g/L, volume at 1 L and cumulative feed at 0.001 L. Spread: four orders of magnitude.</p>
-<p>Gradients through an ODE solve are dominated by whichever axis is largest. The solver’s
-own error control (<code class="docutils literal notranslate"><span class="pre">rtol</span></code>, <code class="docutils literal notranslate"><span class="pre">atol</span></code>) also applies across a shared state vector, so an
-absolute tolerance appropriate for glucose is meaningless for a trace species. Everything
-downstream inherits the conditioning of the worst axis.</p>
-<p>So <code class="docutils literal notranslate"><span class="pre">hybrax.train</span></code> <strong>integrates in scaled (SCL) space</strong>, where every axis is O(1), and converts
-to physical (RAW) units only where the chemistry needs them.</p>
+<p>This causes three problems.</p>
+<p>The network reads the concentrations and produces the rates. A network works best with
+inputs and outputs of similar size, roughly 1. Unscaled, the rates it has to produce can
+differ a lot: in <a class="reference internal" href="../tutorials/04_your_first_custom_py.html#did-it-help"><span class="std std-ref">Tutorial 4</span></a> the
+estimated scale of the product rate is about 0.015 per hour, against 0.15 and 0.35 for
+biomass and glucose. With rate scales, every output the network needs is of order 1.
+In that tutorial, estimating the rate scales alone was enough for every seed to fit
+product well.</p>
+<p>The solver’s error control (<code class="docutils literal notranslate"><span class="pre">rtol</span></code>, <code class="docutils literal notranslate"><span class="pre">atol</span></code>) applies across the whole state vector, so an
+absolute tolerance suited to glucose is far too loose for a trace species.</p>
+<p>The loss (the error score training reduces) has the same problem. By default it is the
+mean squared difference between predictions and measurements for each target, in the
+units the solve uses. Unscaled, a 5 % error is 1 g/L for glucose at 20 g/L but only
+0.02 g/L for product at 0.4 g/L, so glucose’s squared error is 2,500 times larger.
+Dividing each error by its target’s scale lets similar percentage errors count about
+equally.</p>
+<p>So <code class="docutils literal notranslate"><span class="pre">hybrax.train</span></code> <strong>integrates in scaled (SCL) space</strong>, where every quantity is divided
+by its scale, and converts to physical (RAW) units only where the mass balance needs
+them. A tilde marks a scaled value: <code class="docutils literal notranslate"><span class="pre">c̃</span> <span class="pre">=</span> <span class="pre">c</span> <span class="pre">/</span> <span class="pre">s_c</span></code> for a concentration, <code class="docutils literal notranslate"><span class="pre">q̃</span> <span class="pre">=</span> <span class="pre">q</span> <span class="pre">/</span> <span class="pre">s_q</span></code> for
+a rate.</p>
+<img class="theme-diagram diagram-light" src="../_static/diagram_scaling_solve_light.svg" alt="diffrax integrates the scaled state. For each derivative it multiplies by the scales and calls physical_rhs, which divides the concentrations by their scales for the neural network, multiplies the network's scaled rates by the rate scales, and runs the mass balance in physical units. diffrax divides the resulting derivative by the scales. The loss compares predicted and measured concentrations, both scaled.">
+<img class="theme-diagram diagram-dark" src="../_static/diagram_scaling_solve_dark.svg" alt="diffrax integrates the scaled state. For each derivative it multiplies by the scales and calls physical_rhs, which divides the concentrations by their scales for the neural network, multiplies the network's scaled rates by the rate scales, and runs the mass balance in physical units. diffrax divides the resulting derivative by the scales. The loss compares predicted and measured concentrations, both scaled.">
 </section>
 <section id="why-one-linear-factor-per-axis">
 <h2>Why one linear factor per axis<a class="headerlink" href="#why-one-linear-factor-per-axis" title="Link to this heading">¶</a></h2>
-<p>Because scaling is linear, the <em>same</em> factor converts a value and its time derivative:</p>
+<p>Because scaling is linear, the <em>same</em> factor converts a state and its time derivative:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">d</span><span class="p">(</span><span class="n">x</span><span class="o">/</span><span class="n">k</span><span class="p">)</span><span class="o">/</span><span class="n">dt</span>  <span class="o">=</span>  <span class="p">(</span><span class="n">dx</span><span class="o">/</span><span class="n">dt</span><span class="p">)</span><span class="o">/</span><span class="n">k</span>
 </pre></div>
 </div>
-<p>which means one number per axis handles both states and rates, and the <code class="docutils literal notranslate"><span class="pre">scale_*</span></code> /
-<code class="docutils literal notranslate"><span class="pre">unscale_*</span></code> helper pairs work for both. That is the whole design.</p>
+<p>So one number per state handles both the state and its derivative (the <code class="docutils literal notranslate"><span class="pre">÷</span> <span class="pre">s</span></code> on the way
+back to the solver in the figure), and the <code class="docutils literal notranslate"><span class="pre">scale_*</span></code> / <code class="docutils literal notranslate"><span class="pre">unscale_*</span></code> helper pairs work
+for both. The reaction rates the network produces are a separate quantity, with their
+own scales (<code class="docutils literal notranslate"><span class="pre">s_q</span></code> in the figure).</p>
 </section>
 <section id="the-hook">
 <h2>The hook<a class="headerlink" href="#the-hook" title="Link to this heading">¶</a></h2>
@@ -432,12 +451,14 @@ training scales. See <a class="reference internal" href="train.html#hold-out-pro
 <p>Omitting <code class="docutils literal notranslate"><span class="pre">estimate_all_scales</span></code> does not raise, does not warn, and does not disable
 anything. It leaves SCL identical to RAW: the exact ill-conditioning the architecture
 exists to prevent.</p>
-<p>Training still runs. The loss still goes down. It is just much worse than it should be,
-and nothing tells you. <a class="reference internal" href="../tutorials/04_your_first_custom_py.html#did-it-help"><span class="std std-ref">Tutorial 4</span></a>
-compares the final physical-space R² of a default run and a run with <code class="docutils literal notranslate"><span class="pre">custom.py</span></code> on a
-small, well-behaved dataset. The two losses are in different units and are not
-comparable, so R² is the fair measure. That run also changes the network and the
-learning rate, so it shows the effect of the whole customisation, not of scaling alone.</p>
+<p>Training still runs and the loss still goes down, while small targets can end up fitted
+poorly, and nothing tells you.
+<a class="reference internal" href="../tutorials/04_your_first_custom_py.html#did-it-help"><span class="std std-ref">Tutorial 4</span></a> trains the same
+network with unit and with estimated scales over ten seeds and compares their
+physical-space R² (the two losses are in different units and are not comparable).
+With unit scales, how well the smallest target (product) is fitted depends heavily on
+the seed; with estimated scales every seed fits it. The rate scales are what made the
+difference there.</p>
 </div>
 </section>
 <section id="writing-one">
@@ -458,12 +479,12 @@ hybrax.format objects: <code class="docutils literal notranslate"><span class="p
 <span class="n">rmc_scale</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">max_abs_state</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">rhs</span><span class="o">.</span><span class="n">name_modeled_RMCs</span><span class="p">}</span>
 </pre></div>
 </div>
-<p><strong>Rate axes</strong> need one step of thought, and this is where a first attempt usually goes
-wrong. Your module emits an O(1) number, which is multiplied by the rate scale to become
-a physical rate. You want the resulting <em>state change over the run</em> to be about the size
-of the state.</p>
-<p>For a specific rate, <code class="docutils literal notranslate"><span class="pre">d(c)/dt</span> <span class="pre">=</span> <span class="pre">q_c</span> <span class="pre">·</span> <span class="pre">biomass</span></code>, so the scale needs a biomass level
-and a time scale. A simple estimate uses peak biomass and the run duration:</p>
+<p><strong>Rate axes</strong> take one more step. <code class="docutils literal notranslate"><span class="pre">hybrax.train</span></code> multiplies the module’s output by the
+rate scale to get the physical rate, so each rate scale should be the typical size of
+that physical rate. The network’s output for it is then of order 1.</p>
+<p>In a batch, where reactions are the only cause of concentration change,
+<code class="docutils literal notranslate"><span class="pre">d(c)/dt</span> <span class="pre">=</span> <span class="pre">q_c</span> <span class="pre">·</span> <span class="pre">biomass</span></code> for a specific rate, so the scale needs a biomass level and a
+time scale. A simple estimate uses peak biomass and the run duration:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>scale(q_c)  ~  scale(c) / (max biomass · duration)
 </pre></div>
 </div>
@@ -471,8 +492,13 @@ and a time scale. A simple estimate uses peak biomass and the run duration:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>scale(q_c)  ~  |c_end - c_start| / ∫ biomass dt
 </pre></div>
 </div>
-<p>For a constant specific rate, the second formula recovers its magnitude exactly if
-the measurements and integral are exact.</p>
+<p>For a constant specific rate in such a batch, the second formula gives its magnitude
+exactly, if the measurements and the integral are exact. If the rate keeps its sign but
+changes over time, it gives its average magnitude, weighted by biomass. In Tutorial 4,
+peak rates are about three times the estimated scales. With feeds or dilution, account
+for their contribution before using concentration changes to estimate biological rates.
+Tutorial 4 explains <a class="reference internal" href="../tutorials/04_your_first_custom_py.html#how-estimate-all-scales-works"><span class="std std-ref">why the biomass integral is the right
+quantity</span></a>.</p>
 <p>In the tutorial data, peak biomass times duration is about twice the biomass
 integral. The simpler estimate gives a rate scale about half as large, so the module
 needs outputs about twice as large to represent the same physical rates. Both are
@@ -496,10 +522,10 @@ shows the controlled-axis case for real.</p>
 </section>
 <section id="the-axes">
 <h2>The axes<a class="headerlink" href="#the-axes" title="Link to this heading">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">EstimatedScales</span></code> has one field per semantic axis: modeled RMCs, modeled PVs, cumulative
-inflow volume, modeled and controlled feed cumulative volumes and rates, feed composition
-matrices, controlled PVs, and the biological rate vector. <code class="docutils literal notranslate"><span class="pre">SCALE_modeled_PVs</span></code> defaults to
-empty; the rest are required.</p>
+<p><code class="docutils literal notranslate"><span class="pre">EstimatedScales</span></code> has one field per group of quantities: modeled RMCs, modeled PVs,
+cumulative inflow volume, modeled and controlled feed cumulative volumes and rates, feed
+composition matrices, controlled PVs, and the biological rate vector.
+<code class="docutils literal notranslate"><span class="pre">SCALE_modeled_PVs</span></code> defaults to empty; the rest are required.</p>
 <p>Exact field names and shapes are in the
 <a class="reference internal" href="../autoapi/hybrax/train/model_api/index.html"><span class="doc std std-doc">API reference</span></a>, and <code class="docutils literal notranslate"><span class="pre">print_reaction_schema</span></code> will
 show you the shapes for <em>your</em> dataset, which is faster than reading either.</p>
@@ -523,11 +549,17 @@ holds for a pure multiplication. Supplying an <code class="docutils literal notr
 </section>
 <section id="how-do-i-know-it-worked">
 <h2>How do I know it worked?<a class="headerlink" href="#how-do-i-know-it-worked" title="Link to this heading">¶</a></h2>
-<p>Three signals, in order of usefulness:</p>
+<p>Look at the values first. <code class="docutils literal notranslate"><span class="pre">hybrax</span> <span class="pre">train</span> <span class="pre">--config</span> <span class="pre">train-config.json</span> <span class="pre">--dry-run</span></code> prints
+every estimated scale, labelled by species, flow and process variable, without
+training; <code class="docutils literal notranslate"><span class="pre">hxt.print_scale_values(wrapper)</span></code> prints the same table for any wrapper.
+Without an <code class="docutils literal notranslate"><span class="pre">estimate_all_scales</span></code> hook every scale is 1.0; the dry
+run’s <code class="docutils literal notranslate"><span class="pre">train</span> <span class="pre">hooks</span> <span class="pre">default:</span></code> log line says whether the hook was found.</p>
+<p>Then three signals from training, in order of usefulness:</p>
 <ol class="arabic simple">
-<li><p><strong>Initial loss.</strong> Before any training, a well-scaled model should already be within an
-order of magnitude or two of the data. A first-epoch loss of 10⁴ means the scales are
-wrong, not that the problem is hard.</p></li>
+<li><p><strong>Initial loss.</strong> A very large initial loss is a reason to inspect the initial
+predictions and the scales. Check whether concentrations and physical rates have
+plausible sizes. Poor scales are one possible cause; initial weights or incorrect
+dynamics can also produce a large loss.</p></li>
 <li><p><strong>Gradient norm.</strong> <code class="docutils literal notranslate"><span class="pre">grad_norm_curve.png</span></code> plots the <strong>raw</strong> norm, before clipping. If it
 stays above <code class="docutils literal notranslate"><span class="pre">grad_clip_norm</span></code>, most updates are being clipped.</p></li>
 <li><p><strong>The rate panels.</strong> Rates that saturate immediately or oscillate wildly usually mean a
@@ -537,8 +569,8 @@ rate scale that is too large.</p></li>
 <section id="gotchas">
 <h2>Gotchas<a class="headerlink" href="#gotchas" title="Link to this heading">¶</a></h2>
 <ul class="simple">
-<li><p><strong>Order matters at setup:</strong> <code class="docutils literal notranslate"><span class="pre">build_learning_rate</span></code> → <code class="docutils literal notranslate"><span class="pre">build_optimizer</span></code> →
-<code class="docutils literal notranslate"><span class="pre">estimate_all_scales</span></code> → <code class="docutils literal notranslate"><span class="pre">build_reaction_module</span></code> → <code class="docutils literal notranslate"><span class="pre">build_loss_module</span></code>. Scales exist
+<li><p><strong>Order matters at setup:</strong> <code class="docutils literal notranslate"><span class="pre">estimate_all_scales</span></code> → <code class="docutils literal notranslate"><span class="pre">build_reaction_module</span></code> →
+<code class="docutils literal notranslate"><span class="pre">build_loss_module</span></code> → <code class="docutils literal notranslate"><span class="pre">build_learning_rate</span></code> → <code class="docutils literal notranslate"><span class="pre">build_optimizer</span></code>. Scales exist
 before the module, which is why they arrive as <code class="docutils literal notranslate"><span class="pre">scale_kwargs</span></code>.</p></li>
 <li><p><strong>Scales are frozen, never trained.</strong> They are a property of the dataset.</p></li>
 <li><p><strong>Do not duplicate scales onto your inputs.</strong> They live on the reaction module; read
@@ -552,8 +584,8 @@ Scales never drift from what the model was trained under: see
 <section id="see-also">
 <h2>See also<a class="headerlink" href="#see-also" title="Link to this heading">¶</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="../tutorials/04_your_first_custom_py.html"><span class="std std-doc">Tutorial 4</span></a>: a working hook, with the
-before/after numbers.</p></li>
+<li><p><a class="reference internal" href="../tutorials/04_your_first_custom_py.html"><span class="std std-doc">Tutorial 4</span></a>: a working hook, and the same
+network trained with and without it over ten seeds.</p></li>
 <li><p><a class="reference internal" href="reaction_module.html"><span class="std std-doc">The Reaction Module</span></a>: the consumer of these scales.</p></li>
 <li><p><a class="reference internal" href="../troubleshooting/silent_failures.html"><span class="std std-doc">Silent failures</span></a>.</p></li>
 </ul>

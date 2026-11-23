@@ -142,7 +142,9 @@ at zero can never move away from zero under gradient descent, since nudging
 one side still leaves the other at zero: multiplication needs a non-zero
 starting point the way addition does not.
 
-`estimate_all_scales` is unchanged from [Tutorial 4](../tutorials/04_your_first_custom_py.md).
+`estimate_all_scales` is the one from
+[Tutorial 4](../tutorials/04_your_first_custom_py.md), without the `estimate_scales`
+switch.
 
 ## Training
 

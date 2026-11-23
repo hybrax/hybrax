@@ -637,6 +637,8 @@ overview of what Hybrax can do, see the
 </li>
         <li><a href="autoapi/hybrax/train/dense/index.html#hybrax.train.dense.build_union_time_grid">build_union_time_grid() (in module hybrax.train.dense)</a>
 </li>
+        <li><a href="autoapi/hybrax/train/harness/index.html#hybrax.train.harness.build_untrained_wrapper">build_untrained_wrapper() (in module hybrax.train.harness)</a>
+</li>
         <li><a href="autoapi/hybrax/train/harness/index.html#hybrax.train.harness.TrainHarnessConfig.bundle_prepared">bundle_prepared (hybrax.train.harness.TrainHarnessConfig attribute)</a>
 
         <ul>
@@ -1205,10 +1207,10 @@ overview of what Hybrax can do, see the
           <li><a href="autoapi/hybrax/train/loo/index.html#hybrax.train.loo.TrainedFold.fold_dir">(hybrax.train.loo.TrainedFold attribute)</a>
 </li>
         </ul></li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="autoapi/hybrax/train/loo/index.html#hybrax.train.loo.LOOResult.fold_dirs">fold_dirs (hybrax.train.loo.LOOResult attribute)</a>
 </li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="autoapi/hybrax/train/loo/index.html#hybrax.train.loo.FoldResult.fold_seed">fold_seed (hybrax.train.loo.FoldResult attribute)</a>
 
         <ul>
@@ -1226,6 +1228,8 @@ overview of what Hybrax can do, see the
         <li><a href="autoapi/hybrax/train/loo_metrics/index.html#hybrax.train.loo_metrics.format_incompleteness_banner">format_incompleteness_banner() (in module hybrax.train.loo_metrics)</a>
 </li>
         <li><a href="autoapi/hybrax/train/inspect/index.html#hybrax.train.inspect.format_reaction_schema">format_reaction_schema() (in module hybrax.train.inspect)</a>
+</li>
+        <li><a href="autoapi/hybrax/train/inspect/index.html#hybrax.train.inspect.format_scale_values">format_scale_values() (in module hybrax.train.inspect)</a>
 </li>
         <li><a href="autoapi/hybrax/train/inspect/index.html#hybrax.train.inspect.format_trainable_structure">format_trainable_structure() (in module hybrax.train.inspect)</a>
 </li>
@@ -2000,6 +2004,8 @@ overview of what Hybrax can do, see the
         </ul></li>
         <li><a href="autoapi/hybrax/train/model_api/index.html#hybrax.train.model_api.LossInputs.mask_measured_any">mask_measured_any (hybrax.train.model_api.LossInputs attribute)</a>
 </li>
+        <li><a href="autoapi/hybrax/train/serialization/index.html#hybrax.train.serialization.PreparedInputCache.matches">matches() (hybrax.train.serialization.PreparedInputCache method)</a>
+</li>
         <li><a href="autoapi/hybrax/train/controls_store/index.html#hybrax.train.controls_store.BatchControls.max_event_gap_fraction">max_event_gap_fraction (hybrax.train.controls_store.BatchControls attribute)</a>
 
         <ul>
@@ -2104,10 +2110,10 @@ overview of what Hybrax can do, see the
 </li>
         <li><a href="autoapi/hybrax/train/wrapper/index.html#hybrax.train.wrapper.HybridOdeWrapper.modeled_RMC_names">modeled_RMC_names (hybrax.train.wrapper.HybridOdeWrapper attribute)</a>
 </li>
-        <li><a href="autoapi/hybrax/train/runtime_context/index.html#hybrax.train.runtime_context.RuntimeDataContext.modeled_volume_change_trace">modeled_volume_change_trace() (hybrax.train.runtime_context.RuntimeDataContext method)</a>
-</li>
     </ul></td>
     <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="autoapi/hybrax/train/runtime_context/index.html#hybrax.train.runtime_context.RuntimeDataContext.modeled_volume_change_trace">modeled_volume_change_trace() (hybrax.train.runtime_context.RuntimeDataContext method)</a>
+</li>
         <li><a href="autoapi/hybrax/train/runtime_context/index.html#hybrax.train.runtime_context.ProducerCollectionData.modeled_volume_change_traces">modeled_volume_change_traces (hybrax.train.runtime_context.ProducerCollectionData attribute)</a>
 
         <ul>
@@ -2617,12 +2623,14 @@ overview of what Hybrax can do, see the
 </li>
         <li><a href="autoapi/hybrax/train/harness/index.html#hybrax.train.harness.prepare_training">prepare_training() (in module hybrax.train.harness)</a>
 </li>
+        <li><a href="autoapi/hybrax/train/harness/index.html#hybrax.train.harness.prepare_training_for_run">prepare_training_for_run() (in module hybrax.train.harness)</a>
+</li>
         <li><a href="autoapi/hybrax/train/harness/index.html#hybrax.train.harness.prepare_training_from_runtime_artifact">prepare_training_from_runtime_artifact() (in module hybrax.train.harness)</a>
+</li>
+        <li><a href="autoapi/hybrax/train/run_config/index.html#hybrax.train.run_config.PrepareConfig">PrepareConfig (class in hybrax.train.run_config)</a>
 </li>
     </ul></td>
     <td style="width: 33%; vertical-align: top;"><ul>
-        <li><a href="autoapi/hybrax/train/run_config/index.html#hybrax.train.run_config.PrepareConfig">PrepareConfig (class in hybrax.train.run_config)</a>
-</li>
         <li><a href="autoapi/hybrax/train/run_config/index.html#hybrax.train.run_config.DataConfig.prepared">prepared (hybrax.train.run_config.DataConfig attribute)</a>
 
         <ul>
@@ -2645,11 +2653,15 @@ overview of what Hybrax can do, see the
 </li>
         <li><a href="autoapi/hybrax/format/inspect/index.html#hybrax.format.inspect.print_collection_structure">print_collection_structure() (in module hybrax.format.inspect)</a>
 </li>
+        <li><a href="autoapi/hybrax/train/harness/index.html#hybrax.train.harness.print_model_tables">print_model_tables() (in module hybrax.train.harness)</a>
+</li>
         <li><a href="autoapi/hybrax/format/inspect/index.html#hybrax.format.inspect.print_process_structure">print_process_structure() (in module hybrax.format.inspect)</a>
 </li>
         <li><a href="autoapi/hybrax/train/inspect/index.html#hybrax.train.inspect.print_reaction_schema">print_reaction_schema() (in module hybrax.train.inspect)</a>
 </li>
         <li><a href="autoapi/hybrax/format/inspect/index.html#hybrax.format.inspect.print_rhs_ode">print_rhs_ode() (in module hybrax.format.inspect)</a>
+</li>
+        <li><a href="autoapi/hybrax/train/inspect/index.html#hybrax.train.inspect.print_scale_values">print_scale_values() (in module hybrax.train.inspect)</a>
 </li>
         <li><a href="autoapi/hybrax/train/inspect/index.html#hybrax.train.inspect.print_trainable_structure">print_trainable_structure() (in module hybrax.train.inspect)</a>
 </li>
@@ -2763,6 +2775,12 @@ overview of what Hybrax can do, see the
 </li>
         <li><a href="autoapi/hybrax/train/model_api/index.html#hybrax.train.model_api.ReactionInputs.RAW_controlled_Outflows_retention">RAW_controlled_Outflows_retention (hybrax.train.model_api.ReactionInputs attribute)</a>
 </li>
+        <li><a href="autoapi/hybrax/train/serialization/index.html#hybrax.train.serialization.PreparedInputCache.raw_hash">raw_hash() (hybrax.train.serialization.PreparedInputCache method)</a>
+
+        <ul>
+          <li><a href="autoapi/hybrax/train/serialization/index.html#hybrax.train.serialization.raw_hash">(in module hybrax.train.serialization)</a>
+</li>
+        </ul></li>
         <li><a href="autoapi/hybrax/train/run_config/index.html#hybrax.train.run_config.PrepareConfig.raw_input">raw_input (hybrax.train.run_config.PrepareConfig attribute)</a>
 </li>
         <li><a href="autoapi/hybrax/train/model_api/index.html#hybrax.train.model_api.LossInputs.RAW_modeled_Inflows_rates">RAW_modeled_Inflows_rates (hybrax.train.model_api.LossInputs attribute)</a>
@@ -2855,10 +2873,10 @@ overview of what Hybrax can do, see the
 </li>
         <li><a href="autoapi/hybrax/train/serialization/index.html#hybrax.train.serialization.ReconstructedTraining">ReconstructedTraining (class in hybrax.train.serialization)</a>
 </li>
-        <li><a href="autoapi/hybrax/train/logging/index.html#hybrax.train.logging.RunLogger.record_step">record_step() (hybrax.train.logging.RunLogger method)</a>
-</li>
     </ul></td>
     <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="autoapi/hybrax/train/logging/index.html#hybrax.train.logging.RunLogger.record_step">record_step() (hybrax.train.logging.RunLogger method)</a>
+</li>
         <li><a href="autoapi/hybrax/train/augmentation_plot/index.html#hybrax.train.augmentation_plot.render_augmentation_plot">render_augmentation_plot() (in module hybrax.train.augmentation_plot)</a>
 </li>
         <li><a href="autoapi/hybrax/train/postprocessing/index.html#hybrax.train.postprocessing.render_control_diagnostics">render_control_diagnostics() (in module hybrax.train.postprocessing)</a>
@@ -3672,6 +3690,8 @@ overview of what Hybrax can do, see the
         <li><a href="autoapi/hybrax/train/model_api/index.html#hybrax.train.model_api.RateModule.unscale_V_in_cumulative">unscale_V_in_cumulative() (hybrax.train.model_api.RateModule method)</a>
 </li>
         <li><a href="autoapi/hybrax/train/model_api/index.html#hybrax.train.model_api.Scaler.unscale_value">unscale_value() (hybrax.train.model_api.Scaler method)</a>
+</li>
+        <li><a href="autoapi/hybrax/train/harness/index.html#hybrax.train.harness.untrained_wrapper_for_run">untrained_wrapper_for_run() (in module hybrax.train.harness)</a>
 </li>
         <li><a href="autoapi/hybrax/train/serialization/index.html#hybrax.train.serialization.update_json">update_json() (in module hybrax.train.serialization)</a>
 </li>

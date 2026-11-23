@@ -470,43 +470,46 @@ swaps trainable leaves.</p></li>
 <tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.serialization.model_reload" title="hybrax.train.serialization.model_reload"><code class="xref py py-obj docutils literal notranslate"><span class="pre">model_reload</span></code></a>(path, trained_wrapper)</p></td>
 <td><p>Refresh <strong>only</strong> the trainable leaves from <code class="docutils literal notranslate"><span class="pre">path</span></code> into an existing wrapper.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.serialization.read_initial_checkpoint" title="hybrax.train.serialization.read_initial_checkpoint"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_initial_checkpoint</span></code></a>(path, *[, output_dir])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.serialization.raw_hash" title="hybrax.train.serialization.raw_hash"><code class="xref py py-obj docutils literal notranslate"><span class="pre">raw_hash</span></code></a>(path)</p></td>
+<td><p>sha256 of a prepared file's JSON bytes, prefixed <code class="docutils literal notranslate"><span class="pre">sha256:</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.serialization.read_initial_checkpoint" title="hybrax.train.serialization.read_initial_checkpoint"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_initial_checkpoint</span></code></a>(path, *[, output_dir])</p></td>
 <td><p>Resolve starting weights and metadata without reconstructing the model.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.serialization.read_json" title="hybrax.train.serialization.read_json"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_json</span></code></a>(path)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.serialization.read_json" title="hybrax.train.serialization.read_json"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_json</span></code></a>(path)</p></td>
 <td><p>Read and parse a JSON file; see <code class="docutils literal notranslate"><span class="pre">hybrax.format.json_io.load_json</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.serialization.read_run_config_json" title="hybrax.train.serialization.read_run_config_json"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_run_config_json</span></code></a>(path)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.serialization.read_run_config_json" title="hybrax.train.serialization.read_run_config_json"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_run_config_json</span></code></a>(path)</p></td>
 <td><p>Parse a run-dir <code class="docutils literal notranslate"><span class="pre">config.json</span></code> → (RunConfig, full document).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.serialization.reconstruct_training" title="hybrax.train.serialization.reconstruct_training"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reconstruct_training</span></code></a>(run_dir[, config, document, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.serialization.reconstruct_training" title="hybrax.train.serialization.reconstruct_training"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reconstruct_training</span></code></a>(run_dir[, config, document, ...])</p></td>
 <td><p>THE shared reconstruction path — model loading, forward, and ensembles.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.serialization.resolve_custom_py" title="hybrax.train.serialization.resolve_custom_py"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_custom_py</span></code></a>(run_dir, config, document)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.serialization.resolve_custom_py" title="hybrax.train.serialization.resolve_custom_py"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_custom_py</span></code></a>(run_dir, config, document)</p></td>
 <td><p>The <code class="docutils literal notranslate"><span class="pre">custom.py</span></code> a run was trained with, checked against its recorded hash.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.serialization.resolve_forward_model_path" title="hybrax.train.serialization.resolve_forward_model_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_forward_model_path</span></code></a>(path)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.serialization.resolve_forward_model_path" title="hybrax.train.serialization.resolve_forward_model_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_forward_model_path</span></code></a>(path)</p></td>
 <td><p>Resolve permissive forward weights and their owning run directory.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.serialization.resolve_model_path" title="hybrax.train.serialization.resolve_model_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_model_path</span></code></a>(path)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.serialization.resolve_model_path" title="hybrax.train.serialization.resolve_model_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_model_path</span></code></a>(path)</p></td>
 <td><p>Resolve a model reference to <code class="docutils literal notranslate"><span class="pre">(run_dir,</span> <span class="pre">params_path)</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.serialization.resolve_run_dir" title="hybrax.train.serialization.resolve_run_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_run_dir</span></code></a>(path, *[, max_levels])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.serialization.resolve_run_dir" title="hybrax.train.serialization.resolve_run_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_run_dir</span></code></a>(path, *[, max_levels])</p></td>
 <td><p>Nearest directory at/above <code class="docutils literal notranslate"><span class="pre">path</span></code> that holds a <code class="docutils literal notranslate"><span class="pre">config.json</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.serialization.run_config_to_jsonable" title="hybrax.train.serialization.run_config_to_jsonable"><code class="xref py py-obj docutils literal notranslate"><span class="pre">run_config_to_jsonable</span></code></a>(config)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.serialization.run_config_to_jsonable" title="hybrax.train.serialization.run_config_to_jsonable"><code class="xref py py-obj docutils literal notranslate"><span class="pre">run_config_to_jsonable</span></code></a>(config)</p></td>
 <td><p>RunConfig → JSON-native dict (Paths → str, tuples → lists).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.serialization.save_model" title="hybrax.train.serialization.save_model"><code class="xref py py-obj docutils literal notranslate"><span class="pre">save_model</span></code></a>(wrapper, path)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.serialization.save_model" title="hybrax.train.serialization.save_model"><code class="xref py py-obj docutils literal notranslate"><span class="pre">save_model</span></code></a>(wrapper, path)</p></td>
 <td><p>Serialise the <strong>trainable</strong> leaves of a wrapper to disk.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.serialization.save_opt_state" title="hybrax.train.serialization.save_opt_state"><code class="xref py py-obj docutils literal notranslate"><span class="pre">save_opt_state</span></code></a>(opt_state, path)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.serialization.save_opt_state" title="hybrax.train.serialization.save_opt_state"><code class="xref py py-obj docutils literal notranslate"><span class="pre">save_opt_state</span></code></a>(opt_state, path)</p></td>
 <td><p>Serialise optimizer state leaf-by-leaf.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.serialization.update_json" title="hybrax.train.serialization.update_json"><code class="xref py py-obj docutils literal notranslate"><span class="pre">update_json</span></code></a>(path, **fields)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.serialization.update_json" title="hybrax.train.serialization.update_json"><code class="xref py py-obj docutils literal notranslate"><span class="pre">update_json</span></code></a>(path, **fields)</p></td>
 <td><p>Shallow-merge fields into an existing JSON object and publish it.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.serialization.write_json" title="hybrax.train.serialization.write_json"><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_json</span></code></a>(path, document, *[, indent])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.serialization.write_json" title="hybrax.train.serialization.write_json"><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_json</span></code></a>(path, document, *[, indent])</p></td>
 <td><p>Atomically publish a normalized JSON document.</p></td>
 </tr>
 </tbody>
@@ -525,18 +528,19 @@ reload that file, rehash the whole collection and rebuild the full store once
 per member, which costs far more than evaluating the member. Pass one cache to
 every <a class="reference internal" href="#hybrax.train.serialization.reconstruct_training" title="hybrax.train.serialization.reconstruct_training"><code class="xref py py-func docutils literal notranslate"><span class="pre">reconstruct_training()</span></code></a> /
 <a class="reference internal" href="../harness/index.html#hybrax.train.harness.forward_from_collection" title="hybrax.train.harness.forward_from_collection"><code class="xref py py-func docutils literal notranslate"><span class="pre">forward_from_collection()</span></code></a> call of a forward run.</p>
-<p>Collections are loaded once per path and hashed once, when first needed.
-Stores are keyed by content hash, because separate training runs bundle their
-own copy of the prepared file: equal copies are loaded and hashed once each
-but share one store. Collections the cache did not load are hashed afresh on
-every call.</p>
+<p>Files are identified by their cheap <a class="reference internal" href="#hybrax.train.serialization.raw_hash" title="hybrax.train.serialization.raw_hash"><code class="xref py py-func docutils literal notranslate"><span class="pre">raw_hash()</span></code></a>: files with equal bytes,
+such as a run’s bundled <code class="docutils literal notranslate"><span class="pre">prepared.json.gz</span></code> and the <code class="docutils literal notranslate"><span class="pre">prepared.json</span></code> it was
+copied from, are loaded once and share one collection and one
+<a class="reference internal" href="#hybrax.train.serialization.content_hash" title="hybrax.train.serialization.content_hash"><code class="xref py py-func docutils literal notranslate"><span class="pre">content_hash()</span></code></a>, computed when first needed. Stores are keyed by content
+hash, so files with equal data but different bytes share a store too.
+Collections the cache did not load are hashed afresh on every call.</p>
 <p>Do not mutate collections returned by the cache or stores built by it; they
 are shared between models. Entries never expire, so use a fresh cache after
 input files change.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="hybrax.train.serialization.PreparedInputCache.collection">
 <span class="sig-name descname"><span class="pre">collection</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/serialization.html#PreparedInputCache.collection"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.serialization.PreparedInputCache.collection" title="Link to this definition">¶</a></dt>
-<dd><p>The collection at <code class="docutils literal notranslate"><span class="pre">path</span></code>, loaded on first use.</p>
+<dd><p>The collection at <code class="docutils literal notranslate"><span class="pre">path</span></code>, loaded on first use of its bytes.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>path</strong> (<em>str</em><em> | </em><em>pathlib.Path</em>)</p>
@@ -554,6 +558,42 @@ input files change.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>collection</strong> (<a class="reference internal" href="../../format/dataclasses/index.html#hybrax.format.dataclasses.BioProcessCollection" title="hybrax.format.dataclasses.BioProcessCollection"><em>hybrax.format.dataclasses.BioProcessCollection</em></a>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>str</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="hybrax.train.serialization.PreparedInputCache.matches">
+<span class="sig-name descname"><span class="pre">matches</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">raw_hash</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">content_hash</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/serialization.html#PreparedInputCache.matches"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.serialization.PreparedInputCache.matches" title="Link to this definition">¶</a></dt>
+<dd><p>Whether the file at <code class="docutils literal notranslate"><span class="pre">path</span></code> holds the recorded data.</p>
+<p>Compares the cheap raw hash first. Equal bytes imply equal data, so on a
+match the recorded <code class="docutils literal notranslate"><span class="pre">content_hash</span></code> is cached for the file without
+computing it. Otherwise (or with no recorded <code class="docutils literal notranslate"><span class="pre">raw_hash</span></code>) the file is
+loaded and its content hash compared.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>path</strong> (<em>str</em><em> | </em><em>pathlib.Path</em>)</p></li>
+<li><p><strong>raw_hash</strong> (<em>str</em><em> | </em><em>None</em>)</p></li>
+<li><p><strong>content_hash</strong> (<em>str</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>bool</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="hybrax.train.serialization.PreparedInputCache.raw_hash">
+<span class="sig-name descname"><span class="pre">raw_hash</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/serialization.html#PreparedInputCache.raw_hash"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.serialization.PreparedInputCache.raw_hash" title="Link to this definition">¶</a></dt>
+<dd><p><a class="reference internal" href="#hybrax.train.serialization.raw_hash" title="hybrax.train.serialization.raw_hash"><code class="xref py py-func docutils literal notranslate"><span class="pre">raw_hash()</span></code></a> of the file at <code class="docutils literal notranslate"><span class="pre">path</span></code>, computed on first use.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>path</strong> (<em>str</em><em> | </em><em>pathlib.Path</em>)</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p>str</p>
@@ -795,6 +835,23 @@ run. When in doubt, pay for <a class="reference internal" href="#hybrax.train.se
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p>tuple[<a class="reference internal" href="../wrapper/index.html#hybrax.train.wrapper.HybridOdeWrapper" title="hybrax.train.wrapper.HybridOdeWrapper">hybrax.train.wrapper.HybridOdeWrapper</a>, <a class="reference internal" href="../run_config/index.html#hybrax.train.run_config.RunConfig" title="hybrax.train.run_config.RunConfig">hybrax.train.run_config.RunConfig</a>]</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="hybrax.train.serialization.raw_hash">
+<span class="sig-prename descclassname"><span class="pre">hybrax.train.serialization.</span></span><span class="sig-name descname"><span class="pre">raw_hash</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/serialization.html#raw_hash"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.serialization.raw_hash" title="Link to this definition">¶</a></dt>
+<dd><p>sha256 of a prepared file’s JSON bytes, prefixed <code class="docutils literal notranslate"><span class="pre">sha256:</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">.json.gz</span></code> files are hashed decompressed, so a prepared file and the gzipped
+copy a run bundles hash equal. Much cheaper than <a class="reference internal" href="#hybrax.train.serialization.content_hash" title="hybrax.train.serialization.content_hash"><code class="xref py py-func docutils literal notranslate"><span class="pre">content_hash()</span></code></a> (no
+parsing), but any byte change, such as re-saving equal data, changes it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>path</strong> (<em>str</em><em> | </em><em>pathlib.Path</em>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>str</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1113,6 +1170,8 @@ scales, <code class="docutils literal notranslate"><span class="pre">rhs_ode</sp
 <li><a class="reference internal" href="#hybrax.train.serialization.PreparedInputCache"><code class="docutils literal notranslate"><span class="pre">PreparedInputCache</span></code></a><ul>
 <li><a class="reference internal" href="#hybrax.train.serialization.PreparedInputCache.collection"><code class="docutils literal notranslate"><span class="pre">PreparedInputCache.collection()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.serialization.PreparedInputCache.content_hash"><code class="docutils literal notranslate"><span class="pre">PreparedInputCache.content_hash()</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.serialization.PreparedInputCache.matches"><code class="docutils literal notranslate"><span class="pre">PreparedInputCache.matches()</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.serialization.PreparedInputCache.raw_hash"><code class="docutils literal notranslate"><span class="pre">PreparedInputCache.raw_hash()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.serialization.PreparedInputCache.store"><code class="docutils literal notranslate"><span class="pre">PreparedInputCache.store()</span></code></a></li>
 </ul>
 </li>
@@ -1137,6 +1196,7 @@ scales, <code class="docutils literal notranslate"><span class="pre">rhs_ode</sp
 <li><a class="reference internal" href="#hybrax.train.serialization.load_trained_wrapper"><code class="docutils literal notranslate"><span class="pre">load_trained_wrapper()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.serialization.model_load"><code class="docutils literal notranslate"><span class="pre">model_load()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.serialization.model_reload"><code class="docutils literal notranslate"><span class="pre">model_reload()</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.serialization.raw_hash"><code class="docutils literal notranslate"><span class="pre">raw_hash()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.serialization.read_initial_checkpoint"><code class="docutils literal notranslate"><span class="pre">read_initial_checkpoint()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.serialization.read_json"><code class="docutils literal notranslate"><span class="pre">read_json()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.serialization.read_run_config_json"><code class="docutils literal notranslate"><span class="pre">read_run_config_json()</span></code></a></li>

@@ -56,17 +56,21 @@ Functions
 
    hybrax.train.harness.build_optimizer_for_run
    hybrax.train.harness.build_solver_for_run
+   hybrax.train.harness.build_untrained_wrapper
    hybrax.train.harness.compute_dense_exports
    hybrax.train.harness.derive_update_budget
    hybrax.train.harness.evaluate_trained_wrapper
    hybrax.train.harness.forward_from_collection
    hybrax.train.harness.model_predict
    hybrax.train.harness.prepare_training
+   hybrax.train.harness.prepare_training_for_run
    hybrax.train.harness.prepare_training_from_runtime_artifact
+   hybrax.train.harness.print_model_tables
    hybrax.train.harness.train_collection
    hybrax.train.harness.train_from_collection
    hybrax.train.harness.train_from_prepared_json
    hybrax.train.harness.train_harness_config_from_run_config
+   hybrax.train.harness.untrained_wrapper_for_run
    hybrax.train.harness.validate_initial_checkpoint
    hybrax.train.harness.with_initial_parameters
 
@@ -483,6 +487,17 @@ Module Contents
    Build one solver instance for training or saved-model prediction.
 
 
+.. py:function:: build_untrained_wrapper(config)
+
+   Build the untrained wrapper ``hybrax train --config config`` starts from.
+
+   Runs the full training setup (all ``custom.py`` hooks, scale estimation,
+   process selection) but trains nothing and writes nothing. Use it to check
+   a model before a long run, e.g. with :func:`print_trainable_structure`,
+   :func:`print_reaction_schema` and :func:`print_scale_values`;
+   ``hybrax train --dry-run`` prints all of them.
+
+
 .. py:function:: compute_dense_exports(trained_wrapper, store, process_names, *, solver_max_steps, solver_rtol, solver_atol, ode_solver = DEFAULT_SOLVER, solver_use_jump_ts, prediction_grid_n = 200)
 
    Evaluate ``process_names`` in padded JIT batches and build dense exports.
@@ -605,9 +620,28 @@ Module Contents
    Build runtime inputs while borrowing, but never retaining, collection.
 
 
+.. py:function:: prepare_training_for_run(collection, cfg, custom_module)
+
+   Run the setup ``hybrax train`` does for ``cfg``, up to training.
+
+   The single setup path of the ``train`` CLI and of
+   :func:`build_untrained_wrapper`, so a dry run sees exactly what training
+   would build. Hooks see ``prepared_path`` pointing at the run directory's
+   bundled ``prepared.json.gz``; that file exists only once training has
+   bundled it.
+
+
 .. py:function:: prepare_training_from_runtime_artifact(artifact, *, config, custom_module, custom_cfg)
 
    Prepare training solely from an already-loaded runtime artifact.
+
+
+.. py:function:: print_model_tables(wrapper)
+
+   Print the tables training shows at startup (and ``--dry-run`` shows).
+
+   Trainable structure of the reaction and loss modules, the reaction
+   schema, and the estimated scale values.
 
 
 .. py:function:: train_collection(store, *, reaction_module, loss_module = None, config = None, optimizer = None)
@@ -662,6 +696,11 @@ Module Contents
    config, wiring the run-dir artifact paths (``metrics.csv``, ``checkpoints/``)
    and the data/train/solver/checkpoint/logging sections. Shared by the CLI train and
    LOO paths.
+
+
+.. py:function:: untrained_wrapper_for_run(cfg, custom_module)
+
+   Load ``cfg``'s prepared data and build the wrapper training starts from.
 
 
 .. py:function:: validate_initial_checkpoint(prepared, source_config, source_document, prepared_content_hash)

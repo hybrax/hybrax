@@ -398,7 +398,9 @@ that is actually yours. On real data, the default MLP is rarely what you want.</
 </div></blockquote>
 <section id="what-it-is">
 <h2>What it is<a class="headerlink" href="#what-it-is" title="Link to this heading">¶</a></h2>
-<p>An <code class="docutils literal notranslate"><span class="pre">eqx.Module</span></code> with one required method:</p>
+<p>The docs call it the reaction module, after the <code class="docutils literal notranslate"><span class="pre">build_reaction_module</span></code> hook that
+creates it. In code it is a subclass of <code class="docutils literal notranslate"><span class="pre">RateModule</span></code> (itself an <code class="docutils literal notranslate"><span class="pre">eqx.Module</span></code>), with one
+required method:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">t</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span><span class="p">,</span> <span class="n">inputs</span><span class="p">:</span> <span class="n">ReactionInputs</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ReactionOutputs</span>
 </pre></div>
 </div>
@@ -454,8 +456,9 @@ trainer and loss module all read them off it.</p>
 </pre></div>
 </div>
 <p>which prints each axis with its shape <em>and its biological names</em>, so you know that index
-0 of <code class="docutils literal notranslate"><span class="pre">SCL_modeled_RMCs</span></code> is biomass. There is a worked example in
-<a class="reference internal" href="../tutorials/04_your_first_custom_py.html#check-what-is-actually-being-trained"><span class="std std-ref">Tutorial 4</span></a>.</p>
+0 of <code class="docutils literal notranslate"><span class="pre">SCL_modeled_RMCs</span></code> is biomass. <code class="docutils literal notranslate"><span class="pre">hybrax</span> <span class="pre">train</span> <span class="pre">--config</span> <span class="pre">train-config.json</span> <span class="pre">--dry-run</span></code>
+prints the same table before any training. There is a worked example in
+<a class="reference internal" href="../tutorials/04_your_first_custom_py.html#check-the-setup-before-training"><span class="std std-ref">Tutorial 4</span></a>.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -559,8 +562,14 @@ for the full mechanistic version.</p>
 field you forgot to tag is silently never optimized. The resolution rule is <em>first
 explicit tag on the path wins</em>, and it applies to the whole wrapper: including the loss
 module, so trainable loss parameters are optimized alongside the model.</p>
-<p>Check before committing to a long run:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">hxt</span><span class="o">.</span><span class="n">print_trainable_structure</span><span class="p">(</span><span class="n">wrapper</span><span class="p">)</span>
+<p>Check before committing to a long run, without training anything:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>hybrax<span class="w"> </span>train<span class="w"> </span>--config<span class="w"> </span>train-config.json<span class="w"> </span>--dry-run
+</pre></div>
+</div>
+<p>This runs the full training setup and prints the trainable structure, the reaction
+schema and the scale values. In Python:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">wrapper</span> <span class="o">=</span> <span class="n">hxt</span><span class="o">.</span><span class="n">build_untrained_wrapper</span><span class="p">(</span><span class="s2">"train-config.json"</span><span class="p">)</span>
+<span class="n">hxt</span><span class="o">.</span><span class="n">print_trainable_structure</span><span class="p">(</span><span class="n">wrapper</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>For “freeze these layers, train those” (e.g. a fixed encoder feeding a trainable head),

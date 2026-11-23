@@ -448,7 +448,11 @@ overview of what Hybrax can do, see the
     <span class="n">default_build_loss_module</span><span class="p">,</span>
     <span class="n">default_build_reaction_module</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.inspect</span><span class="w"> </span><span class="kn">import</span> <span class="n">print_reaction_schema</span><span class="p">,</span> <span class="n">print_trainable_structure</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.inspect</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">print_reaction_schema</span><span class="p">,</span>
+    <span class="n">print_scale_values</span><span class="p">,</span>
+    <span class="n">print_trainable_structure</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.logging</span><span class="w"> </span><span class="kn">import</span> <span class="n">RunLogger</span><span class="p">,</span> <span class="n">StepRecord</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.model_api</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">EstimatedScales</span><span class="p">,</span>
@@ -463,7 +467,7 @@ overview of what Hybrax can do, see the
     <span class="n">dense_exports_from_save_outputs</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.preflight</span><span class="w"> </span><span class="kn">import</span> <span class="n">check_continuous_flow_integration</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.run_config</span><span class="w"> </span><span class="kn">import</span> <span class="n">CheckpointConfig</span><span class="p">,</span> <span class="n">RunConfig</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.run_config</span><span class="w"> </span><span class="kn">import</span> <span class="n">CheckpointConfig</span><span class="p">,</span> <span class="n">RunConfig</span><span class="p">,</span> <span class="n">load_train_config</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.runtime_artifact</span><span class="w"> </span><span class="kn">import</span> <span class="n">RuntimeArtifact</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.runtime_context</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">ProducerCollectionData</span><span class="p">,</span>
@@ -1484,6 +1488,21 @@ overview of what Hybrax can do, see the
     <span class="k">return</span> <span class="n">partial</span><span class="p">(</span><span class="n">eqx</span><span class="o">.</span><span class="n">filter_jit</span><span class="p">(</span><span class="n">loss_and_grad</span><span class="p">),</span> <span class="n">store_arrays</span><span class="o">=</span><span class="n">store_arrays</span><span class="p">)</span>
 
 
+<div class="viewcode-block" id="print_model_tables">
+<a class="viewcode-back" href="../../../autoapi/hybrax/train/harness/index.html#hybrax.train.harness.print_model_tables">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">print_model_tables</span><span class="p">(</span><span class="n">wrapper</span><span class="p">:</span> <span class="n">HybridOdeWrapper</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Print the tables training shows at startup (and ``--dry-run`` shows).</span>
+
+<span class="sd">    Trainable structure of the reaction and loss modules, the reaction</span>
+<span class="sd">    schema, and the estimated scale values.</span>
+<span class="sd">    """</span>
+    <span class="n">print_trainable_structure</span><span class="p">(</span><span class="n">wrapper</span><span class="o">.</span><span class="n">reaction_module</span><span class="p">)</span>
+    <span class="n">print_trainable_structure</span><span class="p">(</span><span class="n">wrapper</span><span class="o">.</span><span class="n">loss_module</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s2">"UserLossModule"</span><span class="p">)</span>
+    <span class="n">print_reaction_schema</span><span class="p">(</span><span class="n">wrapper</span><span class="p">)</span>
+    <span class="n">print_scale_values</span><span class="p">(</span><span class="n">wrapper</span><span class="p">)</span></div>
+
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_build_template_wrapper</span><span class="p">(</span>
     <span class="n">store</span><span class="p">:</span> <span class="n">TrainingDataStore</span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
@@ -1969,9 +1988,7 @@ overview of what Hybrax can do, see the
     <span class="c1"># rhs_ode Cin, indices) stay frozen exactly as before.</span>
     <span class="n">trainable_params</span><span class="p">,</span> <span class="n">trainable_static</span> <span class="o">=</span> <span class="n">partition_trainable</span><span class="p">(</span><span class="n">wrapper</span><span class="p">)</span>
     <span class="n">_reject_complex_parameters</span><span class="p">(</span><span class="n">trainable_params</span><span class="p">)</span>
-    <span class="n">print_trainable_structure</span><span class="p">(</span><span class="n">reaction_module</span><span class="p">)</span>
-    <span class="n">print_trainable_structure</span><span class="p">(</span><span class="n">loss_module</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s2">"UserLossModule"</span><span class="p">)</span>
-    <span class="n">print_reaction_schema</span><span class="p">(</span><span class="n">wrapper</span><span class="p">)</span>
+    <span class="n">print_model_tables</span><span class="p">(</span><span class="n">wrapper</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">optimizer</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">optimizer</span> <span class="o">=</span> <span class="n">_build_optimizer</span><span class="p">(</span>
             <span class="n">cfg</span><span class="o">.</span><span class="n">optimizer_name</span><span class="p">,</span>
@@ -2727,6 +2744,63 @@ overview of what Hybrax can do, see the
         <span class="n">bundle_prepared</span><span class="o">=</span><span class="n">cfg</span><span class="o">.</span><span class="n">checkpoint</span><span class="o">.</span><span class="n">bundle_prepared</span><span class="p">,</span>
         <span class="n">allow_stateful_models</span><span class="o">=</span><span class="n">cfg</span><span class="o">.</span><span class="n">train</span><span class="o">.</span><span class="n">allow_stateful_models</span><span class="p">,</span>
     <span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="prepare_training_for_run">
+<a class="viewcode-back" href="../../../autoapi/hybrax/train/harness/index.html#hybrax.train.harness.prepare_training_for_run">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">prepare_training_for_run</span><span class="p">(</span>
+    <span class="n">collection</span><span class="p">:</span> <span class="n">BioProcessCollection</span><span class="p">,</span> <span class="n">cfg</span><span class="p">:</span> <span class="n">RunConfig</span><span class="p">,</span> <span class="n">custom_module</span><span class="p">:</span> <span class="n">Any</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PreparedTraining</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Run the setup ``hybrax train`` does for ``cfg``, up to training.</span>
+
+<span class="sd">    The single setup path of the ``train`` CLI and of</span>
+<span class="sd">    :func:`build_untrained_wrapper`, so a dry run sees exactly what training</span>
+<span class="sd">    would build. Hooks see ``prepared_path`` pointing at the run directory's</span>
+<span class="sd">    bundled ``prepared.json.gz``; that file exists only once training has</span>
+<span class="sd">    bundled it.</span>
+<span class="sd">    """</span>
+    <span class="n">run_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">output</span><span class="o">.</span><span class="n">dir</span><span class="p">)</span>
+    <span class="n">config</span> <span class="o">=</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span>
+        <span class="n">train_harness_config_from_run_config</span><span class="p">(</span><span class="n">cfg</span><span class="p">,</span> <span class="n">run_dir</span><span class="o">=</span><span class="n">run_dir</span><span class="p">),</span>
+        <span class="n">prepared_path</span><span class="o">=</span><span class="n">run_dir</span> <span class="o">/</span> <span class="s2">"prepared.json.gz"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">prepare_training</span><span class="p">(</span>
+        <span class="n">collection</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span> <span class="n">custom_module</span><span class="o">=</span><span class="n">custom_module</span><span class="p">,</span> <span class="n">run_config</span><span class="o">=</span><span class="n">cfg</span>
+    <span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="untrained_wrapper_for_run">
+<a class="viewcode-back" href="../../../autoapi/hybrax/train/harness/index.html#hybrax.train.harness.untrained_wrapper_for_run">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">untrained_wrapper_for_run</span><span class="p">(</span><span class="n">cfg</span><span class="p">:</span> <span class="n">RunConfig</span><span class="p">,</span> <span class="n">custom_module</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">HybridOdeWrapper</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Load ``cfg``'s prepared data and build the wrapper training starts from."""</span>
+    <span class="k">if</span> <span class="n">cfg</span><span class="o">.</span><span class="n">data</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"train command requires a data config section"</span><span class="p">)</span>
+    <span class="n">collection</span> <span class="o">=</span> <span class="n">load_process_collection</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">prepared</span><span class="p">)</span>
+    <span class="n">prepared</span> <span class="o">=</span> <span class="n">prepare_training_for_run</span><span class="p">(</span><span class="n">collection</span><span class="p">,</span> <span class="n">cfg</span><span class="p">,</span> <span class="n">custom_module</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_build_template_wrapper</span><span class="p">(</span>
+        <span class="n">prepared</span><span class="o">.</span><span class="n">store</span><span class="p">,</span>
+        <span class="n">reaction_module</span><span class="o">=</span><span class="n">prepared</span><span class="o">.</span><span class="n">reaction_module</span><span class="p">,</span>
+        <span class="n">selected_processes</span><span class="o">=</span><span class="n">prepared</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">process_names</span><span class="p">,</span>
+        <span class="n">loss_module</span><span class="o">=</span><span class="n">prepared</span><span class="o">.</span><span class="n">loss_module</span><span class="p">,</span>
+    <span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="build_untrained_wrapper">
+<a class="viewcode-back" href="../../../autoapi/hybrax/train/harness/index.html#hybrax.train.harness.build_untrained_wrapper">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">build_untrained_wrapper</span><span class="p">(</span><span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">HybridOdeWrapper</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Build the untrained wrapper ``hybrax train --config config`` starts from.</span>
+
+<span class="sd">    Runs the full training setup (all ``custom.py`` hooks, scale estimation,</span>
+<span class="sd">    process selection) but trains nothing and writes nothing. Use it to check</span>
+<span class="sd">    a model before a long run, e.g. with :func:`print_trainable_structure`,</span>
+<span class="sd">    :func:`print_reaction_schema` and :func:`print_scale_values`;</span>
+<span class="sd">    ``hybrax train --dry-run`` prints all of them.</span>
+<span class="sd">    """</span>
+    <span class="n">loaded</span> <span class="o">=</span> <span class="n">load_train_config</span><span class="p">(</span><span class="n">config</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">untrained_wrapper_for_run</span><span class="p">(</span><span class="n">loaded</span><span class="o">.</span><span class="n">config</span><span class="p">,</span> <span class="n">loaded</span><span class="o">.</span><span class="n">custom_module</span><span class="p">)</span></div>
 
 
 

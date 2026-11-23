@@ -132,10 +132,14 @@ that two runs disagree, because most of the time they were not run on the same t
 ```python
 hxt.print_trainable_structure(wrapper)   # what is optimized, what is frozen
 hxt.print_reaction_schema(wrapper)       # which array index is which species
+hxt.print_scale_values(wrapper)          # the RAW <-> SCL scale of every entry
 ```
 
 Run the first before any long training: an untagged field is silently frozen and will
 never move. Run the second whenever you are about to index into a state or rate vector.
+To get a wrapper before training, use
+`hxt.build_untrained_wrapper("train-config.json")`, or run
+`hybrax train --config train-config.json --dry-run` to print all three tables.
 
 ## Gotchas
 

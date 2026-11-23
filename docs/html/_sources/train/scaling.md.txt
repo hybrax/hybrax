@@ -1,32 +1,55 @@
 # Scaling
 
-> One number per semantic axis that makes every quantity in the solve roughly 1, which
-> is the difference between a model that trains and one that thrashes. This hook is
-> optional and silent, and it is the most consequential thing you can add.
+> Scaling divides each kind of quantity by a typical size. The numbers the network reads
+> and produces, the errors in the loss and the solver's tolerances are then on a similar
+> footing across species. The hook is optional, and leaving it out raises no error or
+> warning.
 
 ## The problem
 
 A bioprocess state vector might hold biomass at 5 g/L, glucose at 20 g/L, product at
 0.4 g/L, volume at 1 L and cumulative feed at 0.001 L. Spread: four orders of magnitude.
 
-Gradients through an ODE solve are dominated by whichever axis is largest. The solver's
-own error control (`rtol`, `atol`) also applies across a shared state vector, so an
-absolute tolerance appropriate for glucose is meaningless for a trace species. Everything
-downstream inherits the conditioning of the worst axis.
+This causes three problems.
 
-So `hybrax.train` **integrates in scaled (SCL) space**, where every axis is O(1), and converts
-to physical (RAW) units only where the chemistry needs them.
+The network reads the concentrations and produces the rates. A network works best with
+inputs and outputs of similar size, roughly 1. Unscaled, the rates it has to produce can
+differ a lot: in [Tutorial 4](../tutorials/04_your_first_custom_py.md#did-it-help) the
+estimated scale of the product rate is about 0.015 per hour, against 0.15 and 0.35 for
+biomass and glucose. With rate scales, every output the network needs is of order 1.
+In that tutorial, estimating the rate scales alone was enough for every seed to fit
+product well.
+
+The solver's error control (`rtol`, `atol`) applies across the whole state vector, so an
+absolute tolerance suited to glucose is far too loose for a trace species.
+
+The loss (the error score training reduces) has the same problem. By default it is the
+mean squared difference between predictions and measurements for each target, in the
+units the solve uses. Unscaled, a 5 % error is 1 g/L for glucose at 20 g/L but only
+0.02 g/L for product at 0.4 g/L, so glucose's squared error is 2,500 times larger.
+Dividing each error by its target's scale lets similar percentage errors count about
+equally.
+
+So `hybrax.train` **integrates in scaled (SCL) space**, where every quantity is divided
+by its scale, and converts to physical (RAW) units only where the mass balance needs
+them. A tilde marks a scaled value: `c̃ = c / s_c` for a concentration, `q̃ = q / s_q` for
+a rate.
+
+<img class="theme-diagram diagram-light" src="../_static/diagram_scaling_solve_light.svg" alt="diffrax integrates the scaled state. For each derivative it multiplies by the scales and calls physical_rhs, which divides the concentrations by their scales for the neural network, multiplies the network's scaled rates by the rate scales, and runs the mass balance in physical units. diffrax divides the resulting derivative by the scales. The loss compares predicted and measured concentrations, both scaled.">
+<img class="theme-diagram diagram-dark" src="../_static/diagram_scaling_solve_dark.svg" alt="diffrax integrates the scaled state. For each derivative it multiplies by the scales and calls physical_rhs, which divides the concentrations by their scales for the neural network, multiplies the network's scaled rates by the rate scales, and runs the mass balance in physical units. diffrax divides the resulting derivative by the scales. The loss compares predicted and measured concentrations, both scaled.">
 
 ## Why one linear factor per axis
 
-Because scaling is linear, the *same* factor converts a value and its time derivative:
+Because scaling is linear, the *same* factor converts a state and its time derivative:
 
 ```
 d(x/k)/dt  =  (dx/dt)/k
 ```
 
-which means one number per axis handles both states and rates, and the `scale_*` /
-`unscale_*` helper pairs work for both. That is the whole design.
+So one number per state handles both the state and its derivative (the `÷ s` on the way
+back to the solver in the figure), and the `scale_*` / `unscale_*` helper pairs work
+for both. The reaction rates the network produces are a separate quantity, with their
+own scales (`s_q` in the figure).
 
 ## The hook
 
@@ -47,12 +70,14 @@ Omitting `estimate_all_scales` does not raise, does not warn, and does not disab
 anything. It leaves SCL identical to RAW: the exact ill-conditioning the architecture
 exists to prevent.
 
-Training still runs. The loss still goes down. It is just much worse than it should be,
-and nothing tells you. [Tutorial 4](../tutorials/04_your_first_custom_py.md#did-it-help)
-compares the final physical-space R² of a default run and a run with `custom.py` on a
-small, well-behaved dataset. The two losses are in different units and are not
-comparable, so R² is the fair measure. That run also changes the network and the
-learning rate, so it shows the effect of the whole customisation, not of scaling alone.
+Training still runs and the loss still goes down, while small targets can end up fitted
+poorly, and nothing tells you.
+[Tutorial 4](../tutorials/04_your_first_custom_py.md#did-it-help) trains the same
+network with unit and with estimated scales over ten seeds and compares their
+physical-space R² (the two losses are in different units and are not comparable).
+With unit scales, how well the smallest target (product) is fitted depends heavily on
+the seed; with estimated scales every seed fits it. The rate scales are what made the
+difference there.
 :::
 
 ## Writing one
@@ -76,13 +101,13 @@ def max_abs_state(name):
 rmc_scale = {name: max_abs_state(name) for name in rhs.name_modeled_RMCs}
 ```
 
-**Rate axes** need one step of thought, and this is where a first attempt usually goes
-wrong. Your module emits an O(1) number, which is multiplied by the rate scale to become
-a physical rate. You want the resulting *state change over the run* to be about the size
-of the state.
+**Rate axes** take one more step. `hybrax.train` multiplies the module's output by the
+rate scale to get the physical rate, so each rate scale should be the typical size of
+that physical rate. The network's output for it is then of order 1.
 
-For a specific rate, `d(c)/dt = q_c · biomass`, so the scale needs a biomass level
-and a time scale. A simple estimate uses peak biomass and the run duration:
+In a batch, where reactions are the only cause of concentration change,
+`d(c)/dt = q_c · biomass` for a specific rate, so the scale needs a biomass level and a
+time scale. A simple estimate uses peak biomass and the run duration:
 
 ```
 scale(q_c)  ~  scale(c) / (max biomass · duration)
@@ -94,8 +119,13 @@ An alternative uses the concentration change and integrated biomass:
 scale(q_c)  ~  |c_end - c_start| / ∫ biomass dt
 ```
 
-For a constant specific rate, the second formula recovers its magnitude exactly if
-the measurements and integral are exact.
+For a constant specific rate in such a batch, the second formula gives its magnitude
+exactly, if the measurements and the integral are exact. If the rate keeps its sign but
+changes over time, it gives its average magnitude, weighted by biomass. In Tutorial 4,
+peak rates are about three times the estimated scales. With feeds or dilution, account
+for their contribution before using concentration changes to estimate biological rates.
+Tutorial 4 explains [why the biomass integral is the right
+quantity](../tutorials/04_your_first_custom_py.md#how-estimate_all_scales-works).
 
 In the tutorial data, peak biomass times duration is about twice the biomass
 integral. The simpler estimate gives a rate scale about half as large, so the module
@@ -126,10 +156,10 @@ shows the controlled-axis case for real.
 
 ## The axes
 
-`EstimatedScales` has one field per semantic axis: modeled RMCs, modeled PVs, cumulative
-inflow volume, modeled and controlled feed cumulative volumes and rates, feed composition
-matrices, controlled PVs, and the biological rate vector. `SCALE_modeled_PVs` defaults to
-empty; the rest are required.
+`EstimatedScales` has one field per group of quantities: modeled RMCs, modeled PVs,
+cumulative inflow volume, modeled and controlled feed cumulative volumes and rates, feed
+composition matrices, controlled PVs, and the biological rate vector.
+`SCALE_modeled_PVs` defaults to empty; the rest are required.
 
 Exact field names and shapes are in the
 [API reference](../autoapi/hybrax/train/model_api/index), and `print_reaction_schema` will
@@ -156,11 +186,18 @@ holds for a pure multiplication. Supplying an `AffineScaler` with a non-zero off
 
 ## How do I know it worked?
 
-Three signals, in order of usefulness:
+Look at the values first. `hybrax train --config train-config.json --dry-run` prints
+every estimated scale, labelled by species, flow and process variable, without
+training; `hxt.print_scale_values(wrapper)` prints the same table for any wrapper.
+Without an `estimate_all_scales` hook every scale is 1.0; the dry
+run's `train hooks default:` log line says whether the hook was found.
 
-1. **Initial loss.** Before any training, a well-scaled model should already be within an
-   order of magnitude or two of the data. A first-epoch loss of 10⁴ means the scales are
-   wrong, not that the problem is hard.
+Then three signals from training, in order of usefulness:
+
+1. **Initial loss.** A very large initial loss is a reason to inspect the initial
+   predictions and the scales. Check whether concentrations and physical rates have
+   plausible sizes. Poor scales are one possible cause; initial weights or incorrect
+   dynamics can also produce a large loss.
 2. **Gradient norm.** `grad_norm_curve.png` plots the **raw** norm, before clipping. If it
    stays above `grad_clip_norm`, most updates are being clipped.
 3. **The rate panels.** Rates that saturate immediately or oscillate wildly usually mean a
@@ -168,8 +205,8 @@ Three signals, in order of usefulness:
 
 ## Gotchas
 
-- **Order matters at setup:** `build_learning_rate` → `build_optimizer` →
-  `estimate_all_scales` → `build_reaction_module` → `build_loss_module`. Scales exist
+- **Order matters at setup:** `estimate_all_scales` → `build_reaction_module` →
+  `build_loss_module` → `build_learning_rate` → `build_optimizer`. Scales exist
   before the module, which is why they arrive as `scale_kwargs`.
 - **Scales are frozen, never trained.** They are a property of the dataset.
 - **Do not duplicate scales onto your inputs.** They live on the reaction module; read
@@ -181,7 +218,7 @@ Three signals, in order of usefulness:
 
 ## See also
 
-- [Tutorial 4](../tutorials/04_your_first_custom_py.md): a working hook, with the
-  before/after numbers.
+- [Tutorial 4](../tutorials/04_your_first_custom_py.md): a working hook, and the same
+  network trained with and without it over ten seeds.
 - [The Reaction Module](reaction_module.md): the consumer of these scales.
 - [Silent failures](../troubleshooting/silent_failures.md).

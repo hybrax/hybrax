@@ -60,6 +60,7 @@ Functions
    hybrax.train.serialization.load_trained_wrapper
    hybrax.train.serialization.model_load
    hybrax.train.serialization.model_reload
+   hybrax.train.serialization.raw_hash
    hybrax.train.serialization.read_initial_checkpoint
    hybrax.train.serialization.read_json
    hybrax.train.serialization.read_run_config_json
@@ -89,11 +90,12 @@ Module Contents
    every :func:`reconstruct_training` /
    :func:`~hybrax.train.harness.forward_from_collection` call of a forward run.
 
-   Collections are loaded once per path and hashed once, when first needed.
-   Stores are keyed by content hash, because separate training runs bundle their
-   own copy of the prepared file: equal copies are loaded and hashed once each
-   but share one store. Collections the cache did not load are hashed afresh on
-   every call.
+   Files are identified by their cheap :func:`raw_hash`: files with equal bytes,
+   such as a run's bundled ``prepared.json.gz`` and the ``prepared.json`` it was
+   copied from, are loaded once and share one collection and one
+   :func:`content_hash`, computed when first needed. Stores are keyed by content
+   hash, so files with equal data but different bytes share a store too.
+   Collections the cache did not load are hashed afresh on every call.
 
    Do not mutate collections returned by the cache or stores built by it; they
    are shared between models. Entries never expire, so use a fresh cache after
@@ -102,13 +104,30 @@ Module Contents
 
    .. py:method:: collection(path)
 
-      The collection at ``path``, loaded on first use.
+      The collection at ``path``, loaded on first use of its bytes.
 
 
 
    .. py:method:: content_hash(collection)
 
       :func:`content_hash` of ``collection``; cached if this cache loaded it.
+
+
+
+   .. py:method:: matches(path, *, raw_hash, content_hash)
+
+      Whether the file at ``path`` holds the recorded data.
+
+      Compares the cheap raw hash first. Equal bytes imply equal data, so on a
+      match the recorded ``content_hash`` is cached for the file without
+      computing it. Otherwise (or with no recorded ``raw_hash``) the file is
+      loaded and its content hash compared.
+
+
+
+   .. py:method:: raw_hash(path)
+
+      :func:`raw_hash` of the file at ``path``, computed on first use.
 
 
 
@@ -248,6 +267,15 @@ Module Contents
       into a different scaled space and every prediction is silently wrong — no
       exception, no NaN. Only use this to move between checkpoints of the **same**
       run. When in doubt, pay for :func:`model_load`.
+
+
+.. py:function:: raw_hash(path)
+
+   sha256 of a prepared file's JSON bytes, prefixed ``sha256:``.
+
+   ``.json.gz`` files are hashed decompressed, so a prepared file and the gzipped
+   copy a run bundles hash equal. Much cheaper than :func:`content_hash` (no
+   parsing), but any byte change, such as re-saving equal data, changes it.
 
 
 .. py:function:: read_initial_checkpoint(path, *, output_dir = None)

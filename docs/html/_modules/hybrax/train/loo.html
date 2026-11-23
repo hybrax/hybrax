@@ -458,6 +458,7 @@ overview of what Hybrax can do, see the
     <span class="n">content_hash</span><span class="p">,</span>
     <span class="n">file_hash</span><span class="p">,</span>
     <span class="n">load_trained_wrapper</span><span class="p">,</span>
+    <span class="n">raw_hash</span><span class="p">,</span>
     <span class="n">run_config_to_jsonable</span><span class="p">,</span>
     <span class="n">save_model</span><span class="p">,</span>
     <span class="n">update_json</span><span class="p">,</span>
@@ -556,7 +557,8 @@ overview of what Hybrax can do, see the
     <span class="n">artifact_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">bundle_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">custom_path</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">RuntimeArtifactMetadata</span><span class="p">:</span>
     <span class="n">metadata</span> <span class="o">=</span> <span class="n">read_runtime_artifact_metadata</span><span class="p">(</span><span class="n">artifact_path</span><span class="p">)</span>
-    <span class="k">if</span> <span class="nb">set</span><span class="p">(</span><span class="n">metadata</span><span class="o">.</span><span class="n">identity_inputs</span><span class="p">)</span> <span class="o">!=</span> <span class="p">{</span>
+    <span class="c1"># Artifacts written before `prepared_raw_hash` existed stay resumable.</span>
+    <span class="k">if</span> <span class="nb">set</span><span class="p">(</span><span class="n">metadata</span><span class="o">.</span><span class="n">identity_inputs</span><span class="p">)</span> <span class="o">-</span> <span class="p">{</span><span class="s2">"prepared_raw_hash"</span><span class="p">}</span> <span class="o">!=</span> <span class="p">{</span>
         <span class="s2">"run_fingerprint"</span><span class="p">,</span>
         <span class="s2">"prepared_content_hash"</span><span class="p">,</span>
     <span class="p">}:</span>
@@ -1157,6 +1159,7 @@ overview of what Hybrax can do, see the
         <span class="n">identity_inputs</span><span class="o">=</span><span class="p">{</span>
             <span class="s2">"run_fingerprint"</span><span class="p">:</span> <span class="n">_fingerprint</span><span class="p">(</span><span class="n">bundle_path</span><span class="p">,</span> <span class="n">cfg</span><span class="o">.</span><span class="n">custom_py</span><span class="p">),</span>
             <span class="s2">"prepared_content_hash"</span><span class="p">:</span> <span class="n">content_hash</span><span class="p">(</span><span class="n">collection</span><span class="p">),</span>
+            <span class="s2">"prepared_raw_hash"</span><span class="p">:</span> <span class="n">raw_hash</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">prepared</span><span class="p">),</span>
         <span class="p">},</span>
     <span class="p">)</span></div>
 
@@ -1179,7 +1182,9 @@ overview of what Hybrax can do, see the
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_fold_inputs</span><span class="p">(</span>
-    <span class="n">effective_cfg</span><span class="p">:</span> <span class="n">RunConfig</span><span class="p">,</span> <span class="n">prepared_content_hash</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">effective_cfg</span><span class="p">:</span> <span class="n">RunConfig</span><span class="p">,</span>
+    <span class="n">prepared_content_hash</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">prepared_raw_hash</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""The fold's ``inputs`` block, mirroring a normal training run's.</span>
 
@@ -1187,7 +1192,9 @@ overview of what Hybrax can do, see the
 <span class="sd">    reconstruction path requires ``inputs.prepared_input.content_hash`` and refuses</span>
 <span class="sd">    to build hooks without it. A fold's ``data.prepared`` is the self-contained</span>
 <span class="sd">    prepared copy at the LOO run root, and the hash is the producer-validated one,</span>
-<span class="sd">    so a fold model loads exactly like a ``train`` run's. The fold's ``custom.py``</span>
+<span class="sd">    so a fold model loads exactly like a ``train`` run's. Without a</span>
+<span class="sd">    ``prepared_raw_hash`` (folds prepared outside the producer), loading verifies</span>
+<span class="sd">    the content hash only. The fold's ``custom.py``</span>
 <span class="sd">    copy must already be in place: its hash is recorded so loading the model can</span>
 <span class="sd">    check it.</span>
 <span class="sd">    """</span>
@@ -1197,6 +1204,7 @@ overview of what Hybrax can do, see the
             <span class="s2">"prepared_input"</span><span class="p">:</span> <span class="p">{</span>
                 <span class="s2">"path"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">effective_cfg</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">prepared</span><span class="p">),</span>
                 <span class="s2">"content_hash"</span><span class="p">:</span> <span class="n">prepared_content_hash</span><span class="p">,</span>
+                <span class="s2">"raw_hash"</span><span class="p">:</span> <span class="n">prepared_raw_hash</span><span class="p">,</span>
             <span class="p">},</span>
             <span class="s2">"custom_py"</span><span class="p">:</span> <span class="p">{</span>
                 <span class="s2">"bundled"</span><span class="p">:</span> <span class="s2">"custom.py"</span> <span class="k">if</span> <span class="n">custom_py</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
@@ -1254,7 +1262,9 @@ overview of what Hybrax can do, see the
             <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"running"</span><span class="p">,</span>
             <span class="s2">"config"</span><span class="p">:</span> <span class="n">run_config_to_jsonable</span><span class="p">(</span><span class="n">effective_cfg</span><span class="p">),</span>
             <span class="o">**</span><span class="n">_fold_inputs</span><span class="p">(</span>
-                <span class="n">effective_cfg</span><span class="p">,</span> <span class="n">metadata</span><span class="o">.</span><span class="n">identity_inputs</span><span class="p">[</span><span class="s2">"prepared_content_hash"</span><span class="p">]</span>
+                <span class="n">effective_cfg</span><span class="p">,</span>
+                <span class="n">metadata</span><span class="o">.</span><span class="n">identity_inputs</span><span class="p">[</span><span class="s2">"prepared_content_hash"</span><span class="p">],</span>
+                <span class="n">metadata</span><span class="o">.</span><span class="n">identity_inputs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"prepared_raw_hash"</span><span class="p">),</span>
             <span class="p">),</span>
             <span class="o">**</span><span class="n">_fold_runtime_metadata</span><span class="p">(</span><span class="n">metadata</span><span class="o">.</span><span class="n">identity</span><span class="p">,</span> <span class="n">record</span><span class="o">.</span><span class="n">idx</span><span class="p">),</span>
         <span class="p">},</span>
@@ -1312,7 +1322,7 @@ overview of what Hybrax can do, see the
         <span class="p">{</span>
             <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"running"</span><span class="p">,</span>
             <span class="s2">"config"</span><span class="p">:</span> <span class="n">run_config_to_jsonable</span><span class="p">(</span><span class="n">effective_cfg</span><span class="p">),</span>
-            <span class="o">**</span><span class="n">_fold_inputs</span><span class="p">(</span><span class="n">effective_cfg</span><span class="p">,</span> <span class="n">content_hash</span><span class="p">(</span><span class="n">collection</span><span class="p">)),</span>
+            <span class="o">**</span><span class="n">_fold_inputs</span><span class="p">(</span><span class="n">effective_cfg</span><span class="p">,</span> <span class="n">content_hash</span><span class="p">(</span><span class="n">collection</span><span class="p">),</span> <span class="kc">None</span><span class="p">),</span>
         <span class="p">},</span>
     <span class="p">)</span>
     <span class="n">harness_cfg</span> <span class="o">=</span> <span class="n">_fold_harness_config</span><span class="p">(</span><span class="n">effective_cfg</span><span class="p">,</span> <span class="n">fold</span><span class="p">,</span> <span class="n">fold_dir</span><span class="p">)</span>

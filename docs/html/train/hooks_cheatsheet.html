@@ -409,7 +409,8 @@ default is used and your code never runs.</p>
 <code class="docutils literal notranslate"><span class="pre">&lt;stage&gt;</span> <span class="pre">hooks</span> <span class="pre">detected:</span> <span class="pre">...</span></code> and <code class="docutils literal notranslate"><span class="pre">&lt;stage&gt;</span> <span class="pre">hooks</span> <span class="pre">default:</span> <span class="pre">...</span></code>. Nothing <em>raises</em>, but the
 evidence is right there if you check it. If an edit to <code class="docutils literal notranslate"><span class="pre">custom.py</span></code> appears to have had no
 effect, check that line before anything else. This is the single most common cause of “my
-custom module isn’t doing anything”.</p>
+custom module isn’t doing anything”. <code class="docutils literal notranslate"><span class="pre">hybrax</span> <span class="pre">train</span> <span class="pre">--config</span> <span class="pre">train-config.json</span> <span class="pre">--dry-run</span></code>
+prints the <code class="docutils literal notranslate"><span class="pre">train</span></code> lines (and the resulting model) without training.</p>
 </div>
 </section>
 <section id="the-eight-hooks">
@@ -467,8 +468,8 @@ custom module isn’t doing anything”.</p>
 </tbody>
 </table>
 </div>
-<p><strong>Setup order:</strong> <code class="docutils literal notranslate"><span class="pre">build_learning_rate</span></code> → <code class="docutils literal notranslate"><span class="pre">build_optimizer</span></code> → <code class="docutils literal notranslate"><span class="pre">estimate_all_scales</span></code> →
-<code class="docutils literal notranslate"><span class="pre">build_reaction_module</span></code> → <code class="docutils literal notranslate"><span class="pre">build_loss_module</span></code>.</p>
+<p><strong>Setup order:</strong> <code class="docutils literal notranslate"><span class="pre">estimate_all_scales</span></code> → <code class="docutils literal notranslate"><span class="pre">build_reaction_module</span></code> →
+<code class="docutils literal notranslate"><span class="pre">build_loss_module</span></code> → <code class="docutils literal notranslate"><span class="pre">build_learning_rate</span></code> → <code class="docutils literal notranslate"><span class="pre">build_optimizer</span></code>.</p>
 <p>That ordering is why scales arrive at the reaction module as <code class="docutils literal notranslate"><span class="pre">**scale_kwargs</span></code>: they
 already exist by the time it is built.</p>
 <p><strong>Type-checked:</strong> <code class="docutils literal notranslate"><span class="pre">estimate_all_scales</span></code>, <code class="docutils literal notranslate"><span class="pre">build_reaction_module</span></code>, <code class="docutils literal notranslate"><span class="pre">build_loss_module</span></code>

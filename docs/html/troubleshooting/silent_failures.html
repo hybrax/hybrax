@@ -408,7 +408,12 @@ module never runs.</p>
 <p><strong>Why it is hard to spot.</strong> Training works. The loss goes down. It is just not your model.</p>
 <p><strong>How to catch it.</strong> Every <code class="docutils literal notranslate"><span class="pre">prepare</span></code>, <code class="docutils literal notranslate"><span class="pre">train</span></code> and <code class="docutils literal notranslate"><span class="pre">loo</span></code> run logs which hooks it found at
 startup: <code class="docutils literal notranslate"><span class="pre">&lt;stage&gt;</span> <span class="pre">hooks</span> <span class="pre">detected:</span> <span class="pre">...</span></code> and <code class="docutils literal notranslate"><span class="pre">&lt;stage&gt;</span> <span class="pre">hooks</span> <span class="pre">default:</span> <span class="pre">...</span></code>. A hook you meant
-to customise showing up in the <code class="docutils literal notranslate"><span class="pre">default</span></code> line is the tell. Failing that:</p>
+to customise showing up in the <code class="docutils literal notranslate"><span class="pre">default</span></code> line is the tell. To see that line and the
+resulting model before training anything:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>hybrax<span class="w"> </span>train<span class="w"> </span>--config<span class="w"> </span>train-config.json<span class="w"> </span>--dry-run
+</pre></div>
+</div>
+<p>For a run that already finished:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">hybrax.train</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">hxt</span>
 <span class="n">wrapper</span><span class="p">,</span> <span class="n">config</span> <span class="o">=</span> <span class="n">hxt</span><span class="o">.</span><span class="n">model_load</span><span class="p">(</span><span class="s2">"run"</span><span class="p">)</span>
 <span class="n">hxt</span><span class="o">.</span><span class="n">print_trainable_structure</span><span class="p">(</span><span class="n">wrapper</span><span class="p">)</span>
@@ -431,8 +436,8 @@ stiffness, bad architecture or a bad learning rate: anything except the actual c
 compare loss values between a scaled and an unscaled run: their losses are in different
 units. Compare physical-space R² per target instead.
 <a class="reference internal" href="../tutorials/04_your_first_custom_py.html#did-it-help"><span class="std std-ref">Tutorial 4</span></a> does this on the demo
-dataset; there the smallest-magnitude target (product) is the one that improves. That run
-also changes the network and learning rate, so it does not isolate scaling.</p>
+dataset; there the smallest-magnitude target (product) is the one that improves, and the
+unscaled runs depend far more on the seed.</p>
 <p>Also check <code class="docutils literal notranslate"><span class="pre">grad_norm_curve.png</span></code>. A raw gradient norm that stays above <code class="docutils literal notranslate"><span class="pre">grad_clip_norm</span></code>
 for the whole run means most updates are being clipped.</p>
 <p><strong>Fix.</strong> <a class="reference internal" href="../train/scaling.html"><span class="std std-doc">Scaling</span></a>.</p>
@@ -566,6 +571,18 @@ in hybrax.format or the solver enforces it.</p>
 <a class="reference internal" href="../train/loss_module.html#adding-a-physical-penalty"><span class="std std-ref">The Loss Module</span></a>.</p>
 </section>
 <hr class="docutils" />
+<section id="ode-failures-leave-no-trajectory-observations">
+<h2>10. ODE failures leave no trajectory observations<a class="headerlink" href="#ode-failures-leave-no-trajectory-observations" title="Link to this heading">¶</a></h2>
+<p>A failed ODE solve contributes only observations at or before the failure cutoff.
+The first observation initializes the solver. If every solve in a batch fails and
+only those initial observations remain, the training log reports <code class="docutils literal notranslate"><span class="pre">NaN</span></code> for the
+batch loss. The optimizer still applies its update, so training can recover on
+a later batch.</p>
+<p>The epoch mean skips these batches. If every batch in an epoch has missing loss
+for this reason, training stops with an error. Check <code class="docutils literal notranslate"><span class="pre">failed_processes</span></code> in
+<code class="docutils literal notranslate"><span class="pre">metrics.csv</span></code> to see which solves failed.</p>
+</section>
+<hr class="docutils" />
 <section id="the-general-diagnostic">
 <h2>The general diagnostic<a class="headerlink" href="#the-general-diagnostic" title="Link to this heading">¶</a></h2>
 <p>When a model fits the concentrations but something feels wrong, <strong>plot the rates</strong>.</p>
@@ -653,6 +670,7 @@ sampling. Anything else that moves is a bookkeeping bug, found before you fit an
 <li><a class="reference internal" href="#feed-composition-with-a-species-left-out">7. Feed composition with a species left out</a></li>
 <li><a class="reference internal" href="#sample-volume-recorded-as-zero">8. Sample volume recorded as zero</a></li>
 <li><a class="reference internal" href="#bounds-that-do-not-bound">9. Bounds that do not bound</a></li>
+<li><a class="reference internal" href="#ode-failures-leave-no-trajectory-observations">10. ODE failures leave no trajectory observations</a></li>
 <li><a class="reference internal" href="#the-general-diagnostic">The general diagnostic</a></li>
 <li><a class="reference internal" href="#see-also">See also</a></li>
 </ul>

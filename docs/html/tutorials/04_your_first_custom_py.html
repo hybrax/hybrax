@@ -395,310 +395,393 @@ overview of what Hybrax can do, see the
 <h1>4. Custom Models<a class="headerlink" href="#custom-models" title="Link to this heading">¶</a></h1>
 <!-- UNLOCK -->
 <blockquote>
-<div><p>Replace the two defaults that matter most (the network that predicts rates, and the
-scaling) and measure what it bought you.</p>
+<div><p>Write a <code class="docutils literal notranslate"><span class="pre">custom.py</span></code> with your own reaction module and scale estimation, and train a
+model with and without scaling. For more on scaling, see
+<a class="reference internal" href="../train/scaling.html"><span class="std std-doc">Scaling</span></a>.</p>
 </div></blockquote>
-<p>Everything you customise in <code class="docutils literal notranslate"><span class="pre">hybrax.train</span></code> lives in one optional file, <code class="docutils literal notranslate"><span class="pre">custom.py</span></code>. <code class="docutils literal notranslate"><span class="pre">hybrax.train</span></code>
-looks in it for functions with specific names; anything it does not find falls back to a
-default. There is no registration and no base class to inherit for the file itself: it
-is just a module.</p>
-<section id="first-scl-and-raw">
-<h2>First: SCL and RAW<a class="headerlink" href="#first-scl-and-raw" title="Link to this heading">¶</a></h2>
-<p>You cannot write a reaction module without this, and it is where nearly everyone’s first
-attempt goes wrong.</p>
+<p>In <a class="reference internal" href="03_train.html"><span class="std std-doc">Tutorial 3</span></a> every part of training used the defaults, but Hybrax is
+very customizable. Users can define hook functions in a <code class="docutils literal notranslate"><span class="pre">custom.py</span></code> file that are executed
+by Hybrax at varying stages of the training pipeline and setup (for each hook there is
+a default that is used if the <code class="docutils literal notranslate"><span class="pre">custom.py</span></code> does not define it). Here we show how
+to use <code class="docutils literal notranslate"><span class="pre">custom.py</span></code> to replace the default reaction module (the neural network that
+predicts the reaction rates; in code this is a class derived from <code class="docutils literal notranslate"><span class="pre">RateModule</span></code>) with a
+different implementation.</p>
+<p>We also illustrate how to change the defined model based on options in the train config.
+All user-defined hooks receive the parsed config as argument, which lets you use the
+same <code class="docutils literal notranslate"><span class="pre">custom.py</span></code> to create different models. In this tutorial we show this by training
+two models, one with and one without scaling (i.e. with every scaling factor set to 1.0;
+scaling is explained <a class="reference internal" href="#scaled-and-physical-values">below</a> and on the
+<a class="reference internal" href="../train/scaling.html"><span class="std std-doc">Scaling</span></a> page), and measuring the effect this has on training
+robustness.</p>
+<section id="scaled-and-physical-values">
+<h2>Scaled and physical values<a class="headerlink" href="#scaled-and-physical-values" title="Link to this heading">¶</a></h2>
+<p>A bioprocess model handles numbers of very different sizes: biomass around 5 g/L,
+glucose up to 20 g/L, cumulative feed around 0.1 L. Numbers of such different sizes make
+training harder. Scaling divides each quantity by a typical size for it, which brings
+them all into a similar range. The <code class="docutils literal notranslate"><span class="pre">estimate_all_scales</span></code> hook in <code class="docutils literal notranslate"><span class="pre">custom.py</span></code> picks these
+sizes. Without it, every scaling factor is 1 and nothing is scaled.</p>
+<p>A reaction module therefore handles values in two forms:</p>
 <ul class="simple">
-<li><p><strong>RAW</strong> is physical units: g/L, litres, hours.</p></li>
-<li><p><strong>SCL</strong> is scaled space, where every axis is roughly 1.</p></li>
+<li><p><strong>RAW</strong> values are in physical units: g/L, litres, hours.</p></li>
+<li><p><strong>SCL</strong> values are scaled: each RAW value divided (and optionally shifted) by a typical size for that quantity.</p></li>
 </ul>
-<p>The ODE is <strong>integrated in SCL</strong>. A state vector holding biomass (~5), glucose (~10) and
-cumulative feed (~0.001) is badly conditioned; gradients through the solve are dominated
-by whichever axis happens to be largest. Dividing each axis by a characteristic magnitude
-fixes that, and because the scaling is linear the <em>same</em> factor converts a value and its
-time derivative, so one number per axis handles both states and rates.</p>
-<div class="warning admonition">
-<p class="admonition-title">The double-scaling trap</p>
-<p><code class="docutils literal notranslate"><span class="pre">ReactionOutputs</span></code> always expects <strong>SCL</strong> rates; the wrapper unscales them on the way back
-to physical units. Your inputs (<code class="docutils literal notranslate"><span class="pre">inputs.SCL_*</span></code>) are SCL too, but that does not decide what
-your module computes in between.</p>
-<p>The MLP in this tutorial is trained to emit SCL rates, so it returns them directly. A
-module that computes physical rates (Monod kinetics in g/L, say) must convert them with
-<code class="docutils literal notranslate"><span class="pre">scale_modeled_ReactionOde_rates</span></code> before returning them. Converting twice, or forgetting
-to convert, leaves your rates off by the scale factor. Both conventions appear in the
-shipped examples depending on what the module computes, which is exactly why this catches
-people. Rule of thumb: <strong>compute in whichever space you like, but return SCL.</strong></p>
-</div>
+<p><code class="docutils literal notranslate"><span class="pre">hybrax.train</span></code> solves the ODE in SCL space. In this tutorial, we chose the largest
+measured value of a concentration as its typical size, so scaled measurements lie
+between 0 and 1.</p>
+<p>The reaction module returns specific rates: the change in a concentration per hour,
+divided by the biomass concentration. These rates have their own scales, estimated
+separately (see below). For the rate scales we chose an average rate over a run, so the
+scaled rates are roughly 1 in size. An untrained neural network already produces outputs of
+about that size, so values like these are the easiest for it to learn.</p>
+<p>Below, a tilde marks a scaled value: <code class="docutils literal notranslate"><span class="pre">c̃</span> <span class="pre">=</span> <span class="pre">c</span> <span class="pre">/</span> <span class="pre">s_c</span></code> for a concentration and
+<code class="docutils literal notranslate"><span class="pre">q̃</span> <span class="pre">=</span> <span class="pre">q</span> <span class="pre">/</span> <span class="pre">s_q</span></code> for a rate, where <code class="docutils literal notranslate"><span class="pre">s_c</span></code> and <code class="docutils literal notranslate"><span class="pre">s_q</span></code> are their scales. The figure shows where
+each form is used during training.</p>
+<img class="theme-diagram diagram-light" src="../_static/diagram_scaling_light.svg" alt="Diffrax integrates the scaled state. For each derivative it multiplies by the scales and calls physical_rhs, which divides the concentrations by their scales for the neural network, multiplies the network's scaled rates by the rate scales, and runs the mass balance in physical units. Diffrax divides the resulting derivative by the scales. The loss compares predicted and measured concentrations, both scaled; its gradients update the network weights.">
+<img class="theme-diagram diagram-dark" src="../_static/diagram_scaling_dark.svg" alt="Diffrax integrates the scaled state. For each derivative it multiplies by the scales and calls physical_rhs, which divides the concentrations by their scales for the neural network, multiplies the network's scaled rates by the rate scales, and runs the mass balance in physical units. Diffrax divides the resulting derivative by the scales. The loss compares predicted and measured concentrations, both scaled; its gradients update the network weights.">
+<p>Diffrax, the ODE solver library hybrax uses, integrates the scaled state <code class="docutils literal notranslate"><span class="pre">ỹ</span></code>. Here <code class="docutils literal notranslate"><span class="pre">y</span></code>
+holds the concentrations and the other integrated quantities, such as volume, and <code class="docutils literal notranslate"><span class="pre">s</span></code>
+holds their scales. Each time diffrax needs a derivative, hybrax multiplies <code class="docutils literal notranslate"><span class="pre">ỹ</span></code> by <code class="docutils literal notranslate"><span class="pre">s</span></code>
+and passes the physical state <code class="docutils literal notranslate"><span class="pre">y</span></code> to <code class="docutils literal notranslate"><span class="pre">physical_rhs</span></code>, the function that computes the
+derivatives. <code class="docutils literal notranslate"><span class="pre">physical_rhs</span></code> divides the concentrations by their scales again to get
+<code class="docutils literal notranslate"><span class="pre">c̃</span></code> for the neural net, multiplies the net’s output <code class="docutils literal notranslate"><span class="pre">q̃</span></code> by the rate scales to get
+physical rates <code class="docutils literal notranslate"><span class="pre">q</span></code>, and runs the mass balance in physical units. Diffrax divides the
+resulting derivative by <code class="docutils literal notranslate"><span class="pre">s</span></code> again. The loss compares predicted and measured
+concentrations, both scaled.</p>
+<p>So the neural net only ever sees and produces scaled numbers. The concentration scales
+put its inputs roughly between 0 and 1. The rate scales keep its outputs of order 1,
+meaning roughly 1 in size rather than many times larger or smaller, and an output of
+that size becomes a realistic physical rate.</p>
 </section>
-<section id="the-file">
-<h2>The file<a class="headerlink" href="#the-file" title="Link to this heading">¶</a></h2>
+<section id="the-custom-py-file">
+<h2>The <code class="docutils literal notranslate"><span class="pre">custom.py</span></code> file<a class="headerlink" href="#the-custom-py-file" title="Link to this heading">¶</a></h2>
+<p>First, how the two hooks fit together. When training starts, hybrax calls
+<code class="docutils literal notranslate"><span class="pre">estimate_all_scales</span></code>, which reads the prepared data and returns an <code class="docutils literal notranslate"><span class="pre">EstimatedScales</span></code>
+object with one <code class="docutils literal notranslate"><span class="pre">SCALE_*</span></code> field per group of quantities. hybrax then calls
+<code class="docutils literal notranslate"><span class="pre">build_reaction_module</span></code> with those fields as keyword arguments, together with the seed,
+the config and some information about the data, such as the target names. Our builder
+keeps only the <code class="docutils literal notranslate"><span class="pre">SCALE_*</span></code> fields, passes them on to <code class="docutils literal notranslate"><span class="pre">BatchReactionModule</span></code> and
+uses the seed to initialise the network’s random weights reproducibly. Both hooks run
+once, during setup. The module’s <code class="docutils literal notranslate"><span class="pre">__call__</span></code> method is different: it runs every time the
+solver needs the derivatives, several times per solver step. It receives the current
+scaled state and returns the scaled specific rates for the mass balance.</p>
+<p>A few names appear throughout. RMC stands for reactor-medium component: here biomass,
+glucose and product. <code class="docutils literal notranslate"><span class="pre">inputs.SCL_modeled_RMCs</span></code> holds their scaled concentrations in that
+order, and the network returns <code class="docutils literal notranslate"><span class="pre">[q_biomass,</span> <span class="pre">q_glucose,</span> <span class="pre">q_product]</span></code>, in the order the
+rates are declared in the dataset. PV stands for process variable, such as pH or
+temperature, and <code class="docutils literal notranslate"><span class="pre">Cin</span></code> for the composition of a feed. This batch process has no feeds
+and no process variables, so most of the remaining fields in <code class="docutils literal notranslate"><span class="pre">estimate_all_scales</span></code> are
+empty arrays (<code class="docutils literal notranslate"><span class="pre">jnp.zeros(0)</span></code>, an array with no entries). The two <code class="docutils literal notranslate"><span class="pre">Cin</span></code> scales are
+computed from the feed compositions, which have no rows here, and the volume scale
+(<code class="docutils literal notranslate"><span class="pre">SCALE_V_in_cumulative</span></code>) is the initial volume, 1 L.</p>
+<p>Here is the whole file. The sections below go through its two parts: the reaction module
+and the scale estimation.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="linenos">  1</span><span class="sd">"""Tutorial 4: a reaction module and scale estimation for demo_batch.</span>
 <span class="linenos">  2</span>
 <span class="linenos">  3</span><span class="sd">Two hooks, nothing else. Everything not defined here keeps its default.</span>
-<span class="linenos">  4</span><span class="sd">"""</span>
-<span class="linenos">  5</span>
-<span class="linenos">  6</span><span class="kn">import</span><span class="w"> </span><span class="nn">equinox</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">eqx</span>
-<span class="linenos">  7</span><span class="kn">import</span><span class="w"> </span><span class="nn">jax</span>
-<span class="linenos">  8</span><span class="kn">import</span><span class="w"> </span><span class="nn">jax.numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jnp</span>
-<span class="linenos">  9</span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="linenos"> 10</span>
-<span class="linenos"> 11</span><span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.train</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-<span class="linenos"> 12</span>    <span class="n">EstimatedScales</span><span class="p">,</span>
-<span class="linenos"> 13</span>    <span class="n">RateModule</span><span class="p">,</span>
-<span class="linenos"> 14</span>    <span class="n">ReactionInputs</span><span class="p">,</span>
-<span class="linenos"> 15</span>    <span class="n">ReactionOutputs</span><span class="p">,</span>
-<span class="linenos"> 16</span>    <span class="n">trainable_field</span><span class="p">,</span>
-<span class="linenos"> 17</span><span class="p">)</span>
-<span class="linenos"> 18</span>
-<span class="linenos"> 19</span>
-<span class="linenos"> 20</span><span class="c1"># --------------------------------------------------------------------------</span>
-<span class="linenos"> 21</span><span class="c1"># 1. The reaction module: modeled state -&gt; specific rates</span>
+<span class="linenos">  4</span><span class="sd">`config.custom.estimate_scales` switches the scale hook between data-driven</span>
+<span class="linenos">  5</span><span class="sd">scales and all-ones scales, so the two can be compared on the same network.</span>
+<span class="linenos">  6</span><span class="sd">"""</span>
+<span class="linenos">  7</span>
+<span class="linenos">  8</span><span class="kn">import</span><span class="w"> </span><span class="nn">equinox</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">eqx</span>
+<span class="linenos">  9</span><span class="kn">import</span><span class="w"> </span><span class="nn">jax</span>
+<span class="linenos"> 10</span><span class="kn">import</span><span class="w"> </span><span class="nn">jax.numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jnp</span>
+<span class="linenos"> 11</span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="linenos"> 12</span>
+<span class="linenos"> 13</span><span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.train</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+<span class="linenos"> 14</span>    <span class="n">EstimatedScales</span><span class="p">,</span>
+<span class="linenos"> 15</span>    <span class="n">RateModule</span><span class="p">,</span>
+<span class="linenos"> 16</span>    <span class="n">ReactionInputs</span><span class="p">,</span>
+<span class="linenos"> 17</span>    <span class="n">ReactionOutputs</span><span class="p">,</span>
+<span class="linenos"> 18</span>    <span class="n">trainable_field</span><span class="p">,</span>
+<span class="linenos"> 19</span><span class="p">)</span>
+<span class="linenos"> 20</span>
+<span class="linenos"> 21</span>
 <span class="linenos"> 22</span><span class="c1"># --------------------------------------------------------------------------</span>
-<span class="linenos"> 23</span><span class="k">class</span><span class="w"> </span><span class="nc">BatchReactionModule</span><span class="p">(</span><span class="n">RateModule</span><span class="p">):</span>
-<span class="linenos"> 24</span><span class="w">    </span><span class="sd">"""One MLP mapping the modeled state to the three specific rates."""</span>
-<span class="linenos"> 25</span>
-<span class="linenos"> 26</span>    <span class="c1"># `trainable_field()` is what makes these weights visible to the optimizer.</span>
-<span class="linenos"> 27</span>    <span class="c1"># Untagged array leaves default to FROZEN.</span>
-<span class="linenos"> 28</span>    <span class="n">mlp</span><span class="p">:</span> <span class="n">eqx</span><span class="o">.</span><span class="n">nn</span><span class="o">.</span><span class="n">MLP</span> <span class="o">=</span> <span class="n">trainable_field</span><span class="p">()</span>
-<span class="linenos"> 29</span>
-<span class="linenos"> 30</span>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="o">**</span><span class="n">scale_kwargs</span><span class="p">):</span>
-<span class="linenos"> 31</span>        <span class="c1"># The base class stores every SCALE_* axis; always forward them.</span>
-<span class="linenos"> 32</span>        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="o">**</span><span class="n">scale_kwargs</span><span class="p">)</span>
-<span class="linenos"> 33</span>        <span class="bp">self</span><span class="o">.</span><span class="n">mlp</span> <span class="o">=</span> <span class="n">eqx</span><span class="o">.</span><span class="n">nn</span><span class="o">.</span><span class="n">MLP</span><span class="p">(</span>
-<span class="linenos"> 34</span>            <span class="n">in_size</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">n_modeled_RMCs</span><span class="p">,</span>  <span class="c1"># biomass, glucose, product</span>
-<span class="linenos"> 35</span>            <span class="n">out_size</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">n_modeled_ReactionOde_rates</span><span class="p">,</span>  <span class="c1"># q_biomass, q_glucose,</span>
-<span class="linenos"> 36</span>            <span class="c1"># q_product</span>
-<span class="linenos"> 37</span>            <span class="n">width_size</span><span class="o">=</span><span class="mi">32</span><span class="p">,</span>
-<span class="linenos"> 38</span>            <span class="n">depth</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
-<span class="linenos"> 39</span>            <span class="c1"># Use a SMOOTH activation. eqx.nn.MLP defaults to relu, which makes</span>
-<span class="linenos"> 40</span>            <span class="c1"># the predicted rates piecewise linear: kinks the solver has to</span>
-<span class="linenos"> 41</span>            <span class="c1"># chase, and a derivative that jumps. tanh is what the built-in</span>
-<span class="linenos"> 42</span>            <span class="c1"># default module uses, for the same reason.</span>
-<span class="linenos"> 43</span>            <span class="n">activation</span><span class="o">=</span><span class="n">jax</span><span class="o">.</span><span class="n">nn</span><span class="o">.</span><span class="n">tanh</span><span class="p">,</span>
-<span class="linenos"> 44</span>            <span class="n">key</span><span class="o">=</span><span class="n">key</span><span class="p">,</span>
-<span class="linenos"> 45</span>        <span class="p">)</span>
-<span class="linenos"> 46</span>
-<span class="linenos"> 47</span>    <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">inputs</span><span class="p">:</span> <span class="n">ReactionInputs</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ReactionOutputs</span><span class="p">:</span>
-<span class="linenos"> 48</span>        <span class="k">del</span> <span class="n">t</span>  <span class="c1"># this model has no explicit time dependence</span>
-<span class="linenos"> 49</span>        <span class="c1"># ReactionOutputs always expects SCL rates. This MLP is trained to emit</span>
-<span class="linenos"> 50</span>        <span class="c1"># SCL rates, so return them directly. See the note in the tutorial text.</span>
-<span class="linenos"> 51</span>        <span class="k">return</span> <span class="n">ReactionOutputs</span><span class="p">(</span>
-<span class="linenos"> 52</span>            <span class="n">SCL_modeled_ReactionOde_rates</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">mlp</span><span class="p">(</span><span class="n">inputs</span><span class="o">.</span><span class="n">SCL_modeled_RMCs</span><span class="p">),</span>
-<span class="linenos"> 53</span>            <span class="c1"># demo_batch has no modeled feeds, but the field is still required.</span>
-<span class="linenos"> 54</span>            <span class="n">SCL_modeled_Outflows_rates</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span>
-<span class="linenos"> 55</span>            <span class="n">SCL_modeled_Inflows_rates</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span>
-<span class="linenos"> 56</span>        <span class="p">)</span>
-<span class="linenos"> 57</span>
-<span class="linenos"> 58</span>
-<span class="linenos"> 59</span><span class="k">def</span><span class="w"> </span><span class="nf">build_reaction_module</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">seed</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
-<span class="linenos"> 60</span>    <span class="n">scale_kwargs</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"SCALE_"</span><span class="p">)}</span>
-<span class="linenos"> 61</span>    <span class="k">return</span> <span class="n">BatchReactionModule</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="n">jax</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">key</span><span class="p">(</span><span class="n">seed</span><span class="p">),</span> <span class="o">**</span><span class="n">scale_kwargs</span><span class="p">)</span>
-<span class="linenos"> 62</span>
-<span class="linenos"> 63</span>
-<span class="linenos"> 64</span><span class="c1"># --------------------------------------------------------------------------</span>
-<span class="linenos"> 65</span><span class="c1"># 2. Scale estimation: make every axis O(1)</span>
-<span class="linenos"> 66</span><span class="c1"># --------------------------------------------------------------------------</span>
-<span class="linenos"> 67</span><span class="k">def</span><span class="w"> </span><span class="nf">estimate_all_scales</span><span class="p">(</span><span class="n">runtime_data</span><span class="p">,</span> <span class="n">target_names</span><span class="p">,</span> <span class="n">config</span><span class="p">):</span>
-<span class="linenos"> 68</span>    <span class="k">del</span> <span class="n">target_names</span><span class="p">,</span> <span class="n">config</span>
-<span class="linenos"> 69</span>    <span class="n">rhs</span> <span class="o">=</span> <span class="n">runtime_data</span><span class="o">.</span><span class="n">rhs_ode</span>
-<span class="linenos"> 70</span>    <span class="n">n_processes</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">runtime_data</span><span class="o">.</span><span class="n">process_order</span><span class="p">)</span>
-<span class="linenos"> 71</span>
-<span class="linenos"> 72</span>    <span class="c1"># A state scale is just "how big does this species get, anywhere in the data".</span>
-<span class="linenos"> 73</span>    <span class="k">def</span><span class="w"> </span><span class="nf">max_abs_state</span><span class="p">(</span><span class="n">name</span><span class="p">):</span>
-<span class="linenos"> 74</span>        <span class="n">best</span> <span class="o">=</span> <span class="mf">0.0</span>
-<span class="linenos"> 75</span>        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_processes</span><span class="p">):</span>
-<span class="linenos"> 76</span>            <span class="n">_</span><span class="p">,</span> <span class="n">values</span> <span class="o">=</span> <span class="n">runtime_data</span><span class="o">.</span><span class="n">raw_state_trace</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
-<span class="linenos"> 77</span>            <span class="k">if</span> <span class="n">values</span><span class="o">.</span><span class="n">size</span><span class="p">:</span>
-<span class="linenos"> 78</span>                <span class="n">best</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">best</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">values</span><span class="p">))))</span>
-<span class="linenos"> 79</span>        <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="n">best</span><span class="p">,</span> <span class="mf">1e-6</span><span class="p">)</span>  <span class="c1"># floor: never divide by zero</span>
-<span class="linenos"> 80</span>
-<span class="linenos"> 81</span>    <span class="n">rmc_scale</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">max_abs_state</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">rhs</span><span class="o">.</span><span class="n">name_modeled_RMCs</span><span class="p">}</span>
-<span class="linenos"> 82</span>
-<span class="linenos"> 83</span>    <span class="c1"># Rate scales are estimated from the data too: concentration change divided</span>
-<span class="linenos"> 84</span>    <span class="c1"># by the trapezoidal biomass integral, keeping the largest estimate across</span>
-<span class="linenos"> 85</span>    <span class="c1"># runs. Peak biomass times duration is also a suitable simple estimate here.</span>
-<span class="linenos"> 86</span>    <span class="k">def</span><span class="w"> </span><span class="nf">rate_scale_for</span><span class="p">(</span><span class="n">species</span><span class="p">):</span>
-<span class="linenos"> 87</span>        <span class="n">per_process</span> <span class="o">=</span> <span class="p">[]</span>
-<span class="linenos"> 88</span>        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_processes</span><span class="p">):</span>
-<span class="linenos"> 89</span>            <span class="n">_c_times</span><span class="p">,</span> <span class="n">c_values</span> <span class="o">=</span> <span class="n">runtime_data</span><span class="o">.</span><span class="n">raw_state_trace</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="n">species</span><span class="p">)</span>
-<span class="linenos"> 90</span>            <span class="n">x_times</span><span class="p">,</span> <span class="n">x_values</span> <span class="o">=</span> <span class="n">runtime_data</span><span class="o">.</span><span class="n">raw_state_trace</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="s2">"biomass"</span><span class="p">)</span>
-<span class="linenos"> 91</span>            <span class="n">exposure</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">trapezoid</span><span class="p">(</span><span class="n">x_values</span><span class="p">,</span> <span class="n">x_times</span><span class="p">)</span>
-<span class="linenos"> 92</span>            <span class="n">per_process</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">abs</span><span class="p">(</span><span class="n">c_values</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">c_values</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">/</span> <span class="nb">max</span><span class="p">(</span><span class="n">exposure</span><span class="p">,</span> <span class="mf">1e-9</span><span class="p">))</span>
-<span class="linenos"> 93</span>        <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="n">per_process</span><span class="p">),</span> <span class="mf">1e-9</span><span class="p">)</span>
-<span class="linenos"> 94</span>
-<span class="linenos"> 95</span>    <span class="n">rate_scale</span> <span class="o">=</span> <span class="p">[</span><span class="n">rate_scale_for</span><span class="p">(</span><span class="n">name</span><span class="p">[</span><span class="mi">2</span><span class="p">:])</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">rhs</span><span class="o">.</span><span class="n">name_modeled_rates</span><span class="p">]</span>
-<span class="linenos"> 96</span>
-<span class="linenos"> 97</span>    <span class="n">empty</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>  <span class="c1"># demo_batch has no feeds and no process variables</span>
-<span class="linenos"> 98</span>    <span class="k">return</span> <span class="n">EstimatedScales</span><span class="p">(</span>
-<span class="linenos"> 99</span>        <span class="n">SCALE_modeled_RMCs</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">([</span><span class="n">rmc_scale</span><span class="p">[</span><span class="n">n</span><span class="p">]</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">rhs</span><span class="o">.</span><span class="n">name_modeled_RMCs</span><span class="p">]),</span>
-<span class="linenos">100</span>        <span class="n">SCALE_modeled_ReactionOde_rates</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">rate_scale</span><span class="p">),</span>
-<span class="linenos">101</span>        <span class="n">SCALE_V_in_cumulative</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
-<span class="linenos">102</span>            <span class="nb">max</span><span class="p">(</span><span class="n">runtime_data</span><span class="o">.</span><span class="n">initial_volume</span><span class="p">(</span><span class="n">i</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_processes</span><span class="p">))</span>
-<span class="linenos">103</span>        <span class="p">),</span>
-<span class="linenos">104</span>        <span class="n">SCALE_modeled_Inflows_cumulative</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
-<span class="linenos">105</span>        <span class="n">SCALE_modeled_Inflows_rates</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
-<span class="linenos">106</span>        <span class="n">SCALE_modeled_Outflows_cumulative</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
-<span class="linenos">107</span>        <span class="n">SCALE_modeled_Outflows_rates</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
-<span class="linenos">108</span>        <span class="n">SCALE_controlled_Inflows_cumulative</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
-<span class="linenos">109</span>        <span class="n">SCALE_controlled_Inflows_rates</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
-<span class="linenos">110</span>        <span class="n">SCALE_controlled_Outflows_cumulative</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
-<span class="linenos">111</span>        <span class="n">SCALE_controlled_Outflows_rates</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
-<span class="linenos">112</span>        <span class="n">SCALE_controlled_PVs</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
-<span class="linenos">113</span>        <span class="n">SCALE_controlled_Inflows_Cin</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span>
-<span class="linenos">114</span>            <span class="n">jnp</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">rhs</span><span class="o">.</span><span class="n">Cin_controlled_Inflows</span><span class="p">)),</span> <span class="mf">1.0</span>
+<span class="linenos"> 23</span><span class="c1"># 1. The reaction module: modeled state -&gt; specific rates</span>
+<span class="linenos"> 24</span><span class="c1"># --------------------------------------------------------------------------</span>
+<span class="linenos"> 25</span><span class="k">class</span><span class="w"> </span><span class="nc">BatchReactionModule</span><span class="p">(</span><span class="n">RateModule</span><span class="p">):</span>
+<span class="linenos"> 26</span><span class="w">    </span><span class="sd">"""One MLP mapping the modeled state to the three specific rates."""</span>
+<span class="linenos"> 27</span>
+<span class="linenos"> 28</span>    <span class="c1"># `trainable_field()` is what makes these weights visible to the optimizer.</span>
+<span class="linenos"> 29</span>    <span class="c1"># Untagged array leaves default to FROZEN.</span>
+<span class="linenos"> 30</span>    <span class="n">mlp</span><span class="p">:</span> <span class="n">eqx</span><span class="o">.</span><span class="n">nn</span><span class="o">.</span><span class="n">MLP</span> <span class="o">=</span> <span class="n">trainable_field</span><span class="p">()</span>
+<span class="linenos"> 31</span>
+<span class="linenos"> 32</span>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="o">**</span><span class="n">scale_kwargs</span><span class="p">):</span>
+<span class="linenos"> 33</span>        <span class="c1"># The base class stores every SCALE_* axis; always forward them.</span>
+<span class="linenos"> 34</span>        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="o">**</span><span class="n">scale_kwargs</span><span class="p">)</span>
+<span class="linenos"> 35</span>        <span class="bp">self</span><span class="o">.</span><span class="n">mlp</span> <span class="o">=</span> <span class="n">eqx</span><span class="o">.</span><span class="n">nn</span><span class="o">.</span><span class="n">MLP</span><span class="p">(</span>
+<span class="linenos"> 36</span>            <span class="n">in_size</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">n_modeled_RMCs</span><span class="p">,</span>  <span class="c1"># biomass, glucose, product</span>
+<span class="linenos"> 37</span>            <span class="n">out_size</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">n_modeled_ReactionOde_rates</span><span class="p">,</span>  <span class="c1"># q_biomass, q_glucose,</span>
+<span class="linenos"> 38</span>            <span class="c1"># q_product</span>
+<span class="linenos"> 39</span>            <span class="c1"># Far more capacity than three species in a batch need. It is</span>
+<span class="linenos"> 40</span>            <span class="c1"># this large on purpose: small networks train acceptably even</span>
+<span class="linenos"> 41</span>            <span class="c1"># without scaling, which would hide what scaling does.</span>
+<span class="linenos"> 42</span>            <span class="n">width_size</span><span class="o">=</span><span class="mi">32</span><span class="p">,</span>
+<span class="linenos"> 43</span>            <span class="n">depth</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
+<span class="linenos"> 44</span>            <span class="c1"># tanh, as in the built-in default module. It is sometimes more</span>
+<span class="linenos"> 45</span>            <span class="c1"># robust in training. With estimated scales, relu works here as well.</span>
+<span class="linenos"> 46</span>            <span class="n">activation</span><span class="o">=</span><span class="n">jax</span><span class="o">.</span><span class="n">nn</span><span class="o">.</span><span class="n">tanh</span><span class="p">,</span>
+<span class="linenos"> 47</span>            <span class="n">key</span><span class="o">=</span><span class="n">key</span><span class="p">,</span>
+<span class="linenos"> 48</span>        <span class="p">)</span>
+<span class="linenos"> 49</span>
+<span class="linenos"> 50</span>    <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">inputs</span><span class="p">:</span> <span class="n">ReactionInputs</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ReactionOutputs</span><span class="p">:</span>
+<span class="linenos"> 51</span>        <span class="k">del</span> <span class="n">t</span>  <span class="c1"># this model has no explicit time dependence</span>
+<span class="linenos"> 52</span>        <span class="c1"># ReactionOutputs always expects SCL rates. This MLP is trained to emit</span>
+<span class="linenos"> 53</span>        <span class="c1"># SCL rates, so return them directly. See the note in the tutorial text.</span>
+<span class="linenos"> 54</span>        <span class="k">return</span> <span class="n">ReactionOutputs</span><span class="p">(</span>
+<span class="linenos"> 55</span>            <span class="n">SCL_modeled_ReactionOde_rates</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">mlp</span><span class="p">(</span><span class="n">inputs</span><span class="o">.</span><span class="n">SCL_modeled_RMCs</span><span class="p">),</span>
+<span class="linenos"> 56</span>            <span class="c1"># demo_batch has no modeled feeds, but the field is still required.</span>
+<span class="linenos"> 57</span>            <span class="n">SCL_modeled_Outflows_rates</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span>
+<span class="linenos"> 58</span>            <span class="n">SCL_modeled_Inflows_rates</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span>
+<span class="linenos"> 59</span>        <span class="p">)</span>
+<span class="linenos"> 60</span>
+<span class="linenos"> 61</span>
+<span class="linenos"> 62</span><span class="k">def</span><span class="w"> </span><span class="nf">build_reaction_module</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">seed</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+<span class="linenos"> 63</span>    <span class="n">scale_kwargs</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"SCALE_"</span><span class="p">)}</span>
+<span class="linenos"> 64</span>    <span class="k">return</span> <span class="n">BatchReactionModule</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="n">jax</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">key</span><span class="p">(</span><span class="n">seed</span><span class="p">),</span> <span class="o">**</span><span class="n">scale_kwargs</span><span class="p">)</span>
+<span class="linenos"> 65</span>
+<span class="linenos"> 66</span>
+<span class="linenos"> 67</span><span class="c1"># --------------------------------------------------------------------------</span>
+<span class="linenos"> 68</span><span class="c1"># 2. Scale estimation: make every axis O(1)</span>
+<span class="linenos"> 69</span><span class="c1"># --------------------------------------------------------------------------</span>
+<span class="linenos"> 70</span><span class="k">def</span><span class="w"> </span><span class="nf">estimate_all_scales</span><span class="p">(</span><span class="n">runtime_data</span><span class="p">,</span> <span class="n">target_names</span><span class="p">,</span> <span class="n">config</span><span class="p">):</span>
+<span class="linenos"> 71</span>    <span class="k">del</span> <span class="n">target_names</span>
+<span class="linenos"> 72</span>    <span class="n">rhs</span> <span class="o">=</span> <span class="n">runtime_data</span><span class="o">.</span><span class="n">rhs_ode</span>
+<span class="linenos"> 73</span>    <span class="n">n_processes</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">runtime_data</span><span class="o">.</span><span class="n">process_order</span><span class="p">)</span>
+<span class="linenos"> 74</span>
+<span class="linenos"> 75</span>    <span class="c1"># A state scale is just "how big does this species get, anywhere in the data".</span>
+<span class="linenos"> 76</span>    <span class="k">def</span><span class="w"> </span><span class="nf">max_abs_state</span><span class="p">(</span><span class="n">name</span><span class="p">):</span>
+<span class="linenos"> 77</span>        <span class="n">best</span> <span class="o">=</span> <span class="mf">0.0</span>
+<span class="linenos"> 78</span>        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_processes</span><span class="p">):</span>
+<span class="linenos"> 79</span>            <span class="n">_</span><span class="p">,</span> <span class="n">values</span> <span class="o">=</span> <span class="n">runtime_data</span><span class="o">.</span><span class="n">raw_state_trace</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+<span class="linenos"> 80</span>            <span class="k">if</span> <span class="n">values</span><span class="o">.</span><span class="n">size</span><span class="p">:</span>
+<span class="linenos"> 81</span>                <span class="n">best</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">best</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">values</span><span class="p">))))</span>
+<span class="linenos"> 82</span>        <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="n">best</span><span class="p">,</span> <span class="mf">1e-6</span><span class="p">)</span>  <span class="c1"># floor: never divide by zero</span>
+<span class="linenos"> 83</span>
+<span class="linenos"> 84</span>    <span class="n">rmc_scale</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">max_abs_state</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">rhs</span><span class="o">.</span><span class="n">name_modeled_RMCs</span><span class="p">}</span>
+<span class="linenos"> 85</span>
+<span class="linenos"> 86</span>    <span class="c1"># Rate scales are estimated from the data too: concentration change divided</span>
+<span class="linenos"> 87</span>    <span class="c1"># by the trapezoidal biomass integral, keeping the largest estimate across</span>
+<span class="linenos"> 88</span>    <span class="c1"># runs. Peak biomass times duration also works as a simpler estimate of the</span>
+<span class="linenos"> 89</span>    <span class="c1"># biomass integral here.</span>
+<span class="linenos"> 90</span>    <span class="k">def</span><span class="w"> </span><span class="nf">rate_scale_for</span><span class="p">(</span><span class="n">species</span><span class="p">):</span>
+<span class="linenos"> 91</span>        <span class="n">per_process</span> <span class="o">=</span> <span class="p">[]</span>
+<span class="linenos"> 92</span>        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_processes</span><span class="p">):</span>
+<span class="linenos"> 93</span>            <span class="n">_c_times</span><span class="p">,</span> <span class="n">c_values</span> <span class="o">=</span> <span class="n">runtime_data</span><span class="o">.</span><span class="n">raw_state_trace</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="n">species</span><span class="p">)</span>
+<span class="linenos"> 94</span>            <span class="n">x_times</span><span class="p">,</span> <span class="n">x_values</span> <span class="o">=</span> <span class="n">runtime_data</span><span class="o">.</span><span class="n">raw_state_trace</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="s2">"biomass"</span><span class="p">)</span>
+<span class="linenos"> 95</span>            <span class="n">exposure</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">trapezoid</span><span class="p">(</span><span class="n">x_values</span><span class="p">,</span> <span class="n">x_times</span><span class="p">)</span>
+<span class="linenos"> 96</span>            <span class="n">per_process</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">abs</span><span class="p">(</span><span class="n">c_values</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">c_values</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">/</span> <span class="nb">max</span><span class="p">(</span><span class="n">exposure</span><span class="p">,</span> <span class="mf">1e-9</span><span class="p">))</span>
+<span class="linenos"> 97</span>        <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="n">per_process</span><span class="p">),</span> <span class="mf">1e-9</span><span class="p">)</span>
+<span class="linenos"> 98</span>
+<span class="linenos"> 99</span>    <span class="c1"># Rates are named q_&lt;species&gt; here ("q_glucose" -&gt; "glucose").</span>
+<span class="linenos">100</span>    <span class="n">rate_scale</span> <span class="o">=</span> <span class="p">[</span><span class="n">rate_scale_for</span><span class="p">(</span><span class="n">name</span><span class="p">[</span><span class="mi">2</span><span class="p">:])</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">rhs</span><span class="o">.</span><span class="n">name_modeled_rates</span><span class="p">]</span>
+<span class="linenos">101</span>
+<span class="linenos">102</span>    <span class="c1"># `"custom": {"estimate_scales": false}` in the config keeps every state</span>
+<span class="linenos">103</span>    <span class="c1"># and rate scale at 1. For demo_batch (1 L, no feeds) that is exactly the</span>
+<span class="linenos">104</span>    <span class="c1"># all-ones default you would get without this hook.</span>
+<span class="linenos">105</span>    <span class="k">if</span> <span class="ow">not</span> <span class="n">config</span><span class="o">.</span><span class="n">custom</span><span class="o">.</span><span class="n">estimate_scales</span><span class="p">:</span>
+<span class="linenos">106</span>        <span class="n">rmc_scale</span> <span class="o">=</span> <span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">rmc_scale</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span>
+<span class="linenos">107</span>        <span class="n">rate_scale</span> <span class="o">=</span> <span class="p">[</span><span class="mf">1.0</span><span class="p">]</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">rate_scale</span><span class="p">)</span>
+<span class="linenos">108</span>
+<span class="linenos">109</span>    <span class="n">empty</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>  <span class="c1"># demo_batch has no feeds and no process variables</span>
+<span class="linenos">110</span>    <span class="k">return</span> <span class="n">EstimatedScales</span><span class="p">(</span>
+<span class="linenos">111</span>        <span class="n">SCALE_modeled_RMCs</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">([</span><span class="n">rmc_scale</span><span class="p">[</span><span class="n">n</span><span class="p">]</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">rhs</span><span class="o">.</span><span class="n">name_modeled_RMCs</span><span class="p">]),</span>
+<span class="linenos">112</span>        <span class="n">SCALE_modeled_ReactionOde_rates</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">rate_scale</span><span class="p">),</span>
+<span class="linenos">113</span>        <span class="n">SCALE_V_in_cumulative</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
+<span class="linenos">114</span>            <span class="nb">max</span><span class="p">(</span><span class="n">runtime_data</span><span class="o">.</span><span class="n">initial_volume</span><span class="p">(</span><span class="n">i</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_processes</span><span class="p">))</span>
 <span class="linenos">115</span>        <span class="p">),</span>
-<span class="linenos">116</span>        <span class="n">SCALE_modeled_Inflows_Cin</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span>
-<span class="linenos">117</span>            <span class="n">jnp</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">rhs</span><span class="o">.</span><span class="n">Cin_modeled_Inflows</span><span class="p">)),</span> <span class="mf">1.0</span>
-<span class="linenos">118</span>        <span class="p">),</span>
-<span class="linenos">119</span>    <span class="p">)</span>
+<span class="linenos">116</span>        <span class="n">SCALE_modeled_Inflows_cumulative</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
+<span class="linenos">117</span>        <span class="n">SCALE_modeled_Inflows_rates</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
+<span class="linenos">118</span>        <span class="n">SCALE_modeled_Outflows_cumulative</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
+<span class="linenos">119</span>        <span class="n">SCALE_modeled_Outflows_rates</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
+<span class="linenos">120</span>        <span class="n">SCALE_controlled_Inflows_cumulative</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
+<span class="linenos">121</span>        <span class="n">SCALE_controlled_Inflows_rates</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
+<span class="linenos">122</span>        <span class="n">SCALE_controlled_Outflows_cumulative</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
+<span class="linenos">123</span>        <span class="n">SCALE_controlled_Outflows_rates</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
+<span class="linenos">124</span>        <span class="n">SCALE_controlled_PVs</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
+<span class="linenos">125</span>        <span class="n">SCALE_controlled_Inflows_Cin</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span>
+<span class="linenos">126</span>            <span class="n">jnp</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">rhs</span><span class="o">.</span><span class="n">Cin_controlled_Inflows</span><span class="p">)),</span> <span class="mf">1.0</span>
+<span class="linenos">127</span>        <span class="p">),</span>
+<span class="linenos">128</span>        <span class="n">SCALE_modeled_Inflows_Cin</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span>
+<span class="linenos">129</span>            <span class="n">jnp</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">rhs</span><span class="o">.</span><span class="n">Cin_modeled_Inflows</span><span class="p">)),</span> <span class="mf">1.0</span>
+<span class="linenos">130</span>        <span class="p">),</span>
+<span class="linenos">131</span>    <span class="p">)</span>
 </pre></div>
 </div>
-<p>Three things to notice.</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">trainable_field()</span></code></strong> is what exposes the MLP weights to the optimizer. This is the
-whole partitioning mechanism: tagged fields are trainable, and <strong>untagged array leaves
-default to frozen</strong>. There is no separate partition function to write.</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">super().__init__(**scale_kwargs)</span></code></strong> must be called. The reaction module is the single
-source of truth for every scale in <code class="docutils literal notranslate"><span class="pre">hybrax.train</span></code> (the wrapper, the trainer and the loss
-module all read them off it) so the base class needs them.</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">SCL_modeled_Inflows_rates=jnp.zeros(0)</span></code></strong> and <strong><code class="docutils literal notranslate"><span class="pre">SCL_modeled_Outflows_rates=jnp.zeros(0)</span></code></strong>
-are required even though <code class="docutils literal notranslate"><span class="pre">demo_batch</span></code> has no modeled feeds or outflows. <code class="docutils literal notranslate"><span class="pre">ReactionOutputs</span></code>
-has no default for either; omitting one is a <code class="docutils literal notranslate"><span class="pre">TypeError</span></code> at the first solve, not at import.</p>
-<section id="what-estimate-all-scales-is-actually-doing">
-<h3>What <code class="docutils literal notranslate"><span class="pre">estimate_all_scales</span></code> is actually doing<a class="headerlink" href="#what-estimate-all-scales-is-actually-doing" title="Link to this heading">¶</a></h3>
-<p>State scales are easy: how big does this species get. Rate scales need one step of
-thought. The module emits an O(1) number; that number is multiplied by the rate scale to
-become a physical rate. So the rate scale should be the typical size of the rate itself.
-For a specific rate, <code class="docutils literal notranslate"><span class="pre">d(c)/dt</span> <span class="pre">=</span> <span class="pre">q_c</span> <span class="pre">·</span> <span class="pre">biomass</span></code>; integrating over a run gives an average</p>
+<p>Three details in the reaction module matter.</p>
+<p><code class="docutils literal notranslate"><span class="pre">trainable_field()</span></code> marks the MLP weights as trainable. The optimizer only changes
+fields marked this way. Every other array in the module stays frozen.</p>
+<p><code class="docutils literal notranslate"><span class="pre">super().__init__(**scale_kwargs)</span></code> must be called. It stores the scales on the reaction
+module, and the rest of <code class="docutils literal notranslate"><span class="pre">hybrax.train</span></code> reads them from there.</p>
+<p><code class="docutils literal notranslate"><span class="pre">SCL_modeled_Inflows_rates=jnp.zeros(0)</span></code> and <code class="docutils literal notranslate"><span class="pre">SCL_modeled_Outflows_rates=jnp.zeros(0)</span></code>
+are required even though <code class="docutils literal notranslate"><span class="pre">demo_batch</span></code> has no modeled feeds or outflows.
+<code class="docutils literal notranslate"><span class="pre">ReactionOutputs</span></code> has no default for either. Leaving one out raises a <code class="docutils literal notranslate"><span class="pre">TypeError</span></code> when
+the ODE is first solved, not when <code class="docutils literal notranslate"><span class="pre">custom.py</span></code> is imported.</p>
+<div class="warning admonition">
+<p class="admonition-title">The double-scaling trap</p>
+<p>A reaction module receives SCL inputs (<code class="docutils literal notranslate"><span class="pre">inputs.SCL_*</span></code>) and must return SCL rates in
+<code class="docutils literal notranslate"><span class="pre">ReactionOutputs</span></code>. <code class="docutils literal notranslate"><span class="pre">hybrax.train</span></code> converts those rates back to physical units itself.
+What the module computes in between is up to you.</p>
+<p>The MLP (multilayer perceptron, a basic feed-forward neural network) in this tutorial
+learns to output SCL rates, so it returns them directly. A module that computes physical
+rates, for example Monod kinetics in g/L/h, must convert them with
+<code class="docutils literal notranslate"><span class="pre">self.scale_modeled_ReactionOde_rates(...)</span></code> before returning them. Converting twice, or not at
+all, leaves the rates off by the scale factor. The <a class="reference internal" href="../gallery/index.html"><span class="std std-doc">gallery</span></a> has
+examples of both approaches. In short, compute in whichever form you like, but return
+SCL.</p>
+</div>
+<section id="how-estimate-all-scales-works">
+<h3>How <code class="docutils literal notranslate"><span class="pre">estimate_all_scales</span></code> works<a class="headerlink" href="#how-estimate-all-scales-works" title="Link to this heading">¶</a></h3>
+<p>Each concentration scale is the largest absolute measured value for that species,
+across all processes.</p>
+<p>Each rate scale should be the typical size of that physical rate, so that the network’s
+output for it is of order 1. We estimate it from the data with</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>q_c  ~  |c_end - c_start| / ∫ biomass dt
 </pre></div>
 </div>
-<p>which <code class="docutils literal notranslate"><span class="pre">rate_scale_for</span></code> estimates for each process using trapezoidal integration of the
-biomass measurements, then keeps the largest estimate across processes. With exact
-measurements and an exact integral, the formula recovers the magnitude of a constant
-specific rate exactly. Peak biomass times duration is a simpler estimate of the
-integral; it gives a rate scale about half as large here, which is still suitable. The
-aim is the right order of magnitude. A rate scale far too large can amplify the
-untrained network’s outputs enough to cause unrealistic concentrations or solver
-failure on the first solve.</p>
+<div class="note admonition">
+<p class="admonition-title">Why divide by the biomass integral?</p>
+<p>A specific rate <code class="docutils literal notranslate"><span class="pre">q_c</span></code> is the change in concentration per hour, per g/L of biomass. In a
+batch, <code class="docutils literal notranslate"><span class="pre">d(c)/dt</span> <span class="pre">=</span> <span class="pre">q_c</span> <span class="pre">·</span> <span class="pre">biomass</span></code>. Every hour that biomass is present contributes to the
+change in <code class="docutils literal notranslate"><span class="pre">c</span></code>, so what matters over a run is the biomass integrated over time,
+<code class="docutils literal notranslate"><span class="pre">∫</span> <span class="pre">biomass</span> <span class="pre">dt</span></code> (in g·h/L). Biomass present from the start counts for longer than biomass
+grown near the end.</p>
+<p>If <code class="docutils literal notranslate"><span class="pre">q_c</span></code> were constant, integrating over the run would give
+<code class="docutils literal notranslate"><span class="pre">c_end</span> <span class="pre">-</span> <span class="pre">c_start</span> <span class="pre">=</span> <span class="pre">q_c</span> <span class="pre">·</span> <span class="pre">∫</span> <span class="pre">biomass</span> <span class="pre">dt</span></code>, which is the formula above.</p>
+<p>In real runs <code class="docutils literal notranslate"><span class="pre">q_c</span></code> changes. Here the cells grow and produce quickly while glucose lasts
+and slow down once it runs out. The formula then gives the average size of <code class="docutils literal notranslate"><span class="pre">q_c</span></code>,
+weighted by how much biomass was present at each moment. The absolute value keeps the
+scale positive. Scaling changes a rate’s size, not its sign, so the scaled glucose rate
+is still negative. Peak rate magnitudes are higher than this average, which is why the
+scaled rates reach about 3 rather than 1 (the plot at the end of this tutorial shows
+this). For a scale, that is close enough.</p>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">rate_scale_for</span></code> computes this for each process, integrating the biomass measurements
+with the trapezoidal rule, and keeps the largest value across processes. Peak biomass
+times run duration is a simpler estimate of the biomass integral. Here it gives a rate
+scale about half as large, which also works. The scale only needs the right order of
+magnitude. A rate scale far too large, though, can blow up the untrained network’s
+outputs into unrealistic concentrations, or make the solver fail on the first solve.</p>
+<p>This estimate relies on the batch form <code class="docutils literal notranslate"><span class="pre">d(c)/dt</span> <span class="pre">=</span> <span class="pre">q_c</span> <span class="pre">·</span> <span class="pre">biomass</span></code>. With feeds or
+dilution, concentrations also change for other reasons, so account for those before
+using it (see <a class="reference internal" href="../train/scaling.html"><span class="std std-doc">Scaling</span></a>). It can also underestimate a rate that
+changes sign during a run, because production and consumption cancel in
+<code class="docutils literal notranslate"><span class="pre">c_end</span> <span class="pre">-</span> <span class="pre">c_start</span></code>.</p>
 </section>
 </section>
 <section id="train-it">
 <h2>Train it<a class="headerlink" href="#train-it" title="Link to this heading">¶</a></h2>
-<p>Point the config at the file: one extra key:</p>
+<p>Point the config at the file with <code class="docutils literal notranslate"><span class="pre">custom_py</span></code>:</p>
 <div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
-<span class="w">  </span><span class="nt">"data"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"prepared"</span><span class="p">:</span><span class="w"> </span><span class="s2">"prepared"</span><span class="w"> </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">"data"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"prepared"</span><span class="p">:</span><span class="w"> </span><span class="s2">"prepared"</span>
+<span class="w">  </span><span class="p">},</span>
 <span class="w">  </span><span class="nt">"custom_py"</span><span class="p">:</span><span class="w"> </span><span class="s2">"custom.py"</span><span class="p">,</span>
-<span class="w">  </span><span class="nt">"train"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"epochs"</span><span class="p">:</span><span class="w"> </span><span class="mi">300</span><span class="p">,</span><span class="w"> </span><span class="nt">"seed"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="nt">"learning_rate"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.01</span><span class="w"> </span><span class="p">},</span>
-<span class="w">  </span><span class="nt">"checkpoint"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"every"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">},</span>
-<span class="w">  </span><span class="nt">"output"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"dir"</span><span class="p">:</span><span class="w"> </span><span class="s2">"run_custom"</span><span class="p">,</span><span class="w"> </span><span class="nt">"predictions"</span><span class="p">:</span><span class="w"> </span><span class="s2">"parents"</span><span class="w"> </span><span class="p">}</span>
+<span class="w">  </span><span class="nt">"custom"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"estimate_scales"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">"train"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"epochs"</span><span class="p">:</span><span class="w"> </span><span class="mi">300</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"seed"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"learning_rate"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.01</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">"checkpoint"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"every"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">"output"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"dir"</span><span class="p">:</span><span class="w"> </span><span class="s2">"run_scaled"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"predictions"</span><span class="p">:</span><span class="w"> </span><span class="s2">"parents"</span>
+<span class="w">  </span><span class="p">}</span>
 <span class="p">}</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">&quot;predictions&quot;:</span> <span class="pre">&quot;parents&quot;</span></code> writes the <code class="docutils literal notranslate"><span class="pre">predictions.csv</span></code> used for the comparison below
-(the default is <code class="docutils literal notranslate"><span class="pre">&quot;none&quot;</span></code>), and <code class="docutils literal notranslate"><span class="pre">&quot;checkpoint&quot;:</span> <span class="pre">{</span> <span class="pre">&quot;every&quot;:</span> <span class="pre">0</span> <span class="pre">}</span></code> turns off periodic
-checkpoints for this short run.</p>
-<p>The learning rate is ten times the default’s <code class="docutils literal notranslate"><span class="pre">0.001</span></code>. Keep that in mind for the
-comparison below: the custom run changes the learning rate as well as the network and the
-scales.</p>
-</section>
-<section id="did-it-help">
-<h2>Did it help?<a class="headerlink" href="#did-it-help" title="Link to this heading">¶</a></h2>
-<p>Same data, same seed, same epoch budget. Two things differ: this <code class="docutils literal notranslate"><span class="pre">custom.py</span></code> (a bigger
-network plus data-driven scales), and the learning rate.</p>
-<p>Loss values are not the fair comparison here: the default run’s loss is a mean squared
-error in raw (g/L)², the scaled run’s is relative to each target’s scale, and those are
-not the same number. The fair, scale-free comparison is <strong>R² in physical space</strong>, computed
-by re-interpolating each run’s predictions back onto the actual measurement times:</p>
-<div class="cell tag_remove-input docutils container">
-<div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>run directories: ./docs/source/_data/out/runs/tutorial_04/run_default and ./docs/source/_data/out/runs/tutorial_04/run_custom
-both self-contained: cp -r either one anywhere and keep working from the copy
-target       defaults  custom.py
-biomass        0.9936     0.9962
-glucose        0.9968     0.9963
-product        0.9859     0.9987
+<p>The <code class="docutils literal notranslate"><span class="pre">custom</span></code> section is free-form: <code class="docutils literal notranslate"><span class="pre">hybrax.train</span></code> passes it to every hook as
+<code class="docutils literal notranslate"><span class="pre">config.custom</span></code>. Here it holds the one switch that <code class="docutils literal notranslate"><span class="pre">estimate_all_scales</span></code> reads.
+<code class="docutils literal notranslate"><span class="pre">train-unit.json</span></code> is the same file with <code class="docutils literal notranslate"><span class="pre">&quot;estimate_scales&quot;:</span> <span class="pre">false</span></code> and
+<code class="docutils literal notranslate"><span class="pre">&quot;dir&quot;:</span> <span class="pre">&quot;run_unit&quot;</span></code>. With the switch off, every scale is 1 (“unit scales”), so values
+stay in their physical units. The two runs share the network, the learning rate
+and the number of epochs, and differ only in their scales.</p>
+<p><code class="docutils literal notranslate"><span class="pre">&quot;predictions&quot;:</span> <span class="pre">&quot;parents&quot;</span></code> writes the <code class="docutils literal notranslate"><span class="pre">predictions.csv</span></code> used for the comparison below,
+with predictions for every original process (the default is <code class="docutils literal notranslate"><span class="pre">&quot;none&quot;</span></code>). “Parents”
+excludes augmented copies of processes, which this tutorial does not use. The learning
+rate is 0.01, ten times the default, in both configs, and <code class="docutils literal notranslate"><span class="pre">&quot;checkpoint&quot;:</span> <span class="pre">{</span> <span class="pre">&quot;every&quot;:</span> <span class="pre">0</span> <span class="pre">}</span></code>
+turns off periodic checkpoints for these short runs.</p>
+<p>As in <a class="reference internal" href="03_train.html"><span class="std std-doc">Tutorial 3</span></a>, training reads prepared data. To follow along, work in
+<code class="docutils literal notranslate"><span class="pre">examples/tutorial_04_your_first_custom_py/</span></code> and prepare the data once:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>hybrax<span class="w"> </span>prepare<span class="w"> </span>--config<span class="w"> </span>prepare-config.json<span class="w"> </span>--output-dir<span class="w"> </span>prepared
 </pre></div>
 </div>
-</div>
-</div>
-<p>Biomass and glucose are close either way (this dataset is small enough that the defaults
-already fit them well). <strong>Product is where the two diverge.</strong> It is the smallest-magnitude
-target (peaking below 1 g/L against glucose’s 20 g/L), and with no scaling the loss is
-implicitly dominated by whichever axis has the largest raw magnitude: glucose. Product’s
-error barely moves the unscaled loss, so the optimizer has little reason to fit it well.
-Once each target’s error is measured relative to its own scale, product’s error counts
-as much as glucose’s.</p>
-<p>That is the actual argument for scaling: not “converges faster” in general, but “every
-target gets a fair share of the loss”, which matters most for whichever quantity in your
-dataset happens to be smallest. This comparison also changes the network and the learning
-rate, so it does not isolate scaling: rerun the defaults with <code class="docutils literal notranslate"><span class="pre">&quot;learning_rate&quot;:</span> <span class="pre">0.01</span></code> to
-see how much of the gap comes from that alone.</p>
-<div class="cell tag_remove-input docutils container">
-<div class="cell_output docutils container">
-<img alt="../_images/bb34f5b72281157891fb85404a40b4d518d23f3df5d2e3261aa94c10fa552e42.png" src="../_images/bb34f5b72281157891fb85404a40b4d518d23f3df5d2e3261aa94c10fa552e42.png" />
-</div>
-</div>
 </section>
-<section id="check-what-is-actually-being-trained">
-<h2>Check what is actually being trained<a class="headerlink" href="#check-what-is-actually-being-trained" title="Link to this heading">¶</a></h2>
-<p>Before a long run, confirm the optimizer sees what you think it does. A field you forgot
-to tag is silently frozen and will simply never move.</p>
-<div class="cell tag_remove-input docutils container">
-<div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>+------------------------------- RateModule Structure -------------------------------+
-| name                                                       |     shape |    status |
-+------------------------------------------------------------------------------------+
-| rhs_ode.Cin_controlled_Inflows                             |    (0, 3) |    frozen |
-| rhs_ode.Cin_modeled_Inflows                                |    (0, 3) |    frozen |
-| rhs_ode.retention_controlled_Outflows                      |    (0, 3) |    frozen |
-| rhs_ode.retention_modeled_Outflows                         |    (0, 3) |    frozen |
-| reaction_module.SCALE_modeled_RMCs.scale                   |      (3,) |    frozen |
-| reaction_module.SCALE_modeled_PVs.scale                    |      (0,) |    frozen |
-| reaction_module.SCALE_V_in_cumulative.scale                |        () |    frozen |
-| reaction_module.SCALE_modeled_Inflows_cumulative.scale     |      (0,) |    frozen |
-| reaction_module.SCALE_modeled_Outflows_cumulative.scale    |      (0,) |    frozen |
-| reaction_module.SCALE_controlled_Inflows_cumulative.scale  |      (0,) |    frozen |
-| reaction_module.SCALE_controlled_Inflows_rates.scale       |      (0,) |    frozen |
-| reaction_module.SCALE_controlled_Inflows_Cin.scale         |    (0, 3) |    frozen |
-| reaction_module.SCALE_controlled_Outflows_cumulative.scale |      (0,) |    frozen |
-| reaction_module.SCALE_controlled_Outflows_rates.scale      |      (0,) |    frozen |
-| reaction_module.SCALE_controlled_PVs.scale                 |      (0,) |    frozen |
-| reaction_module.SCALE_modeled_Inflows_Cin.scale            |    (0, 3) |    frozen |
-| reaction_module.SCALE_modeled_ReactionOde_rates.scale      |      (3,) |    frozen |
-| reaction_module.SCALE_modeled_Inflows_rates.scale          |      (0,) |    frozen |
-| reaction_module.SCALE_modeled_Outflows_rates.scale         |      (0,) |    frozen |
-| reaction_module.SCALE_latent.scale                         |      (0,) |    frozen |
-| reaction_module.mlp.layers[0].weight                       |   (32, 3) | trainable |
-| reaction_module.mlp.layers[0].bias                         |     (32,) | trainable |
-| reaction_module.mlp.layers[1].weight                       |  (32, 32) | trainable |
-| reaction_module.mlp.layers[1].bias                         |     (32,) | trainable |
-| reaction_module.mlp.layers[2].weight                       |  (32, 32) | trainable |
-| reaction_module.mlp.layers[2].bias                         |     (32,) | trainable |
-| reaction_module.mlp.layers[3].weight                       |   (3, 32) | trainable |
-| reaction_module.mlp.layers[3].bias                         |      (3,) | trainable |
-| controls.spline_breaks                                     |      (0,) |    frozen |
-| controls.spline_coeffs                                     | (0, 0, 4) |    frozen |
-| controls.linear_grid                                       |      (2,) |    frozen |
-| controls.control_values                                    |    (2, 0) |    frozen |
-| controls.control_derivatives                               |    (2, 0) |    frozen |
-| controls.jump_ts                                           |      (0,) |    frozen |
-| controls.min_V                                             |        () |    frozen |
-| controls.sample_event_times                                |      (0,) |    frozen |
-| controls.sample_event_volumes                              |      (0,) |    frozen |
-| controls.sample_event_mask                                 |      (0,) |    frozen |
-| controls.bolus_event_times                                 |      (0,) |    frozen |
-| controls.bolus_event_volumes                               |      (0,) |    frozen |
-| controls.bolus_event_Cin                                   |    (0, 3) |    frozen |
-| controls.bolus_event_mask                                  |      (0,) |    frozen |
-| target_state_indices                                       |      (3,) |    frozen |
-+------------------------------------------------------------------------------------+
+<section id="check-the-setup-before-training">
+<h2>Check the setup before training<a class="headerlink" href="#check-the-setup-before-training" title="Link to this heading">¶</a></h2>
+<p>Before a long run, check what training would build. <code class="docutils literal notranslate"><span class="pre">--dry-run</span></code> runs the whole training
+setup, including every hook in <code class="docutils literal notranslate"><span class="pre">custom.py</span></code>, prints what it built and exits without
+training or writing to the output directory:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>hybrax<span class="w"> </span>train<span class="w"> </span>--config<span class="w"> </span>train-scaled.json<span class="w"> </span>--dry-run
 </pre></div>
 </div>
-</div>
-</div>
-<p>The other half of that question (<em>which array index is which species</em>) has its own
-printer, and it is the fastest way to stop guessing at slicing:</p>
 <div class="cell tag_remove-input docutils container">
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>+---------------------------- ReactionInputs Schema ----------------------------+
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>train hooks detected: estimate_all_scales, build_reaction_module
+train hooks default: build_learning_rate, build_optimizer, build_loss_module, build_solver
++------------ RhsOde Structure: demo_batch (3 processes) -------------+
+| Rates (declaration order: this is `name_modeled_rates`)             |
++---------------------------------------------------------------------+
+| Name      | Lower |                                           Upper |
+| q_biomass |     — |                                               — |
+| q_glucose |     — |                                               — |
+| q_product |     — |                                               — |
++---------------------------------------------------------------------+
+| Derivatives                                                         |
++---------------------------------------------------------------------+
+| State   | Unit  | Reaction            | Feed | Dilution / retention |
+| biomass | [g/L] | q_biomass * biomass |      |                      |
+| glucose | [g/L] | q_glucose * biomass |      |                      |
+| product | [g/L] | q_product * biomass |      |                      |
++---------------------------------------------------------------------+
+| Volume                                                              |
++---------------------------------------------------------------------+
+| State | Unit | Additions | Removals                                 |
+| V     | [L]  | 0         | 0                                        |
++---------------------------------------------------------------------+
++---------------------- RateModule Structure -----------------------+
+| name                                       |    shape |    status |
++-------------------------------------------------------------------+
+| SCALE_modeled_RMCs.scale                   |     (3,) |    frozen |
+| SCALE_modeled_PVs.scale                    |     (0,) |    frozen |
+| SCALE_V_in_cumulative.scale                |       () |    frozen |
+| SCALE_modeled_Inflows_cumulative.scale     |     (0,) |    frozen |
+| SCALE_modeled_Outflows_cumulative.scale    |     (0,) |    frozen |
+| SCALE_controlled_Inflows_cumulative.scale  |     (0,) |    frozen |
+| SCALE_controlled_Inflows_rates.scale       |     (0,) |    frozen |
+| SCALE_controlled_Inflows_Cin.scale         |   (0, 3) |    frozen |
+| SCALE_controlled_Outflows_cumulative.scale |     (0,) |    frozen |
+| SCALE_controlled_Outflows_rates.scale      |     (0,) |    frozen |
+| SCALE_controlled_PVs.scale                 |     (0,) |    frozen |
+| SCALE_modeled_Inflows_Cin.scale            |   (0, 3) |    frozen |
+| SCALE_modeled_ReactionOde_rates.scale      |     (3,) |    frozen |
+| SCALE_modeled_Inflows_rates.scale          |     (0,) |    frozen |
+| SCALE_modeled_Outflows_rates.scale         |     (0,) |    frozen |
+| SCALE_latent.scale                         |     (0,) |    frozen |
+| mlp.layers[0].weight                       |  (32, 3) | trainable |
+| mlp.layers[0].bias                         |    (32,) | trainable |
+| mlp.layers[1].weight                       | (32, 32) | trainable |
+| mlp.layers[1].bias                         |    (32,) | trainable |
+| mlp.layers[2].weight                       | (32, 32) | trainable |
+| mlp.layers[2].bias                         |    (32,) | trainable |
+| mlp.layers[3].weight                       |  (3, 32) | trainable |
+| mlp.layers[3].bias                         |     (3,) | trainable |
++-------------------------------------------------------------------+
+| total: 2,339 trainable, 7 frozen elements                         |
++-------------------------------------------------------------------+
++------ UserLossModule Structure -------+
+| name                 | shape | status |
++---------------------------------------+
+| no array leaves                       |
++---------------------------------------+
+| total: 0 trainable, 0 frozen elements |
++---------------------------------------+
++---------------------------- ReactionInputs Schema ----------------------------+
 | axis                               | shape  | names                           |
 +-------------------------------------------------------------------------------+
 | SCL_modeled_RMCs                   | (3,)   | biomass, glucose, product       |
@@ -728,32 +811,164 @@ printer, and it is the fastest way to stop guessing at slicing:</p>
 | SCL_modeled_Inflows_rates     | (0,)  |                                 |
 | SCL_modeled_Outflows_rates    | (0,)  |                                 |
 +-------------------------------------------------------------------------+
++------------------------ Scale Values -------------------------+
+| axis                            | name      |  scale | offset |
++---------------------------------------------------------------+
+| SCALE_modeled_RMCs              | biomass   |  9.107 |        |
+|                                 | glucose   |     20 |        |
+|                                 | product   | 0.8607 |        |
+| SCALE_V_in_cumulative           | V_real    |      1 |        |
+| SCALE_modeled_ReactionOde_rates | q_biomass | 0.1518 |        |
+|                                 | q_glucose | 0.3483 |        |
+|                                 | q_product | 0.0147 |        |
++---------------------------------------------------------------+
 </pre></div>
 </div>
 </div>
 </div>
-<p>That is where <code class="docutils literal notranslate"><span class="pre">in_size=self.n_modeled_RMCs</span></code> and <code class="docutils literal notranslate"><span class="pre">out_size=self.n_modeled_ReactionOde_rates</span></code>
-came from, and it confirms the output order is <code class="docutils literal notranslate"><span class="pre">q_biomass,</span> <span class="pre">q_glucose,</span> <span class="pre">q_product</span></code>.</p>
+<p>The first two lines list the hooks hybrax found in <code class="docutils literal notranslate"><span class="pre">custom.py</span></code> and the ones it uses the
+defaults for. Here it found <code class="docutils literal notranslate"><span class="pre">estimate_all_scales</span></code> and <code class="docutils literal notranslate"><span class="pre">build_reaction_module</span></code>.</p>
+<p>The <code class="docutils literal notranslate"><span class="pre">RhsOde</span></code> table shows the mass balance hybrax built from the data: one specific rate
+per species, multiplied by biomass, with no feeds or dilution in this batch process.</p>
+<p>The <code class="docutils literal notranslate"><span class="pre">RateModule</span></code> table lists every array in the reaction module. The MLP weights are
+trainable and the scales are frozen. A field you forgot to mark with <code class="docutils literal notranslate"><span class="pre">trainable_field()</span></code>
+would show up as frozen, with no warning anywhere else.</p>
+<p>The <code class="docutils literal notranslate"><span class="pre">UserLossModule</span></code> table is empty because the default loss has no trainable
+parameters.</p>
+<p>The schema tables show which array index belongs to which species. The lengths of
+<code class="docutils literal notranslate"><span class="pre">SCL_modeled_RMCs</span></code> and <code class="docutils literal notranslate"><span class="pre">SCL_modeled_ReactionOde_rates</span></code> are the values of
+<code class="docutils literal notranslate"><span class="pre">self.n_modeled_RMCs</span></code> and <code class="docutils literal notranslate"><span class="pre">self.n_modeled_ReactionOde_rates</span></code>, used for <code class="docutils literal notranslate"><span class="pre">in_size</span></code> and
+<code class="docutils literal notranslate"><span class="pre">out_size</span></code>. They also confirm that the outputs are ordered <code class="docutils literal notranslate"><span class="pre">q_biomass,</span> <span class="pre">q_glucose,</span> <span class="pre">q_product</span></code>.</p>
+<p>The last table holds the scales that <code class="docutils literal notranslate"><span class="pre">estimate_all_scales</span></code> computed from the data.</p>
+<p>The dry run builds the reaction module but never calls it, so mistakes inside
+<code class="docutils literal notranslate"><span class="pre">__call__</span></code>, such as a missing <code class="docutils literal notranslate"><span class="pre">ReactionOutputs</span></code> field, only show up once training
+starts.</p>
+<p>In Python (<code class="docutils literal notranslate"><span class="pre">import</span> <span class="pre">hybrax.train</span> <span class="pre">as</span> <span class="pre">hxt</span></code>),
+<code class="docutils literal notranslate"><span class="pre">hxt.build_untrained_wrapper(&quot;train-scaled.json&quot;)</span></code> returns the same untrained
+model. <code class="docutils literal notranslate"><span class="pre">hxt.print_trainable_structure</span></code>, <code class="docutils literal notranslate"><span class="pre">hxt.print_reaction_schema</span></code> and
+<code class="docutils literal notranslate"><span class="pre">hxt.print_scale_values</span></code> print the individual tables for it.</p>
 <div class="warning admonition">
 <p class="admonition-title">A misspelled hook name is silent</p>
-<p>hybrax looks up hooks by name with a plain attribute lookup. <code class="docutils literal notranslate"><span class="pre">build_reaction_modul</span></code>
-(one letter short) is not an error: it is a silent fall back to the default MLP, and
-your carefully written module never runs. If a change to <code class="docutils literal notranslate"><span class="pre">custom.py</span></code> seems to have had no
-effect, check the spelling first. See
+<p>hybrax finds hooks by their exact name. A function called <code class="docutils literal notranslate"><span class="pre">build_reaction_modul</span></code> (one
+letter short) raises no error. hybrax uses the default module instead, and yours never
+runs. The only sign is that the hook appears in the <code class="docutils literal notranslate"><span class="pre">train</span> <span class="pre">hooks</span> <span class="pre">default</span></code> line. If a
+change to <code class="docutils literal notranslate"><span class="pre">custom.py</span></code> seems to have no effect, check that line first. See
 <a class="reference internal" href="../troubleshooting/silent_failures.html"><span class="std std-doc">Silent failures</span></a>.</p>
 </div>
+<p>Once the setup looks right, train both settings:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>hybrax<span class="w"> </span>train<span class="w"> </span>--config<span class="w"> </span>train-scaled.json
+hybrax<span class="w"> </span>train<span class="w"> </span>--config<span class="w"> </span>train-unit.json
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">run.py</span></code> in the same folder runs this for ten seeds per setting and produces the
+comparison below.</p>
+</section>
+<section id="did-it-help">
+<h2>Did it help?<a class="headerlink" href="#did-it-help" title="Link to this heading">¶</a></h2>
+<p>The loss is the error score that training tries to reduce. It is not a fair way to
+compare these runs: the unscaled run’s loss is a mean squared error in raw (g/L)², the
+scaled run’s is relative to each target’s scale, and those are not the same number.</p>
+<p>Instead we use <strong>R²</strong>, a score without units. We compute it from each run’s predictions
+and the measurements in g/L, at the measurement times. R² = 1 is a perfect fit; 0 is no
+better than always predicting the average measurement.</p>
+<p>One run per setting is not enough either. Training starts from random network weights,
+and the <strong>seed</strong> fixes that random starting point. How well an unscaled run ends up
+fitting depends a lot on where it started, so we train each setting ten times, with ten
+different seeds, on the same data.</p>
+<p>For each seed and target, we compute R² separately for each of the three processes and
+average the three scores. Each dot below is that average for one seed, and the bar is
+the mean over the ten seeds. In the table, “worst” is the lowest of these ten averages.
+These are fits to the training data, not predictions for new processes.</p>
+<div class="cell tag_remove-input docutils container">
+<div class="cell_output docutils container">
+<img alt="../_images/6e10ce50e689710dc16736ac83c7545894920470e710b91a76e8ea6a6080eee8.png" src="../_images/6e10ce50e689710dc16736ac83c7545894920470e710b91a76e8ea6a6080eee8.png" />
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>target                unit scales       estimated scales
+                 mean       worst       mean       worst
+biomass        0.9912      0.9505     0.9961      0.9958
+glucose        0.9973      0.9965     0.9962      0.9950
+product        0.9222      0.6561     0.9986      0.9980
+</pre></div>
+</div>
+</div>
+</div>
+<p>With estimated scales every seed fits every target well. With unit scales biomass and
+glucose are mostly fine, but the product fit varies a lot between seeds. Some seeds fit
+it as well as the scaled runs, and others miss it badly.</p>
+<p>Without rate scales, the network’s outputs are the physical specific rates, so it has
+to learn very different magnitudes directly. The estimated rate scales show how
+different: about 0.15 per hour for biomass, 0.35 for glucose and only 0.015 for product.
+These are typical sizes over a run; the actual rates change over time, and the glucose
+rate is negative. With estimated rate scales, every output the network needs is of order
+1, and every seed fits product. Glucose pays a small price: its R² drops by about 0.001.</p>
+<p>To see which scales matter here, we repeated the comparison (not shown here) with only
+the concentration scales or only the rate scales estimated. Estimating only the rate
+scales was enough to fit product well for all ten seeds. Concentration scales alone
+helped product only partly. This shows that rate scaling is what helped in this example.
+It does not show exactly why particular unscaled runs fit product poorly.</p>
+<p>Concentration scales matter for a different reason. Without them, the loss adds up
+squared errors in g/L, so a 5 % error on glucose (1 g/L) weighs 2,500 times more than a
+5 % error on product at 0.4 g/L (0.02 g/L). Dividing each error by the target’s typical
+size makes similar percentage errors weigh about the same. Here that imbalance was not
+what held the unscaled runs back, but with other data it can be.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>We use a network with three hidden layers of 32 units to make the difference between
+the two scaling settings visible. The built-in default has two hidden layers of 8 units
+for this dataset and also starts with near-zero rates (see the tip below). It fits this
+dataset reasonably well with unit scales. This dataset is deliberately simple, though.
+Real data, with more species, feeds and quantities spanning wider ranges, usually
+depends on scaling much more.</p>
+</div>
+<div class="tip admonition">
+<p class="admonition-title">Tip: start with near-zero rates</p>
+<p>The built-in default module shrinks its output layer at initialisation, so an untrained
+model predicts rates close to zero and the first solves stay near the initial state.
+You can do the same in <code class="docutils literal notranslate"><span class="pre">BatchReactionModule.__init__</span></code>, after building the MLP:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Start with near-zero rates: shrink the output layer, zero its bias.</span>
+<span class="n">last</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">mlp</span><span class="o">.</span><span class="n">layers</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+<span class="bp">self</span><span class="o">.</span><span class="n">mlp</span> <span class="o">=</span> <span class="n">eqx</span><span class="o">.</span><span class="n">tree_at</span><span class="p">(</span>
+    <span class="k">lambda</span> <span class="n">m</span><span class="p">:</span> <span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">layers</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">weight</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">layers</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">bias</span><span class="p">),</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">mlp</span><span class="p">,</span>
+    <span class="p">(</span><span class="mf">0.01</span> <span class="o">*</span> <span class="n">last</span><span class="o">.</span><span class="n">weight</span><span class="p">,</span> <span class="n">jnp</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">last</span><span class="o">.</span><span class="n">bias</span><span class="p">)),</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p>On this dataset it narrows the spread of the unscaled runs, but some seeds still fit
+product less well than with scaling. It helps, but it does not replace scaling.</p>
+</div>
+<p>Here is one of the scaled runs (seed 0) against the data. <code class="docutils literal notranslate"><span class="pre">run.py</span></code> makes this plot with
+<code class="docutils literal notranslate"><span class="pre">hybrax</span> <span class="pre">forward</span> <span class="pre">--config</span> <span class="pre">forward-config.json</span></code>, which points at its <code class="docutils literal notranslate"><span class="pre">run_scaled_s0</span></code> run.
+To plot your own <code class="docutils literal notranslate"><span class="pre">run_scaled</span></code>, which also uses seed 0, set <code class="docutils literal notranslate"><span class="pre">&quot;models&quot;</span></code> in
+<code class="docutils literal notranslate"><span class="pre">forward-config.json</span></code> to <code class="docutils literal notranslate"><span class="pre">[&quot;run_scaled&quot;]</span></code>.</p>
+<div class="cell tag_remove-input docutils container">
+<div class="cell_output docutils container">
+<img alt="../_images/bb34f5b72281157891fb85404a40b4d518d23f3df5d2e3261aa94c10fa552e42.png" src="../_images/bb34f5b72281157891fb85404a40b4d518d23f3df5d2e3261aa94c10fa552e42.png" />
+</div>
+</div>
+<p>The plot shows process <code class="docutils literal notranslate"><span class="pre">run_1</span></code>. The left column holds the concentrations and the right
+column the specific rates, both in physical units, so the rates are per hour and not
+scaled. The early biomass rate of about 0.45 per hour, for example, is about 3 times its
+scale of 0.15. After glucose runs out, the predicted glucose dips slightly below zero, and
+the biomass and product rates turn slightly negative. Nothing in this network prevents
+negative concentrations or rates. The bottom row shows the reactor volume. This batch
+has no feeds or samples, so the <code class="docutils literal notranslate"><span class="pre">volume_changes</span></code> panel is empty and the volume stays at
+1 L. A constant trace has no variation, so its R² is undefined.</p>
 </section>
 <section id="what-you-learned">
 <h2>What you learned<a class="headerlink" href="#what-you-learned" title="Link to this heading">¶</a></h2>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">custom.py</span></code> is plain Python; hooks are found by name, and missing ones use defaults.</p></li>
-<li><p>The ODE is integrated in <strong>SCL</strong> space; your reaction module always returns SCL rates.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">trainable_field()</span></code> opts a field in; everything untagged is frozen.</p></li>
-<li><p>Scaling is optional and has no error when omitted (every scale is then 1). It buys you a
-better-conditioned solve and a loss where your smallest-magnitude target isn’t drowned
-out by your largest.</p></li>
-<li><p>Compare runs by <strong>R² in physical space</strong>, not by raw loss: an unscaled and a scaled
-run don’t share loss units.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">custom.py</span></code> is a plain Python file. hybrax finds hooks in it by name and uses the
+default for any hook it does not find.</p></li>
+<li><p>The ODE is solved in SCL, and a reaction module always returns SCL rates.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">trainable_field()</span></code> marks a field as trainable. Everything else is frozen.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">hybrax</span> <span class="pre">train</span> <span class="pre">--dry-run</span></code> shows the hooks found, the trainable fields, the array
+layout and the scales, without training.</p></li>
+<li><p>Without <code class="docutils literal notranslate"><span class="pre">estimate_all_scales</span></code>, every scale is 1 and nothing warns you. Rate scales
+keep the network’s outputs of order 1, which here made every seed fit the smallest
+rate. Concentration scales give small targets a fair share of the loss.</p></li>
+<li><p>Compare a scaled and an unscaled run by R² in physical units, not by loss, and over
+several seeds.</p></li>
+<li><p>The config’s <code class="docutils literal notranslate"><span class="pre">custom</span></code> section reaches every hook as <code class="docutils literal notranslate"><span class="pre">config.custom</span></code>.</p></li>
 </ul>
 </section>
 <section id="what-s-next">
@@ -761,7 +976,8 @@ run don’t share loss units.</p></li>
 <p>You can run the full tutorial at <code class="docutils literal notranslate"><span class="pre">examples/tutorial_04_your_first_custom_py/run.py</span></code>.</p>
 <ul class="simple">
 <li><p><strong><a class="reference internal" href="05_predict.html"><span class="std std-doc">Tutorial 5</span></a></strong>: use the trained model.</p></li>
-<li><p>Real kinetics instead of a bare MLP: <a class="reference internal" href="../gallery/mechanistic_rates.html"><span class="std std-doc">Gallery: mechanistic models</span></a>.</p></li>
+<li><p>Real kinetics instead of a bare MLP:
+<a class="reference internal" href="../gallery/mechanistic_rates.html"><span class="std std-doc">Gallery: mechanistic models</span></a>.</p></li>
 <li><p>Every hook, with signatures: <a class="reference internal" href="../train/hooks_cheatsheet.html"><span class="std std-doc">Customization</span></a>.</p></li>
 <li><p>More on scales: <a class="reference internal" href="../train/scaling.html"><span class="std std-doc">Scaling</span></a>.</p></li>
 </ul>
@@ -824,14 +1040,14 @@ run don’t share loss units.</p></li>
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">4. Custom Models</a><ul>
-<li><a class="reference internal" href="#first-scl-and-raw">First: SCL and RAW</a></li>
-<li><a class="reference internal" href="#the-file">The file</a><ul>
-<li><a class="reference internal" href="#what-estimate-all-scales-is-actually-doing">What <code class="docutils literal notranslate"><span class="pre">estimate_all_scales</span></code> is actually doing</a></li>
+<li><a class="reference internal" href="#scaled-and-physical-values">Scaled and physical values</a></li>
+<li><a class="reference internal" href="#the-custom-py-file">The <code class="docutils literal notranslate"><span class="pre">custom.py</span></code> file</a><ul>
+<li><a class="reference internal" href="#how-estimate-all-scales-works">How <code class="docutils literal notranslate"><span class="pre">estimate_all_scales</span></code> works</a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#train-it">Train it</a></li>
+<li><a class="reference internal" href="#check-the-setup-before-training">Check the setup before training</a></li>
 <li><a class="reference internal" href="#did-it-help">Did it help?</a></li>
-<li><a class="reference internal" href="#check-what-is-actually-being-trained">Check what is actually being trained</a></li>
 <li><a class="reference internal" href="#what-you-learned">What you learned</a></li>
 <li><a class="reference internal" href="#what-s-next">What’s next</a></li>
 </ul>

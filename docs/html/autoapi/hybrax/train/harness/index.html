@@ -459,38 +459,50 @@ selection, checkpointing, logging, and the public entry points.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.harness.build_solver_for_run" title="hybrax.train.harness.build_solver_for_run"><code class="xref py py-obj docutils literal notranslate"><span class="pre">build_solver_for_run</span></code></a>(custom_module, config, *[, default])</p></td>
 <td><p>Build one solver instance for training or saved-model prediction.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.harness.compute_dense_exports" title="hybrax.train.harness.compute_dense_exports"><code class="xref py py-obj docutils literal notranslate"><span class="pre">compute_dense_exports</span></code></a>(trained_wrapper, store, ...[, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.harness.build_untrained_wrapper" title="hybrax.train.harness.build_untrained_wrapper"><code class="xref py py-obj docutils literal notranslate"><span class="pre">build_untrained_wrapper</span></code></a>(config)</p></td>
+<td><p>Build the untrained wrapper <code class="docutils literal notranslate"><span class="pre">hybrax</span> <span class="pre">train</span> <span class="pre">--config</span> <span class="pre">config</span></code> starts from.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.harness.compute_dense_exports" title="hybrax.train.harness.compute_dense_exports"><code class="xref py py-obj docutils literal notranslate"><span class="pre">compute_dense_exports</span></code></a>(trained_wrapper, store, ...[, ...])</p></td>
 <td><p>Evaluate <code class="docutils literal notranslate"><span class="pre">process_names</span></code> in padded JIT batches and build dense exports.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.harness.derive_update_budget" title="hybrax.train.harness.derive_update_budget"><code class="xref py py-obj docutils literal notranslate"><span class="pre">derive_update_budget</span></code></a>(config, *, selected_process_count)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.harness.derive_update_budget" title="hybrax.train.harness.derive_update_budget"><code class="xref py py-obj docutils literal notranslate"><span class="pre">derive_update_budget</span></code></a>(config, *, selected_process_count)</p></td>
 <td><p>Validate batching config and derive the run's total optimizer-step count.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.harness.evaluate_trained_wrapper" title="hybrax.train.harness.evaluate_trained_wrapper"><code class="xref py py-obj docutils literal notranslate"><span class="pre">evaluate_trained_wrapper</span></code></a>(trained_wrapper, store, *, ...)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.harness.evaluate_trained_wrapper" title="hybrax.train.harness.evaluate_trained_wrapper"><code class="xref py py-obj docutils literal notranslate"><span class="pre">evaluate_trained_wrapper</span></code></a>(trained_wrapper, store, *, ...)</p></td>
 <td><p>Evaluate an existing store and trained wrapper without reconstruction.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.harness.forward_from_collection" title="hybrax.train.harness.forward_from_collection"><code class="xref py py-obj docutils literal notranslate"><span class="pre">forward_from_collection</span></code></a>(collection, *, model_path[, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.harness.forward_from_collection" title="hybrax.train.harness.forward_from_collection"><code class="xref py py-obj docutils literal notranslate"><span class="pre">forward_from_collection</span></code></a>(collection, *, model_path[, ...])</p></td>
 <td><p>Run one forward pass per selected process of <code class="docutils literal notranslate"><span class="pre">collection</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.harness.model_predict" title="hybrax.train.harness.model_predict"><code class="xref py py-obj docutils literal notranslate"><span class="pre">model_predict</span></code></a>(trained_wrapper, config, collection, *)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.harness.model_predict" title="hybrax.train.harness.model_predict"><code class="xref py py-obj docutils literal notranslate"><span class="pre">model_predict</span></code></a>(trained_wrapper, config, collection, *)</p></td>
 <td><p>Forward-solve a trained model over <code class="docutils literal notranslate"><span class="pre">collection</span></code> in one batched solve.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.harness.prepare_training" title="hybrax.train.harness.prepare_training"><code class="xref py py-obj docutils literal notranslate"><span class="pre">prepare_training</span></code></a>(collection, *[, config, custom_py, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.harness.prepare_training" title="hybrax.train.harness.prepare_training"><code class="xref py py-obj docutils literal notranslate"><span class="pre">prepare_training</span></code></a>(collection, *[, config, custom_py, ...])</p></td>
 <td><p>Build runtime inputs while borrowing, but never retaining, collection.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.harness.prepare_training_for_run" title="hybrax.train.harness.prepare_training_for_run"><code class="xref py py-obj docutils literal notranslate"><span class="pre">prepare_training_for_run</span></code></a>(collection, cfg, custom_module)</p></td>
+<td><p>Run the setup <code class="docutils literal notranslate"><span class="pre">hybrax</span> <span class="pre">train</span></code> does for <code class="docutils literal notranslate"><span class="pre">cfg</span></code>, up to training.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.harness.prepare_training_from_runtime_artifact" title="hybrax.train.harness.prepare_training_from_runtime_artifact"><code class="xref py py-obj docutils literal notranslate"><span class="pre">prepare_training_from_runtime_artifact</span></code></a>(artifact, *, ...)</p></td>
 <td><p>Prepare training solely from an already-loaded runtime artifact.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.harness.train_collection" title="hybrax.train.harness.train_collection"><code class="xref py py-obj docutils literal notranslate"><span class="pre">train_collection</span></code></a>(store, *, reaction_module[, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.harness.print_model_tables" title="hybrax.train.harness.print_model_tables"><code class="xref py py-obj docutils literal notranslate"><span class="pre">print_model_tables</span></code></a>(wrapper)</p></td>
+<td><p>Print the tables training shows at startup (and <code class="docutils literal notranslate"><span class="pre">--dry-run</span></code> shows).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.harness.train_collection" title="hybrax.train.harness.train_collection"><code class="xref py py-obj docutils literal notranslate"><span class="pre">train_collection</span></code></a>(store, *, reaction_module[, ...])</p></td>
 <td><p>Train one reaction module over one or many processes from one store.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.harness.train_from_collection" title="hybrax.train.harness.train_from_collection"><code class="xref py py-obj docutils literal notranslate"><span class="pre">train_from_collection</span></code></a>(collection, *[, config, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.harness.train_from_collection" title="hybrax.train.harness.train_from_collection"><code class="xref py py-obj docutils literal notranslate"><span class="pre">train_from_collection</span></code></a>(collection, *[, config, ...])</p></td>
 <td><p>Prepare and train; external collection references remain caller-owned.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.harness.train_from_prepared_json" title="hybrax.train.harness.train_from_prepared_json"><code class="xref py py-obj docutils literal notranslate"><span class="pre">train_from_prepared_json</span></code></a>(prepared_json, *[, config, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.harness.train_from_prepared_json" title="hybrax.train.harness.train_from_prepared_json"><code class="xref py py-obj docutils literal notranslate"><span class="pre">train_from_prepared_json</span></code></a>(prepared_json, *[, config, ...])</p></td>
 <td><p>Load a prepared JSON and train from it.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.harness.train_harness_config_from_run_config" title="hybrax.train.harness.train_harness_config_from_run_config"><code class="xref py py-obj docutils literal notranslate"><span class="pre">train_harness_config_from_run_config</span></code></a>(cfg, *, run_dir)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.harness.train_harness_config_from_run_config" title="hybrax.train.harness.train_harness_config_from_run_config"><code class="xref py py-obj docutils literal notranslate"><span class="pre">train_harness_config_from_run_config</span></code></a>(cfg, *, run_dir)</p></td>
 <td><p>Map a typed <code class="xref py py-class docutils literal notranslate"><span class="pre">RunConfig</span></code> + run-directory layout to the harness</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.harness.untrained_wrapper_for_run" title="hybrax.train.harness.untrained_wrapper_for_run"><code class="xref py py-obj docutils literal notranslate"><span class="pre">untrained_wrapper_for_run</span></code></a>(cfg, custom_module)</p></td>
+<td><p>Load <code class="docutils literal notranslate"><span class="pre">cfg</span></code>'s prepared data and build the wrapper training starts from.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.harness.validate_initial_checkpoint" title="hybrax.train.harness.validate_initial_checkpoint"><code class="xref py py-obj docutils literal notranslate"><span class="pre">validate_initial_checkpoint</span></code></a>(prepared, source_config, ...)</p></td>
 <td><p>Require the source's data, targets, and ordered training selection.</p></td>
@@ -924,6 +936,25 @@ falling back to the default chain. Returns <code class="docutils literal notrans
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="hybrax.train.harness.build_untrained_wrapper">
+<span class="sig-prename descclassname"><span class="pre">hybrax.train.harness.</span></span><span class="sig-name descname"><span class="pre">build_untrained_wrapper</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">config</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/harness.html#build_untrained_wrapper"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.harness.build_untrained_wrapper" title="Link to this definition">¶</a></dt>
+<dd><p>Build the untrained wrapper <code class="docutils literal notranslate"><span class="pre">hybrax</span> <span class="pre">train</span> <span class="pre">--config</span> <span class="pre">config</span></code> starts from.</p>
+<p>Runs the full training setup (all <code class="docutils literal notranslate"><span class="pre">custom.py</span></code> hooks, scale estimation,
+process selection) but trains nothing and writes nothing. Use it to check
+a model before a long run, e.g. with <code class="xref py py-func docutils literal notranslate"><span class="pre">print_trainable_structure()</span></code>,
+<code class="xref py py-func docutils literal notranslate"><span class="pre">print_reaction_schema()</span></code> and <code class="xref py py-func docutils literal notranslate"><span class="pre">print_scale_values()</span></code>;
+<code class="docutils literal notranslate"><span class="pre">hybrax</span> <span class="pre">train</span> <span class="pre">--dry-run</span></code> prints all of them.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>config</strong> (<em>str</em><em> | </em><em>pathlib.Path</em>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="../wrapper/index.html#hybrax.train.wrapper.HybridOdeWrapper" title="hybrax.train.wrapper.HybridOdeWrapper">hybrax.train.wrapper.HybridOdeWrapper</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="hybrax.train.harness.compute_dense_exports">
 <span class="sig-prename descclassname"><span class="pre">hybrax.train.harness.</span></span><span class="sig-name descname"><span class="pre">compute_dense_exports</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">trained_wrapper</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">process_names</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">solver_max_steps</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">solver_rtol</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">solver_atol</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ode_solver</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">DEFAULT_SOLVER</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">solver_use_jump_ts</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prediction_grid_n</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">200</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/harness.html#compute_dense_exports"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.harness.compute_dense_exports" title="Link to this definition">¶</a></dt>
 <dd><p>Evaluate <code class="docutils literal notranslate"><span class="pre">process_names</span></code> in padded JIT batches and build dense exports.</p>
@@ -1127,6 +1158,29 @@ model against the collection it is asked to evaluate either.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="hybrax.train.harness.prepare_training_for_run">
+<span class="sig-prename descclassname"><span class="pre">hybrax.train.harness.</span></span><span class="sig-name descname"><span class="pre">prepare_training_for_run</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">collection</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cfg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">custom_module</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/harness.html#prepare_training_for_run"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.harness.prepare_training_for_run" title="Link to this definition">¶</a></dt>
+<dd><p>Run the setup <code class="docutils literal notranslate"><span class="pre">hybrax</span> <span class="pre">train</span></code> does for <code class="docutils literal notranslate"><span class="pre">cfg</span></code>, up to training.</p>
+<p>The single setup path of the <code class="docutils literal notranslate"><span class="pre">train</span></code> CLI and of
+<a class="reference internal" href="#hybrax.train.harness.build_untrained_wrapper" title="hybrax.train.harness.build_untrained_wrapper"><code class="xref py py-func docutils literal notranslate"><span class="pre">build_untrained_wrapper()</span></code></a>, so a dry run sees exactly what training
+would build. Hooks see <code class="docutils literal notranslate"><span class="pre">prepared_path</span></code> pointing at the run directory’s
+bundled <code class="docutils literal notranslate"><span class="pre">prepared.json.gz</span></code>; that file exists only once training has
+bundled it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>collection</strong> (<a class="reference internal" href="../../format/dataclasses/index.html#hybrax.format.dataclasses.BioProcessCollection" title="hybrax.format.dataclasses.BioProcessCollection"><em>hybrax.format.dataclasses.BioProcessCollection</em></a>)</p></li>
+<li><p><strong>cfg</strong> (<a class="reference internal" href="../run_config/index.html#hybrax.train.run_config.RunConfig" title="hybrax.train.run_config.RunConfig"><em>hybrax.train.run_config.RunConfig</em></a>)</p></li>
+<li><p><strong>custom_module</strong> (<em>Any</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="#hybrax.train.harness.PreparedTraining" title="hybrax.train.harness.PreparedTraining">PreparedTraining</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="hybrax.train.harness.prepare_training_from_runtime_artifact">
 <span class="sig-prename descclassname"><span class="pre">hybrax.train.harness.</span></span><span class="sig-name descname"><span class="pre">prepare_training_from_runtime_artifact</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">artifact</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">config</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">custom_module</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">custom_cfg</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/harness.html#prepare_training_from_runtime_artifact"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.harness.prepare_training_from_runtime_artifact" title="Link to this definition">¶</a></dt>
 <dd><p>Prepare training solely from an already-loaded runtime artifact.</p>
@@ -1141,6 +1195,22 @@ model against the collection it is asked to evaluate either.</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p><a class="reference internal" href="#hybrax.train.harness.PreparedTraining" title="hybrax.train.harness.PreparedTraining">PreparedTraining</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="hybrax.train.harness.print_model_tables">
+<span class="sig-prename descclassname"><span class="pre">hybrax.train.harness.</span></span><span class="sig-name descname"><span class="pre">print_model_tables</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">wrapper</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/harness.html#print_model_tables"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.harness.print_model_tables" title="Link to this definition">¶</a></dt>
+<dd><p>Print the tables training shows at startup (and <code class="docutils literal notranslate"><span class="pre">--dry-run</span></code> shows).</p>
+<p>Trainable structure of the reaction and loss modules, the reaction
+schema, and the estimated scale values.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>wrapper</strong> (<a class="reference internal" href="../wrapper/index.html#hybrax.train.wrapper.HybridOdeWrapper" title="hybrax.train.wrapper.HybridOdeWrapper"><em>hybrax.train.wrapper.HybridOdeWrapper</em></a>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>None</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1247,6 +1317,23 @@ LOO paths.</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p><a class="reference internal" href="#hybrax.train.harness.TrainHarnessConfig" title="hybrax.train.harness.TrainHarnessConfig">TrainHarnessConfig</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="hybrax.train.harness.untrained_wrapper_for_run">
+<span class="sig-prename descclassname"><span class="pre">hybrax.train.harness.</span></span><span class="sig-name descname"><span class="pre">untrained_wrapper_for_run</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cfg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">custom_module</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/harness.html#untrained_wrapper_for_run"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.harness.untrained_wrapper_for_run" title="Link to this definition">¶</a></dt>
+<dd><p>Load <code class="docutils literal notranslate"><span class="pre">cfg</span></code>’s prepared data and build the wrapper training starts from.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>cfg</strong> (<a class="reference internal" href="../run_config/index.html#hybrax.train.run_config.RunConfig" title="hybrax.train.run_config.RunConfig"><em>hybrax.train.run_config.RunConfig</em></a>)</p></li>
+<li><p><strong>custom_module</strong> (<em>Any</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="../wrapper/index.html#hybrax.train.wrapper.HybridOdeWrapper" title="hybrax.train.wrapper.HybridOdeWrapper">hybrax.train.wrapper.HybridOdeWrapper</a></p>
 </dd>
 </dl>
 </dd></dl>
@@ -1446,17 +1533,21 @@ loaded parameters. Default optimizer state and schedule counters start fresh.</p
 </li>
 <li><a class="reference internal" href="#hybrax.train.harness.build_optimizer_for_run"><code class="docutils literal notranslate"><span class="pre">build_optimizer_for_run()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.harness.build_solver_for_run"><code class="docutils literal notranslate"><span class="pre">build_solver_for_run()</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.harness.build_untrained_wrapper"><code class="docutils literal notranslate"><span class="pre">build_untrained_wrapper()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.harness.compute_dense_exports"><code class="docutils literal notranslate"><span class="pre">compute_dense_exports()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.harness.derive_update_budget"><code class="docutils literal notranslate"><span class="pre">derive_update_budget()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.harness.evaluate_trained_wrapper"><code class="docutils literal notranslate"><span class="pre">evaluate_trained_wrapper()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.harness.forward_from_collection"><code class="docutils literal notranslate"><span class="pre">forward_from_collection()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.harness.model_predict"><code class="docutils literal notranslate"><span class="pre">model_predict()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.harness.prepare_training"><code class="docutils literal notranslate"><span class="pre">prepare_training()</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.harness.prepare_training_for_run"><code class="docutils literal notranslate"><span class="pre">prepare_training_for_run()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.harness.prepare_training_from_runtime_artifact"><code class="docutils literal notranslate"><span class="pre">prepare_training_from_runtime_artifact()</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.harness.print_model_tables"><code class="docutils literal notranslate"><span class="pre">print_model_tables()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.harness.train_collection"><code class="docutils literal notranslate"><span class="pre">train_collection()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.harness.train_from_collection"><code class="docutils literal notranslate"><span class="pre">train_from_collection()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.harness.train_from_prepared_json"><code class="docutils literal notranslate"><span class="pre">train_from_prepared_json()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.harness.train_harness_config_from_run_config"><code class="docutils literal notranslate"><span class="pre">train_harness_config_from_run_config()</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.harness.untrained_wrapper_for_run"><code class="docutils literal notranslate"><span class="pre">untrained_wrapper_for_run()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.harness.validate_initial_checkpoint"><code class="docutils literal notranslate"><span class="pre">validate_initial_checkpoint()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.harness.with_initial_parameters"><code class="docutils literal notranslate"><span class="pre">with_initial_parameters()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.harness.logger"><code class="docutils literal notranslate"><span class="pre">logger</span></code></a></li>

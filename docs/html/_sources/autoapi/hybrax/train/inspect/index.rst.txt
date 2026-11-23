@@ -7,7 +7,7 @@ hybrax.train.inspect
 
    Read-only introspection helpers for trained modules and wrappers.
 
-   Two responsibilities:
+   Three responsibilities:
 
    - ``format_trainable_structure`` / ``print_trainable_structure``: render a
      table of every array leaf on a :class:`RateModule` subclass,
@@ -20,6 +20,10 @@ hybrax.train.inspect
      Lets a user cross-reference each SCL vector slot with the underlying
      hybrax.format entity it represents.
 
+   - ``format_scale_values`` / ``print_scale_values``: render every RAW <-> SCL
+     scale (and offset) value of a reaction module, labelled with the same
+     `rhs_ode` names, so implausible scales are easy to spot before training.
+
 
 
 Functions
@@ -28,8 +32,10 @@ Functions
 .. autoapisummary::
 
    hybrax.train.inspect.format_reaction_schema
+   hybrax.train.inspect.format_scale_values
    hybrax.train.inspect.format_trainable_structure
    hybrax.train.inspect.print_reaction_schema
+   hybrax.train.inspect.print_scale_values
    hybrax.train.inspect.print_trainable_structure
 
 
@@ -46,11 +52,24 @@ Module Contents
    ``rows:``/``cols:`` lines naming the matrix axes.
 
 
+.. py:function:: format_scale_values(module, rhs_ode)
+
+   Return a table of every non-empty ``SCALE_*`` value of ``module``.
+
+   One row per array element: the scale ``s`` and, for an
+   :class:`AffineScaler`, the offset ``b`` (``SCL = (RAW - b) / s``). 2-D Cin
+   elements are labelled ``inflow/species``. Lists the base
+   :class:`RateModule` scale fields, which it always holds as scalers; extra
+   ``SCALE_*`` fields of a subclass and composed properties such as
+   ``SCALE_state`` are not listed.
+
+
 .. py:function:: format_trainable_structure(module, *, name_width = None, shape_width = None, status_width = None, title = 'RateModule')
 
    Return a tabular string of (name, shape, status) for the full module.
 
-   Status is ``trainable`` or ``frozen``.
+   Status is ``trainable`` or ``frozen``. A footer gives the total number of
+   trainable and frozen array elements.
 
 
 .. py:function:: print_reaction_schema(wrapper)
@@ -58,6 +77,11 @@ Module Contents
    Print the labeled ReactionInputs / ReactionOutputs tables.
 
    Sources names from `wrapper.rhs_ode`.
+
+
+.. py:function:: print_scale_values(wrapper)
+
+   Print the scale-values table of ``wrapper.reaction_module``.
 
 
 .. py:function:: print_trainable_structure(module, *, title = 'RateModule')

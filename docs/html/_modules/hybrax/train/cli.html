@@ -453,6 +453,7 @@ overview of what Hybrax can do, see the
     <span class="n">PreparedInputCache</span><span class="p">,</span>
     <span class="n">content_hash</span><span class="p">,</span>
     <span class="n">file_hash</span><span class="p">,</span>
+    <span class="n">raw_hash</span><span class="p">,</span>
     <span class="n">read_initial_checkpoint</span><span class="p">,</span>
     <span class="n">read_json</span><span class="p">,</span>
     <span class="n">read_run_config_json</span><span class="p">,</span>
@@ -916,6 +917,9 @@ overview of what Hybrax can do, see the
             <span class="n">log</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">"</span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">exc</span><span class="p">)</span>
             <span class="k">return</span> <span class="mi">1</span>
 
+    <span class="c1"># Hashed before loading; the bundle written below must hold these same bytes,</span>
+    <span class="c1"># because loading the model trusts the content hash on a raw-hash match.</span>
+    <span class="n">prepared_raw_hash</span> <span class="o">=</span> <span class="n">raw_hash</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">prepared</span><span class="p">)</span>
     <span class="n">collection</span> <span class="o">=</span> <span class="n">load_process_collection</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">prepared</span><span class="p">)</span>
     <span class="n">prepared_hash</span> <span class="o">=</span> <span class="n">content_hash</span><span class="p">(</span><span class="n">collection</span><span class="p">)</span>
     <span class="c1"># Checkpoints copy the run dir's compressed prepared data, written below.</span>
@@ -964,6 +968,9 @@ overview of what Hybrax can do, see the
     <span class="n">bundled_prepared</span> <span class="o">=</span> <span class="n">run_dir</span> <span class="o">/</span> <span class="s2">"prepared.json.gz"</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">bundled_prepared</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span> <span class="ow">and</span> <span class="n">bundled_prepared</span><span class="o">.</span><span class="n">samefile</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">prepared</span><span class="p">)):</span>
         <span class="n">_bundle_prepared_gz</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">prepared</span><span class="p">),</span> <span class="n">bundled_prepared</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">raw_hash</span><span class="p">(</span><span class="n">bundled_prepared</span><span class="p">)</span> <span class="o">!=</span> <span class="n">prepared_raw_hash</span><span class="p">:</span>
+        <span class="n">log</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">"train: </span><span class="si">%s</span><span class="s2"> changed while the run started"</span><span class="p">,</span> <span class="n">cfg</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">prepared</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mi">1</span>
     <span class="n">bundled_custom</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="k">if</span> <span class="n">cfg</span><span class="o">.</span><span class="n">custom_py</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">shutil</span><span class="o">.</span><span class="n">copyfile</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">custom_py</span><span class="p">,</span> <span class="n">run_dir</span> <span class="o">/</span> <span class="s2">"custom.py"</span><span class="p">)</span>
@@ -978,6 +985,7 @@ overview of what Hybrax can do, see the
             <span class="s2">"prepared_input"</span><span class="p">:</span> <span class="p">{</span>
                 <span class="s2">"path"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">prepared</span><span class="p">),</span>
                 <span class="s2">"content_hash"</span><span class="p">:</span> <span class="n">prepared_hash</span><span class="p">,</span>
+                <span class="s2">"raw_hash"</span><span class="p">:</span> <span class="n">prepared_raw_hash</span><span class="p">,</span>
             <span class="p">},</span>
             <span class="s2">"custom_py"</span><span class="p">:</span> <span class="p">{</span>
                 <span class="s2">"bundled"</span><span class="p">:</span> <span class="n">bundled_custom</span><span class="p">,</span>

@@ -5,6 +5,7 @@
 
 ```bash
 hybrax train --config train-config.json [--overwrite] [--epochs N] [--init-from PATH]
+hybrax train --config train-config.json --dry-run
 ```
 
 ## Setup, in order
@@ -36,6 +37,17 @@ failure stops training with the process and flow names. This check excludes
 modeled flows and discrete events.
 Passing does not certify the coupled model's integration accuracy, because that
 solve also adapts its steps to the state dynamics.
+
+### Check the setup without training
+
+`--dry-run` runs everything above except the flow check, prints the tables training
+shows at startup, and exits without training or writing to the output directory:
+the detected hooks, the trainable structure of the reaction and loss modules (with
+element counts), the reaction schema, and the estimated scale values. It also works
+when the output directory already holds a completed run, so you can check an edited
+`custom.py` before re-running. It cannot be combined with `--overwrite` or
+`--init-from`. In Python, `hxt.build_untrained_wrapper("train-config.json")` returns
+the same untrained wrapper.
 
 ## What one step does
 
