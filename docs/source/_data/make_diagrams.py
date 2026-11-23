@@ -1,4 +1,4 @@
-"""Generate the two architecture diagrams as theme-aware SVG pairs.
+"""Generate the architecture diagrams as theme-aware SVG pairs.
 
 Not part of the Sphinx build (source/_data/** is excluded). Run directly to
 regenerate source/_static/diagram_*_{light,dark}.svg:
@@ -404,9 +404,253 @@ def make_shape_diagram(theme, annotate_files):
     )
 
 
+# ---------------------------------------------------------------------------
+# Diagram 3: RAW vs SCL during a solve and a training step
+# (tutorials/04_your_first_custom_py.md, train/scaling.md)
+# ---------------------------------------------------------------------------
+SPACE = {
+    "light": {
+        "scl": "#dbeafe",
+        "scl_ink": "#1d4ed8",
+        "raw": "#fdecc8",
+        "raw_ink": "#b45309",
+    },
+    "dark": {
+        "scl": "#1c3354",
+        "scl_ink": "#93c5fd",
+        "raw": "#3d2f17",
+        "raw_ink": "#fbbf24",
+    },
+}
+
+
+def _band(ax, x, y, w, h, s, kind):
+    """Shaded background marking a region as RAW or SCL space."""
+    fill, ink = (s["raw"], s["raw_ink"]) if kind == "RAW" else (s["scl"], s["scl_ink"])
+    ax.add_patch(
+        FancyBboxPatch(
+            (x, y),
+            w,
+            h,
+            boxstyle="round,pad=0,rounding_size=0.12",
+            linewidth=0,
+            facecolor=fill,
+            zorder=0,
+        )
+    )
+    ax.text(
+        x + 0.12,
+        y + h - 0.1,
+        kind,
+        ha="left",
+        va="top",
+        fontsize=8.5,
+        color=ink,
+        weight="bold",
+    )
+
+
+def _arr(ax, p0, p1, color, *, rad=0.0, dashed=False):
+    ax.add_patch(
+        FancyArrowPatch(
+            p0,
+            p1,
+            arrowstyle="-|>",
+            mutation_scale=13,
+            linewidth=1.5,
+            color=color,
+            linestyle=(0, (4, 3)) if dashed else "-",
+            connectionstyle=f"arc3,rad={rad}",
+            shrinkA=0,
+            shrinkB=0,
+        )
+    )
+
+
+def _label(ax, x, y, text, color, *, size=8.8, ha="center", style="normal"):
+    ax.text(
+        x,
+        y,
+        text,
+        ha=ha,
+        va="center",
+        fontsize=size,
+        color=color,
+        style=style,
+        linespacing=1.4,
+    )
+
+
+def make_scaling_diagram(theme, *, show_loss=True, show_training=True):
+    """Where values are RAW and where SCL, in one derivative evaluation and one
+    training step. ``show_loss``/``show_training`` drop the outer parts for pages
+    that only discuss the solve."""
+    c, s = THEMES[theme], SPACE[theme]
+    top = 6.85 if show_training else 5.3
+    bottom = -0.6 if show_loss else 0.35
+    left = -0.85 if show_training else -0.3
+    fig, ax = plt.subplots(figsize=((14.4 - left) * 0.92, (top - bottom) * 0.92))
+    ax.set_xlim(left, 14.4)
+    ax.set_ylim(bottom, top)
+    ax.axis("off")
+    accent, muted, ink = c["accent"], c["muted"], c["ink"]
+
+    def cbox(cx, cy, w, h, text, **kw):
+        box(ax, (cx - w / 2, cy - h / 2), w, h, text, c, **kw)
+
+    # physical_rhs frame and its contents
+    fx0, fx1, fy0, fy1 = 5.0, 14.2, 1.35, 5.1
+    ax.add_patch(
+        FancyBboxPatch(
+            (fx0, fy0),
+            fx1 - fx0,
+            fy1 - fy0,
+            boxstyle="round,pad=0,rounding_size=0.15",
+            linewidth=1.4,
+            edgecolor=c["box_edge"],
+            facecolor="none",
+        )
+    )
+    ax.text(
+        fx0 + 0.15,
+        fy1 - 0.22,
+        "physical_rhs",
+        ha="left",
+        va="center",
+        fontsize=10.5,
+        color=ink,
+        weight="bold",
+    )
+    _label(
+        ax,
+        fx0 + 1.75,
+        fy1 - 0.22,
+        "RAW in, RAW out",
+        muted,
+        size=8.3,
+        ha="left",
+        style="italic",
+    )
+    x0 = fx0 + 0.25  # left edge of the bands
+    ry = 3.85  # row of state, network, rate
+    _band(ax, x0, 3.25, 2.2, 1.3, s, "RAW")
+    _band(ax, x0 + 2.35, 3.25, 4.0, 1.3, s, "SCL")
+    _band(ax, x0 + 6.5, 3.25, 2.2, 1.3, s, "RAW")
+    _band(ax, x0, 1.6, 8.7, 1.5, s, "RAW")
+    cbox(x0 + 1.1, ry, 1.3, 0.6, r"state $c$", fontsize=10)
+    _label(ax, x0 + 3.05, ry, r"$\tilde{c}$", ink, size=13)
+    cbox(x0 + 4.35, ry, 1.3, 0.8, "neural\nnetwork", weight="bold")
+    _label(ax, x0 + 5.7, ry, r"$\tilde{q}$", ink, size=13)
+    cbox(x0 + 7.6, ry, 1.3, 0.6, r"rate $q$", fontsize=10)
+    rx, ryo, rw, rh = x0 + 4.35, 2.22, 3.1, 0.75
+    cbox(rx, ryo, rw, rh, "rhs_ode\ndc/dt = q·X + feeds − dilution", fontsize=9)
+    _arr(ax, (x0 + 1.75, ry), (x0 + 2.55, ry), accent)
+    _label(ax, x0 + 2.27, ry - 0.32, r"÷ $s_c$", ink, size=8.5)
+    _arr(ax, (x0 + 3.5, ry), (x0 + 3.7, ry), accent)
+    _arr(ax, (x0 + 5.0, ry), (x0 + 5.2, ry), accent)
+    _arr(ax, (x0 + 6.2, ry), (x0 + 6.95, ry), accent)
+    _label(ax, x0 + 6.42, ry - 0.32, r"× $s_q$", ink, size=8.5)
+    _arr(ax, (x0 + 1.1, ry - 0.3), (rx - rw / 2, ryo + 0.15), accent, rad=0.2)
+    _arr(ax, (x0 + 7.6, ry - 0.3), (rx + rw / 2, ryo + 0.15), accent, rad=-0.2)
+
+    # diffrax, and the conversions on the way in and out of physical_rhs
+    dx, dw, dy, dh = 0.0, 2.4, 2.65, 1.5
+    _band(ax, dx - 0.15, dy - 0.15, dw + 0.3, dh + 0.5, s, "SCL")
+    box(
+        ax, (dx, dy), dw, dh, "diffrax\nintegrates\n" + r"$\tilde{y}$", c, weight="bold"
+    )
+    gap = (dx + dw + fx0) / 2
+    _arr(ax, (dx + dw, ry), (x0 + 0.45, ry), accent)
+    _label(ax, gap, ry + 0.28, r"× $s$", ink, size=9.5)
+    _label(ax, gap, ry - 0.3, "SCL → RAW", muted, size=8.2)
+    y_low, x_up, y_in = 0.85, 3.45, dy + 0.4
+    ax.plot(
+        [rx, rx, x_up, x_up], [ryo - rh / 2, y_low, y_low, y_in], color=accent, lw=1.5
+    )
+    _arr(ax, (x_up, y_in), (dx + dw, y_in), accent)
+    _label(
+        ax,
+        rx + 0.12,
+        (fy0 + y_low) / 2 - 0.02,
+        r"$dy/dt$ (RAW)",
+        muted,
+        size=8.2,
+        ha="left",
+    )
+    _label(ax, x_up + 0.15, 1.95, r"÷ $s$", ink, size=9.5, ha="left")
+    _label(ax, x_up + 0.15, 1.6, "RAW → SCL", muted, size=8.2, ha="left")
+    _label(
+        ax,
+        6.45,
+        y_low - 0.3,
+        "one derivative evaluation; diffrax runs this loop many times per solve",
+        muted,
+        size=7.8,
+        style="italic",
+        ha="left",
+    )
+
+    if show_loss:
+        _band(ax, dx - 0.15, -0.45, dw + 0.3, 2.4, s, "SCL")
+        box(ax, (dx, 0.95), dw, 0.6, "loss", c, weight="bold")
+        box(ax, (dx, -0.3), dw, 0.6, "scaled measurements", c, fontsize=9.2)
+        _arr(ax, (dx + dw / 2, 0.3), (dx + dw / 2, 0.95), accent)
+        mx, mw = 3.75, 2.3
+        _band(ax, mx - 0.15, -0.45, mw + 0.3, 1.0, s, "RAW")
+        box(ax, (mx, -0.3), mw, 0.6, "measurements", c)
+        _arr(ax, (mx, 0.0), (dx + dw, 0.0), accent)
+        _label(ax, (mx + dx + dw) / 2, 0.25, r"÷ $s_c$", ink, size=9.5)
+        _arr(ax, (dx + 0.75, dy - 0.15), (dx + 0.75, 1.55), accent)
+        _label(
+            ax,
+            dx + 0.87,
+            (dy + 1.95) / 2 - 0.08,
+            r"$\tilde{y}$ at" + "\nmeas. times",
+            muted,
+            size=7.6,
+            ha="left",
+        )
+
+    if show_training:
+        ty, th = 5.95, 0.65
+        net_x = x0 + 4.35
+        gx, gw = -0.35, 2.3
+        box(ax, (gx, ty), gw, th, "gradients", c, dashed=True)
+        box(ax, (net_x - 4.4, ty), 2.4, th, "optimizer", c, dashed=True)
+        box(ax, (net_x - 1.0, ty), 2.0, th, "weights θ", c, dashed=True)
+        _arr(ax, (gx + gw, ty + th / 2), (net_x - 4.4, ty + th / 2), muted, dashed=True)
+        _arr(
+            ax,
+            (net_x - 2.0, ty + th / 2),
+            (net_x - 1.0, ty + th / 2),
+            muted,
+            dashed=True,
+        )
+        _arr(ax, (net_x, ty), (net_x, ry + 0.4), muted, dashed=True)
+        xl = -0.7
+        ax.plot(
+            [dx, xl, xl], [1.25, 1.25, ty + th / 2], color=muted, lw=1.5, ls=(0, (4, 3))
+        )
+        _arr(ax, (xl, ty + th / 2), (gx, ty + th / 2), muted, dashed=True)
+        _label(
+            ax,
+            net_x + 1.2,
+            ty + th / 2,
+            "outer loop: once per training step,\ngradients backprop through the solve",
+            muted,
+            size=7.8,
+            style="italic",
+            ha="left",
+        )
+
+    _save(fig, "diagram_scaling" if show_training else "diagram_scaling_solve", theme)
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     for theme in ("light", "dark"):
         make_format_diagram(theme)
         make_shape_diagram(theme, annotate_files=False)
         make_shape_diagram(theme, annotate_files=True)
+        make_scaling_diagram(theme)
+        make_scaling_diagram(theme, show_training=False)

@@ -55,8 +55,8 @@ stiffness, bad architecture or a bad learning rate: anything except the actual c
 compare loss values between a scaled and an unscaled run: their losses are in different
 units. Compare physical-space R² per target instead.
 [Tutorial 4](../tutorials/04_your_first_custom_py.md#did-it-help) does this on the demo
-dataset; there the smallest-magnitude target (product) is the one that improves. That run
-also changes the network and learning rate, so it does not isolate scaling.
+dataset; there the smallest-magnitude target (product) is the one that improves, and the
+unscaled runs depend far more on the seed.
 
 Also check `grad_norm_curve.png`. A raw gradient norm that stays above `grad_clip_norm`
 for the whole run means most updates are being clipped.

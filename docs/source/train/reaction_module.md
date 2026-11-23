@@ -5,7 +5,9 @@
 
 ## What it is
 
-An `eqx.Module` with one required method:
+The docs call it the reaction module, after the `build_reaction_module` hook that
+creates it. In code it is a subclass of `RateModule` (itself an `eqx.Module`), with one
+required method:
 
 ```python
 def __call__(self, t: jax.Array, inputs: ReactionInputs) -> ReactionOutputs

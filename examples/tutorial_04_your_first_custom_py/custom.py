@@ -1,6 +1,8 @@
 """Tutorial 4: a reaction module and scale estimation for demo_batch.
 
 Two hooks, nothing else. Everything not defined here keeps its default.
+`config.custom.estimate_scales` switches the scale hook between data-driven
+scales and all-ones scales, so the two can be compared on the same network.
 """
 
 import equinox as eqx
@@ -34,12 +36,13 @@ class BatchReactionModule(RateModule):
             in_size=self.n_modeled_RMCs,  # biomass, glucose, product
             out_size=self.n_modeled_ReactionOde_rates,  # q_biomass, q_glucose,
             # q_product
+            # Far more capacity than three species in a batch need. It is
+            # this large on purpose: small networks train acceptably even
+            # without scaling, which would hide what scaling does.
             width_size=32,
             depth=3,
-            # Use a SMOOTH activation. eqx.nn.MLP defaults to relu, which makes
-            # the predicted rates piecewise linear: kinks the solver has to
-            # chase, and a derivative that jumps. tanh is what the built-in
-            # default module uses, for the same reason.
+            # tanh, as in the built-in default module. It is sometimes more
+            # robust in training. With estimated scales, relu works here as well.
             activation=jax.nn.tanh,
             key=key,
         )
@@ -65,7 +68,7 @@ def build_reaction_module(*, seed, **kwargs):
 # 2. Scale estimation: make every axis O(1)
 # --------------------------------------------------------------------------
 def estimate_all_scales(runtime_data, target_names, config):
-    del target_names, config
+    del target_names
     rhs = runtime_data.rhs_ode
     n_processes = len(runtime_data.process_order)
 
@@ -82,7 +85,8 @@ def estimate_all_scales(runtime_data, target_names, config):
 
     # Rate scales are estimated from the data too: concentration change divided
     # by the trapezoidal biomass integral, keeping the largest estimate across
-    # runs. Peak biomass times duration is also a suitable simple estimate here.
+    # runs. Peak biomass times duration also works as a simpler estimate of the
+    # biomass integral here.
     def rate_scale_for(species):
         per_process = []
         for i in range(n_processes):
@@ -92,7 +96,15 @@ def estimate_all_scales(runtime_data, target_names, config):
             per_process.append(abs(c_values[-1] - c_values[0]) / max(exposure, 1e-9))
         return max(max(per_process), 1e-9)
 
+    # Rates are named q_<species> here ("q_glucose" -> "glucose").
     rate_scale = [rate_scale_for(name[2:]) for name in rhs.name_modeled_rates]
+
+    # `"custom": {"estimate_scales": false}` in the config keeps every state
+    # and rate scale at 1. For demo_batch (1 L, no feeds) that is exactly the
+    # all-ones default you would get without this hook.
+    if not config.custom.estimate_scales:
+        rmc_scale = dict.fromkeys(rmc_scale, 1.0)
+        rate_scale = [1.0] * len(rate_scale)
 
     empty = jnp.zeros(0)  # demo_batch has no feeds and no process variables
     return EstimatedScales(

@@ -1,1 +1,1 @@
-{ "models": ["run_custom"], "output": { "predictions": "parents", "plots": true } }
+{ "models": ["run_scaled_s0"], "output": { "predictions": "parents", "plots": true } }

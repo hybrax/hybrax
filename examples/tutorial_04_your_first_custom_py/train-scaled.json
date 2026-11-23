@@ -3,6 +3,9 @@
     "prepared": "prepared"
   },
   "custom_py": "custom.py",
+  "custom": {
+    "estimate_scales": true
+  },
   "train": {
     "epochs": 300,
     "seed": 0,
@@ -12,7 +15,7 @@
     "every": 0
   },
   "output": {
-    "dir": "run_custom",
+    "dir": "run_scaled",
     "predictions": "parents"
   }
 }
