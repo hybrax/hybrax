@@ -36,10 +36,8 @@ class BatchReactionModule(RateModule):
             # q_product
             width_size=32,
             depth=3,
-            # Use a SMOOTH activation. eqx.nn.MLP defaults to relu, which makes
-            # the predicted rates piecewise linear: kinks the solver has to
-            # chase, and a derivative that jumps. tanh is what the built-in
-            # default module uses, for the same reason.
+            # tanh, as in the built-in default module. It is sometimes more
+            # robust in training, but relu would work here as well.
             activation=jax.nn.tanh,
             key=key,
         )
