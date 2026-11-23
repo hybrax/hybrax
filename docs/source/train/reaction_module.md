@@ -162,9 +162,17 @@ field you forgot to tag is silently never optimized. The resolution rule is *fir
 explicit tag on the path wins*, and it applies to the whole wrapper: including the loss
 module, so trainable loss parameters are optimized alongside the model.
 
-Check before committing to a long run:
+Check before committing to a long run, without training anything:
+
+```bash
+hybrax train --config train-config.json --dry-run
+```
+
+This runs the full training setup and prints the trainable structure, the reaction
+schema and the scale values. In Python:
 
 ```python
+wrapper = hxt.build_untrained_wrapper("train-config.json")
 hxt.print_trainable_structure(wrapper)
 ```
 

@@ -156,7 +156,13 @@ holds for a pure multiplication. Supplying an `AffineScaler` with a non-zero off
 
 ## How do I know it worked?
 
-Three signals, in order of usefulness:
+Look at the values first. `hybrax train --config train-config.json --dry-run` prints
+every estimated scale, labelled by species, flow and process variable, without
+training; `hxt.print_scale_values(wrapper)` prints the same table for any wrapper.
+Without an `estimate_all_scales` hook every scale is 1.0; the dry
+run's `train hooks default:` log line says whether the hook was found.
+
+Then three signals from training, in order of usefulness:
 
 1. **Initial loss.** Before any training, a well-scaled model should already be within an
    order of magnitude or two of the data. A first-epoch loss of 10⁴ means the scales are

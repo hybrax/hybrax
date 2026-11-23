@@ -18,7 +18,8 @@ Every `prepare`, `train` and `loo` run does log which hooks it found, at startup
 `<stage> hooks detected: ...` and `<stage> hooks default: ...`. Nothing *raises*, but the
 evidence is right there if you check it. If an edit to `custom.py` appears to have had no
 effect, check that line before anything else. This is the single most common cause of "my
-custom module isn't doing anything".
+custom module isn't doing anything". `hybrax train --config train-config.json --dry-run`
+prints the `train` lines (and the resulting model) without training.
 :::
 
 ## The eight hooks

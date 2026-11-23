@@ -1,6 +1,6 @@
 """Read-only introspection helpers for trained modules and wrappers.
 
-Two responsibilities:
+Three responsibilities:
 
 - ``format_trainable_structure`` / ``print_trainable_structure``: render a
   table of every array leaf on a :class:`RateModule` subclass,
@@ -12,6 +12,10 @@ Two responsibilities:
   of a wrapper, with names sourced from `rhs_ode`.
   Lets a user cross-reference each SCL vector slot with the underlying
   hybrax.format entity it represents.
+
+- ``format_scale_values`` / ``print_scale_values``: render every RAW <-> SCL
+  scale (and offset) value of a reaction module, labelled with the same
+  `rhs_ode` names, so implausible scales are easy to spot before training.
 """
 
 from __future__ import annotations
@@ -20,8 +24,9 @@ from typing import TYPE_CHECKING, Any
 
 import equinox as eqx
 import jax.tree_util as jtu
+import numpy as np
 
-from .model_api import _resolve_effective_tag
+from .model_api import AffineScaler, RateModule, _resolve_effective_tag
 
 if TYPE_CHECKING:
     from hybrax.format.mechanistic import RhsOde
@@ -55,7 +60,9 @@ def _path_to_name(path: tuple) -> str:
     return name
 
 
-def _collect_structure_rows(module: eqx.Module) -> list[tuple[str, str, str]]:
+def _collect_structure_rows(
+    module: eqx.Module,
+) -> list[tuple[str, str, str, int]]:
     """Walk every array leaf of ``module`` via JAX's own pytree flattening.
 
     Tag resolution is delegated to ``_resolve_effective_tag`` (model_api.py)
@@ -65,8 +72,9 @@ def _collect_structure_rows(module: eqx.Module) -> list[tuple[str, str, str]]:
     can hide a leaf the way a hand-rolled isinstance walk could. Non-array
     leaves (ints, callables, dtypes, etc.) and ``None`` fields are skipped
     entirely, matching what JAX's own flattening already treats as leafless.
+    Each row is ``(name, shape, status, size)``.
     """
-    rows: list[tuple[str, str, str]] = []
+    rows: list[tuple[str, str, str, int]] = []
     leaves_with_paths, _ = jtu.tree_flatten_with_path(module)
     for path, leaf in leaves_with_paths:
         if not eqx.is_array(leaf):
@@ -74,7 +82,7 @@ def _collect_structure_rows(module: eqx.Module) -> list[tuple[str, str, str]]:
         tag = _resolve_effective_tag(module, path)
         leaf_tag = tag if eqx.is_inexact_array(leaf) else False
         status = "trainable" if leaf_tag is True else "frozen"
-        rows.append((_path_to_name(path), _shape_str(leaf), status))
+        rows.append((_path_to_name(path), _shape_str(leaf), status, int(leaf.size)))
     return rows
 
 
@@ -88,7 +96,8 @@ def format_trainable_structure(
 ) -> str:
     """Return a tabular string of (name, shape, status) for the full module.
 
-    Status is ``trainable`` or ``frozen``.
+    Status is ``trainable`` or ``frozen``. A footer gives the total number of
+    trainable and frozen array elements.
     """
     rows = _collect_structure_rows(module)
 
@@ -101,6 +110,11 @@ def format_trainable_structure(
     if status_width is None:
         status_width = max([len(header[2])] + [len(r[2]) for r in rows] + [width_floor])
 
+    n_trainable = sum(r[3] for r in rows if r[2] == "trainable")
+    n_frozen = sum(r[3] for r in rows if r[2] == "frozen")
+    totals = f"total: {n_trainable:,} trainable, {n_frozen:,} frozen elements"
+    # Widen the name column if the footer would not fit otherwise.
+    name_width = max(name_width, len(totals) - shape_width - status_width - 6)
     total_width = name_width + shape_width + status_width + 10
 
     def _fmt_row(name: str, shape: str, status: str) -> str:
@@ -120,12 +134,14 @@ def format_trainable_structure(
     lines.append(_fmt_row(header[0], header[1], header[2]))
     lines.append(divider)
     if rows:
-        for name, shape, status in rows:
+        for name, shape, status, _size in rows:
             lines.append(_fmt_row(name, shape, status))
     else:
         msg = "no array leaves"
         pad = total_width - 4 - len(msg)
         lines.append(f"| {msg}{' ' * pad} |")
+    lines.append(divider)
+    lines.append(f"| {totals}{' ' * (total_width - 4 - len(totals))} |")
     lines.append(divider)
     return "\n".join(lines)
 
@@ -422,3 +438,103 @@ def print_reaction_schema(wrapper: HybridOdeWrapper) -> None:
     Sources names from `wrapper.rhs_ode`.
     """
     print(format_reaction_schema(wrapper.rhs_ode, wrapper.controls), flush=True)
+
+
+# ---------------------------------------------------------------------------
+# Scale-values printer
+# ---------------------------------------------------------------------------
+
+
+def _scale_axis_names(
+    rhs_ode: RhsOde,
+) -> dict[str, tuple[tuple[str, ...], ...] | None]:
+    """Map each base :class:`RateModule` ``SCALE_*`` field to its axis names.
+
+    Uses the same `rhs_ode` names as :func:`format_reaction_schema`.
+    ``SCALE_latent`` has no names (``None``) and gets index labels.
+    """
+    rmcs = tuple(rhs_ode.name_modeled_RMCs)
+    modeled_in = tuple(rhs_ode.name_modeled_Inflows)
+    controlled_in = tuple(rhs_ode.name_controlled_Inflows)
+    modeled_out = tuple(rhs_ode.name_modeled_Outflows)
+    controlled_out = tuple(rhs_ode.name_controlled_Outflows)
+    return {
+        "SCALE_modeled_RMCs": (rmcs,),
+        "SCALE_modeled_PVs": (tuple(rhs_ode.name_modeled_PVs),),
+        "SCALE_V_in_cumulative": (),
+        "SCALE_modeled_Inflows_cumulative": (modeled_in,),
+        "SCALE_modeled_Outflows_cumulative": (modeled_out,),
+        "SCALE_controlled_Inflows_cumulative": (controlled_in,),
+        "SCALE_controlled_Inflows_rates": (controlled_in,),
+        "SCALE_controlled_Inflows_Cin": (controlled_in, rmcs),
+        "SCALE_controlled_Outflows_cumulative": (controlled_out,),
+        "SCALE_controlled_Outflows_rates": (controlled_out,),
+        "SCALE_controlled_PVs": (tuple(rhs_ode.name_controlled_PVs),),
+        "SCALE_modeled_Inflows_Cin": (modeled_in, rmcs),
+        "SCALE_modeled_ReactionOde_rates": (tuple(rhs_ode.name_modeled_rates),),
+        "SCALE_modeled_Inflows_rates": (modeled_in,),
+        "SCALE_modeled_Outflows_rates": (modeled_out,),
+        "SCALE_latent": None,
+    }
+
+
+def _element_label(
+    index: tuple[int, ...], axis_names: tuple[tuple[str, ...], ...] | None
+) -> str:
+    if axis_names is None:
+        return "[" + ", ".join(str(i) for i in index) + "]"
+    if not index:
+        return "V_real"  # the only scalar axis: reactor volume
+    return "/".join(names[i] for names, i in zip(axis_names, index, strict=True))
+
+
+def format_scale_values(module: RateModule, rhs_ode: RhsOde) -> str:
+    """Return a table of every non-empty ``SCALE_*`` value of ``module``.
+
+    One row per array element: the scale ``s`` and, for an
+    :class:`AffineScaler`, the offset ``b`` (``SCL = (RAW - b) / s``). 2-D Cin
+    elements are labelled ``inflow/species``. Lists the base
+    :class:`RateModule` scale fields, which it always holds as scalers; extra
+    ``SCALE_*`` fields of a subclass and composed properties such as
+    ``SCALE_state`` are not listed.
+    """
+    rows: list[tuple[str, str, str, str]] = []
+    for name, names in _scale_axis_names(rhs_ode).items():
+        scaler = getattr(module, name)
+        scale = np.asarray(scaler.scale)
+        offset = np.asarray(scaler.offset) if isinstance(scaler, AffineScaler) else None
+        for i, index in enumerate(np.ndindex(scale.shape)):
+            rows.append(
+                (
+                    name if i == 0 else "",
+                    _element_label(index, names),
+                    f"{scale[index]:.4g}",
+                    "" if offset is None else f"{offset[index]:.4g}",
+                )
+            )
+
+    header = ("axis", "name", "scale", "offset")
+    widths = [max([len(h)] + [len(r[c]) for r in rows]) for c, h in enumerate(header)]
+    total_width = sum(widths) + 3 * len(widths) + 1
+
+    def _fmt_row(row: tuple[str, str, str, str]) -> str:
+        axis, name, scale, offset = row
+        return (
+            f"| {axis.ljust(widths[0])} | {name.ljust(widths[1])}"
+            f" | {scale.rjust(widths[2])} | {offset.rjust(widths[3])} |"
+        )
+
+    title = " Scale Values "
+    title_left = (total_width - 2 - len(title)) // 2
+    title_right = total_width - 2 - len(title) - title_left
+    divider = "+" + "-" * (total_width - 2) + "+"
+    lines = ["+" + "-" * title_left + title + "-" * title_right + "+"]
+    lines += [_fmt_row(header), divider]
+    lines += [_fmt_row(row) for row in rows]
+    lines.append(divider)
+    return "\n".join(lines)
+
+
+def print_scale_values(wrapper: HybridOdeWrapper) -> None:
+    """Print the scale-values table of ``wrapper.reaction_module``."""
+    print(format_scale_values(wrapper.reaction_module, wrapper.rhs_ode), flush=True)

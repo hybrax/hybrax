@@ -7,6 +7,17 @@ public API; such entries are marked **Breaking**.
 
 ## [Unreleased]
 
+### Added
+
+- `hybrax train --dry-run` runs the full training setup, prints the model tables and
+  exits without training or writing to the output directory.
+  `hxt.build_untrained_wrapper(config)` returns the same untrained wrapper in Python.
+- `hxt.print_scale_values(wrapper)` / `format_scale_values` list every estimated
+  scale (and offset) by species, flow and process variable. Training prints this
+  table at startup.
+- `print_trainable_structure` ends with the total number of trainable and frozen
+  array elements.
+
 ### Changed
 
 - A batch that holds one process is now solved without `jax.vmap`. Training

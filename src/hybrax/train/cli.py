@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import csv
-import dataclasses
 import logging
 import os
 import shutil
@@ -27,9 +26,10 @@ from .harness import (
     TrainHarnessResult,
     evaluate_trained_wrapper,
     forward_from_collection,
-    prepare_training,
+    prepare_training_for_run,
+    print_model_tables,
     train_collection,
-    train_harness_config_from_run_config,
+    untrained_wrapper_for_run,
     validate_initial_checkpoint,
     with_initial_parameters,
 )
@@ -155,6 +155,15 @@ def _build_parser() -> argparse.ArgumentParser:
         "--init-from",
         default=None,
         help="Start a new phase from checkpoint weights with fresh optimizer state.",
+    )
+    train_parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help=(
+            "Run the full training setup, print the model tables (trainable "
+            "structure, reaction schema, scale values) and exit without "
+            "training or writing to the output directory."
+        ),
     )
     train_parser.add_argument(
         "--epochs",
@@ -502,6 +511,14 @@ def _handle_train(args: argparse.Namespace) -> int:
     cfg = _apply_train_cli_overrides(loaded.config, args)
     if cfg.data is None:
         raise ValueError("train command requires a data config section")
+    if args.dry_run:
+        # Before the re-run guard: checking an edited custom.py against a
+        # finished run's config is the common case.
+        if args.init_from is not None or args.overwrite:
+            log.error("--dry-run cannot be combined with --init-from or --overwrite")
+            return 1
+        print_model_tables(untrained_wrapper_for_run(cfg, loaded.custom_module))
+        return 0
     run_dir = Path(cfg.output.dir)
     config_json = run_dir / "config.json"
     if args.init_from is not None:
@@ -536,21 +553,11 @@ def _handle_train(args: argparse.Namespace) -> int:
     prepared_raw_hash = raw_hash(cfg.data.prepared)
     collection = load_process_collection(cfg.data.prepared)
     prepared_hash = content_hash(collection)
-    # Checkpoints copy the run dir's compressed prepared data, written below.
-    config = dataclasses.replace(
-        train_harness_config_from_run_config(cfg, run_dir=run_dir),
-        prepared_path=run_dir / "prepared.json.gz",
-    )
     prepared = None
     initial_checkpoint = None
     if args.init_from is not None:
         # Validate and load before --overwrite or any output writes.
-        prepared = prepare_training(
-            collection,
-            config=config,
-            custom_module=loaded.custom_module,
-            run_config=cfg,
-        )
+        prepared = prepare_training_for_run(collection, cfg, loaded.custom_module)
         validate_initial_checkpoint(
             prepared, source_config, source_document, prepared_hash
         )
@@ -621,12 +628,7 @@ def _handle_train(args: argparse.Namespace) -> int:
 
     try:
         if prepared is None:
-            prepared = prepare_training(
-                collection,
-                config=config,
-                custom_module=loaded.custom_module,
-                run_config=cfg,
-            )
+            prepared = prepare_training_for_run(collection, cfg, loaded.custom_module)
         del collection
         if cfg.train.holdout_processes is not None and cfg.data.processes is None:
             # Reloading must rebuild static scales/modules from the same split.

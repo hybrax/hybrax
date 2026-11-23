@@ -9,9 +9,11 @@ from stateful_helpers import default_stateful_scale_kwargs
 from hybrax.train.defaults import DefaultStatefulReactionModule
 from hybrax.train.inspect import (
     format_reaction_schema,
+    format_scale_values,
     format_trainable_structure,
 )
 from hybrax.train.model_api import (
+    AffineScaler,
     RateModule,
     ReactionOutputs,
     frozen_field,
@@ -190,3 +192,66 @@ def test_format_trainable_structure_omits_none_valued_optional_field():
     assert "inflow_head" not in text
     assert "gru_cell.weight_ih" in text
     assert "rate_head.weight" in text
+
+
+def test_format_trainable_structure_footer_counts_elements():
+    # weights (2, 2) trainable; bias_frozen (2,) plus the default scalar
+    # SCALE_V_in_cumulative frozen; every other default SCALE_* is empty.
+    text = format_trainable_structure(_MixedTagsFixture())
+
+    assert "total: 4 trainable, 3 frozen elements" in text
+
+
+# ---------------------------------------------------------------------------
+# format_scale_values
+# ---------------------------------------------------------------------------
+
+
+class _ScaledFixture(RateModule):
+    # A subclass-declared SCALE_* field stays a bare array (only the base
+    # fields become scalers); the table must skip it rather than crash.
+    SCALE_extra: jax.Array = frozen_field(default_factory=lambda: jnp.ones(2))
+
+    def __call__(self, t, inputs):
+        del t, inputs
+        raise NotImplementedError
+
+
+def _scale_rows(text: str) -> list[tuple[str, ...]]:
+    """Parse the table body, carrying the axis cell down continuation rows."""
+    rows = []
+    axis = ""
+    for line in text.splitlines()[3:-1]:
+        cells = tuple(cell.strip() for cell in line.strip("|").split("|"))
+        axis = cells[0] or axis
+        rows.append((axis, *cells[1:]))
+    return rows
+
+
+def test_format_scale_values_labels_every_element():
+    rhs_ode, _ = _mock_rhs_ode_and_controls()
+    module = _ScaledFixture(
+        SCALE_modeled_RMCs=AffineScaler(
+            jnp.array([2.0, 4.0, 8.0]), jnp.array([0.5, 0.0, 0.0])
+        ),
+        SCALE_V_in_cumulative=jnp.asarray(3.0),
+        SCALE_controlled_Inflows_Cin=jnp.arange(1.0, 7.0).reshape(2, 3),
+        SCALE_latent=jnp.array([1.0, 7.0]),
+    )
+
+    rows = _scale_rows(format_scale_values(module, rhs_ode))
+
+    assert rows == [
+        ("SCALE_modeled_RMCs", "biomass", "2", "0.5"),
+        ("SCALE_modeled_RMCs", "glucose", "4", "0"),
+        ("SCALE_modeled_RMCs", "acetate", "8", "0"),
+        ("SCALE_V_in_cumulative", "V_real", "3", ""),
+        ("SCALE_controlled_Inflows_Cin", "base/biomass", "1", ""),
+        ("SCALE_controlled_Inflows_Cin", "base/glucose", "2", ""),
+        ("SCALE_controlled_Inflows_Cin", "base/acetate", "3", ""),
+        ("SCALE_controlled_Inflows_Cin", "antifoam/biomass", "4", ""),
+        ("SCALE_controlled_Inflows_Cin", "antifoam/glucose", "5", ""),
+        ("SCALE_controlled_Inflows_Cin", "antifoam/acetate", "6", ""),
+        ("SCALE_latent", "[0]", "1", ""),
+        ("SCALE_latent", "[1]", "7", ""),
+    ]

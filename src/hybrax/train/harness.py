@@ -62,7 +62,11 @@ from .defaults import (
     default_build_loss_module,
     default_build_reaction_module,
 )
-from .inspect import print_reaction_schema, print_trainable_structure
+from .inspect import (
+    print_reaction_schema,
+    print_scale_values,
+    print_trainable_structure,
+)
 from .logging import RunLogger, StepRecord
 from .model_api import (
     EstimatedScales,
@@ -77,7 +81,7 @@ from .postprocessing import (
     dense_exports_from_save_outputs,
 )
 from .preflight import check_continuous_flow_integration
-from .run_config import CheckpointConfig, RunConfig
+from .run_config import CheckpointConfig, RunConfig, load_train_config
 from .runtime_artifact import RuntimeArtifact
 from .runtime_context import (
     ProducerCollectionData,
@@ -1077,6 +1081,18 @@ def _build_worker_gradient(
     return partial(eqx.filter_jit(loss_and_grad), store_arrays=store_arrays)
 
 
+def print_model_tables(wrapper: HybridOdeWrapper) -> None:
+    """Print the tables training shows at startup (and ``--dry-run`` shows).
+
+    Trainable structure of the reaction and loss modules, the reaction
+    schema, and the estimated scale values.
+    """
+    print_trainable_structure(wrapper.reaction_module)
+    print_trainable_structure(wrapper.loss_module, title="UserLossModule")
+    print_reaction_schema(wrapper)
+    print_scale_values(wrapper)
+
+
 def _build_template_wrapper(
     store: TrainingDataStore,
     *,
@@ -1548,9 +1564,7 @@ def train_collection(
     # rhs_ode Cin, indices) stay frozen exactly as before.
     trainable_params, trainable_static = partition_trainable(wrapper)
     _reject_complex_parameters(trainable_params)
-    print_trainable_structure(reaction_module)
-    print_trainable_structure(loss_module, title="UserLossModule")
-    print_reaction_schema(wrapper)
+    print_model_tables(wrapper)
     if optimizer is None:
         optimizer = _build_optimizer(
             cfg.optimizer_name,
@@ -2285,6 +2299,54 @@ def train_harness_config_from_run_config(
         bundle_prepared=cfg.checkpoint.bundle_prepared,
         allow_stateful_models=cfg.train.allow_stateful_models,
     )
+
+
+def prepare_training_for_run(
+    collection: BioProcessCollection, cfg: RunConfig, custom_module: Any
+) -> PreparedTraining:
+    """Run the setup ``hybrax train`` does for ``cfg``, up to training.
+
+    The single setup path of the ``train`` CLI and of
+    :func:`build_untrained_wrapper`, so a dry run sees exactly what training
+    would build. Hooks see ``prepared_path`` pointing at the run directory's
+    bundled ``prepared.json.gz``; that file exists only once training has
+    bundled it.
+    """
+    run_dir = Path(cfg.output.dir)
+    config = dataclasses.replace(
+        train_harness_config_from_run_config(cfg, run_dir=run_dir),
+        prepared_path=run_dir / "prepared.json.gz",
+    )
+    return prepare_training(
+        collection, config=config, custom_module=custom_module, run_config=cfg
+    )
+
+
+def untrained_wrapper_for_run(cfg: RunConfig, custom_module: Any) -> HybridOdeWrapper:
+    """Load ``cfg``'s prepared data and build the wrapper training starts from."""
+    if cfg.data is None:
+        raise ValueError("train command requires a data config section")
+    collection = load_process_collection(cfg.data.prepared)
+    prepared = prepare_training_for_run(collection, cfg, custom_module)
+    return _build_template_wrapper(
+        prepared.store,
+        reaction_module=prepared.reaction_module,
+        selected_processes=prepared.config.process_names,
+        loss_module=prepared.loss_module,
+    )
+
+
+def build_untrained_wrapper(config: str | Path) -> HybridOdeWrapper:
+    """Build the untrained wrapper ``hybrax train --config config`` starts from.
+
+    Runs the full training setup (all ``custom.py`` hooks, scale estimation,
+    process selection) but trains nothing and writes nothing. Use it to check
+    a model before a long run, e.g. with :func:`print_trainable_structure`,
+    :func:`print_reaction_schema` and :func:`print_scale_values`;
+    ``hybrax train --dry-run`` prints all of them.
+    """
+    loaded = load_train_config(config)
+    return untrained_wrapper_for_run(loaded.config, loaded.custom_module)
 
 
 def train_from_prepared_json(

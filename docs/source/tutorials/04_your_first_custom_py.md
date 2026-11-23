@@ -253,6 +253,12 @@ hxt.print_reaction_schema(wrapper)
 That is where `in_size=self.n_modeled_RMCs` and `out_size=self.n_modeled_ReactionOde_rates`
 came from, and it confirms the output order is `q_biomass, q_glucose, q_product`.
 
+Here both tables come from the finished run, but you do not need to train first:
+`hybrax train --config train-custom.json --dry-run` runs the same setup, prints both
+tables (plus the estimated scale values) and exits without training.
+`hxt.build_untrained_wrapper("train-custom.json")` returns that untrained wrapper in
+Python.
+
 :::{admonition} A misspelled hook name is silent
 :class: warning
 hybrax looks up hooks by name with a plain attribute lookup. `build_reaction_modul`
