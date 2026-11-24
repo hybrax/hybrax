@@ -44,10 +44,13 @@ def _integrate_controls(
     their derivatives are integrated, scaled like the volume they feed (offset-free
     derivative scaling). The remaining process-variable columns enter the RHS as
     values, so their scaled values are integrated. Either way, a control that
-    changes often forces shorter steps for all columns, as in training. Uses the
-    training evaluators without biology or state-jump callbacks. Pass measurement
-    times with the padded tail parked at the final measurement time. Returns raw
-    flow integrals, expected increments, volume scale and solver result.
+    changes often forces shorter steps for all columns. In training, controls are
+    inputs rather than states, so only those the reaction module or mechanistic
+    equations use shape the steps; an unused, fast-changing process variable makes
+    this solve finer than training's. Uses the training evaluators without biology
+    or state-jump callbacks. Pass measurement times with the padded tail parked at
+    the final measurement time. Returns raw flow integrals, expected increments,
+    volume scale and solver result.
     """
 
     def rhs(t, y, args):

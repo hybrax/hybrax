@@ -28,10 +28,13 @@ controls together over the measurement span, in the form training uses them: the
 flow rates and the process-variable values. The flow rates are scaled by the
 reaction module's volume scaler (`SCALE_V_in_cumulative`) and the
 process-variable values by `SCALE_controlled_PVs`. It uses the configured solver
-tolerances, step budget, and jump times, so the step sizes depend on every
-control, as they do in training. Each flow's integral is converted back to raw
-units and must then match its cumulative endpoint difference within the larger
-of two allowances:
+tolerances, step budget, and jump times. Because every control is integrated,
+any of them can shorten the steps. In training, a control shortens the steps
+only if the model uses it. The check therefore assumes every control matters: if
+neither the reaction module nor the mechanistic equations use a fast-changing
+process variable, the preflight can resolve a flow pulse that training's steps
+would miss. Each flow's integral is converted back to raw units and must then
+match its cumulative endpoint difference within the larger of two allowances:
 
 - `train.flow_integral_relative_tolerance * abs(expected_increment)`.
   The default relative tolerance is `1e-2` (1%).
