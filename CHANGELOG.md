@@ -9,6 +9,14 @@ public API; such entries are marked **Breaking**.
 
 ### Added
 
+- `hybrax.format.smoothing.fit_smoothing` fits a degree 1, 2, or 3 smoothing spline
+  with automatically chosen knots, optional monotonicity per segment, and fixed
+  jumps in value and derivatives. The fit uses a total sum-of-squared-residuals
+  budget `s`. Setting `s = 0` requests interpolation. If the budget cannot be met,
+  the fitter returns the closest fit on the selected knots with `budget_met=False`.
+  The fitter runs without JAX.
+  `hybrax.format.splines.fit_smoothing_spline` wraps it for `TimeSeries`.
+  Both APIs accept `all_knots_below` to set the short-trace cutoff, defaulting to 30.
 - `hybrax train --dry-run` runs the full training setup, prints the model tables and
   exits without training or writing to the output directory.
   `hxt.build_untrained_wrapper(config)` returns the same untrained wrapper in Python.

@@ -1,0 +1,674 @@
+"""Smoothing spline with fixed jumps, a total SSR budget and few knots.
+
+`fit_smoothing` fits one B-spline `f` of degree 1, 2 or 3 over `[t[0], t[-1]]`
+per trace. It minimizes the integrated squared second derivative of `f` subject
+to `SSR <= s`, with `s` the total sum of squared residuals in data units (FITPACK
+meaning, `s ~ n sigma**2` for noise standard deviation `sigma`). For degree 1,
+where `f''` vanishes between knots, the penalty is instead the sum of squared
+slope changes at the knots, each divided by the mean width of its two intervals
+(the discrete analogue). Either way, at very large `s` each segment between jumps
+becomes a straight line.
+
+At a jump, value and all derivatives are free: the jump time is an interior knot
+with multiplicity `degree + 1`, so no basis function spans it, and the penalty
+has nothing that crosses it. The segments between jumps are therefore fitted
+independently, coupled only by the shared budget `s` (and so a shared smoothing
+parameter). Samples exactly at a jump time belong to the right side (continuity
+side `"right"`), as in `TimeSeries`.
+
+Key ideas:
+
+- Everything runs in normalized coordinates `x = (t - t0) / T` and
+  `z = (y - min y) / ptp(y)`.
+- Knots: with fewer than `all_knots_below` samples, or with `s = 0`, every
+  interior sample is a knot, which gives the exact smoothing spline (or the
+  interpolating spline). Otherwise knots are added where
+  the squared residuals of the least-squares fit concentrate, at locations
+  suggested by an unconstrained per-segment pilot, until the least-squares SSR
+  meets `s` or the knot cap is reached. The last inserted batch is then bisected
+  to the shortest prefix (in score order) that still meets `s`.
+- Smoothing (unconstrained): solve the banded system `(B'B + lam G) c = B'z`
+  (bandwidth at most 3) and root-find `log lam` so that the SSR hits the budget
+  (Reinsch). Every solve is O(n).
+- Smoothing (monotone): Clarabel QP with ordered B-spline coefficients within
+  each segment between jumps.
+
+This module depends on numpy, scipy and clarabel only. It deliberately does not
+import JAX, so interactive callers can refit and evaluate without JAX start-up or
+compilation. `hybrax.format.splines.fit_smoothing_spline` wraps it for
+`TimeSeries`.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Literal
+
+import clarabel
+import numpy as np
+from scipy import sparse
+from scipy.interpolate import BSpline, generate_knots, make_lsq_spline, make_splrep
+from scipy.linalg import solveh_banded
+from scipy.optimize import brentq
+
+Monotone = Literal["increasing", "decreasing"]
+
+_MONOTONE_SIGNS = {None: 0, "increasing": 1, "decreasing": -1}
+_DEGREES = (1, 2, 3)
+# Band storage bandwidth: covers B'B (bandwidth = degree) and every penalty.
+_BAND = 3
+# Below this sample count every interior sample is a knot (no refinement).
+_DEFAULT_ALL_KNOTS_BELOW = 30
+# Default knot cap: max(_MIN_DEFAULT_KNOTS, n // _DEFAULT_KNOT_DIVISOR).
+_MIN_DEFAULT_KNOTS = 64
+_DEFAULT_KNOT_DIVISOR = 10
+# Interior-knot target of the per-segment pilot that guides knot locations.
+_PILOT_KNOTS = 32
+_MIN_PILOT_SAMPLES = 4
+# Knots go into every interval whose residual score is at least this fraction of
+# the worst interval's score.
+_BATCH_FRACTION = 0.1
+# New knots keep this fraction of their interval away from either end.
+_SPLIT_GUARD = 0.25
+_MIN_KNOT_GAP = 1e-7
+# Use the midpoint without guide mass when at most two interior samples remain.
+_MEDIAN_SAMPLE_THRESHOLD = 2
+# ptp(y) at or below this fraction of max|y| counts as a constant trace.
+_SCALE_FLOOR = 1e-12
+# Normalized SSR floor per sample: s = 0 is met up to roundoff.
+_S_FLOOR = 1e-12
+# Ridge relative to mean(diag(B'B)); covers knot intervals without samples.
+_RIDGE = 1e-12
+# The smoothing step aims this far (relative) inside the budget, or at half the
+# remaining slack if that is smaller, so solver tolerance cannot overshoot s.
+_SMOOTHING_MARGIN = 1e-3
+# Root-find range of log10(lam). At the upper end the fit is numerically the
+# penalty's null space (one line per segment); 1e12 loses
+# accuracy to conditioning.
+_LOG_LAM_MIN = -12.0
+_LOG_LAM_MAX = 10.0
+_LOG_LAM_XTOL = 1e-6
+
+
+@dataclass(frozen=True)
+class SmoothingFit:
+    """Result of `fit_smoothing`: a piecewise cubic in local power basis.
+
+    Lower-degree fits have zero higher coefficients.
+
+    Piece `i` covers `[breaks[i], breaks[i + 1])` and evaluates to
+    `a + b dt + c dt**2 + d dt**3` with `(a, b, c, d) = coeffs[i]` and
+    `dt = t - breaks[i]`. Breaks include every jump time, and
+    `segment_start_piece_idx` holds the index of the piece starting at `t[0]` and
+    at each jump, so `breaks[segment_start_piece_idx[1:]] == jump_times`. These are
+    the `TimeSeries` spline arrays with continuity side `"right"`.
+
+    Attributes:
+        breaks: Ascending piece boundaries from `t[0]` to `t[-1]`.
+        coeffs: Local ascending power coefficients, shape `(n_pieces, 4)`.
+        segment_start_piece_idx: Piece index starting each segment.
+        jump_times: Jump times as passed in.
+        degree: Spline degree of the fit.
+        s: Requested SSR budget.
+        ssr: Achieved sum of squared residuals at the samples.
+        budget_met: Whether `ssr <= s` (up to the roundoff floor of `s`). False
+            means refinement stopped first (knot cap reached, or no interval
+            left to split); the fit is then the least-squares curve on the
+            final knots.
+        interior_knots: Number of simple interior knots (jump knots excluded).
+    """
+
+    breaks: np.ndarray
+    coeffs: np.ndarray
+    segment_start_piece_idx: np.ndarray
+    jump_times: np.ndarray
+    degree: int
+    s: float
+    ssr: float
+    budget_met: bool
+    interior_knots: int
+
+    def evaluate(self, t, nu: int = 0, side: str = "right") -> np.ndarray:
+        """Evaluate the `nu`-th derivative at times `t` with plain numpy.
+
+        At a break (jump or knot) `side="right"` uses the piece starting there,
+        `side="left"` the piece ending there, so at a jump time it returns the
+        left limit. Outside `[t[0], t[-1]]` the end pieces extrapolate.
+        """
+        if side not in ("left", "right"):
+            raise ValueError("side must be 'left' or 'right'.")
+        t = np.asarray(t, dtype=np.float64)
+        index = np.clip(
+            np.searchsorted(self.breaks, t, side=side) - 1, 0, len(self.coeffs) - 1
+        )
+        dt = t - self.breaks[index]
+        coeffs = self.coeffs
+        for _ in range(nu):
+            coeffs = coeffs[:, 1:] * np.arange(1, coeffs.shape[1])
+        out = np.zeros_like(dt)
+        for k in reversed(range(coeffs.shape[1])):
+            out = out * dt + coeffs[index, k]
+        return out
+
+
+def fit_smoothing(
+    t,
+    y,
+    *,
+    s: float,
+    jump_times=(),
+    degree: int = 3,
+    monotone: Monotone | Sequence[Monotone | None] | None = None,
+    max_knots: int | None = None,
+    all_knots_below: int = _DEFAULT_ALL_KNOTS_BELOW,
+) -> SmoothingFit:
+    """Fit the smoothest spline with fixed jumps whose SSR is at most `s`.
+
+    Smoothest means least integrated squared second derivative (see the module
+    docstring for the model and the degree-1 penalty). Larger `s` gives a
+    smoother curve; at very large `s` each segment between jumps becomes a
+    straight line. A good `s` is about `n * sigma**2` for noise standard
+    deviation `sigma`; changing `s` by about 10% already visibly changes the fit.
+
+    Knots are chosen automatically (see the module docstring). With at least
+    `all_knots_below` samples and `s > 0` the fit uses at most `max_knots` interior
+    knots. If the least-squares curve on the capped layout still misses `s`
+    (a budget below the noise or quantization floor), that curve (monotone in
+    monotone mode) is returned with `budget_met=False` so interactive callers
+    can show the closest fit.
+
+    Args:
+        t: Sample times, finite and strictly increasing, at least two.
+        y: Finite sample values, same length as `t`.
+        s: Total SSR budget in units of `y**2`, `>= 0`. `s = 0` puts a knot at
+            every sample and interpolates (up to the roundoff floor
+            `1e-12 * n * ptp(y)**2` on `s`).
+        jump_times: Sorted, unique jump times strictly inside `(t[0], t[-1])`.
+        degree: Spline degree, 1, 2 or 3.
+        monotone: `None` for an unconstrained fit, `"increasing"` or
+            `"decreasing"` for all segments, or a sequence with one entry
+            (possibly `None`) per segment between consecutive jumps.
+            Monotonicity is not imposed across jumps. The constraint orders the
+            B-spline coefficients that act on a segment, which is sufficient for
+            monotonicity, not necessary.
+        max_knots: Interior-knot cap for adaptive refinement. Defaults to
+            `max(64, n // 10)`. Ignored when using all sample knots.
+        all_knots_below: Use all interior sample locations as knots below this
+            sample count. Defaults to 30. Set to zero to use adaptive knots
+            for every positive budget. A zero budget always uses sample knots.
+
+    Returns:
+        The fit as a piecewise cubic, with `budget_met` and the achieved `ssr`.
+
+    Raises:
+        ValueError: For invalid input: see the argument descriptions. Each
+            segment between jumps (or ends) needs two samples, otherwise the
+            slope of its straight-line null space is undetermined.
+        RuntimeError: If a Clarabel solve fails.
+    """
+    t, y, jumps, signs, s = _validate(t, y, s, jump_times, monotone)
+    if degree not in _DEGREES:
+        raise ValueError(f"degree must be one of {_DEGREES}.")
+    n = len(t)
+    if max_knots is None:
+        max_knots = max(_MIN_DEFAULT_KNOTS, n // _DEFAULT_KNOT_DIVISOR)
+    if max_knots < 0:
+        raise ValueError("max_knots must be nonnegative.")
+
+    if all_knots_below < 0:
+        raise ValueError("all_knots_below must be nonnegative.")
+
+    t0, span = t[0], t[-1] - t[0]
+    y0 = y.min()
+    scale = np.ptp(y)
+    if scale <= _SCALE_FLOOR * np.max(np.abs(y)):
+        scale = 1.0
+    x, z, u = (t - t0) / span, (y - y0) / scale, (jumps - t0) / span
+    s_norm = max(s / scale**2, _S_FLOOR * n)
+    edges = np.r_[0.0, u, 1.0]
+    segment = np.searchsorted(u, x, side="right")  # index of the segment between jumps
+
+    def least_squares(interior: np.ndarray) -> _Solution:
+        system = _System(x, z, _knot_vector(interior, u, degree), degree)
+        if signs is None:
+            return system.solution(system.solve())
+        return _conic(system, s_norm, edges, signs, target=None)
+
+    if n < all_knots_below or s == 0:
+        # Knots at every interior sample: the exact smoothing spline among all
+        # splines of this degree (per segment), so no refinement is needed.
+        # Samples at jumps already sit on the jump knot.
+        interior = np.setdiff1d(x[1:-1], u)
+        best = least_squares(interior)
+        batches = []
+    else:
+        interior, best, batches = _refine(
+            x, least_squares, s_norm, u, segment, max_knots
+        )
+    budget_met = best.ssr <= s_norm
+    if budget_met and batches:
+        interior, best = _bisect_last_batch(
+            interior, batches[-1], least_squares, s_norm, best
+        )
+    solution = best
+    if budget_met:
+        smooth = _smoothest(best, s_norm, edges, signs)
+        if smooth.ssr <= s_norm:
+            solution = smooth
+        # Else solver tolerance overshot s at almost zero slack; the
+        # least-squares curve meets s and is the only feasible one.
+
+    breaks, coeffs, starts = _to_power_basis(solution, u, t, jumps, t0, span, y0, scale)
+    return SmoothingFit(
+        breaks=breaks,
+        coeffs=coeffs,
+        segment_start_piece_idx=starts,
+        jump_times=jumps,
+        degree=degree,
+        s=float(s),
+        ssr=float(solution.ssr * scale**2),
+        budget_met=bool(budget_met),
+        interior_knots=len(interior),
+    )
+
+
+def _validate(t, y, s, jump_times, monotone):
+    """Return checked float arrays and the per-segment signs."""
+    t = np.asarray(t, dtype=np.float64)
+    y = np.asarray(y, dtype=np.float64)
+    jumps = np.atleast_1d(np.asarray(jump_times, dtype=np.float64))
+    if t.ndim != 1 or y.shape != t.shape or jumps.ndim != 1:
+        raise ValueError("t, y and jump_times must be 1D; t and y of equal length.")
+    if len(t) < 2:
+        raise ValueError("At least two samples are required.")
+    if not (np.all(np.isfinite(t)) and np.all(np.isfinite(y))):
+        raise ValueError("t and y must be finite.")
+    if np.any(np.diff(t) <= 0):
+        raise ValueError("t must be strictly increasing.")
+    if not (np.isfinite(s) and s >= 0):
+        raise ValueError("s must be finite and nonnegative.")
+    if not np.all(np.isfinite(jumps)):
+        raise ValueError("jump_times must be finite.")
+    if np.any(np.diff(jumps) <= 0):
+        raise ValueError("jump_times must be sorted and unique.")
+    if len(jumps) and not (jumps[0] > t[0] and jumps[-1] < t[-1]):
+        raise ValueError("jump_times must lie strictly inside (t[0], t[-1]).")
+
+    n_pieces = len(jumps) + 1
+    if monotone is None:
+        signs = None
+    else:
+        entries = (
+            (monotone,) * n_pieces if isinstance(monotone, str) else tuple(monotone)
+        )
+        if len(entries) != n_pieces:
+            raise ValueError(
+                f"monotone has {len(entries)} entries for {n_pieces} segments."
+            )
+        if not all(entry in _MONOTONE_SIGNS for entry in entries):
+            raise ValueError(
+                "monotone entries must be None, 'increasing' or 'decreasing'."
+            )
+        signs = tuple(_MONOTONE_SIGNS[entry] for entry in entries)
+        if not any(signs):
+            signs = None
+
+    counts = np.bincount(np.searchsorted(jumps, t, side="right"), minlength=n_pieces)
+    if counts.min() < 2:
+        raise ValueError(
+            "Every segment between jumps needs two samples; samples between "
+            f"jumps: {counts.tolist()}."
+        )
+    return t, y, jumps, signs, float(s)
+
+
+def _knot_vector(interior: np.ndarray, u: np.ndarray, k: int) -> np.ndarray:
+    """Clamped degree-`k` knots on [0, 1] with each jump repeated `k + 1` times."""
+    ends = [0.0] * (k + 1), [1.0] * (k + 1)
+    return np.sort(np.r_[ends[0], np.repeat(u, k + 1), interior, ends[1]])
+
+
+@dataclass(frozen=True)
+class _Solution:
+    """B-spline coefficients `c` for one knot layout and their SSR."""
+
+    system: _System
+    c: np.ndarray
+    ssr: float
+
+
+class _System:
+    """Banded normal equations of the degree-`k` B-spline design `B`."""
+
+    def __init__(self, x, z, knots, k):
+        self.x, self.z, self.knots, self.k = x, z, knots, k
+        self.design = BSpline.design_matrix(x, knots, k).tocsr()
+        self.normal_band = _to_band(self.design.T @ self.design)
+        self.ridge = _RIDGE * self.normal_band[_BAND].mean()
+        self.Btz = self.design.T @ z
+
+    def solve(self, penalty_band: np.ndarray | float = 0.0) -> np.ndarray:
+        """Minimize `||Bc - z||**2 + c'Pc` with `P` given in banded form."""
+        band = self.normal_band + penalty_band
+        band[_BAND] += self.ridge
+        return solveh_banded(band, self.Btz)
+
+    def residual(self, c: np.ndarray) -> np.ndarray:
+        return self.design @ c - self.z
+
+    def solution(self, c: np.ndarray) -> _Solution:
+        r = self.residual(c)
+        return _Solution(self, c, float(r @ r))
+
+
+def _refine(x, least_squares, s_norm, u, segment, max_knots):
+    """Add knot batches until the least-squares SSR meets `s_norm` or the cap.
+
+    Returns the interior knots, the least-squares solution on them and the list
+    of inserted batches, each in score order (worst interval first).
+    """
+    interior = np.empty(0)
+    batches: list[list[float]] = []
+    guide = None
+    while True:
+        best = least_squares(interior)
+        limit = max_knots - len(interior)
+        if best.ssr <= s_norm or limit <= 0:
+            return interior, best, batches
+        if guide is None:
+            guide = _pilot_guide(x, best.system.z, segment, u, s_norm / len(x))
+        residual = best.system.residual(best.c)
+        new = _choose_knots(x, residual, np.sort(np.r_[u, interior]), limit, guide)
+        if not new:
+            return interior, best, batches
+        batches.append(new)
+        interior = np.sort(np.r_[interior, new])
+
+
+def _bisect_last_batch(interior, last, least_squares, s_norm, best):
+    """Keep the shortest prefix of the last batch that still meets `s_norm`.
+
+    Refinement adds whole batches, so the last one usually overshoots. The
+    batch is in score order, so a prefix keeps the knots where residuals were
+    largest. Costs about log2(len(last)) extra least-squares solves.
+    """
+    previous = np.setdiff1d(interior, last)
+    lo, hi = 0, len(last)  # the prefix of length lo misses s, hi meets it
+    while hi - lo > 1:
+        mid = (lo + hi) // 2
+        trial = np.sort(np.r_[previous, last[:mid]])
+        candidate = least_squares(trial)
+        if candidate.ssr <= s_norm:
+            hi, best, interior = mid, candidate, trial
+        else:
+            lo = mid
+    return interior, best
+
+
+def _smoothest(best: _Solution, s_norm, edges, signs) -> _Solution:
+    """Least `f''` energy curve on `best`'s knots with SSR at the target."""
+    system = best.system
+    target = s_norm * (1.0 - min(_SMOOTHING_MARGIN, (1.0 - best.ssr / s_norm) / 2))
+    gram = _curvature_gram(system.knots, system.k)
+    if not gram.any():
+        return best  # one line per segment (degree 1, no interior knots)
+    if signs is not None:
+        return _conic(system, s_norm, edges, signs, target=target, gram=gram)
+
+    penalty = _to_band(gram)
+    # Scale the penalty to the data term so the log-lam range fits all layouts.
+    penalty *= system.normal_band[_BAND].sum() / penalty[_BAND].sum()
+
+    def solve(log_lam: float) -> _Solution:
+        return system.solution(system.solve(10.0**log_lam * penalty))
+
+    # The SSR increases monotonically with lam, from the least-squares SSR to that
+    # of the penalty's null space.
+    smoothest = solve(_LOG_LAM_MAX)
+    if smoothest.ssr <= target:
+        return smoothest
+    if solve(_LOG_LAM_MIN).ssr >= target:
+        return best
+    log_lam = brentq(
+        lambda g: solve(g).ssr - target,
+        _LOG_LAM_MIN,
+        _LOG_LAM_MAX,
+        xtol=_LOG_LAM_XTOL,
+    )
+    return solve(log_lam)
+
+
+def _to_band(matrix) -> np.ndarray:
+    """Upper band storage (bandwidth `_BAND`) of a symmetric banded matrix.
+
+    Takes a dense array or a sparse matrix (both have `.diagonal(k)`).
+    """
+    band = np.zeros((_BAND + 1, matrix.shape[0]))
+    for k in range(_BAND + 1):
+        band[_BAND - k, k:] = matrix.diagonal(k)
+    return band
+
+
+def _curvature_gram(knots: np.ndarray, k: int) -> np.ndarray:
+    """Penalty Gram matrix of the basis (dense, bandwidth at most 3).
+
+    Degree 2 and 3: Gram of the basis second derivatives, exact with a 2-point
+    Gauss rule per knot interval. `BSpline.derivative` rejects repeated interior
+    knots, hence the identity-coefficient evaluation. Degree 1: squared slope
+    change at each knot between two nonempty intervals, divided by their mean
+    width. Zero-width intervals at jump knots contribute nothing, so the Gram is
+    block diagonal across jumps.
+    """
+    m = len(knots) - k - 1
+    if k == 1:
+        # Coefficient j is the value at knots[j + 1]; slope j spans width[j].
+        width = np.diff(knots[1:-1])
+        rows, weights = [], []
+        for j in np.flatnonzero((width[:-1] > 0) & (width[1:] > 0)):
+            row = np.zeros(m)
+            row[j : j + 3] = [
+                1 / width[j],
+                -1 / width[j] - 1 / width[j + 1],
+                1 / width[j + 1],
+            ]
+            rows.append(row)
+            weights.append(2 / (width[j] + width[j + 1]))
+        if not rows:
+            return np.zeros((m, m))
+        change = np.array(rows)
+        return change.T @ (np.array(weights)[:, None] * change)
+    lo, hi = knots[k : -k - 1], knots[k + 1 : -k]
+    keep = hi > lo
+    mid, half = (lo[keep] + hi[keep]) / 2, (hi[keep] - lo[keep]) / 2
+    offset = half / np.sqrt(3.0)
+    nodes = np.r_[mid - offset, mid + offset]
+    weights = np.r_[half, half]
+    second = BSpline(knots, np.eye(m), k)(nodes, nu=2)
+    return second.T @ (weights[:, None] * second)
+
+
+def _monotone_pairs(knots, k, edges, signs):
+    """Return `(i, sign)` arrays meaning `sign * (c[i + 1] - c[i]) >= 0`.
+
+    For each constrained segment, all consecutive B-spline coefficients whose
+    basis functions act on that segment must be ordered. No basis function spans
+    a jump, so segments are constrained independently.
+    """
+    m = len(knots) - k - 1
+    index, sign = [], []
+    for j, s in enumerate(signs):
+        if s:
+            active = np.flatnonzero(
+                (knots[:m] < edges[j + 1]) & (knots[k + 1 :] > edges[j])
+            )
+            index.append(active[:-1])
+            sign.append(np.full(len(active) - 1, float(s)))
+    return np.concatenate(index), np.concatenate(sign)
+
+
+def _project(c, index, sign):
+    """Clip coefficient increments to the allowed signs and re-accumulate.
+
+    Removes solver-tolerance violations of the monotone constraints, so the
+    curve is exactly monotone.
+    """
+    lower = np.full(len(c) - 1, -np.inf)
+    upper = np.full(len(c) - 1, np.inf)
+    lower[index[sign > 0]] = 0.0
+    upper[index[sign < 0]] = 0.0
+    increments = np.clip(np.diff(c), lower, upper)
+    return c[0] + np.r_[0.0, np.cumsum(increments)]
+
+
+def _conic(system: _System, s_norm, edges, signs, *, target, gram=None):
+    """Monotone fits with Clarabel; variables are `c` (plus `tau`).
+
+    `target=None`: least SSR, `min tau` with `||Bc - z|| <= tau`.
+    Otherwise: `min c'Gc` with `||Bc - z||**2 <= target`.
+    Residuals are scaled by `sqrt(s_norm)`, so the cone tolerance is relative
+    to the budget.
+    """
+    index, sign = _monotone_pairs(system.knots, system.k, edges, signs)
+    m = system.design.shape[1]
+    extra = 1 if target is None else 0
+    size = m + extra
+    root = np.sqrt(s_norm)
+    rows = np.arange(len(index))
+    order = sparse.csc_matrix(
+        (np.r_[sign, -sign], (np.r_[rows, rows], np.r_[index, index + 1])),
+        shape=(len(index), size),
+    )
+    cone_head = sparse.csc_matrix(
+        ([-1.0], ([0], [size - 1])) if extra else ([], ([], [])), shape=(1, size)
+    )
+    model = sparse.hstack([system.design, sparse.csc_matrix((len(system.z), extra))])
+    A = sparse.vstack([order, cone_head, model / root], format="csc")
+    head = 0.0 if extra else np.sqrt(target / s_norm)
+    b = np.r_[np.zeros(len(index)), head, system.z / root]
+    cones = [
+        clarabel.NonnegativeConeT(len(index)),
+        clarabel.SecondOrderConeT(len(system.z) + 1),
+    ]
+    q = np.zeros(size)
+    if extra:
+        q[-1] = 1.0
+        P = sparse.csc_matrix((size, size))
+    else:
+        P = sparse.csc_matrix(np.triu(2.0 * gram / np.mean(np.diag(gram))))
+    settings = clarabel.DefaultSettings()
+    settings.verbose = False
+    result = clarabel.DefaultSolver(P, q, A, b, cones, settings).solve()
+    if result.status not in (
+        clarabel.SolverStatus.Solved,
+        clarabel.SolverStatus.AlmostSolved,
+    ):
+        raise RuntimeError(f"Clarabel failed: {result.status}.")
+    x = np.asarray(result.x)
+    return system.solution(_project(x[:m], index, sign))
+
+
+def _pilot_guide(x, z, segment, u, rms2):
+    """Per-segment unconstrained pilot; returns concatenated (edges, density).
+
+    The density is `abs(pilot''')`, constant per pilot interval, whose integral
+    is the variation of the pilot's second derivative. One pilot per segment
+    between jumps (so steps in the data do not attract knots), each at the same
+    per-sample RMS as the budget. Segments with fewer than four samples get zero
+    density. Adjacent segments share an edge, giving zero-width cells.
+    """
+    edges = np.r_[0.0, u, 1.0]
+    all_edges, all_density = [], []
+    for j in range(len(edges) - 1):
+        xs, zs = x[segment == j], z[segment == j]
+        if len(xs) < _MIN_PILOT_SAMPLES:
+            cell_edges, density = np.array([edges[j], edges[j + 1]]), np.zeros(1)
+        else:
+            weights = np.full_like(xs, 1.0 / np.sqrt(rms2))
+            nest = min(_PILOT_KNOTS + 8, len(xs) + 4)
+            knots = list(
+                generate_knots(xs, zs, w=weights, s=float(len(xs)), nest=nest)
+            )[-1]
+            pilot = make_lsq_spline(xs, zs, knots, w=weights)
+            if np.linalg.norm((pilot(xs) - zs) * weights) <= np.sqrt(len(xs)):
+                pilot = make_splrep(xs, zs, w=weights, s=float(len(xs)), t=knots)
+            cell_edges = np.unique(pilot.t)
+            midpoints = (cell_edges[:-1] + cell_edges[1:]) / 2
+            density = np.abs(pilot.derivative(3)(midpoints))
+            # The pilot spans [xs[0], xs[-1]]; extend it to the segment edges.
+            cell_edges[0], cell_edges[-1] = edges[j], edges[j + 1]
+        all_edges.append(cell_edges)
+        all_density.append(density)
+    density = np.concatenate(
+        [np.r_[d, 0.0] for d in all_density[:-1]] + [all_density[-1]]
+    )
+    return np.concatenate(all_edges), density
+
+
+def _guide_location(a, b, guide):
+    """Bisect the guide mass inside `[a, b]`; None if there is none."""
+    edges, density = guide
+    lo = np.maximum(edges[:-1], a)
+    hi = np.minimum(edges[1:], b)
+    cumulative = np.cumsum(np.maximum(hi - lo, 0.0) * density)
+    if cumulative[-1] == 0.0:
+        return None
+    half = cumulative[-1] / 2
+    i = int(np.searchsorted(cumulative, half))
+    before = cumulative[i - 1] if i else 0.0
+    return float(lo[i] + (half - before) / density[i])
+
+
+def _choose_knots(x, residual, inner_edges, limit, guide):
+    """Return up to `limit` new knots in score order (worst interval first).
+
+    Intervals lie between all distinct knots and jump times and are scored by
+    their sum of squared residuals. The split guard keeps new knots away from
+    interval ends, jump times included.
+    """
+    edges = np.r_[0.0, inner_edges, 1.0]
+    n_intervals = len(edges) - 1
+    index = np.clip(np.searchsorted(edges, x, side="right") - 1, 0, n_intervals - 1)
+    score = np.bincount(index, residual**2, minlength=n_intervals)
+    new: list[float] = []
+    for i in np.argsort(-score):
+        if len(new) == limit or score[i] < _BATCH_FRACTION * score.max():
+            break
+        a, b = edges[i], edges[i + 1]
+        knot = _guide_location(a, b, guide)
+        if knot is None:
+            inside = x[(x > a) & (x < b)]
+            knot = (
+                float(np.median(inside))
+                if len(inside) > _MEDIAN_SAMPLE_THRESHOLD
+                else (a + b) / 2
+            )
+        guard = _SPLIT_GUARD * (b - a)
+        knot = float(np.clip(knot, a + guard, b - guard))
+        if min(knot - a, b - knot) <= _MIN_KNOT_GAP:
+            knot = (a + b) / 2
+        if min(knot - a, b - knot) > _MIN_KNOT_GAP:
+            new.append(knot)
+    return new
+
+
+def _to_power_basis(solution, u, t, jumps, t0, span, y0, scale):
+    """Local ascending power coefficients in data units, one piece per interval.
+
+    Pieces start at every distinct knot and jump time. Each piece's Taylor
+    coefficients come from right-sided derivatives of the spline at its start.
+    """
+    knots = solution.system.knots
+    starts_x = np.unique(np.r_[0.0, knots[(knots > 0) & (knots < 1)], u])
+    k = solution.system.k
+    spline = BSpline(knots, solution.c, k)
+    local = np.zeros((len(starts_x), 4))
+    for nu, factorial in enumerate((1, 1, 2, 6)[: k + 1]):
+        local[:, nu] = spline(starts_x, nu=nu) / factorial
+    coeffs = local * (scale / span ** np.arange(4))
+    coeffs[:, 0] += y0
+    breaks = np.r_[t0 + span * starts_x, t[-1]]
+    breaks[0] = t[0]
+    segment_starts = np.r_[0, np.searchsorted(starts_x, u)]
+    breaks[segment_starts[1:]] = jumps
+    return breaks, coeffs, segment_starts

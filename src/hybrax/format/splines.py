@@ -31,6 +31,7 @@ rather than silently producing wrong numbers.
 from __future__ import annotations
 
 import dataclasses
+from collections.abc import Sequence
 from typing import Any
 
 import equinox as eqx
@@ -49,6 +50,7 @@ from .dataclasses import (
     TimeSeries,
 )
 from .monotone_spline import fit_monotone_timeseries_spline  # noqa: F401
+from .smoothing import _DEFAULT_ALL_KNOTS_BELOW, Monotone, fit_smoothing
 from .time_series import PPoly, spline_ops
 
 # ---------------------------------------------------------------------------
@@ -460,6 +462,88 @@ def fit_timeseries_spline(
         segment_start_piece_idx=segment_start_piece_idx,
         continuity_side="right",
         metadata=metadata,
+    )
+
+
+def fit_smoothing_spline(
+    ts: TimeSeries,
+    *,
+    s: float,
+    degree: int = 3,
+    monotone: Monotone | Sequence[Monotone | None] | None = None,
+    max_knots: int | None = None,
+    all_knots_below: int = _DEFAULT_ALL_KNOTS_BELOW,
+) -> TimeSeries:
+    """Fit a smoothing spline with fixed jumps to a series' samples.
+
+    Thin `TimeSeries` wrapper around `hybrax.format.smoothing.fit_smoothing`,
+    which documents the model, the arguments and the knot selection. The samples
+    are `ts.times`/`ts.values` and the jumps are `ts.jump_times` (value and
+    derivatives jump there). `s` is the total sum of squared residuals over all
+    samples, about `n * sigma**2` for noise standard deviation `sigma`.
+
+    `all_knots_below` sets the sample-count cutoff for using all sample knots.
+
+    Example::
+
+        fitted = fit_smoothing_spline(volume, s=len(volume.times) * 0.5**2)
+        rate = fitted.deriv()
+
+    Returns:
+        A new TimeSeries with the same samples, jumps and `derived` flag, the
+        fitted spline (continuity side `"right"`, one segment per jump) and the
+        fit details under the `"smoothing_fit"` metadata key: `s`, `ssr`,
+        `interior_knots`, `degree` and `monotone`. Input metadata is
+        discarded.
+
+    Raises:
+        ValueError: For invalid input (see `fit_smoothing`), or if
+            `ts.continuity_side` is not `"right"`, since samples at a jump time
+            belong to the right side.
+        RuntimeError: If the fitted spline misses the error budget
+            (`fit_smoothing` returns `budget_met=False`).
+    """
+    if ts.continuity_side != "right":
+        raise ValueError("fit_smoothing_spline requires continuity_side 'right'.")
+    fit = fit_smoothing(
+        np.asarray(ts.times),
+        np.asarray(ts.values),
+        s=s,
+        jump_times=np.asarray(ts.jump_times),
+        degree=degree,
+        monotone=monotone,
+        max_knots=max_knots,
+        all_knots_below=all_knots_below,
+    )
+    if not fit.budget_met:
+        raise RuntimeError(
+            f"Cannot meet s={s:.3g} with {fit.interior_knots} interior knots "
+            f"(least SSR {fit.ssr:.3g})."
+        )
+    return TimeSeries(
+        times=ts.times,
+        values=ts.values,
+        derived=ts.derived,
+        jump_times=ts.jump_times,
+        breaks=jnp.asarray(fit.breaks, dtype=jnp.float64),
+        coeffs=jnp.asarray(fit.coeffs, dtype=jnp.float64),
+        segment_start_piece_idx=jnp.asarray(
+            fit.segment_start_piece_idx, dtype=jnp.int32
+        ),
+        continuity_side="right",
+        metadata={
+            "smoothing_fit": {
+                "s": fit.s,
+                "ssr": fit.ssr,
+                "interior_knots": fit.interior_knots,
+                "degree": fit.degree,
+                "monotone": (
+                    monotone
+                    if monotone is None or isinstance(monotone, str)
+                    else list(monotone)
+                ),
+            }
+        },
     )
 
 
