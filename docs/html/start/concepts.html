@@ -632,9 +632,10 @@ chemistry needs.</p></li>
 because a state vector spanning biomass (~1), volume (~1) and cumulative feed (~0.001)
 makes gradients badly conditioned.</p></li>
 </ul>
-<p>Scaling is a single linear factor per semantic axis. Because it is linear, the same
-factor converts a value and its time derivative, so the same helper works for states and
-rates. You supply these factors from the <code class="docutils literal notranslate"><span class="pre">estimate_all_scales</span></code> hook.</p>
+<p>Scaling divides each quantity by one fixed number, its scale. Because this is linear,
+the same number converts a state and its time derivative. The reaction rates the network
+produces have scales of their own. You supply the scales from the <code class="docutils literal notranslate"><span class="pre">estimate_all_scales</span></code>
+hook.</p>
 <div class="warning admonition">
 <p class="admonition-title">If you supply no scales, every scale is 1.0</p>
 <p><code class="docutils literal notranslate"><span class="pre">estimate_all_scales</span></code> is optional, and omitting it does not raise: it just leaves SCL
