@@ -159,14 +159,16 @@ shows the controlled-axis case for real.
 `EstimatedScales` has one field per group of quantities: modeled RMCs, modeled PVs,
 cumulative inflow volume, modeled and controlled feed cumulative volumes and rates, feed
 composition matrices, controlled PVs, and the biological rate vector.
-`SCALE_modeled_PVs` defaults to empty; the rest are required.
+Only `SCALE_V_in_cumulative` is required. Leave out any axis your data has no entries
+on, such as the feed axes of a batch process: hybrax fills it with an empty array. If you
+leave out an axis your data does have, setup stops with an error that names the field.
 
 Exact field names and shapes are in the
 [API reference](../autoapi/hybrax/train/model_api/index), and `print_reaction_schema` will
 show you the shapes for *your* dataset, which is faster than reading either.
 
-For a process with no feeds and no process variables, most axes are `jnp.zeros(0)`. That
-is normal, not a sign you did something wrong.
+For a process with no feeds and no process variables, most axes are empty. That is
+normal, not a sign you did something wrong.
 
 ## Linear or affine
 

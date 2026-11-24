@@ -224,11 +224,10 @@ itself unaffected.
   targets; see [Configuration](../train/config.md#target_source).
 - **A `RateModule` with modeled process variables must return
   `SCALE_modeled_PVs` from `estimate_all_scales`.** It is required only for a dataset
-  that has modeled process variables (a PV-free dataset defaults to an empty scaler),
-  so a reaction module copied from a
-  page like [Glutamine Degradation](glutamine_decay.md) that never had one will raise a
-  shape-mismatch error the moment a modeled PV is added; add the axis explicitly, as
-  this page's `custom.py` does.
+  that has modeled process variables (for a PV-free dataset hybrax fills in an empty
+  scale), so a hook copied from a page like [Glutamine Degradation](glutamine_decay.md)
+  that never set it raises an error naming `SCALE_modeled_PVs` the moment a modeled PV
+  is added; add the axis explicitly, as this page's `custom.py` does.
 - **Dilution reaching a modeled process variable is architecturally unreachable.**
   `hybrax.format`'s continuous feed term only ever touches the RMC slice of the
   derivative vector, and the discrete bolus/sample jump in `hybrax.train` only ever

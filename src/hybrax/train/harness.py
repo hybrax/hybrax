@@ -828,11 +828,46 @@ def _resolve_estimated_scales(
             "estimate_all_scales(...) must return an EstimatedScales dataclass; "
             f"got {type(estimated).__name__}"
         )
-    resolved = {
-        field.name: _as_scaler(getattr(estimated, field.name))
-        for field in dataclasses.fields(EstimatedScales)
-    }
+    shapes = _scale_axis_shapes(store.rhs_ode)
+    resolved = {}
+    for field in dataclasses.fields(EstimatedScales):
+        value = getattr(estimated, field.name)
+        if value is None:
+            shape = shapes[field.name]
+            if math.prod(shape) != 0:
+                raise ValueError(
+                    f"estimate_all_scales(...) did not set {field.name}, but this "
+                    f"dataset needs a scale of shape {shape} for it"
+                )
+            value = jnp.zeros(shape, dtype=jnp.float64)
+        resolved[field.name] = _as_scaler(value)
     return EstimatedScales(**resolved)
+
+
+def _scale_axis_shapes(rhs_ode) -> dict[str, tuple[int, ...]]:
+    """Shape of every ``EstimatedScales`` axis for this dataset."""
+    n_RMCs = len(rhs_ode.name_modeled_RMCs)
+    n_modeled_in = len(rhs_ode.name_modeled_Inflows)
+    n_modeled_out = len(rhs_ode.name_modeled_Outflows)
+    n_controlled_in = len(rhs_ode.name_controlled_Inflows)
+    n_controlled_out = len(rhs_ode.name_controlled_Outflows)
+    return {
+        "SCALE_V_in_cumulative": (),
+        "SCALE_modeled_RMCs": (n_RMCs,),
+        "SCALE_modeled_PVs": (len(rhs_ode.name_modeled_PVs),),
+        "SCALE_modeled_Inflows_cumulative": (n_modeled_in,),
+        "SCALE_modeled_Outflows_cumulative": (n_modeled_out,),
+        "SCALE_controlled_Inflows_cumulative": (n_controlled_in,),
+        "SCALE_controlled_Inflows_rates": (n_controlled_in,),
+        "SCALE_controlled_Inflows_Cin": (n_controlled_in, n_RMCs),
+        "SCALE_controlled_Outflows_cumulative": (n_controlled_out,),
+        "SCALE_controlled_Outflows_rates": (n_controlled_out,),
+        "SCALE_controlled_PVs": (len(rhs_ode.name_controlled_PVs),),
+        "SCALE_modeled_Inflows_Cin": (n_modeled_in, n_RMCs),
+        "SCALE_modeled_ReactionOde_rates": (len(rhs_ode.name_modeled_rates),),
+        "SCALE_modeled_Inflows_rates": (n_modeled_in,),
+        "SCALE_modeled_Outflows_rates": (n_modeled_out,),
+    }
 
 
 def _build_modules_from_selected_parents(

@@ -23,7 +23,7 @@ through the shared ODE solve; this module defines the contract, not the solve.
 
 from __future__ import annotations
 
-from dataclasses import MISSING, dataclass, field, fields
+from dataclasses import MISSING, dataclass, fields
 from typing import TYPE_CHECKING, Any
 
 import equinox as eqx
@@ -536,7 +536,7 @@ class ReactionOutputs(eqx.Module):
     auxiliary: dict[str, jax.Array] | None = None
 
 
-@dataclass
+@dataclass(kw_only=True)
 class EstimatedScales:
     """Return shape for the ``estimate_all_scales`` user hook.
 
@@ -549,27 +549,28 @@ class EstimatedScales:
     (e.g. ``AffineScaler`` to opt into affine scaling for one axis). Hooks keep
     returning arrays for zero-edit compatibility; a hook opts in by returning a
     ``Scaler`` for the axis it wants to transform.
+
+    Only ``SCALE_V_in_cumulative`` is required. A field left at ``None`` is
+    filled with an empty array when the dataset has no entries on that axis
+    (e.g. the flow axes of a batch process); if the dataset does have entries
+    there, the harness raises instead of guessing a scale.
     """
 
-    SCALE_modeled_RMCs: jax.Array | Scaler
     SCALE_V_in_cumulative: jax.Array | Scaler
-    SCALE_modeled_Inflows_cumulative: jax.Array | Scaler
-    SCALE_modeled_Outflows_cumulative: jax.Array | Scaler
-    SCALE_controlled_Inflows_cumulative: jax.Array | Scaler
-    SCALE_controlled_Inflows_rates: jax.Array | Scaler
-    SCALE_controlled_Inflows_Cin: jax.Array | Scaler
-    SCALE_controlled_Outflows_cumulative: jax.Array | Scaler
-    SCALE_controlled_Outflows_rates: jax.Array | Scaler
-    SCALE_controlled_PVs: jax.Array | Scaler
-    SCALE_modeled_Inflows_Cin: jax.Array | Scaler
-    SCALE_modeled_ReactionOde_rates: jax.Array | Scaler
-    SCALE_modeled_Inflows_rates: jax.Array | Scaler
-    SCALE_modeled_Outflows_rates: jax.Array | Scaler
-    # Defaults to empty (no modeled PVs); processes with uncontrolled,
-    # dynamic process variables supply a real (n_modeled_PVs,) scale.
-    SCALE_modeled_PVs: jax.Array | Scaler = field(
-        default_factory=lambda: jnp.zeros(0, dtype=jnp.float64)
-    )
+    SCALE_modeled_RMCs: jax.Array | Scaler | None = None
+    SCALE_modeled_PVs: jax.Array | Scaler | None = None
+    SCALE_modeled_Inflows_cumulative: jax.Array | Scaler | None = None
+    SCALE_modeled_Outflows_cumulative: jax.Array | Scaler | None = None
+    SCALE_controlled_Inflows_cumulative: jax.Array | Scaler | None = None
+    SCALE_controlled_Inflows_rates: jax.Array | Scaler | None = None
+    SCALE_controlled_Inflows_Cin: jax.Array | Scaler | None = None
+    SCALE_controlled_Outflows_cumulative: jax.Array | Scaler | None = None
+    SCALE_controlled_Outflows_rates: jax.Array | Scaler | None = None
+    SCALE_controlled_PVs: jax.Array | Scaler | None = None
+    SCALE_modeled_Inflows_Cin: jax.Array | Scaler | None = None
+    SCALE_modeled_ReactionOde_rates: jax.Array | Scaler | None = None
+    SCALE_modeled_Inflows_rates: jax.Array | Scaler | None = None
+    SCALE_modeled_Outflows_rates: jax.Array | Scaler | None = None
 
 
 class RateModule(eqx.Module):

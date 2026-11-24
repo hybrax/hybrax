@@ -111,6 +111,7 @@ _DEFAULT_LINEAR_SCALES: dict[str, jnp.ndarray] = {
     # override these.
     "SCALE_modeled_RMCs": jnp.ones(1),
     "SCALE_V_in_cumulative": jnp.asarray(1.0),
+    "SCALE_modeled_PVs": jnp.ones(0),
     "SCALE_modeled_Inflows_cumulative": jnp.ones(0),
     "SCALE_modeled_Outflows_cumulative": jnp.ones(0),
     "SCALE_controlled_Inflows_cumulative": jnp.ones(0),
@@ -2226,6 +2227,48 @@ def test_resolve_estimated_scales_receives_runtime_data():
     assert seen == {"data": runtime_data}
     for field in dataclasses.fields(EstimatedScales):
         assert isinstance(getattr(estimated, field.name), LinearScaler)
+
+
+def _resolve_with_hook_scales(scales: EstimatedScales) -> EstimatedScales:
+    collection = _make_collection()
+    store = TrainingDataStore.from_collection(
+        collection,
+        target_variable_order=["biomass"],
+        target_source="reactor_components",
+    )
+    runtime_data = RuntimeDataContext(
+        store, select_parent_collection(collection, ("p1",)), (), (), (), ()
+    )
+
+    class CustomModule:
+        @staticmethod
+        def estimate_all_scales(data, target_names, config):
+            return scales
+
+    return _resolve_estimated_scales(
+        custom_module=CustomModule, runtime_data=runtime_data, custom_cfg={}
+    )
+
+
+def test_resolve_estimated_scales_fills_omitted_empty_axes():
+    estimated = _resolve_with_hook_scales(
+        EstimatedScales(
+            SCALE_V_in_cumulative=jnp.asarray(1.0),
+            SCALE_modeled_RMCs=jnp.asarray([2.0]),
+            SCALE_modeled_ReactionOde_rates=jnp.asarray([3.0]),
+        )
+    )
+    for name, value in _DEFAULT_LINEAR_SCALES.items():
+        assert getattr(estimated, name).scale.shape == value.shape, name
+
+
+def test_resolve_estimated_scales_rejects_omitted_nonempty_axis():
+    scales = EstimatedScales(
+        SCALE_V_in_cumulative=jnp.asarray(1.0),
+        SCALE_modeled_RMCs=jnp.asarray([2.0]),
+    )
+    with pytest.raises(ValueError, match="did not set SCALE_modeled_ReactionOde_rates"):
+        _resolve_with_hook_scales(scales)
 
 
 @pytest.mark.parametrize("metric", ["holdout_loss", "train_loss", "epoch_mean_loss"])
