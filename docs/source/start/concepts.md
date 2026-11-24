@@ -151,9 +151,10 @@ reaction module.
   because a state vector spanning biomass (~1), volume (~1) and cumulative feed (~0.001)
   makes gradients badly conditioned.
 
-Scaling is a single linear factor per semantic axis. Because it is linear, the same
-factor converts a value and its time derivative, so the same helper works for states and
-rates. You supply these factors from the `estimate_all_scales` hook.
+Scaling divides each quantity by one fixed number, its scale. Because this is linear,
+the same number converts a state and its time derivative. The reaction rates the network
+produces have scales of their own. You supply the scales from the `estimate_all_scales`
+hook.
 
 :::{admonition} If you supply no scales, every scale is 1.0
 :class: warning
