@@ -24,6 +24,8 @@ public API; such entries are marked **Breaking**.
   `SCALE_V_in_cumulative` is optional: hybrax fills an omitted axis with an empty
   array when the dataset has no entries on it, and raises an error that names the
   field when it does.
+- **Breaking:** building a `HybridOdeWrapper` now requires `SCALE_V_in_cumulative` to
+  be a scalar, as saved runs already did. A one-element array was accepted before.
 - A batch that holds one process is now solved without `jax.vmap`. Training
   workers (`train.workers > 1`) solve every process this way. This cut compile
   time by about 28% on the OptFed and HEK293 gallery examples, and solve time by

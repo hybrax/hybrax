@@ -573,6 +573,51 @@ class EstimatedScales:
     SCALE_modeled_Outflows_rates: jax.Array | Scaler | None = None
 
 
+def _scale_axis_names(names: Any) -> dict[str, tuple[tuple[str, ...], ...]]:
+    """Entity names along each dimension of every ``EstimatedScales`` axis.
+
+    ``names`` is anything carrying the ``name_*`` tuples of an ``RhsOde``
+    (the ``RhsOde`` itself, or a runtime artifact's ``RhsNames``). The volume
+    axis is a scalar (no dimensions); the ``Cin`` axes are feeds x species.
+    This is the single layout table behind :func:`_scale_axis_shapes` and the
+    scale-values printer.
+    """
+    rmcs = tuple(names.name_modeled_RMCs)
+    modeled_in = tuple(names.name_modeled_Inflows)
+    modeled_out = tuple(names.name_modeled_Outflows)
+    controlled_in = tuple(names.name_controlled_Inflows)
+    controlled_out = tuple(names.name_controlled_Outflows)
+    return {
+        "SCALE_modeled_RMCs": (rmcs,),
+        "SCALE_modeled_PVs": (tuple(names.name_modeled_PVs),),
+        "SCALE_V_in_cumulative": (),
+        "SCALE_modeled_Inflows_cumulative": (modeled_in,),
+        "SCALE_modeled_Outflows_cumulative": (modeled_out,),
+        "SCALE_controlled_Inflows_cumulative": (controlled_in,),
+        "SCALE_controlled_Inflows_rates": (controlled_in,),
+        "SCALE_controlled_Inflows_Cin": (controlled_in, rmcs),
+        "SCALE_controlled_Outflows_cumulative": (controlled_out,),
+        "SCALE_controlled_Outflows_rates": (controlled_out,),
+        "SCALE_controlled_PVs": (tuple(names.name_controlled_PVs),),
+        "SCALE_modeled_Inflows_Cin": (modeled_in, rmcs),
+        "SCALE_modeled_ReactionOde_rates": (tuple(names.name_modeled_rates),),
+        "SCALE_modeled_Inflows_rates": (modeled_in,),
+        "SCALE_modeled_Outflows_rates": (modeled_out,),
+    }
+
+
+def _scale_axis_shapes(names: Any) -> dict[str, tuple[int, ...]]:
+    """Expected shape of every ``EstimatedScales`` axis for a dataset layout.
+
+    The scale resolver, the default unit scales, the wrapper and the
+    runtime-artifact validation all check against this.
+    """
+    return {
+        axis: tuple(len(dim) for dim in dims)
+        for axis, dims in _scale_axis_names(names).items()
+    }
+
+
 class RateModule(eqx.Module):
     """Base for user-defined reaction modules.
 

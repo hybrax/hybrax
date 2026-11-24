@@ -73,6 +73,7 @@ from .model_api import (
     RateModule,
     UserLossModule,
     _as_scaler,
+    _scale_axis_shapes,
     partition_trainable,
 )
 from .physical_solve import within_fail_time
@@ -810,17 +811,7 @@ def _resolve_estimated_scales(
     store = runtime_data.training_data
     hook = get_hook(custom_module, "estimate_all_scales", None)
     if hook is None:
-        defaults = _default_scale_kwargs(
-            n_RMCs=len(store.rhs_ode.name_modeled_RMCs),
-            n_rates=len(store.rhs_ode.name_modeled_rates),
-            n_modeled_Inflows=len(store.rhs_ode.name_modeled_Inflows),
-            n_controlled_Inflows=len(store.rhs_ode.name_controlled_Inflows),
-            n_modeled_Outflows=len(store.rhs_ode.name_modeled_Outflows),
-            n_controlled_Outflows=len(store.rhs_ode.name_controlled_Outflows),
-            rhs_ode=store.rhs_ode,
-        )
-        defaults.pop("SCALE_latent")
-        estimated = EstimatedScales(**defaults)
+        estimated = EstimatedScales(**_default_scale_kwargs(store.rhs_ode))
     else:
         estimated = hook(runtime_data, list(store.name_measured), custom_cfg)
     if not isinstance(estimated, EstimatedScales):
@@ -842,32 +833,6 @@ def _resolve_estimated_scales(
             value = jnp.zeros(shape, dtype=jnp.float64)
         resolved[field.name] = _as_scaler(value)
     return EstimatedScales(**resolved)
-
-
-def _scale_axis_shapes(rhs_ode) -> dict[str, tuple[int, ...]]:
-    """Shape of every ``EstimatedScales`` axis for this dataset."""
-    n_RMCs = len(rhs_ode.name_modeled_RMCs)
-    n_modeled_in = len(rhs_ode.name_modeled_Inflows)
-    n_modeled_out = len(rhs_ode.name_modeled_Outflows)
-    n_controlled_in = len(rhs_ode.name_controlled_Inflows)
-    n_controlled_out = len(rhs_ode.name_controlled_Outflows)
-    return {
-        "SCALE_V_in_cumulative": (),
-        "SCALE_modeled_RMCs": (n_RMCs,),
-        "SCALE_modeled_PVs": (len(rhs_ode.name_modeled_PVs),),
-        "SCALE_modeled_Inflows_cumulative": (n_modeled_in,),
-        "SCALE_modeled_Outflows_cumulative": (n_modeled_out,),
-        "SCALE_controlled_Inflows_cumulative": (n_controlled_in,),
-        "SCALE_controlled_Inflows_rates": (n_controlled_in,),
-        "SCALE_controlled_Inflows_Cin": (n_controlled_in, n_RMCs),
-        "SCALE_controlled_Outflows_cumulative": (n_controlled_out,),
-        "SCALE_controlled_Outflows_rates": (n_controlled_out,),
-        "SCALE_controlled_PVs": (len(rhs_ode.name_controlled_PVs),),
-        "SCALE_modeled_Inflows_Cin": (n_modeled_in, n_RMCs),
-        "SCALE_modeled_ReactionOde_rates": (len(rhs_ode.name_modeled_rates),),
-        "SCALE_modeled_Inflows_rates": (n_modeled_in,),
-        "SCALE_modeled_Outflows_rates": (n_modeled_out,),
-    }
 
 
 def _build_modules_from_selected_parents(

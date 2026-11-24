@@ -19,6 +19,7 @@ from .model_api import (
     ReactionInputs,
     ReactionOutputs,
     UserLossModule,
+    _scale_axis_shapes,
 )
 
 
@@ -217,30 +218,10 @@ class HybridOdeWrapper(eqx.Module):
         n_RMCs = len(rhs_ode.name_modeled_RMCs)
         n_PVs = len(rhs_ode.name_modeled_PVs)
         n_Inflows = len(rhs_ode.name_modeled_Inflows)
-        n_Outflows = len(rhs_ode.name_modeled_Outflows)
-        n_rates = len(rhs_ode.name_modeled_rates)
-
-        n_controlled_Inflows_count = len(controls.name_controlled_Inflows)
-        n_controlled_Outflows_count = len(controls.name_controlled_Outflows)
 
         # Validate reaction_module SCALE_* shapes match the layout we'll feed.
-        _expected_shapes: dict[str, tuple[int, ...]] = {
-            "SCALE_modeled_RMCs": (n_RMCs,),
-            "SCALE_modeled_PVs": (n_PVs,),
-            "SCALE_modeled_Inflows_cumulative": (n_Inflows,),
-            "SCALE_controlled_Inflows_cumulative": (n_controlled_Inflows_count,),
-            "SCALE_controlled_Inflows_rates": (n_controlled_Inflows_count,),
-            "SCALE_controlled_Inflows_Cin": (n_controlled_Inflows_count, n_RMCs),
-            "SCALE_controlled_Outflows_cumulative": (n_controlled_Outflows_count,),
-            "SCALE_controlled_Outflows_rates": (n_controlled_Outflows_count,),
-            "SCALE_controlled_PVs": (len(controls.name_controlled_PVs),),
-            "SCALE_modeled_Inflows_Cin": (n_Inflows, n_RMCs),
-            "SCALE_modeled_ReactionOde_rates": (n_rates,),
-            "SCALE_modeled_Inflows_rates": (n_Inflows,),
-            "SCALE_modeled_Outflows_cumulative": (n_Outflows,),
-            "SCALE_modeled_Outflows_rates": (n_Outflows,),
-        }
-        for field_name, expected in _expected_shapes.items():
+        # The controlled names were checked equal to the RhsOde's above.
+        for field_name, expected in _scale_axis_shapes(rhs_ode).items():
             if not hasattr(reaction_module, field_name):
                 raise TypeError(
                     f"reaction_module is missing SCALE field {field_name!r}; "
@@ -280,14 +261,6 @@ class HybridOdeWrapper(eqx.Module):
                 f"ReactionOutputs.auxiliary during the solve: {names}"
             )
 
-        # V_in_cumulative is a scalar — accept any ndim-0 array.
-        if not hasattr(reaction_module, "SCALE_V_in_cumulative"):
-            raise TypeError(
-                "reaction_module is missing SCALE_V_in_cumulative; subclass "
-                "RateModule and pass all SCALE_* fields to "
-                "super().__init__(...)."
-            )
-
         n_modeled = n_Inflows + len(rhs_ode.name_modeled_Outflows)
 
         # Default target_state_indices: the [RMCs | PVs] leading block + the
@@ -310,8 +283,8 @@ class HybridOdeWrapper(eqx.Module):
             modeled_PV_names=rhs_ode.name_modeled_PVs,
             modeled_Inflow_names=rhs_ode.name_modeled_Inflows,
             modeled_Outflow_names=rhs_ode.name_modeled_Outflows,
-            n_controlled_Inflows=n_controlled_Inflows_count,
-            n_controlled_Outflows=n_controlled_Outflows_count,
+            n_controlled_Inflows=len(controls.name_controlled_Inflows),
+            n_controlled_Outflows=len(controls.name_controlled_Outflows),
             n_controlled_PVs=len(controls.name_controlled_PVs),
             target_state_indices=_target_state_indices,
             loss_module=loss_module,

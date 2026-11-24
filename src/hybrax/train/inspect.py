@@ -26,7 +26,12 @@ import equinox as eqx
 import jax.tree_util as jtu
 import numpy as np
 
-from .model_api import AffineScaler, RateModule, _resolve_effective_tag
+from .model_api import (
+    AffineScaler,
+    RateModule,
+    _resolve_effective_tag,
+    _scale_axis_names,
+)
 
 if TYPE_CHECKING:
     from hybrax.format.mechanistic import RhsOde
@@ -445,39 +450,6 @@ def print_reaction_schema(wrapper: HybridOdeWrapper) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _scale_axis_names(
-    rhs_ode: RhsOde,
-) -> dict[str, tuple[tuple[str, ...], ...] | None]:
-    """Map each base :class:`RateModule` ``SCALE_*`` field to its axis names.
-
-    Uses the same `rhs_ode` names as :func:`format_reaction_schema`.
-    ``SCALE_latent`` has no names (``None``) and gets index labels.
-    """
-    rmcs = tuple(rhs_ode.name_modeled_RMCs)
-    modeled_in = tuple(rhs_ode.name_modeled_Inflows)
-    controlled_in = tuple(rhs_ode.name_controlled_Inflows)
-    modeled_out = tuple(rhs_ode.name_modeled_Outflows)
-    controlled_out = tuple(rhs_ode.name_controlled_Outflows)
-    return {
-        "SCALE_modeled_RMCs": (rmcs,),
-        "SCALE_modeled_PVs": (tuple(rhs_ode.name_modeled_PVs),),
-        "SCALE_V_in_cumulative": (),
-        "SCALE_modeled_Inflows_cumulative": (modeled_in,),
-        "SCALE_modeled_Outflows_cumulative": (modeled_out,),
-        "SCALE_controlled_Inflows_cumulative": (controlled_in,),
-        "SCALE_controlled_Inflows_rates": (controlled_in,),
-        "SCALE_controlled_Inflows_Cin": (controlled_in, rmcs),
-        "SCALE_controlled_Outflows_cumulative": (controlled_out,),
-        "SCALE_controlled_Outflows_rates": (controlled_out,),
-        "SCALE_controlled_PVs": (tuple(rhs_ode.name_controlled_PVs),),
-        "SCALE_modeled_Inflows_Cin": (modeled_in, rmcs),
-        "SCALE_modeled_ReactionOde_rates": (tuple(rhs_ode.name_modeled_rates),),
-        "SCALE_modeled_Inflows_rates": (modeled_in,),
-        "SCALE_modeled_Outflows_rates": (modeled_out,),
-        "SCALE_latent": None,
-    }
-
-
 def _element_label(
     index: tuple[int, ...], axis_names: tuple[tuple[str, ...], ...] | None
 ) -> str:
@@ -499,7 +471,9 @@ def format_scale_values(module: RateModule, rhs_ode: RhsOde) -> str:
     ``SCALE_state`` are not listed.
     """
     rows: list[tuple[str, str, str, str]] = []
-    for name, names in _scale_axis_names(rhs_ode).items():
+    # SCALE_latent has no names and gets index labels.
+    axis_names = {**_scale_axis_names(rhs_ode), "SCALE_latent": None}
+    for name, names in axis_names.items():
         scaler = getattr(module, name)
         scale = np.asarray(scaler.scale)
         offset = np.asarray(scaler.offset) if isinstance(scaler, AffineScaler) else None

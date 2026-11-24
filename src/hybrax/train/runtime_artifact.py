@@ -25,7 +25,13 @@ from hybrax.format.serialization import load_process_collection, save_process_co
 from hybrax.format.validate import validate_reaction_ode_equivalence
 
 from .controls_store import ControlsStore, derive_control_partition
-from .model_api import AffineScaler, EstimatedScales, LinearScaler, Scaler
+from .model_api import (
+    AffineScaler,
+    EstimatedScales,
+    LinearScaler,
+    Scaler,
+    _scale_axis_shapes,
+)
 from .runtime_context import (
     canonical_training_parents,
     original_parent_processes,
@@ -1415,35 +1421,8 @@ def _validate_scale_arrays(
     descriptor: RhsNames,
     scales: dict[str, tuple[np.ndarray, np.ndarray | None]],
 ) -> None:
-    n_rmc = len(descriptor.name_modeled_RMCs)
-    shapes = {
-        "SCALE_modeled_RMCs": (n_rmc,),
-        "SCALE_V_in_cumulative": (),
-        "SCALE_modeled_Inflows_cumulative": (len(descriptor.name_modeled_Inflows),),
-        "SCALE_modeled_Outflows_cumulative": (len(descriptor.name_modeled_Outflows),),
-        "SCALE_controlled_Inflows_cumulative": (
-            len(descriptor.name_controlled_Inflows),
-        ),
-        "SCALE_controlled_Outflows_cumulative": (
-            len(descriptor.name_controlled_Outflows),
-        ),
-        "SCALE_controlled_Inflows_rates": (len(descriptor.name_controlled_Inflows),),
-        "SCALE_controlled_Outflows_rates": (len(descriptor.name_controlled_Outflows),),
-        "SCALE_controlled_Inflows_Cin": (
-            len(descriptor.name_controlled_Inflows),
-            n_rmc,
-        ),
-        "SCALE_controlled_PVs": (len(descriptor.name_controlled_PVs),),
-        "SCALE_modeled_Inflows_Cin": (
-            len(descriptor.name_modeled_Inflows),
-            n_rmc,
-        ),
-        "SCALE_modeled_ReactionOde_rates": (len(descriptor.name_modeled_rates),),
-        "SCALE_modeled_Inflows_rates": (len(descriptor.name_modeled_Inflows),),
-        "SCALE_modeled_Outflows_rates": (len(descriptor.name_modeled_Outflows),),
-        "SCALE_modeled_PVs": (len(descriptor.name_modeled_PVs),),
-    }
-    if set(scales) != set(_SCALE_NAMES) or set(shapes) != set(_SCALE_NAMES):
+    shapes = _scale_axis_shapes(descriptor)
+    if set(scales) != set(shapes):
         raise ValueError("invalid scale arrays")
     for name, (scale, offset) in scales.items():
         scale_array = np.asarray(scale)

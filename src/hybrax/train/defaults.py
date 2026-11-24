@@ -21,6 +21,7 @@ from .model_api import (
     ReactionOutputs,
     Scaler,
     UserLossModule,
+    _scale_axis_shapes,
     trainable_field,
 )
 from .run_config import RunConfig
@@ -538,27 +539,10 @@ def default_build_reaction_module(
         training_parent_collection,
         empty_message=("default_build_reaction_module requires a training parent"),
     )
-    # Scales are sized by the modeled RMC state slice, not by measured targets:
-    # combined/PV target sets have their own SCALE_modeled_PVs axis.
-    n_RMCs = len(rhs_ode.name_modeled_RMCs)
-    n_rates = len(rhs_ode.name_modeled_rates)
-    n_modeled_Inflows = len(rhs_ode.name_modeled_Inflows)
-    n_modeled_Outflows = len(rhs_ode.name_modeled_Outflows)
-    n_controlled_Inflows = len(rhs_ode.name_controlled_Inflows)
-    n_controlled_Outflows = len(rhs_ode.name_controlled_Outflows)
-
     # If no scales provided, fall back to unit scales so the wrapper constructor
     # (which validates shapes) still accepts the module.
     if not scale_kwargs:
-        scale_kwargs = _default_scale_kwargs(
-            n_RMCs=n_RMCs,
-            n_rates=n_rates,
-            n_modeled_Inflows=n_modeled_Inflows,
-            n_modeled_Outflows=n_modeled_Outflows,
-            n_controlled_Inflows=n_controlled_Inflows,
-            n_controlled_Outflows=n_controlled_Outflows,
-            rhs_ode=rhs_ode,
-        )
+        scale_kwargs = _default_scale_kwargs(rhs_ode)
 
     return DefaultReactionModule(
         key=jax.random.key(int(seed)),
@@ -622,63 +606,13 @@ def default_build_loss_module(
     return DefaultLossModule(target_names=list(target_names))
 
 
-def _default_scale_kwargs(
-    *,
-    n_RMCs: int,
-    n_rates: int,
-    n_modeled_Inflows: int,
-    n_modeled_Outflows: int,
-    n_controlled_Inflows: int,
-    n_controlled_Outflows: int,
-    rhs_ode: RhsOde,
-) -> dict[str, Scaler]:
-    """All-ones defaults for every SCALE_* axis, as ``LinearScaler``.
+def _default_scale_kwargs(rhs_ode: RhsOde) -> dict[str, Scaler]:
+    """All-ones ``LinearScaler`` for every ``EstimatedScales`` axis.
 
     Used when no estimate hook is supplied. Returns scalers (not bare arrays)
     so the no-hook path matches the hook path's promotion.
     """
-    one = jnp.float64(1.0)
     return {
-        "SCALE_modeled_RMCs": LinearScaler(jnp.ones(n_RMCs, dtype=jnp.float64)),
-        "SCALE_modeled_PVs": LinearScaler(
-            jnp.ones(len(rhs_ode.name_modeled_PVs), dtype=jnp.float64)
-        ),
-        "SCALE_V_in_cumulative": LinearScaler(one),
-        "SCALE_modeled_Inflows_cumulative": LinearScaler(
-            jnp.ones(n_modeled_Inflows, dtype=jnp.float64)
-        ),
-        "SCALE_modeled_Outflows_cumulative": LinearScaler(
-            jnp.ones(n_modeled_Outflows, dtype=jnp.float64)
-        ),
-        "SCALE_controlled_Inflows_cumulative": LinearScaler(
-            jnp.ones(n_controlled_Inflows, dtype=jnp.float64)
-        ),
-        "SCALE_controlled_Inflows_rates": LinearScaler(
-            jnp.ones(n_controlled_Inflows, dtype=jnp.float64)
-        ),
-        "SCALE_controlled_Inflows_Cin": LinearScaler(
-            jnp.ones((n_controlled_Inflows, n_RMCs), dtype=jnp.float64)
-        ),
-        "SCALE_controlled_Outflows_cumulative": LinearScaler(
-            jnp.ones(n_controlled_Outflows, dtype=jnp.float64)
-        ),
-        "SCALE_controlled_Outflows_rates": LinearScaler(
-            jnp.ones(n_controlled_Outflows, dtype=jnp.float64)
-        ),
-        "SCALE_controlled_PVs": LinearScaler(
-            jnp.ones(len(rhs_ode.name_controlled_PVs), dtype=jnp.float64)
-        ),
-        "SCALE_modeled_Inflows_Cin": LinearScaler(
-            jnp.ones((n_modeled_Inflows, n_RMCs), dtype=jnp.float64)
-        ),
-        "SCALE_modeled_ReactionOde_rates": LinearScaler(
-            jnp.ones(n_rates, dtype=jnp.float64)
-        ),
-        "SCALE_modeled_Inflows_rates": LinearScaler(
-            jnp.ones(n_modeled_Inflows, dtype=jnp.float64)
-        ),
-        "SCALE_modeled_Outflows_rates": LinearScaler(
-            jnp.ones(n_modeled_Outflows, dtype=jnp.float64)
-        ),
-        "SCALE_latent": LinearScaler(jnp.zeros(0, dtype=jnp.float64)),
+        name: LinearScaler(jnp.ones(shape, dtype=jnp.float64))
+        for name, shape in _scale_axis_shapes(rhs_ode).items()
     }
