@@ -52,26 +52,11 @@ def estimate_all_scales(runtime_data, target_names, config):
 
     # Note: no SCALE_latent here. DefaultLstmReactionModule sizes it from
     # hidden_width; latent state has no physical scale to estimate.
-    empty = jnp.zeros(0)
+    # This batch dataset has no flows or process variables.
     return EstimatedScales(
         SCALE_modeled_RMCs=jnp.asarray([rmc_scale[n] for n in rhs.name_modeled_RMCs]),
         SCALE_modeled_ReactionOde_rates=jnp.asarray(rate_scale),
         SCALE_V_in_cumulative=jnp.asarray(
             max(runtime_data.initial_volume(i) for i in range(n_processes))
-        ),
-        SCALE_modeled_Inflows_cumulative=empty,
-        SCALE_modeled_Inflows_rates=empty,
-        SCALE_modeled_Outflows_cumulative=empty,
-        SCALE_modeled_Outflows_rates=empty,
-        SCALE_controlled_Inflows_cumulative=empty,
-        SCALE_controlled_Inflows_rates=empty,
-        SCALE_controlled_Outflows_cumulative=empty,
-        SCALE_controlled_Outflows_rates=empty,
-        SCALE_controlled_PVs=empty,
-        SCALE_controlled_Inflows_Cin=jnp.maximum(
-            jnp.abs(jnp.asarray(rhs.Cin_controlled_Inflows)), 1.0
-        ),
-        SCALE_modeled_Inflows_Cin=jnp.maximum(
-            jnp.abs(jnp.asarray(rhs.Cin_modeled_Inflows)), 1.0
         ),
     )

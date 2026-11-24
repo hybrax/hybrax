@@ -98,8 +98,8 @@ def estimate_all_scales(runtime_data, target_names, config):
     before evaluating the balances. Derivatives are divided by SD without
     subtracting the mean. Predictions are converted back to physical units.
 
-    Bare arrays mean division. Ones retain physical units; empty arrays mean
-    that no variables exist on that axis. Their shapes define module widths.
+    Bare arrays mean division. Ones retain physical units. Hybrax fills
+    omitted scales with empty arrays for axes absent from the dataset.
     Scales remain fixed throughout training and prediction.
     """
     del target_names
@@ -107,7 +107,7 @@ def estimate_all_scales(runtime_data, target_names, config):
     order = [config.custom.state_names.index(n) for n in rhs.name_modeled_RMCs]
     center = jnp.asarray(config.custom.feature_center)
     spread = jnp.asarray(config.custom.feature_spread)
-    empty = jnp.zeros(0)
+    # Only the controlled feed has flow scales. There are no extra PVs.
     return EstimatedScales(
         # Reorder concentration statistics to the ODE's species order.
         SCALE_modeled_RMCs=AffineScaler(
@@ -118,27 +118,14 @@ def estimate_all_scales(runtime_data, target_names, config):
         # Four learned PCA-mode rates. Unit scales mean the rate head's
         # outputs need no further unit conversion before entering X * M * r.
         SCALE_modeled_ReactionOde_rates=jnp.ones(4),
-        # No ANN-predicted inflows: neither cumulative volumes nor flow rates.
-        SCALE_modeled_Inflows_cumulative=empty,
-        SCALE_modeled_Inflows_rates=empty,
-        # No ANN-predicted outflows either.
-        SCALE_modeled_Outflows_cumulative=empty,
-        SCALE_modeled_Outflows_rates=empty,
         # One known (controlled) feed. Keep cumulative volume in L and feed
         # rate in L/h. These signals drive the physical feed/dilution terms;
         # this example's 27 ANN features do not include them explicitly.
         SCALE_controlled_Inflows_cumulative=jnp.ones(1),
         SCALE_controlled_Inflows_rates=jnp.ones(1),
-        # No controlled outflow signals.
-        SCALE_controlled_Outflows_cumulative=empty,
-        SCALE_controlled_Outflows_rates=empty,
-        # No extra controlled process variables, such as pH or temperature.
-        SCALE_controlled_PVs=empty,
         # Known feed-composition matrix: retain each component's concentration
         # units. This is distinct from scaling reactor concentrations above.
         SCALE_controlled_Inflows_Cin=jnp.ones_like(rhs.Cin_controlled_Inflows),
-        # No predicted inflows, so their composition matrix has no feed entries.
-        SCALE_modeled_Inflows_Cin=jnp.ones_like(rhs.Cin_modeled_Inflows),
     )
 
 

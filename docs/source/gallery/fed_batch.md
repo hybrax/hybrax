@@ -95,7 +95,7 @@ concentrations.
 ```{literalinclude} ../../../examples/gallery_fed_batch/custom.py
 :language: python
 :linenos:
-:lines: 94-117
+:lines: 94-113
 ```
 
 `runtime_data.controls_store` is always reachable from `estimate_all_scales`, no

@@ -110,7 +110,7 @@ def estimate_all_scales(runtime_data, target_names, config):
             [max(float(np.max(np.abs(values))), 1e-2) for values in traces]
         )
 
-    # Empty arrays describe quantities absent from this dataset/model.
+    # This dataset has no modeled flows or controlled outflows.
     return EstimatedScales(
         SCALE_modeled_RMCs=jnp.asarray(
             [
@@ -124,18 +124,11 @@ def estimate_all_scales(runtime_data, target_names, config):
         SCALE_V_in_cumulative=jnp.asarray(
             max(runtime_data.initial_volume(i) for i in indices)
         ),
-        SCALE_modeled_Inflows_cumulative=jnp.zeros(0),
-        SCALE_modeled_Outflows_cumulative=jnp.zeros(0),
         SCALE_controlled_Inflows_cumulative=axis_scale(evidence.cumulative_Inflows),
         SCALE_controlled_Inflows_rates=axis_scale(evidence.Inflow_rates),
         SCALE_controlled_Inflows_Cin=jnp.maximum(
             jnp.max(jnp.abs(jnp.asarray(evidence.controlled_Inflow_Cin)), axis=0), 1.0
         ),
-        SCALE_controlled_Outflows_cumulative=jnp.zeros(0),
-        SCALE_controlled_Outflows_rates=jnp.zeros(0),
         SCALE_controlled_PVs=axis_scale(evidence.PVs),
-        SCALE_modeled_Inflows_Cin=jnp.zeros((0, 3)),
         SCALE_modeled_ReactionOde_rates=jnp.ones(3),
-        SCALE_modeled_Inflows_rates=jnp.zeros(0),
-        SCALE_modeled_Outflows_rates=jnp.zeros(0),
     )

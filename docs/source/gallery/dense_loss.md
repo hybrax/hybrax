@@ -124,7 +124,7 @@ automatically: the loss module below reads them itself, once, at construction:
 ```{literalinclude} ../../../examples/gallery_dense_loss/custom.py
 :language: python
 :linenos:
-:lines: 170-188
+:lines: 155-173
 ```
 
 `-inf`/`+inf` for an unbounded side falls straight out of the `clip`, so there is no
@@ -138,7 +138,7 @@ grid's own post-solver-failure mask.
 ```{literalinclude} ../../../examples/gallery_dense_loss/custom.py
 :language: python
 :linenos:
-:lines: 190-202
+:lines: 175-187
 ```
 
 The curvature is a plain central second difference; `dense_t` is a uniform linspace, so a
