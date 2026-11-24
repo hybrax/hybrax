@@ -45,11 +45,11 @@ def _flow(name, series, flow_type=Inflow):
     )
 
 
-def _process(name, flows, *, measured=(0.0, 2.0), jumps=()):
+def _process(name, flows, *, measured=(0.0, 2.0), jumps=(), initial_volume=1.0):
     return BioProcess(
         metadata=BioProcessMetadata(name=name, process_type="fed_batch"),
         time_axis=TimeAxis(unit="h", start=0.0, end=2.0, time_reference="start"),
-        volume=Volume(initial_volume=1.0, unit="L", volume_changes=flows),
+        volume=Volume(initial_volume=initial_volume, unit="L", volume_changes=flows),
         reactor_medium=ReactorMedium(
             name="medium",
             components={
@@ -77,10 +77,10 @@ def _store(*processes):
     )
 
 
-def _pulse(sign=1.0):
+def _pulse(sign=1.0, *, amount=0.01):
     return TimeSeries(
         times=[0.0, 0.4, 0.402, 2.0],
-        values=sign * np.asarray([0.0, 0.0, 0.01, 0.01]),
+        values=sign * np.asarray([0.0, 0.0, amount, amount]),
     )
 
 
@@ -89,6 +89,37 @@ def test_missed_pulse_is_rejected(flow_type, sign):
     store = _store(_process("pulse", {"flow": _flow("flow", _pulse(sign), flow_type)}))
     with pytest.raises(ValueError, match="process 'pulse'.*expected=.*0.01"):
         preflight.check_continuous_flow_integration(store, ("pulse",), **SETTINGS)
+
+
+def test_tiny_missed_pulse_passes_with_default_floor():
+    store = _store(_process("pulse", {"feed": _flow("feed", _pulse(amount=5e-6))}))
+    with pytest.raises(ValueError, match="flow 'feed'.*integrated=0"):
+        preflight.check_continuous_flow_integration(
+            store, ("pulse",), **SETTINGS, flow_integral_volume_fraction=1e-12
+        )
+    preflight.check_continuous_flow_integration(store, ("pulse",), **SETTINGS)
+
+
+def test_floor_uses_each_process_initial_volume_and_peak_net_feed():
+    # Net flow peaks at +1 at the interior measurement t=1 and is zero again at
+    # the end, so neither V0 nor the endpoint volume gives the volume scale.
+    flows = {
+        "feed": _flow("feed", TimeSeries(times=[0.0, 1.0, 2.0], values=[0, 1, 1])),
+        "bleed": _flow(
+            "bleed", TimeSeries(times=[0.0, 1.0, 2.0], values=[0, 0, -1]), Outflow
+        ),
+        "pulse": _flow("pulse", _pulse(amount=1.5e-5)),
+    }
+    measured = (0.0, 1.0, 2.0)
+    store = _store(
+        _process("small", flows, measured=measured, initial_volume=0.25),
+        _process("large", flows, measured=measured, initial_volume=1.0),
+    )
+    # A 15 µL miss exceeds the small process's 12.5 µL floor but fits the
+    # large process's 20 µL floor. Initial volume alone gives at most 10 µL.
+    preflight.check_continuous_flow_integration(store, ("large",), **SETTINGS)
+    with pytest.raises(ValueError, match="process 'small'.*flow 'pulse'.*integrated=0"):
+        preflight.check_continuous_flow_integration(store, ("small",), **SETTINGS)
 
 
 def test_opposite_missed_pulses_cannot_cancel():
@@ -205,8 +236,9 @@ def test_smooth_spline_pulse_is_also_checked():
 
 
 def test_mixed_controls_offsets_subspan_and_padded_process(monkeypatch):
-    # Inflow F=3+t^3; signed outflow O=-5-2t. Over [.5,1.5], increments are
-    # +3.25 and -2, regardless of offsets or the other process's padded arrays.
+    # Inflow F=3+t^3; signed outflow O=-5-4t. Over [.5,1.5], increments are
+    # +3.25 and -4. Net flow decreases on these measurement times, so V_scale
+    # stays at V0. Evaluating the padded time 0 would create a false peak.
     inflow = TimeSeries(
         times=[0.0, 2.0],
         values=[3.0, 11.0],
@@ -214,7 +246,7 @@ def test_mixed_controls_offsets_subspan_and_padded_process(monkeypatch):
         coeffs=[[3.0, 0.0, 0.0, 1.0]],
         segment_start_piece_idx=[0],
     )
-    outflow = TimeSeries(times=[0.0, 2.0], values=[-5.0, -9.0])
+    outflow = TimeSeries(times=[0.0, 2.0], values=[-5.0, -13.0])
     short = _process(
         "short",
         {"feed": _flow("feed", inflow), "bleed": _flow("bleed", outflow, Outflow)},
@@ -226,7 +258,7 @@ def test_mixed_controls_offsets_subspan_and_padded_process(monkeypatch):
             "feed": _flow("feed", inflow),
             "bleed": _flow(
                 "bleed",
-                TimeSeries(times=[0.0, 1.0, 2.0], values=[-5.0, -7.0, -9.0]),
+                TimeSeries(times=[0.0, 1.0, 2.0], values=[-5.0, -9.0, -13.0]),
                 Outflow,
             ),
         },
@@ -244,16 +276,17 @@ def test_mixed_controls_offsets_subspan_and_padded_process(monkeypatch):
     original = preflight._integrate_controls
 
     def record(*args, **kwargs):
-        integrated, expected, result = original(*args, **kwargs)
-        observed.append((np.asarray(integrated), np.asarray(expected)))
-        return integrated, expected, result
+        integrated, expected, volume_scale, result = original(*args, **kwargs)
+        observed.append((integrated, expected, volume_scale))
+        return integrated, expected, volume_scale, result
 
     monkeypatch.setattr(preflight, "_integrate_controls", record)
     preflight.check_continuous_flow_integration(store, ("short",), **SETTINGS)
     # One joint solve (temperature included); only the feed and bleed are returned.
-    [(integrated, expected)] = observed
-    np.testing.assert_allclose(integrated, [3.25, -2.0], atol=1e-10)
-    np.testing.assert_allclose(expected, [3.25, -2.0], atol=1e-10)
+    [(integrated, expected, volume_scale)] = observed
+    np.testing.assert_allclose(integrated, [3.25, -4.0], atol=1e-10)
+    np.testing.assert_allclose(expected, [3.25, -4.0], atol=1e-10)
+    assert volume_scale == 1.0
 
 
 def test_step_budget_failure_rejected_even_when_endpoint_matches():
@@ -271,7 +304,7 @@ def test_step_budget_failure_rejected_even_when_endpoint_matches():
         )
 
 
-def test_zero_feed_passes_without_absolute_allowance():
+def test_constant_cumulative_flow_passes():
     store = _store(
         _process(
             "zero",
@@ -292,12 +325,18 @@ def test_relative_allowance_is_configurable_and_independent_of_solver(
         lambda *args, **kwargs: (
             jnp.asarray([expected * 1.0005]),
             jnp.asarray([expected]),
+            1.0,
             diffrax.RESULTS.successful,
         ),
     )
-    # 0.05% error: inside default 1%, outside custom 0.01%, at any flow scale.
+    # 0.05% error: inside default 1%, outside custom 0.01%.
     for solver_rtol, solver_atol in [(1e-2, 1.0), (1e-10, 1e-12)]:
-        settings = {**SETTINGS, "rtol": solver_rtol, "atol": solver_atol}
+        settings = {
+            **SETTINGS,
+            "rtol": solver_rtol,
+            "atol": solver_atol,
+            "flow_integral_volume_fraction": 1e-15,
+        }
         preflight.check_continuous_flow_integration(store, ("flow",), **settings)
         with pytest.raises(ValueError, match="Continuous-flow preflight failed"):
             preflight.check_continuous_flow_integration(
@@ -308,8 +347,8 @@ def test_relative_allowance_is_configurable_and_independent_of_solver(
             )
 
 
-@pytest.mark.parametrize("integrated", [0.0, 1e-12])
-def test_zero_expected_increment_requires_exact_agreement(monkeypatch, integrated):
+@pytest.mark.parametrize("integrated", [5e-6, 2e-5])
+def test_zero_expected_increment_uses_absolute_floor(monkeypatch, integrated):
     store = _store(_process("zero", {"feed": _flow("feed", _pulse())}))
     monkeypatch.setattr(
         preflight,
@@ -317,13 +356,14 @@ def test_zero_expected_increment_requires_exact_agreement(monkeypatch, integrate
         lambda *args, **kwargs: (
             jnp.asarray([integrated]),
             jnp.asarray([0.0]),
+            1.0,
             diffrax.RESULTS.successful,
         ),
     )
-    if integrated == 0.0:
+    if integrated == 5e-6:
         preflight.check_continuous_flow_integration(store, ("zero",), **SETTINGS)
     else:
-        with pytest.raises(ValueError, match="tolerance=0"):
+        with pytest.raises(ValueError, match="floor=1e-05"):
             preflight.check_continuous_flow_integration(store, ("zero",), **SETTINGS)
 
 
@@ -396,6 +436,7 @@ def test_training_gate_precedes_warmup_and_uses_configured_jump_flag(monkeypatch
         lambda *args, **kwargs: (
             jnp.asarray([1.02]),
             jnp.asarray([1.0]),
+            1.0,
             diffrax.RESULTS.successful,
         ),
     )
@@ -407,27 +448,38 @@ def test_training_gate_precedes_warmup_and_uses_configured_jump_flag(monkeypatch
             reaction_module=module,
             config=replace(config, flow_integral_relative_tolerance=5e-2),
         )
-    for invalid in (0.0, -1.0, np.nan, np.inf):
-        with pytest.raises(ValueError, match="flow_integral_relative_tolerance"):
-            train_collection(
-                store,
-                reaction_module=module,
-                config=replace(config, flow_integral_relative_tolerance=invalid),
-            )
+    # A 2% miss of a unit increment fits a floor of 5% of a unit volume scale.
+    with pytest.raises(AssertionError, match="Reached training warmup"):
+        train_collection(
+            store,
+            reaction_module=module,
+            config=replace(config, flow_integral_volume_fraction=5e-2),
+        )
+    for field in ("flow_integral_relative_tolerance", "flow_integral_volume_fraction"):
+        for invalid in (0.0, -1.0, np.nan, np.inf):
+            with pytest.raises(ValueError, match=field):
+                train_collection(
+                    store,
+                    reaction_module=module,
+                    config=replace(config, **{field: invalid}),
+                )
 
 
 @pytest.mark.parametrize(
-    "integrated,expected",
+    "integrated,expected,volume_scale",
     [
-        (np.nan, 0.1),
-        (np.inf, 0.1),
-        (-np.inf, 0.1),
-        (0.1, np.nan),
-        (np.inf, np.inf),
-        (0.1, np.inf),
+        (np.nan, 0.1, 1.0),
+        (np.inf, 0.1, 1.0),
+        (-np.inf, 0.1, 1.0),
+        (0.1, np.nan, 1.0),
+        (np.inf, np.inf, 1.0),
+        (0.1, np.inf, 1.0),
+        # A nonfinite volume scale must not widen or drop the allowance.
+        (0.1, 0.1, np.nan),
+        (0.2, 0.1, np.inf),
     ],
 )
-def test_nonfinite_integral_cannot_pass(monkeypatch, integrated, expected):
+def test_nonfinite_values_cannot_pass(monkeypatch, integrated, expected, volume_scale):
     store = _store(
         _process(
             "finite",
@@ -440,6 +492,7 @@ def test_nonfinite_integral_cannot_pass(monkeypatch, integrated, expected):
         lambda *args, **kwargs: (
             jnp.asarray([integrated]),
             jnp.asarray([expected]),
+            volume_scale,
             diffrax.RESULTS.successful,
         ),
     )
@@ -496,6 +549,7 @@ def test_every_flow_of_a_joint_solve_is_checked(monkeypatch):
         lambda *args, **kwargs: (
             jnp.asarray([0.01, -0.02]),
             jnp.asarray([0.01, -0.01]),
+            1.0,
             diffrax.RESULTS.successful,
         ),
     )

@@ -28,13 +28,24 @@ controls together over the measurement span, in the form training uses them: the
 flow rates and the process-variable values. It uses the configured solver
 tolerances, step budget, and jump times, so the step sizes depend on every
 control, as they do in training. Each flow's
-integral must then match its cumulative endpoint difference within
-`train.flow_integral_relative_tolerance * abs(expected_increment)`.
-The default relative tolerance is `1e-2` (1%), independent of solver tolerances;
-a zero expected increment requires an exactly zero integral. Process variables
-only shape the steps; their integrals are not checked. A mismatch or solver
-failure stops training with the process and flow names. This check excludes
-modeled flows and discrete events.
+integral must then match its cumulative endpoint difference within the larger
+of two allowances:
+
+- `train.flow_integral_relative_tolerance * abs(expected_increment)`.
+  The default relative tolerance is `1e-2` (1%).
+- `train.flow_integral_volume_fraction * V_scale`. The default volume fraction
+  is `1e-5`, and the resulting floor applies even to zero increments.
+  `V_scale` is the process's initial volume plus the largest net controlled
+  continuous-flow increment from the first measurement to any measurement time.
+  Outflows count with their stored negative sign. The scale excludes modeled
+  flows, boluses, samples, and peaks between measurement times.
+
+Both settings must be finite and positive and are independent of solver
+tolerances. A pulse at or below the floor can pass even if the solver misses
+it entirely. For trace or concentrated feeds, lower the volume fraction and
+add pulse boundaries to `discrete_events` with `solver.jump_ts` enabled.
+Process variables only shape the steps. A mismatch or solver failure stops
+training with the process and flow names.
 Passing does not certify the coupled model's integration accuracy, because that
 solve also adapts its steps to the state dynamics.
 

@@ -54,6 +54,7 @@ from hybrax.format.serialization import load_process_collection
 from .checkpointing import CheckpointWriter
 from .constants import (
     DEFAULT_FLOW_INTEGRAL_RELATIVE_TOLERANCE,
+    DEFAULT_FLOW_INTEGRAL_VOLUME_FRACTION,
     DEFAULT_SOLVER,
 )
 from .defaults import (
@@ -417,6 +418,7 @@ class TrainHarnessConfig:
     ode_solver: diffrax.AbstractSolver = DEFAULT_SOLVER
     solver_use_jump_ts: bool = True
     flow_integral_relative_tolerance: float = DEFAULT_FLOW_INTEGRAL_RELATIVE_TOLERANCE
+    flow_integral_volume_fraction: float = DEFAULT_FLOW_INTEGRAL_VOLUME_FRACTION
     allow_stateful_models: bool = False
     # Logging / telemetry options (additive; all optional).
     log_process_losses: bool = False
@@ -1536,6 +1538,11 @@ def train_collection(
         or cfg.flow_integral_relative_tolerance <= 0.0
     ):
         raise ValueError("flow_integral_relative_tolerance must be finite and positive")
+    if (
+        not math.isfinite(cfg.flow_integral_volume_fraction)
+        or cfg.flow_integral_volume_fraction <= 0.0
+    ):
+        raise ValueError("flow_integral_volume_fraction must be finite and positive")
 
     check_continuous_flow_integration(
         store,
@@ -1545,6 +1552,7 @@ def train_collection(
         atol=float(cfg.solver_atol),
         use_jump_ts=bool(cfg.solver_use_jump_ts),
         flow_integral_relative_tolerance=cfg.flow_integral_relative_tolerance,
+        flow_integral_volume_fraction=cfg.flow_integral_volume_fraction,
     )
 
     warmup_batch_indices = batch_index_stream[0]
@@ -2316,6 +2324,7 @@ def train_harness_config_from_run_config(
         solver_atol=cfg.solver.atol,
         solver_use_jump_ts=cfg.solver.jump_ts,
         flow_integral_relative_tolerance=cfg.train.flow_integral_relative_tolerance,
+        flow_integral_volume_fraction=cfg.train.flow_integral_volume_fraction,
         log_decimals=cfg.logging.decimals,
         metrics_csv=str(Path(run_dir) / "metrics.csv"),
         checkpoint_dir=Path(run_dir) / "checkpoints",

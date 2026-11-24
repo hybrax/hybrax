@@ -22,7 +22,10 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from hybrax.format.json_io import load_json
 from hybrax.train.utils import load_custom_module
 
-from .constants import DEFAULT_FLOW_INTEGRAL_RELATIVE_TOLERANCE
+from .constants import (
+    DEFAULT_FLOW_INTEGRAL_RELATIVE_TOLERANCE,
+    DEFAULT_FLOW_INTEGRAL_VOLUME_FRACTION,
+)
 
 _FROZEN = ConfigDict(extra="forbid", frozen=True)
 _ALLOWED_TOP_LEVEL = {
@@ -147,9 +150,10 @@ class TrainConfig(ConfigBase):
     their parent groups; explicit overlapping training selections raise.
     LOO defines holdouts through folds and rejects this setting.
 
-    ``flow_integral_relative_tolerance`` (default ``1e-2``) bounds the
-    preflight's relative error in each prescribed continuous-flow integral.
-    It is independent of the solver's adaptive-step tolerances.
+    ``flow_integral_relative_tolerance`` (default ``1e-2``) sets the relative
+    allowance for each prescribed continuous-flow integral. The absolute
+    allowance is at least ``flow_integral_volume_fraction`` (default ``1e-5``)
+    times the process volume scale. Both are independent of solver tolerances.
     """
 
     epochs: int = Field(5, gt=0)
@@ -165,6 +169,9 @@ class TrainConfig(ConfigBase):
     allow_stateful_models: bool = False
     flow_integral_relative_tolerance: float = Field(
         DEFAULT_FLOW_INTEGRAL_RELATIVE_TOLERANCE, gt=0, allow_inf_nan=False
+    )
+    flow_integral_volume_fraction: float = Field(
+        DEFAULT_FLOW_INTEGRAL_VOLUME_FRACTION, gt=0, allow_inf_nan=False
     )
     # Ordinary train only; LOO defines holdouts through its folds.
     holdout_processes: tuple[str, ...] | None = Field(None, min_length=1)

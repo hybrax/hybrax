@@ -28,6 +28,11 @@ public API; such entries are marked **Breaking**.
 
 ### Changed
 
+- The continuous-flow preflight accepts an absolute miss up to
+  `train.flow_integral_volume_fraction` (default `1e-5`) times the process volume
+  scale: the initial volume plus the peak net controlled-flow change. Before, the
+  allowance was only 1% of the feed's increment, so a nearly zero feed failed on
+  solver noise and stopped training.
 - **Breaking:** `EstimatedScales` takes keyword arguments only. Every field except
   `SCALE_V_in_cumulative` is optional: Hybrax fills an omitted axis with an empty
   array when the dataset has no entries on it, and raises an error that names the
