@@ -33,6 +33,7 @@ public API; such entries are marked **Breaking**.
   scale: the initial volume plus the peak net controlled-flow change. Before, the
   allowance was only 1% of the feed's increment, so a nearly zero feed failed on
   solver noise and stopped training.
+- **Breaking:** `TrainHarnessConfig` takes keyword arguments only.
 - **Breaking:** `EstimatedScales` takes keyword arguments only. Every field except
   `SCALE_V_in_cumulative` is optional: Hybrax fills an omitted axis with an empty
   array when the dataset has no entries on it, and raises an error that names the

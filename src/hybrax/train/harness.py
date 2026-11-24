@@ -394,7 +394,7 @@ def model_predict(
     return dense_exports
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class TrainHarnessConfig:
     """Configuration for collection-level training harness runs."""
 
