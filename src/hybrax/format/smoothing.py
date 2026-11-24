@@ -185,7 +185,8 @@ def fit_smoothing(
         s: Total SSR budget in units of `y**2`, `>= 0`, met up to a relative
             allowance of 1e-6. `s = 0` puts a knot at every sample and requests
             interpolation (up to the roundoff floor `1e-12 * n * ptp(y)**2` on
-            `s`), which monotone constraints can make impossible.
+            `s`, or `1e-12 * n` for traces with `ptp(y) <= 1e-12 * max|y|`),
+            which monotone constraints can make impossible.
         jump_times: Sorted, unique jump times strictly inside `(t[0], t[-1])`.
         degree: Spline degree, 1, 2 or 3.
         monotone: `None` for an unconstrained fit, `"increasing"` or
