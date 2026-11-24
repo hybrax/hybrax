@@ -28,7 +28,7 @@ from hybrax.format.dataclasses import (
     Volume,
 )
 from hybrax.format.serialization import save_process_collection
-from hybrax.format.splines import fit_monotone_timeseries_spline
+from hybrax.format.splines import fit_smoothing_spline
 from hybrax.train.controls import select_control_sources
 from hybrax.train.controls_store import (
     BATCH_ROW_FIELDS,
@@ -404,17 +404,22 @@ def test_selected_controls_hold_only_their_own_row(batch_size):
 
 
 @pytest.mark.parametrize(
-    ("flow_type", "values", "is_controlled"),
-    [(Inflow, [0.0, -0.1], True), (Outflow, [0.0, 0.1], False)],
+    ("flow_type", "times", "values", "is_controlled"),
+    [
+        (Inflow, [0.0, 1.0], [0.0, -0.1], True),
+        (Outflow, [0.0, 1.0], [0.0, 0.1], False),
+        # A steep first step must not excuse the later loss of half the volume.
+        (Inflow, [0.0, 1e-10, 1.0], [0.0, 1.0, 0.5], True),
+    ],
 )
 def test_select_control_sources_rejects_wrong_linear_flow_direction(
-    flow_type, values, is_controlled
+    flow_type, times, values, is_controlled
 ):
     process = _make_two_process_collection().processes["p1"]
     process.volume.volume_changes["flow"] = _continuous_flow(
         flow_type,
         "flow",
-        TimeSeries(times=[0.0, 1.0], values=values),
+        TimeSeries(times=times, values=values),
     )
     process.volume.volume_changes["flow"].is_controlled = is_controlled
 
@@ -454,14 +459,16 @@ def test_select_control_sources_rejects_spline_with_interior_rate_reversal(
 
 @pytest.mark.parametrize("flow_type, direction", [(Inflow, 1.0), (Outflow, -1.0)])
 def test_monotone_spline_fit_is_accepted_as_cumulative_flow(flow_type, direction):
-    # Pump-like data with flat stretches, a narrow ramp and steps.
+    # Pump-like data with flat stretches, a narrow ramp and steps. Flat stretches
+    # leave roundoff-level wrong-sign rates in the power-basis pieces.
     times = np.linspace(0.0, 1.0, 201)
     raw = direction * (np.clip((times - 0.3) / 0.01, 0.0, 1.0) + np.floor(times * 4))
-    fitted = fit_monotone_timeseries_spline(
+    fitted = fit_smoothing_spline(
         TimeSeries(times=jnp.asarray(times), values=jnp.asarray(raw)),
-        rms_tol=5e-3,
-        increasing=direction > 0,
-        max_knots=100,
+        s=len(times) * 5e-3**2,
+        monotone="increasing" if direction > 0 else "decreasing",
+        pin_endpoints=True,
+        max_knots=len(times),
     )
     collection = _make_two_process_collection()
     process = collection.processes["p1"]
@@ -472,7 +479,7 @@ def test_monotone_spline_fit_is_accepted_as_cumulative_flow(flow_type, direction
     cumulative = np.array([source.evaluator(t)[0] for t in times])
     assert np.sqrt(np.mean((cumulative - raw) ** 2)) <= 5e-3
     rates = np.array([source.derivative(t)[0] for t in np.linspace(0.0, 1.0, 2001)])
-    assert np.all(direction * rates >= 0.0)
+    assert np.all(direction * rates >= -1e-9 * np.max(np.abs(rates)))
     ControlsStore.from_collection(BioProcessCollection(processes={"p1": process}))
 
 

@@ -24,6 +24,10 @@ from hybrax.format.time_series.spline_ops import (
     rebase_to_breaks,
 )
 
+# Cumulative-flow rates may have the wrong sign by this fraction of the largest
+# absolute rate.
+_RATE_ROUNDOFF_RTOL = 1e-9
+
 
 @dataclass
 class SignalSource:
@@ -245,20 +249,32 @@ def _validate_cumulative_direction(
     volume_change: Inflow | Outflow,
     process: BioProcess,
 ) -> None:
-    """Validate the cumulative-flow derivative over the closed solve interval."""
+    """Validate the cumulative-flow derivative over the closed solve interval.
+
+    Samples need nonnegative (inflow) or nonpositive (outflow) steps, exactly.
+    Spline rates may have the wrong sign by `_RATE_ROUNDOFF_RTOL` of their
+    largest absolute rate: converting a fitted monotone spline with flat
+    stretches to local power coefficients leaves rates of about -1e-12 there.
+    """
     values = volume_change.values
+    direction = 1.0 if isinstance(volume_change, Inflow) else -1.0
     if values.breaks is None:
-        slopes = np.diff(_as_numpy(values.values)) / np.diff(_as_numpy(values.times))
+        changes = direction * np.diff(_as_numpy(values.values))
+        tolerance = 0.0
     else:
-        slopes = piece_rate_candidates(
+        changes = direction * piece_rate_candidates(
             _as_numpy(values.breaks),
             _as_numpy(values.coeffs),
             float(process.time_axis.start),
             float(process.time_axis.end),
         )
-
-    direction = 1.0 if isinstance(volume_change, Inflow) else -1.0
-    if np.any(direction * slopes < 0.0):
+        if not np.all(np.isfinite(changes)):
+            raise ValueError(
+                f"Continuous {type(volume_change).__name__} {name!r} has "
+                "nonfinite cumulative derivatives."
+            )
+        tolerance = _RATE_ROUNDOFF_RTOL * np.max(np.abs(changes), initial=0.0)
+    if np.any(changes < -tolerance):
         expected = "nonnegative" if direction > 0.0 else "nonpositive"
         raise ValueError(
             f"Continuous {type(volume_change).__name__} {name!r} must have "

@@ -14,8 +14,8 @@ public API; such entries are marked **Breaking**.
   jumps in value and derivatives. The fit uses a total sum-of-squared-residuals
   budget `s`. Setting `s = 0` requests interpolation. A budget that cannot be met
   raises an error; for monotone fits, a budget below the isotonic-regression lower
-  bound raises before any knot refinement. `pin_endpoints=True` reproduces the first and
-  last samples exactly. The fitter runs without JAX.
+  bound raises before any knot refinement. `pin_endpoints=True` reproduces the first
+  and last samples exactly. The fitter runs without JAX.
   `hybrax.format.splines.fit_smoothing_spline` wraps it for `TimeSeries`.
   Both APIs accept `min_samples_for_adaptive_knots` to set the short-trace cutoff,
   defaulting to 30.
@@ -30,6 +30,10 @@ public API; such entries are marked **Breaking**.
 
 ### Changed
 
+- Continuous cumulative flows stored as splines pass the direction check if their
+  rate has the wrong sign by at most 1e-9 of their largest rate. Before, any
+  wrong-sign rate failed, which rejected monotone fits whose flat stretches leave
+  roundoff-level negative rates. Sample-only flows keep the exact check.
 - The continuous-flow preflight now scales what it integrates: flow rates by
   the volume scaler, process-variable values by the controlled process-variable
   scaler. Before, it integrated raw values and ignored the reaction module's
@@ -80,6 +84,14 @@ public API; such entries are marked **Breaking**.
   statements loads a file from its own folder (a helper module, or a package
   installed in editable mode from there). Only `custom.py` is saved with a model,
   so such code did not travel with runs and checkpoints.
+
+### Removed
+
+- **Breaking:** `hybrax.format.splines.fit_monotone_timeseries_spline` and the
+  `hybrax.format.monotone_spline` module. Use `fit_smoothing_spline` with
+  `monotone="increasing"` or `"decreasing"` and `pin_endpoints=True` on a
+  right-continuous series; an RMS budget `rms_tol` corresponds to
+  `s = n * rms_tol**2` for `n` samples.
 
 ### Fixed
 

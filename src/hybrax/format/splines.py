@@ -49,7 +49,6 @@ from .dataclasses import (
     StaticVariable,
     TimeSeries,
 )
-from .monotone_spline import fit_monotone_timeseries_spline  # noqa: F401
 from .smoothing import (
     _DEFAULT_MIN_SAMPLES_FOR_ADAPTIVE_KNOTS,
     Monotone,
