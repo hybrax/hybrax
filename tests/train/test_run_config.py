@@ -471,20 +471,31 @@ def test_retention_and_holdout_config_mapping(tmp_path):
 def test_flow_integral_tolerance_config_mapping_and_roundtrip(tmp_path):
     default = RunConfig()
     assert default.train.flow_integral_relative_tolerance == 1e-2
+    assert default.train.flow_integral_volume_fraction == 1e-5
     default_harness = train_harness_config_from_run_config(default, run_dir=tmp_path)
     assert default_harness.flow_integral_relative_tolerance == 1e-2
+    assert default_harness.flow_integral_volume_fraction == 1e-5
     cfg = RunConfig.model_validate(
-        {"train": {"flow_integral_relative_tolerance": 2e-4}}
+        {
+            "train": {
+                "flow_integral_relative_tolerance": 2e-4,
+                "flow_integral_volume_fraction": 3e-6,
+            }
+        }
     )
     restored = RunConfig.model_validate_json(cfg.model_dump_json())
     harness = train_harness_config_from_run_config(restored, run_dir=tmp_path)
     assert harness.flow_integral_relative_tolerance == 2e-4
+    assert harness.flow_integral_volume_fraction == 3e-6
 
 
 @pytest.mark.parametrize("value", [0.0, -1.0, float("nan"), float("inf")])
-def test_flow_integral_tolerance_must_be_finite_and_positive(value):
+@pytest.mark.parametrize(
+    "field", ["flow_integral_relative_tolerance", "flow_integral_volume_fraction"]
+)
+def test_flow_integral_allowances_must_be_finite_and_positive(field, value):
     with pytest.raises(ValidationError):
-        RunConfig.model_validate({"train": {"flow_integral_relative_tolerance": value}})
+        RunConfig.model_validate({"train": {field: value}})
 
 
 @pytest.mark.parametrize("holdouts", [[], ["Br7", "Br7"]])

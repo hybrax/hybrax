@@ -1,4 +1,4 @@
-"""Pre-training check of prescribed continuous-flow integration."""
+"""Check prescribed continuous-flow integration in training's scaled space."""
 
 from __future__ import annotations
 
@@ -10,9 +10,11 @@ import jax.numpy as jnp
 
 from .constants import (
     DEFAULT_FLOW_INTEGRAL_RELATIVE_TOLERANCE,
+    DEFAULT_FLOW_INTEGRAL_VOLUME_FRACTION,
     INITIAL_STEP_FRACTION,
 )
 from .controls_store import BatchControls
+from .model_api import Scaler
 from .trainer import clamp_padded_time_rows
 from .training_data import TrainingDataStore
 
@@ -22,29 +24,59 @@ from .training_data import TrainingDataStore
 # with the actual training controls and settings; passing during prepare would not
 # establish that the eventual training run integrates the flows correctly.
 @eqx.filter_jit
-def _integrate_controls(controls, n_flows, t0, t1, jump_ts, *, max_steps, rtol, atol):
+def _integrate_controls(
+    controls,
+    n_flows,
+    times,
+    last_index,
+    initial_volume,
+    jump_ts,
+    *,
+    volume_scaler: Scaler,
+    controlled_pv_scaler: Scaler,
+    max_steps,
+    rtol,
+    atol,
+):
     """Integrate all controls in one solve, in the form the training RHS uses them.
 
     The first `n_flows` columns are cumulative flows; the RHS uses their rates, so
-    their derivatives are integrated. The remaining process-variable columns enter
-    the RHS as values, so their values are integrated. Either way, a control that
-    changes often forces shorter steps for all columns, as in training. Uses the
-    training evaluators without biology or state-jump callbacks. Returns the flow
-    integrals, their expected increments and the solver result.
+    their derivatives are integrated, scaled like the volume they feed (offset-free
+    derivative scaling). The remaining process-variable columns enter the RHS as
+    values, so their scaled values are integrated. Either way, a control that
+    changes often forces shorter steps for all columns. In training, controls are
+    inputs rather than states, so only those the reaction module or mechanistic
+    equations use shape the steps; an unused, fast-changing process variable makes
+    this solve finer than training's. Uses the training evaluators without biology
+    or state-jump callbacks. Pass measurement times with the padded tail parked at
+    the final measurement time. Returns raw flow integrals, expected increments,
+    volume scale and solver result.
     """
 
     def rhs(t, y, args):
         rates = controls._eval_derivatives(0, t)[:n_flows]
-        return jnp.concatenate([rates, controls._eval_values(0, t)[n_flows:]])
+        pv_values = controls._eval_values(0, t)[n_flows:]
+        return jnp.concatenate(
+            [
+                volume_scaler.scale_derivative(rates),
+                controlled_pv_scaler.scale_value(pv_values),
+            ]
+        )
 
-    expected = (controls._eval_values(0, t1) - controls._eval_values(0, t0))[:n_flows]
+    t0, t1 = times[0], times[last_index]
+    values = controls._eval_values(0, times)
+    cumulative = values[:, :n_flows]
+    expected = cumulative[last_index] - cumulative[0]
+    # Outflow cumulatives already carry a negative sign.
+    net = jnp.sum(cumulative, axis=1)
+    volume_scale = initial_volume + jnp.max(net - net[0])
     solution = diffrax.diffeqsolve(
         diffrax.ODETerm(rhs),
         diffrax.Tsit5(),
         t0=t0,
         t1=t1,
         dt0=(t1 - t0) * INITIAL_STEP_FRACTION,
-        y0=jnp.zeros_like(controls._eval_values(0, t0)),
+        y0=jnp.zeros_like(values[0]),
         stepsize_controller=diffrax.PIDController(
             rtol=rtol, atol=atol, jump_ts=jump_ts
         ),
@@ -52,30 +84,43 @@ def _integrate_controls(controls, n_flows, t0, t1, jump_ts, *, max_steps, rtol, 
         saveat=diffrax.SaveAt(t1=True),
         throw=False,
     )
-    return solution.ys[0, :n_flows], expected, solution.result
+    integrals = volume_scaler.unscale_derivative(solution.ys[0, :n_flows])
+    return integrals, expected, volume_scale, solution.result
 
 
 def check_continuous_flow_integration(
     store: TrainingDataStore,
     process_names: tuple[str, ...],
     *,
+    volume_scaler: Scaler,
+    controlled_pv_scaler: Scaler,
     max_steps: int,
     rtol: float,
     atol: float,
     use_jump_ts: bool,
     flow_integral_relative_tolerance: float = DEFAULT_FLOW_INTEGRAL_RELATIVE_TOLERANCE,
+    flow_integral_volume_fraction: float = DEFAULT_FLOW_INTEGRAL_VOLUME_FRACTION,
 ) -> None:
     """Reject prescribed continuous flows whose integral misses its increment.
 
     All controls of a process are integrated together in one Tsit5 solve over its
-    training measurement span with the configured PID settings: the continuous
-    inflow and outflow rates, and the process-variable values, as the training RHS
-    uses them. The step sizes therefore reflect every control, as in training.
-    Each inflow/outflow integral is then checked separately against its known
-    increment. The allowance is the increment's magnitude times
-    `flow_integral_relative_tolerance`, independent of solver tolerances. A zero
-    increment requires an exactly zero integral. Process variables only shape the
-    steps; their integrals are not checked. No control knots are added.
+    training measurement span with the configured PID settings. Use the reaction
+    module's volume and controlled process-variable scalers to run the solve in
+    the same scaled space as training. Compare each flow integral in raw units
+    against its known increment. The allowance is the larger of the relative
+    tolerance times the increment's magnitude and an absolute floor, independent
+    of solver tolerances.
+    The floor applies even to zero increments. Multiply the volume fraction by
+    the volume scale to get the floor. The volume scale adds the peak net
+    controlled-flow change since the first measurement to the initial volume.
+    It uses measurement times and ignores boluses, samples, modeled flows and
+    peaks between measurements. Flows and initial volume must use consistent units.
+    Process variables only shape the steps; their integrals are not checked. No
+    control knots are added.
+
+    A fully missed pulse at or below the floor can pass. For trace or concentrated
+    feeds, lower `flow_integral_volume_fraction` and include pulse boundaries in
+    `discrete_events` with `solver.jump_ts` enabled.
 
     Passing is a preflight diagnostic, not proof of full-model integration accuracy;
     the coupled model also adapts its steps to the state dynamics. Boluses,
@@ -87,13 +132,19 @@ def check_continuous_flow_integration(
     )
     if not flow_names:
         return
+    rhs = store.rhs_ode
+    volume_index = len(rhs.name_modeled_RMCs) + len(rhs.name_modeled_PVs)
     process_indices = {name: i for i, name in enumerate(store.process_order)}
     for process_name in process_names:
         index = process_indices[process_name]
-        t0 = store.t_measured[index, 0]
-        t1 = store.t_measured[index, int(store.n_measured[index]) - 1]
+        last_index = store.n_measured[index] - 1
+        t0, t1 = store.t_measured[index, 0], store.t_measured[index, last_index]
         if bool(t0 == t1):
             continue
+        times = clamp_padded_time_rows(
+            store.t_measured[index : index + 1],
+            store.n_measured[index : index + 1],
+        )[0]
         # A one-row batch avoids recompiling for per-process static names/metadata.
         controls: BatchControls = controls_store.gather_batch(jnp.asarray([index]))
         jump_ts = (
@@ -104,24 +155,31 @@ def check_continuous_flow_integration(
             if use_jump_ts and controls_store.jump_ts.shape[1]
             else None
         )
-        integrals, increments, result = _integrate_controls(
+        integrals, increments, volume_scale, result = _integrate_controls(
             controls,
             len(flow_names),
-            t0,
-            t1,
+            times,
+            last_index,
+            store.y0_measured[index, volume_index],
             jump_ts,
+            volume_scaler=volume_scaler,
+            controlled_pv_scaler=controlled_pv_scaler,
             max_steps=max_steps,
             rtol=rtol,
             atol=atol,
         )
+        volume_scale = float(volume_scale)
+        floor = flow_integral_volume_fraction * volume_scale
         # Flow columns come first, in `flow_names` order.
         for flow_index, flow_name in enumerate(flow_names):
             integrated = float(integrals[flow_index])
             expected = float(increments[flow_index])
-            tolerance = flow_integral_relative_tolerance * abs(expected)
+            relative_allowance = flow_integral_relative_tolerance * abs(expected)
+            tolerance = max(relative_allowance, floor)
             if result != diffrax.RESULTS.successful or not (
                 math.isfinite(integrated)
                 and math.isfinite(expected)
+                and math.isfinite(floor)
                 and abs(integrated - expected) <= tolerance
             ):
                 status = (
@@ -142,7 +200,9 @@ def check_continuous_flow_integration(
                     f"Continuous-flow preflight failed for process {process_name!r}, "
                     f"flow {flow_name!r} over [{float(t0):g}, {float(t1):g}]: "
                     f"integrated={integrated:.9g}, expected={expected:.9g}, "
-                    f"tolerance={tolerance:.9g}, solver_result={status}.\n\n"
+                    f"tolerance={tolerance:.9g}, "
+                    f"relative_allowance={relative_allowance:.9g}, floor={floor:.9g}, "
+                    f"V_scale={volume_scale:.9g}, solver_result={status}.\n\n"
                     "Training stopped because this flow could not be integrated "
                     f"reliably. {summary}\n\n"
                     "More details:\n"
@@ -150,9 +210,9 @@ def check_continuous_flow_integration(
                     "process together and compares each prescribed continuous flow's "
                     "integral with the cumulative increment represented by that "
                     "runtime control over the interval above. The allowed absolute "
-                    "error is train.flow_integral_relative_tolerance times the "
-                    "magnitude of the expected increment. Failed solves and nonfinite "
-                    "values also reject.\n\n"
+                    "error is the larger of the relative allowance and the floor. "
+                    "The floor is train.flow_integral_volume_fraction times V_scale. "
+                    "Failed solves and nonfinite values also reject.\n\n"
                     "For raw cumulative data, linear interpolation produces a "
                     "constant rate between consecutive timestamps. An adaptive "
                     "solver can step across short feed intervals or abrupt rate "
@@ -173,10 +233,13 @@ def check_continuous_flow_integration(
                     "appropriate. Tighter tolerances alone may still miss a pulse "
                     "if no solver evaluations encounter it.\n\n"
                     "4. If the discrepancy is physically acceptable, adjust "
-                    "train.flow_integral_relative_tolerance (default: 1e-2, or "
-                    "1%). This acceptance threshold is independent of solver "
-                    "tolerances. Increasing it does not improve integration; do "
-                    "not use it to conceal substantial missed flow.\n\n"
+                    "train.flow_integral_relative_tolerance (default 1%) or "
+                    "train.flow_integral_volume_fraction (default 1e-5). Lower "
+                    "the volume fraction for trace or concentrated feeds and "
+                    "supply pulse boundaries as described in remedy 1. These "
+                    "settings change the acceptance threshold only; increasing "
+                    "them does not improve integration. Do not use them to "
+                    "conceal substantial missed flow.\n\n"
                     "The expected increment comes from the control used by "
                     "training. After changing or fitting that control, compare it "
                     "with the original cumulative measurements too: this check "

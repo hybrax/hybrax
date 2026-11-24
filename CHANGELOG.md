@@ -30,6 +30,16 @@ public API; such entries are marked **Breaking**.
 
 ### Changed
 
+- The continuous-flow preflight now scales what it integrates: flow rates by
+  the volume scaler, process-variable values by the controlled process-variable
+  scaler. Before, it integrated raw values and ignored the reaction module's
+  scales. Flow integrals are still checked in raw units.
+- The continuous-flow preflight accepts an absolute miss up to
+  `train.flow_integral_volume_fraction` (default `1e-5`) times the process volume
+  scale: the initial volume plus the peak net controlled-flow change. Before, the
+  allowance was only 1% of the feed's increment, so a nearly zero feed failed on
+  solver noise and stopped training.
+- **Breaking:** `TrainHarnessConfig` takes keyword arguments only.
 - **Breaking:** `EstimatedScales` takes keyword arguments only. Every field except
   `SCALE_V_in_cumulative` is optional: Hybrax fills an omitted axis with an empty
   array when the dataset has no entries on it, and raises an error that names the
