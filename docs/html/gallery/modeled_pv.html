@@ -580,11 +580,10 @@ warning. Set <code class="docutils literal notranslate"><span class="pre">target
 targets; see <a class="reference internal" href="../train/config.html#target-source"><span class="std std-ref">Configuration</span></a>.</p></li>
 <li><p><strong>A <code class="docutils literal notranslate"><span class="pre">RateModule</span></code> with modeled process variables must return
 <code class="docutils literal notranslate"><span class="pre">SCALE_modeled_PVs</span></code> from <code class="docutils literal notranslate"><span class="pre">estimate_all_scales</span></code>.</strong> It is required only for a dataset
-that has modeled process variables (a PV-free dataset defaults to an empty scaler),
-so a reaction module copied from a
-page like <a class="reference internal" href="glutamine_decay.html"><span class="std std-doc">Glutamine Degradation</span></a> that never had one will raise a
-shape-mismatch error the moment a modeled PV is added; add the axis explicitly, as
-this page’s <code class="docutils literal notranslate"><span class="pre">custom.py</span></code> does.</p></li>
+that has modeled process variables (for a PV-free dataset hybrax fills in an empty
+scale), so a hook copied from a page like <a class="reference internal" href="glutamine_decay.html"><span class="std std-doc">Glutamine Degradation</span></a>
+that never set it raises an error naming <code class="docutils literal notranslate"><span class="pre">SCALE_modeled_PVs</span></code> the moment a modeled PV
+is added; add the axis explicitly, as this page’s <code class="docutils literal notranslate"><span class="pre">custom.py</span></code> does.</p></li>
 <li><p><strong>Dilution reaching a modeled process variable is architecturally unreachable.</strong>
 <code class="docutils literal notranslate"><span class="pre">hybrax.format</span></code>’s continuous feed term only ever touches the RMC slice of the
 derivative vector, and the discrete bolus/sample jump in <code class="docutils literal notranslate"><span class="pre">hybrax.train</span></code> only ever

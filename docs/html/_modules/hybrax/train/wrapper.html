@@ -405,6 +405,7 @@ overview of what Hybrax can do, see the
     <span class="n">ReactionInputs</span><span class="p">,</span>
     <span class="n">ReactionOutputs</span><span class="p">,</span>
     <span class="n">UserLossModule</span><span class="p">,</span>
+    <span class="n">_scale_axis_shapes</span><span class="p">,</span>
 <span class="p">)</span>
 
 
@@ -613,30 +614,10 @@ overview of what Hybrax can do, see the
         <span class="n">n_RMCs</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">rhs_ode</span><span class="o">.</span><span class="n">name_modeled_RMCs</span><span class="p">)</span>
         <span class="n">n_PVs</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">rhs_ode</span><span class="o">.</span><span class="n">name_modeled_PVs</span><span class="p">)</span>
         <span class="n">n_Inflows</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">rhs_ode</span><span class="o">.</span><span class="n">name_modeled_Inflows</span><span class="p">)</span>
-        <span class="n">n_Outflows</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">rhs_ode</span><span class="o">.</span><span class="n">name_modeled_Outflows</span><span class="p">)</span>
-        <span class="n">n_rates</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">rhs_ode</span><span class="o">.</span><span class="n">name_modeled_rates</span><span class="p">)</span>
-
-        <span class="n">n_controlled_Inflows_count</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">controls</span><span class="o">.</span><span class="n">name_controlled_Inflows</span><span class="p">)</span>
-        <span class="n">n_controlled_Outflows_count</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">controls</span><span class="o">.</span><span class="n">name_controlled_Outflows</span><span class="p">)</span>
 
         <span class="c1"># Validate reaction_module SCALE_* shapes match the layout we'll feed.</span>
-        <span class="n">_expected_shapes</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
-            <span class="s2">"SCALE_modeled_RMCs"</span><span class="p">:</span> <span class="p">(</span><span class="n">n_RMCs</span><span class="p">,),</span>
-            <span class="s2">"SCALE_modeled_PVs"</span><span class="p">:</span> <span class="p">(</span><span class="n">n_PVs</span><span class="p">,),</span>
-            <span class="s2">"SCALE_modeled_Inflows_cumulative"</span><span class="p">:</span> <span class="p">(</span><span class="n">n_Inflows</span><span class="p">,),</span>
-            <span class="s2">"SCALE_controlled_Inflows_cumulative"</span><span class="p">:</span> <span class="p">(</span><span class="n">n_controlled_Inflows_count</span><span class="p">,),</span>
-            <span class="s2">"SCALE_controlled_Inflows_rates"</span><span class="p">:</span> <span class="p">(</span><span class="n">n_controlled_Inflows_count</span><span class="p">,),</span>
-            <span class="s2">"SCALE_controlled_Inflows_Cin"</span><span class="p">:</span> <span class="p">(</span><span class="n">n_controlled_Inflows_count</span><span class="p">,</span> <span class="n">n_RMCs</span><span class="p">),</span>
-            <span class="s2">"SCALE_controlled_Outflows_cumulative"</span><span class="p">:</span> <span class="p">(</span><span class="n">n_controlled_Outflows_count</span><span class="p">,),</span>
-            <span class="s2">"SCALE_controlled_Outflows_rates"</span><span class="p">:</span> <span class="p">(</span><span class="n">n_controlled_Outflows_count</span><span class="p">,),</span>
-            <span class="s2">"SCALE_controlled_PVs"</span><span class="p">:</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">controls</span><span class="o">.</span><span class="n">name_controlled_PVs</span><span class="p">),),</span>
-            <span class="s2">"SCALE_modeled_Inflows_Cin"</span><span class="p">:</span> <span class="p">(</span><span class="n">n_Inflows</span><span class="p">,</span> <span class="n">n_RMCs</span><span class="p">),</span>
-            <span class="s2">"SCALE_modeled_ReactionOde_rates"</span><span class="p">:</span> <span class="p">(</span><span class="n">n_rates</span><span class="p">,),</span>
-            <span class="s2">"SCALE_modeled_Inflows_rates"</span><span class="p">:</span> <span class="p">(</span><span class="n">n_Inflows</span><span class="p">,),</span>
-            <span class="s2">"SCALE_modeled_Outflows_cumulative"</span><span class="p">:</span> <span class="p">(</span><span class="n">n_Outflows</span><span class="p">,),</span>
-            <span class="s2">"SCALE_modeled_Outflows_rates"</span><span class="p">:</span> <span class="p">(</span><span class="n">n_Outflows</span><span class="p">,),</span>
-        <span class="p">}</span>
-        <span class="k">for</span> <span class="n">field_name</span><span class="p">,</span> <span class="n">expected</span> <span class="ow">in</span> <span class="n">_expected_shapes</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="c1"># The controlled names were checked equal to the RhsOde's above.</span>
+        <span class="k">for</span> <span class="n">field_name</span><span class="p">,</span> <span class="n">expected</span> <span class="ow">in</span> <span class="n">_scale_axis_shapes</span><span class="p">(</span><span class="n">rhs_ode</span><span class="p">)</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">reaction_module</span><span class="p">,</span> <span class="n">field_name</span><span class="p">):</span>
                 <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
                     <span class="sa">f</span><span class="s2">"reaction_module is missing SCALE field </span><span class="si">{</span><span class="n">field_name</span><span class="si">!r}</span><span class="s2">; "</span>
@@ -676,14 +657,6 @@ overview of what Hybrax can do, see the
                 <span class="sa">f</span><span class="s2">"ReactionOutputs.auxiliary during the solve: </span><span class="si">{</span><span class="n">names</span><span class="si">}</span><span class="s2">"</span>
             <span class="p">)</span>
 
-        <span class="c1"># V_in_cumulative is a scalar — accept any ndim-0 array.</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">reaction_module</span><span class="p">,</span> <span class="s2">"SCALE_V_in_cumulative"</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
-                <span class="s2">"reaction_module is missing SCALE_V_in_cumulative; subclass "</span>
-                <span class="s2">"RateModule and pass all SCALE_* fields to "</span>
-                <span class="s2">"super().__init__(...)."</span>
-            <span class="p">)</span>
-
         <span class="n">n_modeled</span> <span class="o">=</span> <span class="n">n_Inflows</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">rhs_ode</span><span class="o">.</span><span class="n">name_modeled_Outflows</span><span class="p">)</span>
 
         <span class="c1"># Default target_state_indices: the [RMCs | PVs] leading block + the</span>
@@ -706,8 +679,8 @@ overview of what Hybrax can do, see the
             <span class="n">modeled_PV_names</span><span class="o">=</span><span class="n">rhs_ode</span><span class="o">.</span><span class="n">name_modeled_PVs</span><span class="p">,</span>
             <span class="n">modeled_Inflow_names</span><span class="o">=</span><span class="n">rhs_ode</span><span class="o">.</span><span class="n">name_modeled_Inflows</span><span class="p">,</span>
             <span class="n">modeled_Outflow_names</span><span class="o">=</span><span class="n">rhs_ode</span><span class="o">.</span><span class="n">name_modeled_Outflows</span><span class="p">,</span>
-            <span class="n">n_controlled_Inflows</span><span class="o">=</span><span class="n">n_controlled_Inflows_count</span><span class="p">,</span>
-            <span class="n">n_controlled_Outflows</span><span class="o">=</span><span class="n">n_controlled_Outflows_count</span><span class="p">,</span>
+            <span class="n">n_controlled_Inflows</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">controls</span><span class="o">.</span><span class="n">name_controlled_Inflows</span><span class="p">),</span>
+            <span class="n">n_controlled_Outflows</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">controls</span><span class="o">.</span><span class="n">name_controlled_Outflows</span><span class="p">),</span>
             <span class="n">n_controlled_PVs</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">controls</span><span class="o">.</span><span class="n">name_controlled_PVs</span><span class="p">),</span>
             <span class="n">target_state_indices</span><span class="o">=</span><span class="n">_target_state_indices</span><span class="p">,</span>
             <span class="n">loss_module</span><span class="o">=</span><span class="n">loss_module</span><span class="p">,</span>

@@ -468,11 +468,10 @@ scaled state and returns the scaled specific rates for the mass balance.</p>
 glucose and product. <code class="docutils literal notranslate"><span class="pre">inputs.SCL_modeled_RMCs</span></code> holds their scaled concentrations in that
 order, and the network returns <code class="docutils literal notranslate"><span class="pre">[q_biomass,</span> <span class="pre">q_glucose,</span> <span class="pre">q_product]</span></code>, in the order the
 rates are declared in the dataset. PV stands for process variable, such as pH or
-temperature, and <code class="docutils literal notranslate"><span class="pre">Cin</span></code> for the composition of a feed. This batch process has no feeds
-and no process variables, so most of the remaining fields in <code class="docutils literal notranslate"><span class="pre">estimate_all_scales</span></code> are
-empty arrays (<code class="docutils literal notranslate"><span class="pre">jnp.zeros(0)</span></code>, an array with no entries). The two <code class="docutils literal notranslate"><span class="pre">Cin</span></code> scales are
-computed from the feed compositions, which have no rows here, and the volume scale
-(<code class="docutils literal notranslate"><span class="pre">SCALE_V_in_cumulative</span></code>) is the initial volume, 1 L.</p>
+temperature. This batch process has no feeds and no process variables, so
+<code class="docutils literal notranslate"><span class="pre">estimate_all_scales</span></code> returns only three scales: the concentrations, the rates, and the
+volume scale (<code class="docutils literal notranslate"><span class="pre">SCALE_V_in_cumulative</span></code>), which is the initial volume, 1 L. hybrax fills
+the scales for the missing feeds and process variables with empty arrays.</p>
 <p>Here is the whole file. The sections below go through its two parts: the reaction module
 and the scale estimation.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="linenos">  1</span><span class="sd">"""Tutorial 4: a reaction module and scale estimation for demo_batch.</span>
@@ -583,29 +582,15 @@ and the scale estimation.</p>
 <span class="linenos">106</span>        <span class="n">rmc_scale</span> <span class="o">=</span> <span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">rmc_scale</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span>
 <span class="linenos">107</span>        <span class="n">rate_scale</span> <span class="o">=</span> <span class="p">[</span><span class="mf">1.0</span><span class="p">]</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">rate_scale</span><span class="p">)</span>
 <span class="linenos">108</span>
-<span class="linenos">109</span>    <span class="n">empty</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>  <span class="c1"># demo_batch has no feeds and no process variables</span>
-<span class="linenos">110</span>    <span class="k">return</span> <span class="n">EstimatedScales</span><span class="p">(</span>
-<span class="linenos">111</span>        <span class="n">SCALE_modeled_RMCs</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">([</span><span class="n">rmc_scale</span><span class="p">[</span><span class="n">n</span><span class="p">]</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">rhs</span><span class="o">.</span><span class="n">name_modeled_RMCs</span><span class="p">]),</span>
-<span class="linenos">112</span>        <span class="n">SCALE_modeled_ReactionOde_rates</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">rate_scale</span><span class="p">),</span>
-<span class="linenos">113</span>        <span class="n">SCALE_V_in_cumulative</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
-<span class="linenos">114</span>            <span class="nb">max</span><span class="p">(</span><span class="n">runtime_data</span><span class="o">.</span><span class="n">initial_volume</span><span class="p">(</span><span class="n">i</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_processes</span><span class="p">))</span>
-<span class="linenos">115</span>        <span class="p">),</span>
-<span class="linenos">116</span>        <span class="n">SCALE_modeled_Inflows_cumulative</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
-<span class="linenos">117</span>        <span class="n">SCALE_modeled_Inflows_rates</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
-<span class="linenos">118</span>        <span class="n">SCALE_modeled_Outflows_cumulative</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
-<span class="linenos">119</span>        <span class="n">SCALE_modeled_Outflows_rates</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
-<span class="linenos">120</span>        <span class="n">SCALE_controlled_Inflows_cumulative</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
-<span class="linenos">121</span>        <span class="n">SCALE_controlled_Inflows_rates</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
-<span class="linenos">122</span>        <span class="n">SCALE_controlled_Outflows_cumulative</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
-<span class="linenos">123</span>        <span class="n">SCALE_controlled_Outflows_rates</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
-<span class="linenos">124</span>        <span class="n">SCALE_controlled_PVs</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
-<span class="linenos">125</span>        <span class="n">SCALE_controlled_Inflows_Cin</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span>
-<span class="linenos">126</span>            <span class="n">jnp</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">rhs</span><span class="o">.</span><span class="n">Cin_controlled_Inflows</span><span class="p">)),</span> <span class="mf">1.0</span>
-<span class="linenos">127</span>        <span class="p">),</span>
-<span class="linenos">128</span>        <span class="n">SCALE_modeled_Inflows_Cin</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span>
-<span class="linenos">129</span>            <span class="n">jnp</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">rhs</span><span class="o">.</span><span class="n">Cin_modeled_Inflows</span><span class="p">)),</span> <span class="mf">1.0</span>
-<span class="linenos">130</span>        <span class="p">),</span>
-<span class="linenos">131</span>    <span class="p">)</span>
+<span class="linenos">109</span>    <span class="c1"># demo_batch has no feeds and no process variables, so those scales are</span>
+<span class="linenos">110</span>    <span class="c1"># left out; hybrax fills them with empty arrays.</span>
+<span class="linenos">111</span>    <span class="k">return</span> <span class="n">EstimatedScales</span><span class="p">(</span>
+<span class="linenos">112</span>        <span class="n">SCALE_modeled_RMCs</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">([</span><span class="n">rmc_scale</span><span class="p">[</span><span class="n">n</span><span class="p">]</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">rhs</span><span class="o">.</span><span class="n">name_modeled_RMCs</span><span class="p">]),</span>
+<span class="linenos">113</span>        <span class="n">SCALE_modeled_ReactionOde_rates</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">rate_scale</span><span class="p">),</span>
+<span class="linenos">114</span>        <span class="n">SCALE_V_in_cumulative</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
+<span class="linenos">115</span>            <span class="nb">max</span><span class="p">(</span><span class="n">runtime_data</span><span class="o">.</span><span class="n">initial_volume</span><span class="p">(</span><span class="n">i</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_processes</span><span class="p">))</span>
+<span class="linenos">116</span>        <span class="p">),</span>
+<span class="linenos">117</span>    <span class="p">)</span>
 </pre></div>
 </div>
 <p>Three details in the reaction module matter.</p>

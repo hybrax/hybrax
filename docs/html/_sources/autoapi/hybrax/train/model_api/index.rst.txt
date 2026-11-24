@@ -158,65 +158,98 @@ Module Contents
    returning arrays for zero-edit compatibility; a hook opts in by returning a
    ``Scaler`` for the axis it wants to transform.
 
+   Only ``SCALE_V_in_cumulative`` is required. A field left at ``None`` is
+   filled with an empty array when the dataset has no entries on that axis
+   (e.g. the flow axes of a batch process); if the dataset does have entries
+   there, the harness raises instead of guessing a scale.
+
 
    .. py:attribute:: SCALE_V_in_cumulative
       :type:  jax.Array | Scaler
 
 
    .. py:attribute:: SCALE_controlled_Inflows_Cin
-      :type:  jax.Array | Scaler
+      :type:  jax.Array | Scaler | None
+      :value: None
+
 
 
    .. py:attribute:: SCALE_controlled_Inflows_cumulative
-      :type:  jax.Array | Scaler
+      :type:  jax.Array | Scaler | None
+      :value: None
+
 
 
    .. py:attribute:: SCALE_controlled_Inflows_rates
-      :type:  jax.Array | Scaler
+      :type:  jax.Array | Scaler | None
+      :value: None
+
 
 
    .. py:attribute:: SCALE_controlled_Outflows_cumulative
-      :type:  jax.Array | Scaler
+      :type:  jax.Array | Scaler | None
+      :value: None
+
 
 
    .. py:attribute:: SCALE_controlled_Outflows_rates
-      :type:  jax.Array | Scaler
+      :type:  jax.Array | Scaler | None
+      :value: None
+
 
 
    .. py:attribute:: SCALE_controlled_PVs
-      :type:  jax.Array | Scaler
+      :type:  jax.Array | Scaler | None
+      :value: None
+
 
 
    .. py:attribute:: SCALE_modeled_Inflows_Cin
-      :type:  jax.Array | Scaler
+      :type:  jax.Array | Scaler | None
+      :value: None
+
 
 
    .. py:attribute:: SCALE_modeled_Inflows_cumulative
-      :type:  jax.Array | Scaler
+      :type:  jax.Array | Scaler | None
+      :value: None
+
 
 
    .. py:attribute:: SCALE_modeled_Inflows_rates
-      :type:  jax.Array | Scaler
+      :type:  jax.Array | Scaler | None
+      :value: None
+
 
 
    .. py:attribute:: SCALE_modeled_Outflows_cumulative
-      :type:  jax.Array | Scaler
+      :type:  jax.Array | Scaler | None
+      :value: None
+
 
 
    .. py:attribute:: SCALE_modeled_Outflows_rates
-      :type:  jax.Array | Scaler
+      :type:  jax.Array | Scaler | None
+      :value: None
+
 
 
    .. py:attribute:: SCALE_modeled_PVs
-      :type:  jax.Array | Scaler
+      :type:  jax.Array | Scaler | None
+      :value: None
+
 
 
    .. py:attribute:: SCALE_modeled_RMCs
-      :type:  jax.Array | Scaler
+      :type:  jax.Array | Scaler | None
+      :value: None
+
 
 
    .. py:attribute:: SCALE_modeled_ReactionOde_rates
-      :type:  jax.Array | Scaler
+      :type:  jax.Array | Scaler | None
+      :value: None
+
 
 
 .. py:class:: LinearScaler(scale)

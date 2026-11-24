@@ -407,6 +407,7 @@ overview of what Hybrax can do, see the
     <span class="n">ReactionOutputs</span><span class="p">,</span>
     <span class="n">Scaler</span><span class="p">,</span>
     <span class="n">UserLossModule</span><span class="p">,</span>
+    <span class="n">_scale_axis_shapes</span><span class="p">,</span>
     <span class="n">trainable_field</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.run_config</span><span class="w"> </span><span class="kn">import</span> <span class="n">RunConfig</span>
@@ -941,27 +942,10 @@ overview of what Hybrax can do, see the
         <span class="n">training_parent_collection</span><span class="p">,</span>
         <span class="n">empty_message</span><span class="o">=</span><span class="p">(</span><span class="s2">"default_build_reaction_module requires a training parent"</span><span class="p">),</span>
     <span class="p">)</span>
-    <span class="c1"># Scales are sized by the modeled RMC state slice, not by measured targets:</span>
-    <span class="c1"># combined/PV target sets have their own SCALE_modeled_PVs axis.</span>
-    <span class="n">n_RMCs</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">rhs_ode</span><span class="o">.</span><span class="n">name_modeled_RMCs</span><span class="p">)</span>
-    <span class="n">n_rates</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">rhs_ode</span><span class="o">.</span><span class="n">name_modeled_rates</span><span class="p">)</span>
-    <span class="n">n_modeled_Inflows</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">rhs_ode</span><span class="o">.</span><span class="n">name_modeled_Inflows</span><span class="p">)</span>
-    <span class="n">n_modeled_Outflows</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">rhs_ode</span><span class="o">.</span><span class="n">name_modeled_Outflows</span><span class="p">)</span>
-    <span class="n">n_controlled_Inflows</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">rhs_ode</span><span class="o">.</span><span class="n">name_controlled_Inflows</span><span class="p">)</span>
-    <span class="n">n_controlled_Outflows</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">rhs_ode</span><span class="o">.</span><span class="n">name_controlled_Outflows</span><span class="p">)</span>
-
     <span class="c1"># If no scales provided, fall back to unit scales so the wrapper constructor</span>
     <span class="c1"># (which validates shapes) still accepts the module.</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">scale_kwargs</span><span class="p">:</span>
-        <span class="n">scale_kwargs</span> <span class="o">=</span> <span class="n">_default_scale_kwargs</span><span class="p">(</span>
-            <span class="n">n_RMCs</span><span class="o">=</span><span class="n">n_RMCs</span><span class="p">,</span>
-            <span class="n">n_rates</span><span class="o">=</span><span class="n">n_rates</span><span class="p">,</span>
-            <span class="n">n_modeled_Inflows</span><span class="o">=</span><span class="n">n_modeled_Inflows</span><span class="p">,</span>
-            <span class="n">n_modeled_Outflows</span><span class="o">=</span><span class="n">n_modeled_Outflows</span><span class="p">,</span>
-            <span class="n">n_controlled_Inflows</span><span class="o">=</span><span class="n">n_controlled_Inflows</span><span class="p">,</span>
-            <span class="n">n_controlled_Outflows</span><span class="o">=</span><span class="n">n_controlled_Outflows</span><span class="p">,</span>
-            <span class="n">rhs_ode</span><span class="o">=</span><span class="n">rhs_ode</span><span class="p">,</span>
-        <span class="p">)</span>
+        <span class="n">scale_kwargs</span> <span class="o">=</span> <span class="n">_default_scale_kwargs</span><span class="p">(</span><span class="n">rhs_ode</span><span class="p">)</span>
 
     <span class="k">return</span> <span class="n">DefaultReactionModule</span><span class="p">(</span>
         <span class="n">key</span><span class="o">=</span><span class="n">jax</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">key</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">seed</span><span class="p">)),</span>
@@ -1038,65 +1022,15 @@ overview of what Hybrax can do, see the
 
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_default_scale_kwargs</span><span class="p">(</span>
-    <span class="o">*</span><span class="p">,</span>
-    <span class="n">n_RMCs</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
-    <span class="n">n_rates</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
-    <span class="n">n_modeled_Inflows</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
-    <span class="n">n_modeled_Outflows</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
-    <span class="n">n_controlled_Inflows</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
-    <span class="n">n_controlled_Outflows</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
-    <span class="n">rhs_ode</span><span class="p">:</span> <span class="n">RhsOde</span><span class="p">,</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Scaler</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""All-ones defaults for every SCALE_* axis, as ``LinearScaler``.</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_default_scale_kwargs</span><span class="p">(</span><span class="n">rhs_ode</span><span class="p">:</span> <span class="n">RhsOde</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Scaler</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""All-ones ``LinearScaler`` for every ``EstimatedScales`` axis.</span>
 
 <span class="sd">    Used when no estimate hook is supplied. Returns scalers (not bare arrays)</span>
 <span class="sd">    so the no-hook path matches the hook path's promotion.</span>
 <span class="sd">    """</span>
-    <span class="n">one</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">float64</span><span class="p">(</span><span class="mf">1.0</span><span class="p">)</span>
     <span class="k">return</span> <span class="p">{</span>
-        <span class="s2">"SCALE_modeled_RMCs"</span><span class="p">:</span> <span class="n">LinearScaler</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">n_RMCs</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">float64</span><span class="p">)),</span>
-        <span class="s2">"SCALE_modeled_PVs"</span><span class="p">:</span> <span class="n">LinearScaler</span><span class="p">(</span>
-            <span class="n">jnp</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">rhs_ode</span><span class="o">.</span><span class="n">name_modeled_PVs</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
-        <span class="p">),</span>
-        <span class="s2">"SCALE_V_in_cumulative"</span><span class="p">:</span> <span class="n">LinearScaler</span><span class="p">(</span><span class="n">one</span><span class="p">),</span>
-        <span class="s2">"SCALE_modeled_Inflows_cumulative"</span><span class="p">:</span> <span class="n">LinearScaler</span><span class="p">(</span>
-            <span class="n">jnp</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">n_modeled_Inflows</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
-        <span class="p">),</span>
-        <span class="s2">"SCALE_modeled_Outflows_cumulative"</span><span class="p">:</span> <span class="n">LinearScaler</span><span class="p">(</span>
-            <span class="n">jnp</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">n_modeled_Outflows</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
-        <span class="p">),</span>
-        <span class="s2">"SCALE_controlled_Inflows_cumulative"</span><span class="p">:</span> <span class="n">LinearScaler</span><span class="p">(</span>
-            <span class="n">jnp</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">n_controlled_Inflows</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
-        <span class="p">),</span>
-        <span class="s2">"SCALE_controlled_Inflows_rates"</span><span class="p">:</span> <span class="n">LinearScaler</span><span class="p">(</span>
-            <span class="n">jnp</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">n_controlled_Inflows</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
-        <span class="p">),</span>
-        <span class="s2">"SCALE_controlled_Inflows_Cin"</span><span class="p">:</span> <span class="n">LinearScaler</span><span class="p">(</span>
-            <span class="n">jnp</span><span class="o">.</span><span class="n">ones</span><span class="p">((</span><span class="n">n_controlled_Inflows</span><span class="p">,</span> <span class="n">n_RMCs</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
-        <span class="p">),</span>
-        <span class="s2">"SCALE_controlled_Outflows_cumulative"</span><span class="p">:</span> <span class="n">LinearScaler</span><span class="p">(</span>
-            <span class="n">jnp</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">n_controlled_Outflows</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
-        <span class="p">),</span>
-        <span class="s2">"SCALE_controlled_Outflows_rates"</span><span class="p">:</span> <span class="n">LinearScaler</span><span class="p">(</span>
-            <span class="n">jnp</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">n_controlled_Outflows</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
-        <span class="p">),</span>
-        <span class="s2">"SCALE_controlled_PVs"</span><span class="p">:</span> <span class="n">LinearScaler</span><span class="p">(</span>
-            <span class="n">jnp</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">rhs_ode</span><span class="o">.</span><span class="n">name_controlled_PVs</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
-        <span class="p">),</span>
-        <span class="s2">"SCALE_modeled_Inflows_Cin"</span><span class="p">:</span> <span class="n">LinearScaler</span><span class="p">(</span>
-            <span class="n">jnp</span><span class="o">.</span><span class="n">ones</span><span class="p">((</span><span class="n">n_modeled_Inflows</span><span class="p">,</span> <span class="n">n_RMCs</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
-        <span class="p">),</span>
-        <span class="s2">"SCALE_modeled_ReactionOde_rates"</span><span class="p">:</span> <span class="n">LinearScaler</span><span class="p">(</span>
-            <span class="n">jnp</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">n_rates</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
-        <span class="p">),</span>
-        <span class="s2">"SCALE_modeled_Inflows_rates"</span><span class="p">:</span> <span class="n">LinearScaler</span><span class="p">(</span>
-            <span class="n">jnp</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">n_modeled_Inflows</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
-        <span class="p">),</span>
-        <span class="s2">"SCALE_modeled_Outflows_rates"</span><span class="p">:</span> <span class="n">LinearScaler</span><span class="p">(</span>
-            <span class="n">jnp</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">n_modeled_Outflows</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
-        <span class="p">),</span>
-        <span class="s2">"SCALE_latent"</span><span class="p">:</span> <span class="n">LinearScaler</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">float64</span><span class="p">)),</span>
+        <span class="n">name</span><span class="p">:</span> <span class="n">LinearScaler</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">shape</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">float64</span><span class="p">))</span>
+        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">shape</span> <span class="ow">in</span> <span class="n">_scale_axis_shapes</span><span class="p">(</span><span class="n">rhs_ode</span><span class="p">)</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
     <span class="p">}</span>
 </pre></div>
         </article>

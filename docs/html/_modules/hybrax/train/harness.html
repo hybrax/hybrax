@@ -459,8 +459,10 @@ overview of what Hybrax can do, see the
     <span class="n">RateModule</span><span class="p">,</span>
     <span class="n">UserLossModule</span><span class="p">,</span>
     <span class="n">_as_scaler</span><span class="p">,</span>
+    <span class="n">_scale_axis_shapes</span><span class="p">,</span>
     <span class="n">partition_trainable</span><span class="p">,</span>
 <span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.physical_solve</span><span class="w"> </span><span class="kn">import</span> <span class="n">within_fail_time</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.postprocessing</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">TRAINING_PLOTS</span><span class="p">,</span>
     <span class="n">DenseProcessExport</span><span class="p">,</span>
@@ -1216,17 +1218,7 @@ overview of what Hybrax can do, see the
     <span class="n">store</span> <span class="o">=</span> <span class="n">runtime_data</span><span class="o">.</span><span class="n">training_data</span>
     <span class="n">hook</span> <span class="o">=</span> <span class="n">get_hook</span><span class="p">(</span><span class="n">custom_module</span><span class="p">,</span> <span class="s2">"estimate_all_scales"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">hook</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">defaults</span> <span class="o">=</span> <span class="n">_default_scale_kwargs</span><span class="p">(</span>
-            <span class="n">n_RMCs</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">store</span><span class="o">.</span><span class="n">rhs_ode</span><span class="o">.</span><span class="n">name_modeled_RMCs</span><span class="p">),</span>
-            <span class="n">n_rates</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">store</span><span class="o">.</span><span class="n">rhs_ode</span><span class="o">.</span><span class="n">name_modeled_rates</span><span class="p">),</span>
-            <span class="n">n_modeled_Inflows</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">store</span><span class="o">.</span><span class="n">rhs_ode</span><span class="o">.</span><span class="n">name_modeled_Inflows</span><span class="p">),</span>
-            <span class="n">n_controlled_Inflows</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">store</span><span class="o">.</span><span class="n">rhs_ode</span><span class="o">.</span><span class="n">name_controlled_Inflows</span><span class="p">),</span>
-            <span class="n">n_modeled_Outflows</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">store</span><span class="o">.</span><span class="n">rhs_ode</span><span class="o">.</span><span class="n">name_modeled_Outflows</span><span class="p">),</span>
-            <span class="n">n_controlled_Outflows</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">store</span><span class="o">.</span><span class="n">rhs_ode</span><span class="o">.</span><span class="n">name_controlled_Outflows</span><span class="p">),</span>
-            <span class="n">rhs_ode</span><span class="o">=</span><span class="n">store</span><span class="o">.</span><span class="n">rhs_ode</span><span class="p">,</span>
-        <span class="p">)</span>
-        <span class="n">defaults</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"SCALE_latent"</span><span class="p">)</span>
-        <span class="n">estimated</span> <span class="o">=</span> <span class="n">EstimatedScales</span><span class="p">(</span><span class="o">**</span><span class="n">defaults</span><span class="p">)</span>
+        <span class="n">estimated</span> <span class="o">=</span> <span class="n">EstimatedScales</span><span class="p">(</span><span class="o">**</span><span class="n">_default_scale_kwargs</span><span class="p">(</span><span class="n">store</span><span class="o">.</span><span class="n">rhs_ode</span><span class="p">))</span>
     <span class="k">else</span><span class="p">:</span>
         <span class="n">estimated</span> <span class="o">=</span> <span class="n">hook</span><span class="p">(</span><span class="n">runtime_data</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="n">store</span><span class="o">.</span><span class="n">name_measured</span><span class="p">),</span> <span class="n">custom_cfg</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">estimated</span><span class="p">,</span> <span class="n">EstimatedScales</span><span class="p">):</span>
@@ -1234,10 +1226,19 @@ overview of what Hybrax can do, see the
             <span class="s2">"estimate_all_scales(...) must return an EstimatedScales dataclass; "</span>
             <span class="sa">f</span><span class="s2">"got </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">estimated</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">"</span>
         <span class="p">)</span>
-    <span class="n">resolved</span> <span class="o">=</span> <span class="p">{</span>
-        <span class="n">field</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="n">_as_scaler</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">estimated</span><span class="p">,</span> <span class="n">field</span><span class="o">.</span><span class="n">name</span><span class="p">))</span>
-        <span class="k">for</span> <span class="n">field</span> <span class="ow">in</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">fields</span><span class="p">(</span><span class="n">EstimatedScales</span><span class="p">)</span>
-    <span class="p">}</span>
+    <span class="n">shapes</span> <span class="o">=</span> <span class="n">_scale_axis_shapes</span><span class="p">(</span><span class="n">store</span><span class="o">.</span><span class="n">rhs_ode</span><span class="p">)</span>
+    <span class="n">resolved</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">field</span> <span class="ow">in</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">fields</span><span class="p">(</span><span class="n">EstimatedScales</span><span class="p">):</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">estimated</span><span class="p">,</span> <span class="n">field</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">shape</span> <span class="o">=</span> <span class="n">shapes</span><span class="p">[</span><span class="n">field</span><span class="o">.</span><span class="n">name</span><span class="p">]</span>
+            <span class="k">if</span> <span class="n">math</span><span class="o">.</span><span class="n">prod</span><span class="p">(</span><span class="n">shape</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"estimate_all_scales(...) did not set </span><span class="si">{</span><span class="n">field</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">, but this "</span>
+                    <span class="sa">f</span><span class="s2">"dataset needs a scale of shape </span><span class="si">{</span><span class="n">shape</span><span class="si">}</span><span class="s2"> for it"</span>
+                <span class="p">)</span>
+            <span class="n">value</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">shape</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+        <span class="n">resolved</span><span class="p">[</span><span class="n">field</span><span class="o">.</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">_as_scaler</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">EstimatedScales</span><span class="p">(</span><span class="o">**</span><span class="n">resolved</span><span class="p">)</span>
 
 
@@ -2184,6 +2185,18 @@ overview of what Hybrax can do, see the
             <span class="n">holdout_per_process</span><span class="p">,</span>
         <span class="p">)</span>
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_batch_missing_observations</span><span class="p">(</span><span class="n">batch_indices</span><span class="p">,</span> <span class="n">fail_times</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Report a missing batch if every solve fails before a later observation."""</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">fail_times</span><span class="p">)</span><span class="o">.</span><span class="n">all</span><span class="p">():</span>
+            <span class="k">return</span> <span class="kc">False</span>
+        <span class="n">times</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">store</span><span class="o">.</span><span class="n">t_measured</span><span class="p">[</span><span class="n">batch_indices</span><span class="p">])</span>
+        <span class="n">mask</span> <span class="o">=</span> <span class="n">store</span><span class="o">.</span><span class="n">mask_measured</span><span class="p">[</span><span class="n">batch_indices</span><span class="p">]</span>
+        <span class="c1"># Match the trainer's failure cutoff and exclude the initial condition.</span>
+        <span class="n">usable_rows</span> <span class="o">=</span> <span class="p">(</span><span class="n">times</span> <span class="o">&gt;</span> <span class="n">times</span><span class="p">[:,</span> <span class="p">:</span><span class="mi">1</span><span class="p">])</span> <span class="o">&amp;</span> <span class="n">within_fail_time</span><span class="p">(</span>
+            <span class="n">times</span><span class="p">,</span> <span class="n">fail_times</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="ow">not</span> <span class="nb">bool</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">mask</span> <span class="o">&amp;</span> <span class="n">usable_rows</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="kc">None</span><span class="p">]))</span>
+
     <span class="c1"># Worker processes, if any, live until training ends or fails.</span>
     <span class="k">with</span> <span class="p">(</span>
         <span class="n">pool</span><span class="p">,</span>
@@ -2203,14 +2216,16 @@ overview of what Hybrax can do, see the
             <span class="n">_warmup_ps</span><span class="p">,</span>
             <span class="n">_warmup_opt_state</span><span class="p">,</span>
             <span class="n">_warmup_grad_norm</span><span class="p">,</span>
-            <span class="n">_warmup_fail</span><span class="p">,</span>
+            <span class="n">warmup_fail</span><span class="p">,</span>
         <span class="p">)</span> <span class="o">=</span> <span class="n">step_fn</span><span class="p">(</span>
             <span class="n">trainable_params</span><span class="p">,</span>
             <span class="n">optimizer_state</span><span class="p">,</span>
             <span class="n">warmup_batch_indices</span><span class="p">,</span>
             <span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">int32</span><span class="p">),</span>
         <span class="p">)</span>
-        <span class="n">jax</span><span class="o">.</span><span class="n">block_until_ready</span><span class="p">(</span><span class="n">warmup_loss</span><span class="p">)</span>
+        <span class="n">warmup_loss</span><span class="p">,</span> <span class="n">warmup_fail</span> <span class="o">=</span> <span class="n">jax</span><span class="o">.</span><span class="n">device_get</span><span class="p">((</span><span class="n">warmup_loss</span><span class="p">,</span> <span class="n">warmup_fail</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">_batch_missing_observations</span><span class="p">(</span><span class="n">warmup_batch_indices</span><span class="p">,</span> <span class="n">warmup_fail</span><span class="p">):</span>
+            <span class="n">warmup_loss</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">nan</span>
         <span class="n">warmup_compile_seconds</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span> <span class="o">-</span> <span class="n">warmup_t0</span>
         <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
             <span class="s2">"JIT compilation done in </span><span class="si">%.1f</span><span class="s2">s, warmup loss=</span><span class="si">%.6g</span><span class="s2">"</span><span class="p">,</span>
@@ -2252,10 +2267,15 @@ overview of what Hybrax can do, see the
                 <span class="p">)</span>
             <span class="p">)</span>
             <span class="n">step_dt</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span> <span class="o">-</span> <span class="n">t0</span>
-            <span class="n">loss</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">loss</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">_batch_missing_observations</span><span class="p">(</span><span class="n">batch_indices</span><span class="p">,</span> <span class="n">per_sample_fail</span><span class="p">):</span>
+                <span class="n">loss</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">nan</span>
+                <span class="n">per_target_loss</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">per_target_loss</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">math</span><span class="o">.</span><span class="n">nan</span><span class="p">)</span>
+                <span class="n">per_sample_loss</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">per_sample_loss</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">math</span><span class="o">.</span><span class="n">nan</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">loss</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">loss</span><span class="p">)</span>
+                <span class="n">epoch_losses</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">loss</span><span class="p">)</span>
             <span class="n">grad_norm</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">grad_norm</span><span class="p">)</span>
             <span class="n">epoch_training_seconds</span> <span class="o">+=</span> <span class="n">step_dt</span>
-            <span class="n">epoch_losses</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">loss</span><span class="p">)</span>
 
             <span class="n">per_target_values</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">per_target_loss</span><span class="o">.</span><span class="n">tolist</span><span class="p">())</span>
             <span class="n">per_process_values</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">per_sample_loss</span><span class="o">.</span><span class="n">tolist</span><span class="p">())</span>
@@ -2274,7 +2294,9 @@ overview of what Hybrax can do, see the
             <span class="n">holdout_loss</span><span class="p">,</span> <span class="n">holdout_per_target</span><span class="p">,</span> <span class="n">holdout_predictions</span> <span class="o">=</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
             <span class="n">failed_holdout_names</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
             <span class="n">holdout_per_process</span> <span class="o">=</span> <span class="kc">None</span>
-            <span class="k">if</span> <span class="n">step</span> <span class="ow">in</span> <span class="n">checkpoint_boundaries</span><span class="p">:</span>
+            <span class="n">epoch_end</span> <span class="o">=</span> <span class="n">batch_in_epoch</span> <span class="o">==</span> <span class="n">batches_per_epoch</span>
+            <span class="n">epoch_missing</span> <span class="o">=</span> <span class="n">epoch_end</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">epoch_losses</span>
+            <span class="k">if</span> <span class="n">step</span> <span class="ow">in</span> <span class="n">checkpoint_boundaries</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">epoch_missing</span><span class="p">:</span>
                 <span class="c1"># The step only returns the trainable half; the full wrapper is</span>
                 <span class="c1"># needed for holdout evaluation and checkpoints only.</span>
                 <span class="n">wrapper</span> <span class="o">=</span> <span class="n">eqx</span><span class="o">.</span><span class="n">combine</span><span class="p">(</span><span class="n">trainable_params</span><span class="p">,</span> <span class="n">trainable_static</span><span class="p">)</span>
@@ -2288,10 +2310,11 @@ overview of what Hybrax can do, see the
                 <span class="k">if</span> <span class="n">holdout_loss</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                     <span class="n">holdout_per_target_so_far</span><span class="p">[</span><span class="n">step</span><span class="p">]</span> <span class="o">=</span> <span class="n">holdout_per_target</span>
 
-            <span class="n">epoch_end</span> <span class="o">=</span> <span class="n">batch_in_epoch</span> <span class="o">==</span> <span class="n">batches_per_epoch</span>
-            <span class="n">epoch_mean_loss</span> <span class="o">=</span> <span class="p">(</span>
-                <span class="nb">sum</span><span class="p">(</span><span class="n">epoch_losses</span><span class="p">)</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">epoch_losses</span><span class="p">)</span> <span class="k">if</span> <span class="n">epoch_end</span> <span class="k">else</span> <span class="kc">None</span>
-            <span class="p">)</span>
+            <span class="n">epoch_mean_loss</span> <span class="o">=</span> <span class="kc">None</span>
+            <span class="k">if</span> <span class="n">epoch_end</span><span class="p">:</span>
+                <span class="n">epoch_mean_loss</span> <span class="o">=</span> <span class="p">(</span>
+                    <span class="nb">sum</span><span class="p">(</span><span class="n">epoch_losses</span><span class="p">)</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">epoch_losses</span><span class="p">)</span> <span class="k">if</span> <span class="n">epoch_losses</span> <span class="k">else</span> <span class="n">math</span><span class="o">.</span><span class="n">nan</span>
+                <span class="p">)</span>
             <span class="n">epoch_time_seconds</span> <span class="o">=</span> <span class="n">epoch_training_seconds</span> <span class="k">if</span> <span class="n">epoch_end</span> <span class="k">else</span> <span class="kc">None</span>
             <span class="n">run_log</span><span class="o">.</span><span class="n">record_step</span><span class="p">(</span>
                 <span class="n">StepRecord</span><span class="p">(</span>
@@ -2319,6 +2342,11 @@ overview of what Hybrax can do, see the
                     <span class="n">failed_holdout_names</span><span class="o">=</span><span class="n">failed_holdout_names</span><span class="p">,</span>
                 <span class="p">)</span>
             <span class="p">)</span>
+            <span class="k">if</span> <span class="n">epoch_missing</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Epoch </span><span class="si">{</span><span class="n">epoch</span><span class="si">}</span><span class="s2"> ended at step </span><span class="si">{</span><span class="n">step</span><span class="si">}</span><span class="s2"> without usable observations "</span>
+                    <span class="s2">"after initialization because all training ODE solves failed."</span>
+                <span class="p">)</span>
             <span class="k">if</span> <span class="n">epoch_end</span><span class="p">:</span>
                 <span class="n">epoch_losses</span> <span class="o">=</span> <span class="p">[]</span>
                 <span class="n">epoch_training_seconds</span> <span class="o">=</span> <span class="mf">0.0</span>

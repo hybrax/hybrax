@@ -153,11 +153,10 @@ A few names appear throughout. RMC stands for reactor-medium component: here bio
 glucose and product. `inputs.SCL_modeled_RMCs` holds their scaled concentrations in that
 order, and the network returns `[q_biomass, q_glucose, q_product]`, in the order the
 rates are declared in the dataset. PV stands for process variable, such as pH or
-temperature, and `Cin` for the composition of a feed. This batch process has no feeds
-and no process variables, so most of the remaining fields in `estimate_all_scales` are
-empty arrays (`jnp.zeros(0)`, an array with no entries). The two `Cin` scales are
-computed from the feed compositions, which have no rows here, and the volume scale
-(`SCALE_V_in_cumulative`) is the initial volume, 1 L.
+temperature. This batch process has no feeds and no process variables, so
+`estimate_all_scales` returns only three scales: the concentrations, the rates, and the
+volume scale (`SCALE_V_in_cumulative`), which is the initial volume, 1 L. hybrax fills
+the scales for the missing feeds and process variables with empty arrays.
 
 Here is the whole file. The sections below go through its two parts: the reaction module
 and the scale estimation.

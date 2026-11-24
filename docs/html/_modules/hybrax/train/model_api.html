@@ -409,7 +409,7 @@ overview of what Hybrax can do, see the
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">MISSING</span><span class="p">,</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span><span class="p">,</span> <span class="n">fields</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">MISSING</span><span class="p">,</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">fields</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">equinox</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">eqx</span>
@@ -993,7 +993,7 @@ overview of what Hybrax can do, see the
 
 <div class="viewcode-block" id="EstimatedScales">
 <a class="viewcode-back" href="../../../autoapi/hybrax/train/model_api/index.html#hybrax.train.model_api.EstimatedScales">[docs]</a>
-<span class="nd">@dataclass</span>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">EstimatedScales</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Return shape for the ``estimate_all_scales`` user hook.</span>
 
@@ -1006,28 +1006,74 @@ overview of what Hybrax can do, see the
 <span class="sd">    (e.g. ``AffineScaler`` to opt into affine scaling for one axis). Hooks keep</span>
 <span class="sd">    returning arrays for zero-edit compatibility; a hook opts in by returning a</span>
 <span class="sd">    ``Scaler`` for the axis it wants to transform.</span>
+
+<span class="sd">    Only ``SCALE_V_in_cumulative`` is required. A field left at ``None`` is</span>
+<span class="sd">    filled with an empty array when the dataset has no entries on that axis</span>
+<span class="sd">    (e.g. the flow axes of a batch process); if the dataset does have entries</span>
+<span class="sd">    there, the harness raises instead of guessing a scale.</span>
 <span class="sd">    """</span>
 
-    <span class="n">SCALE_modeled_RMCs</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span> <span class="o">|</span> <span class="n">Scaler</span>
     <span class="n">SCALE_V_in_cumulative</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span> <span class="o">|</span> <span class="n">Scaler</span>
-    <span class="n">SCALE_modeled_Inflows_cumulative</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span> <span class="o">|</span> <span class="n">Scaler</span>
-    <span class="n">SCALE_modeled_Outflows_cumulative</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span> <span class="o">|</span> <span class="n">Scaler</span>
-    <span class="n">SCALE_controlled_Inflows_cumulative</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span> <span class="o">|</span> <span class="n">Scaler</span>
-    <span class="n">SCALE_controlled_Inflows_rates</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span> <span class="o">|</span> <span class="n">Scaler</span>
-    <span class="n">SCALE_controlled_Inflows_Cin</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span> <span class="o">|</span> <span class="n">Scaler</span>
-    <span class="n">SCALE_controlled_Outflows_cumulative</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span> <span class="o">|</span> <span class="n">Scaler</span>
-    <span class="n">SCALE_controlled_Outflows_rates</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span> <span class="o">|</span> <span class="n">Scaler</span>
-    <span class="n">SCALE_controlled_PVs</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span> <span class="o">|</span> <span class="n">Scaler</span>
-    <span class="n">SCALE_modeled_Inflows_Cin</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span> <span class="o">|</span> <span class="n">Scaler</span>
-    <span class="n">SCALE_modeled_ReactionOde_rates</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span> <span class="o">|</span> <span class="n">Scaler</span>
-    <span class="n">SCALE_modeled_Inflows_rates</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span> <span class="o">|</span> <span class="n">Scaler</span>
-    <span class="n">SCALE_modeled_Outflows_rates</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span> <span class="o">|</span> <span class="n">Scaler</span>
-    <span class="c1"># Defaults to empty (no modeled PVs); processes with uncontrolled,</span>
-    <span class="c1"># dynamic process variables supply a real (n_modeled_PVs,) scale.</span>
-    <span class="n">SCALE_modeled_PVs</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span> <span class="o">|</span> <span class="n">Scaler</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span>
-        <span class="n">default_factory</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="n">jnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
-    <span class="p">)</span></div>
+    <span class="n">SCALE_modeled_RMCs</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span> <span class="o">|</span> <span class="n">Scaler</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">SCALE_modeled_PVs</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span> <span class="o">|</span> <span class="n">Scaler</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">SCALE_modeled_Inflows_cumulative</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span> <span class="o">|</span> <span class="n">Scaler</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">SCALE_modeled_Outflows_cumulative</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span> <span class="o">|</span> <span class="n">Scaler</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">SCALE_controlled_Inflows_cumulative</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span> <span class="o">|</span> <span class="n">Scaler</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">SCALE_controlled_Inflows_rates</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span> <span class="o">|</span> <span class="n">Scaler</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">SCALE_controlled_Inflows_Cin</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span> <span class="o">|</span> <span class="n">Scaler</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">SCALE_controlled_Outflows_cumulative</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span> <span class="o">|</span> <span class="n">Scaler</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">SCALE_controlled_Outflows_rates</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span> <span class="o">|</span> <span class="n">Scaler</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">SCALE_controlled_PVs</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span> <span class="o">|</span> <span class="n">Scaler</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">SCALE_modeled_Inflows_Cin</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span> <span class="o">|</span> <span class="n">Scaler</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">SCALE_modeled_ReactionOde_rates</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span> <span class="o">|</span> <span class="n">Scaler</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">SCALE_modeled_Inflows_rates</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span> <span class="o">|</span> <span class="n">Scaler</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">SCALE_modeled_Outflows_rates</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span> <span class="o">|</span> <span class="n">Scaler</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_scale_axis_names</span><span class="p">(</span><span class="n">names</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="o">...</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Entity names along each dimension of every ``EstimatedScales`` axis.</span>
+
+<span class="sd">    ``names`` is anything carrying the ``name_*`` tuples of an ``RhsOde``</span>
+<span class="sd">    (the ``RhsOde`` itself, or a runtime artifact's ``RhsNames``). The volume</span>
+<span class="sd">    axis is a scalar (no dimensions); the ``Cin`` axes are feeds x species.</span>
+<span class="sd">    This is the single layout table behind :func:`_scale_axis_shapes` and the</span>
+<span class="sd">    scale-values printer.</span>
+<span class="sd">    """</span>
+    <span class="n">rmcs</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">names</span><span class="o">.</span><span class="n">name_modeled_RMCs</span><span class="p">)</span>
+    <span class="n">modeled_in</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">names</span><span class="o">.</span><span class="n">name_modeled_Inflows</span><span class="p">)</span>
+    <span class="n">modeled_out</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">names</span><span class="o">.</span><span class="n">name_modeled_Outflows</span><span class="p">)</span>
+    <span class="n">controlled_in</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">names</span><span class="o">.</span><span class="n">name_controlled_Inflows</span><span class="p">)</span>
+    <span class="n">controlled_out</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">names</span><span class="o">.</span><span class="n">name_controlled_Outflows</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"SCALE_modeled_RMCs"</span><span class="p">:</span> <span class="p">(</span><span class="n">rmcs</span><span class="p">,),</span>
+        <span class="s2">"SCALE_modeled_PVs"</span><span class="p">:</span> <span class="p">(</span><span class="nb">tuple</span><span class="p">(</span><span class="n">names</span><span class="o">.</span><span class="n">name_modeled_PVs</span><span class="p">),),</span>
+        <span class="s2">"SCALE_V_in_cumulative"</span><span class="p">:</span> <span class="p">(),</span>
+        <span class="s2">"SCALE_modeled_Inflows_cumulative"</span><span class="p">:</span> <span class="p">(</span><span class="n">modeled_in</span><span class="p">,),</span>
+        <span class="s2">"SCALE_modeled_Outflows_cumulative"</span><span class="p">:</span> <span class="p">(</span><span class="n">modeled_out</span><span class="p">,),</span>
+        <span class="s2">"SCALE_controlled_Inflows_cumulative"</span><span class="p">:</span> <span class="p">(</span><span class="n">controlled_in</span><span class="p">,),</span>
+        <span class="s2">"SCALE_controlled_Inflows_rates"</span><span class="p">:</span> <span class="p">(</span><span class="n">controlled_in</span><span class="p">,),</span>
+        <span class="s2">"SCALE_controlled_Inflows_Cin"</span><span class="p">:</span> <span class="p">(</span><span class="n">controlled_in</span><span class="p">,</span> <span class="n">rmcs</span><span class="p">),</span>
+        <span class="s2">"SCALE_controlled_Outflows_cumulative"</span><span class="p">:</span> <span class="p">(</span><span class="n">controlled_out</span><span class="p">,),</span>
+        <span class="s2">"SCALE_controlled_Outflows_rates"</span><span class="p">:</span> <span class="p">(</span><span class="n">controlled_out</span><span class="p">,),</span>
+        <span class="s2">"SCALE_controlled_PVs"</span><span class="p">:</span> <span class="p">(</span><span class="nb">tuple</span><span class="p">(</span><span class="n">names</span><span class="o">.</span><span class="n">name_controlled_PVs</span><span class="p">),),</span>
+        <span class="s2">"SCALE_modeled_Inflows_Cin"</span><span class="p">:</span> <span class="p">(</span><span class="n">modeled_in</span><span class="p">,</span> <span class="n">rmcs</span><span class="p">),</span>
+        <span class="s2">"SCALE_modeled_ReactionOde_rates"</span><span class="p">:</span> <span class="p">(</span><span class="nb">tuple</span><span class="p">(</span><span class="n">names</span><span class="o">.</span><span class="n">name_modeled_rates</span><span class="p">),),</span>
+        <span class="s2">"SCALE_modeled_Inflows_rates"</span><span class="p">:</span> <span class="p">(</span><span class="n">modeled_in</span><span class="p">,),</span>
+        <span class="s2">"SCALE_modeled_Outflows_rates"</span><span class="p">:</span> <span class="p">(</span><span class="n">modeled_out</span><span class="p">,),</span>
+    <span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_scale_axis_shapes</span><span class="p">(</span><span class="n">names</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Expected shape of every ``EstimatedScales`` axis for a dataset layout.</span>
+
+<span class="sd">    The scale resolver, the default unit scales, the wrapper and the</span>
+<span class="sd">    runtime-artifact validation all check against this.</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="n">axis</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">dim</span><span class="p">)</span> <span class="k">for</span> <span class="n">dim</span> <span class="ow">in</span> <span class="n">dims</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">axis</span><span class="p">,</span> <span class="n">dims</span> <span class="ow">in</span> <span class="n">_scale_axis_names</span><span class="p">(</span><span class="n">names</span><span class="p">)</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+    <span class="p">}</span>
 
 
 <div class="viewcode-block" id="RateModule">

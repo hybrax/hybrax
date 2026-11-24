@@ -411,7 +411,13 @@ overview of what Hybrax can do, see the
 <span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.validate</span><span class="w"> </span><span class="kn">import</span> <span class="n">validate_reaction_ode_equivalence</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">.controls_store</span><span class="w"> </span><span class="kn">import</span> <span class="n">ControlsStore</span><span class="p">,</span> <span class="n">derive_control_partition</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.model_api</span><span class="w"> </span><span class="kn">import</span> <span class="n">AffineScaler</span><span class="p">,</span> <span class="n">EstimatedScales</span><span class="p">,</span> <span class="n">LinearScaler</span><span class="p">,</span> <span class="n">Scaler</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.model_api</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">AffineScaler</span><span class="p">,</span>
+    <span class="n">EstimatedScales</span><span class="p">,</span>
+    <span class="n">LinearScaler</span><span class="p">,</span>
+    <span class="n">Scaler</span><span class="p">,</span>
+    <span class="n">_scale_axis_shapes</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.runtime_context</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">canonical_training_parents</span><span class="p">,</span>
     <span class="n">original_parent_processes</span><span class="p">,</span>
@@ -1819,35 +1825,8 @@ overview of what Hybrax can do, see the
     <span class="n">descriptor</span><span class="p">:</span> <span class="n">RhsNames</span><span class="p">,</span>
     <span class="n">scales</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]],</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-    <span class="n">n_rmc</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">descriptor</span><span class="o">.</span><span class="n">name_modeled_RMCs</span><span class="p">)</span>
-    <span class="n">shapes</span> <span class="o">=</span> <span class="p">{</span>
-        <span class="s2">"SCALE_modeled_RMCs"</span><span class="p">:</span> <span class="p">(</span><span class="n">n_rmc</span><span class="p">,),</span>
-        <span class="s2">"SCALE_V_in_cumulative"</span><span class="p">:</span> <span class="p">(),</span>
-        <span class="s2">"SCALE_modeled_Inflows_cumulative"</span><span class="p">:</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">descriptor</span><span class="o">.</span><span class="n">name_modeled_Inflows</span><span class="p">),),</span>
-        <span class="s2">"SCALE_modeled_Outflows_cumulative"</span><span class="p">:</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">descriptor</span><span class="o">.</span><span class="n">name_modeled_Outflows</span><span class="p">),),</span>
-        <span class="s2">"SCALE_controlled_Inflows_cumulative"</span><span class="p">:</span> <span class="p">(</span>
-            <span class="nb">len</span><span class="p">(</span><span class="n">descriptor</span><span class="o">.</span><span class="n">name_controlled_Inflows</span><span class="p">),</span>
-        <span class="p">),</span>
-        <span class="s2">"SCALE_controlled_Outflows_cumulative"</span><span class="p">:</span> <span class="p">(</span>
-            <span class="nb">len</span><span class="p">(</span><span class="n">descriptor</span><span class="o">.</span><span class="n">name_controlled_Outflows</span><span class="p">),</span>
-        <span class="p">),</span>
-        <span class="s2">"SCALE_controlled_Inflows_rates"</span><span class="p">:</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">descriptor</span><span class="o">.</span><span class="n">name_controlled_Inflows</span><span class="p">),),</span>
-        <span class="s2">"SCALE_controlled_Outflows_rates"</span><span class="p">:</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">descriptor</span><span class="o">.</span><span class="n">name_controlled_Outflows</span><span class="p">),),</span>
-        <span class="s2">"SCALE_controlled_Inflows_Cin"</span><span class="p">:</span> <span class="p">(</span>
-            <span class="nb">len</span><span class="p">(</span><span class="n">descriptor</span><span class="o">.</span><span class="n">name_controlled_Inflows</span><span class="p">),</span>
-            <span class="n">n_rmc</span><span class="p">,</span>
-        <span class="p">),</span>
-        <span class="s2">"SCALE_controlled_PVs"</span><span class="p">:</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">descriptor</span><span class="o">.</span><span class="n">name_controlled_PVs</span><span class="p">),),</span>
-        <span class="s2">"SCALE_modeled_Inflows_Cin"</span><span class="p">:</span> <span class="p">(</span>
-            <span class="nb">len</span><span class="p">(</span><span class="n">descriptor</span><span class="o">.</span><span class="n">name_modeled_Inflows</span><span class="p">),</span>
-            <span class="n">n_rmc</span><span class="p">,</span>
-        <span class="p">),</span>
-        <span class="s2">"SCALE_modeled_ReactionOde_rates"</span><span class="p">:</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">descriptor</span><span class="o">.</span><span class="n">name_modeled_rates</span><span class="p">),),</span>
-        <span class="s2">"SCALE_modeled_Inflows_rates"</span><span class="p">:</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">descriptor</span><span class="o">.</span><span class="n">name_modeled_Inflows</span><span class="p">),),</span>
-        <span class="s2">"SCALE_modeled_Outflows_rates"</span><span class="p">:</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">descriptor</span><span class="o">.</span><span class="n">name_modeled_Outflows</span><span class="p">),),</span>
-        <span class="s2">"SCALE_modeled_PVs"</span><span class="p">:</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">descriptor</span><span class="o">.</span><span class="n">name_modeled_PVs</span><span class="p">),),</span>
-    <span class="p">}</span>
-    <span class="k">if</span> <span class="nb">set</span><span class="p">(</span><span class="n">scales</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">set</span><span class="p">(</span><span class="n">_SCALE_NAMES</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">set</span><span class="p">(</span><span class="n">shapes</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">set</span><span class="p">(</span><span class="n">_SCALE_NAMES</span><span class="p">):</span>
+    <span class="n">shapes</span> <span class="o">=</span> <span class="n">_scale_axis_shapes</span><span class="p">(</span><span class="n">descriptor</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">set</span><span class="p">(</span><span class="n">scales</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">set</span><span class="p">(</span><span class="n">shapes</span><span class="p">):</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"invalid scale arrays"</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="p">(</span><span class="n">scale</span><span class="p">,</span> <span class="n">offset</span><span class="p">)</span> <span class="ow">in</span> <span class="n">scales</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
         <span class="n">scale_array</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">scale</span><span class="p">)</span>
