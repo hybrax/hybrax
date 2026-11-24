@@ -640,7 +640,7 @@ because it already stays of order one over these processes.</p>
             <span class="p">[</span><span class="nb">max</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">values</span><span class="p">))),</span> <span class="mf">1e-2</span><span class="p">)</span> <span class="k">for</span> <span class="n">values</span> <span class="ow">in</span> <span class="n">traces</span><span class="p">]</span>
         <span class="p">)</span>
 
-    <span class="c1"># Empty arrays describe quantities absent from this dataset/model.</span>
+    <span class="c1"># This dataset has no modeled flows or controlled outflows.</span>
     <span class="k">return</span> <span class="n">EstimatedScales</span><span class="p">(</span>
         <span class="n">SCALE_modeled_RMCs</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
             <span class="p">[</span>
@@ -654,20 +654,13 @@ because it already stays of order one over these processes.</p>
         <span class="n">SCALE_V_in_cumulative</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
             <span class="nb">max</span><span class="p">(</span><span class="n">runtime_data</span><span class="o">.</span><span class="n">initial_volume</span><span class="p">(</span><span class="n">i</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">indices</span><span class="p">)</span>
         <span class="p">),</span>
-        <span class="n">SCALE_modeled_Inflows_cumulative</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span>
-        <span class="n">SCALE_modeled_Outflows_cumulative</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span>
         <span class="n">SCALE_controlled_Inflows_cumulative</span><span class="o">=</span><span class="n">axis_scale</span><span class="p">(</span><span class="n">evidence</span><span class="o">.</span><span class="n">cumulative_Inflows</span><span class="p">),</span>
         <span class="n">SCALE_controlled_Inflows_rates</span><span class="o">=</span><span class="n">axis_scale</span><span class="p">(</span><span class="n">evidence</span><span class="o">.</span><span class="n">Inflow_rates</span><span class="p">),</span>
         <span class="n">SCALE_controlled_Inflows_Cin</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span>
             <span class="n">jnp</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">evidence</span><span class="o">.</span><span class="n">controlled_Inflow_Cin</span><span class="p">)),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span> <span class="mf">1.0</span>
         <span class="p">),</span>
-        <span class="n">SCALE_controlled_Outflows_cumulative</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span>
-        <span class="n">SCALE_controlled_Outflows_rates</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span>
         <span class="n">SCALE_controlled_PVs</span><span class="o">=</span><span class="n">axis_scale</span><span class="p">(</span><span class="n">evidence</span><span class="o">.</span><span class="n">PVs</span><span class="p">),</span>
-        <span class="n">SCALE_modeled_Inflows_Cin</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">3</span><span class="p">)),</span>
         <span class="n">SCALE_modeled_ReactionOde_rates</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="mi">3</span><span class="p">),</span>
-        <span class="n">SCALE_modeled_Inflows_rates</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span>
-        <span class="n">SCALE_modeled_Outflows_rates</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span>
     <span class="p">)</span>
 </pre></div>
 </div>

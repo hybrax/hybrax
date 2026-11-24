@@ -451,9 +451,8 @@ The complete implementation, including the other hooks, is shown below.
 
 The scales come from the `estimate_all_scales` hook in `custom.py`. Without
 this hook every scale is 1 and Hybrax integrates the physical values directly,
-without a warning. The returned `EstimatedScales` has one field per kind of
-quantity. Fields for quantities this model does not have are empty arrays
-(`jnp.zeros(0)`).
+without a warning. The hook supplies scales for the axes present in the
+dataset. Hybrax fills the omitted flow scales with empty arrays.
 
 The state scale is each species' largest observed concentration across all
 processes. Because the default loss compares scaled concentrations, state

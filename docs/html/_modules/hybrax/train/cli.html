@@ -390,7 +390,6 @@ overview of what Hybrax can do, see the
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">argparse</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">csv</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">dataclasses</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">shutil</span>
@@ -413,9 +412,10 @@ overview of what Hybrax can do, see the
     <span class="n">TrainHarnessResult</span><span class="p">,</span>
     <span class="n">evaluate_trained_wrapper</span><span class="p">,</span>
     <span class="n">forward_from_collection</span><span class="p">,</span>
-    <span class="n">prepare_training</span><span class="p">,</span>
+    <span class="n">prepare_training_for_run</span><span class="p">,</span>
+    <span class="n">print_model_tables</span><span class="p">,</span>
     <span class="n">train_collection</span><span class="p">,</span>
-    <span class="n">train_harness_config_from_run_config</span><span class="p">,</span>
+    <span class="n">untrained_wrapper_for_run</span><span class="p">,</span>
     <span class="n">validate_initial_checkpoint</span><span class="p">,</span>
     <span class="n">with_initial_parameters</span><span class="p">,</span>
 <span class="p">)</span>
@@ -541,6 +541,15 @@ overview of what Hybrax can do, see the
         <span class="s2">"--init-from"</span><span class="p">,</span>
         <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="n">help</span><span class="o">=</span><span class="s2">"Start a new phase from checkpoint weights with fresh optimizer state."</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">train_parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"--dry-run"</span><span class="p">,</span>
+        <span class="n">action</span><span class="o">=</span><span class="s2">"store_true"</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">"Run the full training setup, print the model tables (trainable "</span>
+            <span class="s2">"structure, reaction schema, scale values) and exit without "</span>
+            <span class="s2">"training or writing to the output directory."</span>
+        <span class="p">),</span>
     <span class="p">)</span>
     <span class="n">train_parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
         <span class="s2">"--epochs"</span><span class="p">,</span>
@@ -888,6 +897,14 @@ overview of what Hybrax can do, see the
     <span class="n">cfg</span> <span class="o">=</span> <span class="n">_apply_train_cli_overrides</span><span class="p">(</span><span class="n">loaded</span><span class="o">.</span><span class="n">config</span><span class="p">,</span> <span class="n">args</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">cfg</span><span class="o">.</span><span class="n">data</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"train command requires a data config section"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">args</span><span class="o">.</span><span class="n">dry_run</span><span class="p">:</span>
+        <span class="c1"># Before the re-run guard: checking an edited custom.py against a</span>
+        <span class="c1"># finished run's config is the common case.</span>
+        <span class="k">if</span> <span class="n">args</span><span class="o">.</span><span class="n">init_from</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">args</span><span class="o">.</span><span class="n">overwrite</span><span class="p">:</span>
+            <span class="n">log</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">"--dry-run cannot be combined with --init-from or --overwrite"</span><span class="p">)</span>
+            <span class="k">return</span> <span class="mi">1</span>
+        <span class="n">print_model_tables</span><span class="p">(</span><span class="n">untrained_wrapper_for_run</span><span class="p">(</span><span class="n">cfg</span><span class="p">,</span> <span class="n">loaded</span><span class="o">.</span><span class="n">custom_module</span><span class="p">))</span>
+        <span class="k">return</span> <span class="mi">0</span>
     <span class="n">run_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">output</span><span class="o">.</span><span class="n">dir</span><span class="p">)</span>
     <span class="n">config_json</span> <span class="o">=</span> <span class="n">run_dir</span> <span class="o">/</span> <span class="s2">"config.json"</span>
     <span class="k">if</span> <span class="n">args</span><span class="o">.</span><span class="n">init_from</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -922,21 +939,11 @@ overview of what Hybrax can do, see the
     <span class="n">prepared_raw_hash</span> <span class="o">=</span> <span class="n">raw_hash</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">prepared</span><span class="p">)</span>
     <span class="n">collection</span> <span class="o">=</span> <span class="n">load_process_collection</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">prepared</span><span class="p">)</span>
     <span class="n">prepared_hash</span> <span class="o">=</span> <span class="n">content_hash</span><span class="p">(</span><span class="n">collection</span><span class="p">)</span>
-    <span class="c1"># Checkpoints copy the run dir's compressed prepared data, written below.</span>
-    <span class="n">config</span> <span class="o">=</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span>
-        <span class="n">train_harness_config_from_run_config</span><span class="p">(</span><span class="n">cfg</span><span class="p">,</span> <span class="n">run_dir</span><span class="o">=</span><span class="n">run_dir</span><span class="p">),</span>
-        <span class="n">prepared_path</span><span class="o">=</span><span class="n">run_dir</span> <span class="o">/</span> <span class="s2">"prepared.json.gz"</span><span class="p">,</span>
-    <span class="p">)</span>
     <span class="n">prepared</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">initial_checkpoint</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="k">if</span> <span class="n">args</span><span class="o">.</span><span class="n">init_from</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="c1"># Validate and load before --overwrite or any output writes.</span>
-        <span class="n">prepared</span> <span class="o">=</span> <span class="n">prepare_training</span><span class="p">(</span>
-            <span class="n">collection</span><span class="p">,</span>
-            <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span>
-            <span class="n">custom_module</span><span class="o">=</span><span class="n">loaded</span><span class="o">.</span><span class="n">custom_module</span><span class="p">,</span>
-            <span class="n">run_config</span><span class="o">=</span><span class="n">cfg</span><span class="p">,</span>
-        <span class="p">)</span>
+        <span class="n">prepared</span> <span class="o">=</span> <span class="n">prepare_training_for_run</span><span class="p">(</span><span class="n">collection</span><span class="p">,</span> <span class="n">cfg</span><span class="p">,</span> <span class="n">loaded</span><span class="o">.</span><span class="n">custom_module</span><span class="p">)</span>
         <span class="n">validate_initial_checkpoint</span><span class="p">(</span>
             <span class="n">prepared</span><span class="p">,</span> <span class="n">source_config</span><span class="p">,</span> <span class="n">source_document</span><span class="p">,</span> <span class="n">prepared_hash</span>
         <span class="p">)</span>
@@ -1007,12 +1014,7 @@ overview of what Hybrax can do, see the
 
     <span class="k">try</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">prepared</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">prepared</span> <span class="o">=</span> <span class="n">prepare_training</span><span class="p">(</span>
-                <span class="n">collection</span><span class="p">,</span>
-                <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span>
-                <span class="n">custom_module</span><span class="o">=</span><span class="n">loaded</span><span class="o">.</span><span class="n">custom_module</span><span class="p">,</span>
-                <span class="n">run_config</span><span class="o">=</span><span class="n">cfg</span><span class="p">,</span>
-            <span class="p">)</span>
+            <span class="n">prepared</span> <span class="o">=</span> <span class="n">prepare_training_for_run</span><span class="p">(</span><span class="n">collection</span><span class="p">,</span> <span class="n">cfg</span><span class="p">,</span> <span class="n">loaded</span><span class="o">.</span><span class="n">custom_module</span><span class="p">)</span>
         <span class="k">del</span> <span class="n">collection</span>
         <span class="k">if</span> <span class="n">cfg</span><span class="o">.</span><span class="n">train</span><span class="o">.</span><span class="n">holdout_processes</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">cfg</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">processes</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="c1"># Reloading must rebuild static scales/modules from the same split.</span>

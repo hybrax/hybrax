@@ -512,9 +512,9 @@ scaled values to the reaction module as `inputs.SCL_modeled_RMCs` and
 `inputs.SCL_modeled_V`, so the ANN inputs arrive standardized without any extra
 code. Time is not a state, so we have to standardize it ourselves in
 `input_features`. The means and SDs come from the `custom` block of the config,
-and the hook reorders them by name to match the ODE's species order. All other
-scales are ones or empty arrays: the four mode rates and the feed keep their
-physical units, and the model has no other inputs.
+and the hook reorders them by name to match the ODE's species order. The four
+mode rates and the feed use unit scales to keep their physical units. Hybrax
+fills omitted scales for absent axes with empty arrays.
 
 ### MATLAB-normalized concentration errors
 

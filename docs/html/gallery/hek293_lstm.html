@@ -1299,9 +1299,9 @@ scaled values to the reaction module as <code class="docutils literal notranslat
 <code class="docutils literal notranslate"><span class="pre">inputs.SCL_modeled_V</span></code>, so the ANN inputs arrive standardized without any extra
 code. Time is not a state, so we have to standardize it ourselves in
 <code class="docutils literal notranslate"><span class="pre">input_features</span></code>. The means and SDs come from the <code class="docutils literal notranslate"><span class="pre">custom</span></code> block of the config,
-and the hook reorders them by name to match the ODE’s species order. All other
-scales are ones or empty arrays: the four mode rates and the feed keep their
-physical units, and the model has no other inputs.</p>
+and the hook reorders them by name to match the ODE’s species order. The four
+mode rates and the feed use unit scales to keep their physical units. Hybrax
+fills omitted scales for absent axes with empty arrays.</p>
 </section>
 <section id="matlab-normalized-concentration-errors">
 <h3>MATLAB-normalized concentration errors<a class="headerlink" href="#matlab-normalized-concentration-errors" title="Link to this heading">¶</a></h3>
@@ -1455,8 +1455,8 @@ loss:</p>
 <span class="sd">    before evaluating the balances. Derivatives are divided by SD without</span>
 <span class="sd">    subtracting the mean. Predictions are converted back to physical units.</span>
 
-<span class="sd">    Bare arrays mean division. Ones retain physical units; empty arrays mean</span>
-<span class="sd">    that no variables exist on that axis. Their shapes define module widths.</span>
+<span class="sd">    Bare arrays mean division. Ones retain physical units. Hybrax fills</span>
+<span class="sd">    omitted scales with empty arrays for axes absent from the dataset.</span>
 <span class="sd">    Scales remain fixed throughout training and prediction.</span>
 <span class="sd">    """</span>
     <span class="k">del</span> <span class="n">target_names</span>
@@ -1464,7 +1464,7 @@ loss:</p>
     <span class="n">order</span> <span class="o">=</span> <span class="p">[</span><span class="n">config</span><span class="o">.</span><span class="n">custom</span><span class="o">.</span><span class="n">state_names</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">rhs</span><span class="o">.</span><span class="n">name_modeled_RMCs</span><span class="p">]</span>
     <span class="n">center</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">config</span><span class="o">.</span><span class="n">custom</span><span class="o">.</span><span class="n">feature_center</span><span class="p">)</span>
     <span class="n">spread</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">config</span><span class="o">.</span><span class="n">custom</span><span class="o">.</span><span class="n">feature_spread</span><span class="p">)</span>
-    <span class="n">empty</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+    <span class="c1"># Only the controlled feed has flow scales. There are no extra PVs.</span>
     <span class="k">return</span> <span class="n">EstimatedScales</span><span class="p">(</span>
         <span class="c1"># Reorder concentration statistics to the ODE's species order.</span>
         <span class="n">SCALE_modeled_RMCs</span><span class="o">=</span><span class="n">AffineScaler</span><span class="p">(</span>
@@ -1475,27 +1475,14 @@ loss:</p>
         <span class="c1"># Four learned PCA-mode rates. Unit scales mean the rate head's</span>
         <span class="c1"># outputs need no further unit conversion before entering X * M * r.</span>
         <span class="n">SCALE_modeled_ReactionOde_rates</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="mi">4</span><span class="p">),</span>
-        <span class="c1"># No ANN-predicted inflows: neither cumulative volumes nor flow rates.</span>
-        <span class="n">SCALE_modeled_Inflows_cumulative</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
-        <span class="n">SCALE_modeled_Inflows_rates</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
-        <span class="c1"># No ANN-predicted outflows either.</span>
-        <span class="n">SCALE_modeled_Outflows_cumulative</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
-        <span class="n">SCALE_modeled_Outflows_rates</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
         <span class="c1"># One known (controlled) feed. Keep cumulative volume in L and feed</span>
         <span class="c1"># rate in L/h. These signals drive the physical feed/dilution terms;</span>
         <span class="c1"># this example's 27 ANN features do not include them explicitly.</span>
         <span class="n">SCALE_controlled_Inflows_cumulative</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span>
         <span class="n">SCALE_controlled_Inflows_rates</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span>
-        <span class="c1"># No controlled outflow signals.</span>
-        <span class="n">SCALE_controlled_Outflows_cumulative</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
-        <span class="n">SCALE_controlled_Outflows_rates</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
-        <span class="c1"># No extra controlled process variables, such as pH or temperature.</span>
-        <span class="n">SCALE_controlled_PVs</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
         <span class="c1"># Known feed-composition matrix: retain each component's concentration</span>
         <span class="c1"># units. This is distinct from scaling reactor concentrations above.</span>
         <span class="n">SCALE_controlled_Inflows_Cin</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">ones_like</span><span class="p">(</span><span class="n">rhs</span><span class="o">.</span><span class="n">Cin_controlled_Inflows</span><span class="p">),</span>
-        <span class="c1"># No predicted inflows, so their composition matrix has no feed entries.</span>
-        <span class="n">SCALE_modeled_Inflows_Cin</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">ones_like</span><span class="p">(</span><span class="n">rhs</span><span class="o">.</span><span class="n">Cin_modeled_Inflows</span><span class="p">),</span>
     <span class="p">)</span>
 
 
@@ -2966,8 +2953,8 @@ access. This page’s executed runs are in
 <span class="sd">    before evaluating the balances. Derivatives are divided by SD without</span>
 <span class="sd">    subtracting the mean. Predictions are converted back to physical units.</span>
 
-<span class="sd">    Bare arrays mean division. Ones retain physical units; empty arrays mean</span>
-<span class="sd">    that no variables exist on that axis. Their shapes define module widths.</span>
+<span class="sd">    Bare arrays mean division. Ones retain physical units. Hybrax fills</span>
+<span class="sd">    omitted scales with empty arrays for axes absent from the dataset.</span>
 <span class="sd">    Scales remain fixed throughout training and prediction.</span>
 <span class="sd">    """</span>
     <span class="k">del</span> <span class="n">target_names</span>
@@ -2975,7 +2962,7 @@ access. This page’s executed runs are in
     <span class="n">order</span> <span class="o">=</span> <span class="p">[</span><span class="n">config</span><span class="o">.</span><span class="n">custom</span><span class="o">.</span><span class="n">state_names</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">rhs</span><span class="o">.</span><span class="n">name_modeled_RMCs</span><span class="p">]</span>
     <span class="n">center</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">config</span><span class="o">.</span><span class="n">custom</span><span class="o">.</span><span class="n">feature_center</span><span class="p">)</span>
     <span class="n">spread</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">config</span><span class="o">.</span><span class="n">custom</span><span class="o">.</span><span class="n">feature_spread</span><span class="p">)</span>
-    <span class="n">empty</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+    <span class="c1"># Only the controlled feed has flow scales. There are no extra PVs.</span>
     <span class="k">return</span> <span class="n">EstimatedScales</span><span class="p">(</span>
         <span class="c1"># Reorder concentration statistics to the ODE's species order.</span>
         <span class="n">SCALE_modeled_RMCs</span><span class="o">=</span><span class="n">AffineScaler</span><span class="p">(</span>
@@ -2986,27 +2973,14 @@ access. This page’s executed runs are in
         <span class="c1"># Four learned PCA-mode rates. Unit scales mean the rate head's</span>
         <span class="c1"># outputs need no further unit conversion before entering X * M * r.</span>
         <span class="n">SCALE_modeled_ReactionOde_rates</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="mi">4</span><span class="p">),</span>
-        <span class="c1"># No ANN-predicted inflows: neither cumulative volumes nor flow rates.</span>
-        <span class="n">SCALE_modeled_Inflows_cumulative</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
-        <span class="n">SCALE_modeled_Inflows_rates</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
-        <span class="c1"># No ANN-predicted outflows either.</span>
-        <span class="n">SCALE_modeled_Outflows_cumulative</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
-        <span class="n">SCALE_modeled_Outflows_rates</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
         <span class="c1"># One known (controlled) feed. Keep cumulative volume in L and feed</span>
         <span class="c1"># rate in L/h. These signals drive the physical feed/dilution terms;</span>
         <span class="c1"># this example's 27 ANN features do not include them explicitly.</span>
         <span class="n">SCALE_controlled_Inflows_cumulative</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span>
         <span class="n">SCALE_controlled_Inflows_rates</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span>
-        <span class="c1"># No controlled outflow signals.</span>
-        <span class="n">SCALE_controlled_Outflows_cumulative</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
-        <span class="n">SCALE_controlled_Outflows_rates</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
-        <span class="c1"># No extra controlled process variables, such as pH or temperature.</span>
-        <span class="n">SCALE_controlled_PVs</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span>
         <span class="c1"># Known feed-composition matrix: retain each component's concentration</span>
         <span class="c1"># units. This is distinct from scaling reactor concentrations above.</span>
         <span class="n">SCALE_controlled_Inflows_Cin</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">ones_like</span><span class="p">(</span><span class="n">rhs</span><span class="o">.</span><span class="n">Cin_controlled_Inflows</span><span class="p">),</span>
-        <span class="c1"># No predicted inflows, so their composition matrix has no feed entries.</span>
-        <span class="n">SCALE_modeled_Inflows_Cin</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">ones_like</span><span class="p">(</span><span class="n">rhs</span><span class="o">.</span><span class="n">Cin_modeled_Inflows</span><span class="p">),</span>
     <span class="p">)</span>
 
 
