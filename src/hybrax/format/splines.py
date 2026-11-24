@@ -50,7 +50,11 @@ from .dataclasses import (
     TimeSeries,
 )
 from .monotone_spline import fit_monotone_timeseries_spline  # noqa: F401
-from .smoothing import _DEFAULT_ALL_KNOTS_BELOW, Monotone, fit_smoothing
+from .smoothing import (
+    _DEFAULT_MIN_SAMPLES_FOR_ADAPTIVE_KNOTS,
+    Monotone,
+    fit_smoothing,
+)
 from .time_series import PPoly, spline_ops
 
 # ---------------------------------------------------------------------------
@@ -472,7 +476,8 @@ def fit_smoothing_spline(
     degree: int = 3,
     monotone: Monotone | Sequence[Monotone | None] | None = None,
     max_knots: int | None = None,
-    all_knots_below: int = _DEFAULT_ALL_KNOTS_BELOW,
+    min_samples_for_adaptive_knots: int = _DEFAULT_MIN_SAMPLES_FOR_ADAPTIVE_KNOTS,
+    pin_endpoints: bool = False,
 ) -> TimeSeries:
     """Fit a smoothing spline with fixed jumps to a series' samples.
 
@@ -481,8 +486,6 @@ def fit_smoothing_spline(
     are `ts.times`/`ts.values` and the jumps are `ts.jump_times` (value and
     derivatives jump there). `s` is the total sum of squared residuals over all
     samples, about `n * sigma**2` for noise standard deviation `sigma`.
-
-    `all_knots_below` sets the sample-count cutoff for using all sample knots.
 
     Example::
 
@@ -493,15 +496,16 @@ def fit_smoothing_spline(
         A new TimeSeries with the same samples, jumps and `derived` flag, the
         fitted spline (continuity side `"right"`, one segment per jump) and the
         fit details under the `"smoothing_fit"` metadata key: `s`, `ssr`,
-        `interior_knots`, `degree` and `monotone`. Input metadata is
-        discarded.
+        `interior_knots`, `degree`, `monotone` and `pin_endpoints`. Input
+        metadata is discarded.
 
     Raises:
-        ValueError: For invalid input (see `fit_smoothing`), or if
-            `ts.continuity_side` is not `"right"`, since samples at a jump time
-            belong to the right side.
-        RuntimeError: If the fitted spline misses the error budget
-            (`fit_smoothing` returns `budget_met=False`).
+        ValueError: For invalid input, a monotone budget below the isotonic
+            lower bound (see `fit_smoothing`), or if `ts.continuity_side` is
+            not `"right"`, since samples at a jump time belong to the right
+            side.
+        RuntimeError: If the fit cannot meet `s` on its final knots, or if a
+            Clarabel solve fails (see `fit_smoothing`).
     """
     if ts.continuity_side != "right":
         raise ValueError("fit_smoothing_spline requires continuity_side 'right'.")
@@ -513,13 +517,9 @@ def fit_smoothing_spline(
         degree=degree,
         monotone=monotone,
         max_knots=max_knots,
-        all_knots_below=all_knots_below,
+        min_samples_for_adaptive_knots=min_samples_for_adaptive_knots,
+        pin_endpoints=pin_endpoints,
     )
-    if not fit.budget_met:
-        raise RuntimeError(
-            f"Cannot meet s={s:.3g} with {fit.interior_knots} interior knots "
-            f"(least SSR {fit.ssr:.3g})."
-        )
     return TimeSeries(
         times=ts.times,
         values=ts.values,
@@ -542,6 +542,7 @@ def fit_smoothing_spline(
                     if monotone is None or isinstance(monotone, str)
                     else list(monotone)
                 ),
+                "pin_endpoints": pin_endpoints,
             }
         },
     )

@@ -20,9 +20,9 @@ Key ideas:
 
 - Everything runs in normalized coordinates `x = (t - t0) / T` and
   `z = (y - min y) / ptp(y)`.
-- Knots: with fewer than `all_knots_below` samples, or with `s = 0`, every
-  interior sample is a knot, which gives the exact smoothing spline (or the
-  interpolating spline). Otherwise knots are added where
+- Knots: with fewer than `min_samples_for_adaptive_knots` samples, or with
+  `s = 0`, every interior sample is a knot, which gives the exact smoothing
+  spline (or the interpolating spline). Otherwise knots are added where
   the squared residuals of the least-squares fit concentrate, at locations
   suggested by an unconstrained per-segment pilot, until the least-squares SSR
   meets `s` or the knot cap is reached. The last inserted batch is then bisected
@@ -31,7 +31,11 @@ Key ideas:
   (bandwidth at most 3) and root-find `log lam` so that the SSR hits the budget
   (Reinsch). Every solve is O(n).
 - Smoothing (monotone): Clarabel QP with ordered B-spline coefficients within
-  each segment between jumps.
+  each segment between jumps. Before any spline solve, isotonic regression per
+  monotone segment gives the least SSR of any monotone curve; a budget below it
+  raises at once instead of refining to the knot cap.
+- Endpoint pinning: a clamped B-spline takes its first and last coefficients as
+  end values, so pinning fixes those two coefficients.
 
 This module depends on numpy, scipy and clarabel only. It deliberately does not
 import JAX, so interactive callers can refit and evaluate without JAX start-up or
@@ -50,7 +54,7 @@ import numpy as np
 from scipy import sparse
 from scipy.interpolate import BSpline, generate_knots, make_lsq_spline, make_splrep
 from scipy.linalg import solveh_banded
-from scipy.optimize import brentq
+from scipy.optimize import brentq, isotonic_regression
 
 Monotone = Literal["increasing", "decreasing"]
 
@@ -59,7 +63,7 @@ _DEGREES = (1, 2, 3)
 # Band storage bandwidth: covers B'B (bandwidth = degree) and every penalty.
 _BAND = 3
 # Below this sample count every interior sample is a knot (no refinement).
-_DEFAULT_ALL_KNOTS_BELOW = 30
+_DEFAULT_MIN_SAMPLES_FOR_ADAPTIVE_KNOTS = 30
 # Default knot cap: max(_MIN_DEFAULT_KNOTS, n // _DEFAULT_KNOT_DIVISOR).
 _MIN_DEFAULT_KNOTS = 64
 _DEFAULT_KNOT_DIVISOR = 10
@@ -78,6 +82,9 @@ _MEDIAN_SAMPLE_THRESHOLD = 2
 _SCALE_FLOOR = 1e-12
 # Normalized SSR floor per sample: s = 0 is met up to roundoff.
 _S_FLOOR = 1e-12
+# Relative SSR allowance on s for roundoff and Clarabel tolerance, so a budget
+# that a fit meets exactly is not rejected.
+_S_RTOL = 1e-6
 # Ridge relative to mean(diag(B'B)); covers knot intervals without samples.
 _RIDGE = 1e-12
 # The smoothing step aims this far (relative) inside the budget, or at half the
@@ -111,11 +118,8 @@ class SmoothingFit:
         jump_times: Jump times as passed in.
         degree: Spline degree of the fit.
         s: Requested SSR budget.
-        ssr: Achieved sum of squared residuals at the samples.
-        budget_met: Whether `ssr <= s` (up to the roundoff floor of `s`). False
-            means refinement stopped first (knot cap reached, or no interval
-            left to split); the fit is then the least-squares curve on the
-            final knots.
+        ssr: Achieved sum of squared residuals at the samples, at most `s` (up
+            to the relative allowance and roundoff floor of `s`).
         interior_knots: Number of simple interior knots (jump knots excluded).
     """
 
@@ -126,7 +130,6 @@ class SmoothingFit:
     degree: int
     s: float
     ssr: float
-    budget_met: bool
     interior_knots: int
 
     def evaluate(self, t, nu: int = 0, side: str = "right") -> np.ndarray:
@@ -161,7 +164,8 @@ def fit_smoothing(
     degree: int = 3,
     monotone: Monotone | Sequence[Monotone | None] | None = None,
     max_knots: int | None = None,
-    all_knots_below: int = _DEFAULT_ALL_KNOTS_BELOW,
+    min_samples_for_adaptive_knots: int = _DEFAULT_MIN_SAMPLES_FOR_ADAPTIVE_KNOTS,
+    pin_endpoints: bool = False,
 ) -> SmoothingFit:
     """Fit the smoothest spline with fixed jumps whose SSR is at most `s`.
 
@@ -172,18 +176,16 @@ def fit_smoothing(
     deviation `sigma`; changing `s` by about 10% already visibly changes the fit.
 
     Knots are chosen automatically (see the module docstring). With at least
-    `all_knots_below` samples and `s > 0` the fit uses at most `max_knots` interior
-    knots. If the least-squares curve on the capped layout still misses `s`
-    (a budget below the noise or quantization floor), that curve (monotone in
-    monotone mode) is returned with `budget_met=False` so interactive callers
-    can show the closest fit.
+    `min_samples_for_adaptive_knots` samples and `s > 0` the fit uses at most
+    `max_knots` interior knots. A budget that cannot be met raises.
 
     Args:
         t: Sample times, finite and strictly increasing, at least two.
         y: Finite sample values, same length as `t`.
-        s: Total SSR budget in units of `y**2`, `>= 0`. `s = 0` puts a knot at
-            every sample and interpolates (up to the roundoff floor
-            `1e-12 * n * ptp(y)**2` on `s`).
+        s: Total SSR budget in units of `y**2`, `>= 0`, met up to a relative
+            allowance of 1e-6. `s = 0` puts a knot at every sample and requests
+            interpolation (up to the roundoff floor `1e-12 * n * ptp(y)**2` on
+            `s`), which monotone constraints can make impossible.
         jump_times: Sorted, unique jump times strictly inside `(t[0], t[-1])`.
         degree: Spline degree, 1, 2 or 3.
         monotone: `None` for an unconstrained fit, `"increasing"` or
@@ -194,20 +196,32 @@ def fit_smoothing(
             monotonicity, not necessary.
         max_knots: Interior-knot cap for adaptive refinement. Defaults to
             `max(64, n // 10)`. Ignored when using all sample knots.
-        all_knots_below: Use all interior sample locations as knots below this
-            sample count. Defaults to 30. Set to zero to use adaptive knots
-            for every positive budget. A zero budget always uses sample knots.
+        min_samples_for_adaptive_knots: With fewer samples, every interior
+            sample location is a knot. Defaults to 30. Set to zero to use
+            adaptive knots for every positive budget. A zero budget always uses
+            sample knots.
+        pin_endpoints: Reproduce `y[0]` and `y[-1]` exactly (up to roundoff),
+            for example so that the derivative of a cumulative signal integrates
+            to the measured net change. Only the ends of the whole trace are
+            pinned, not the segment ends at jumps.
 
     Returns:
-        The fit as a piecewise cubic, with `budget_met` and the achieved `ssr`.
+        The fit as a piecewise cubic, with the achieved `ssr`.
 
     Raises:
         ValueError: For invalid input: see the argument descriptions. Each
             segment between jumps (or ends) needs two samples, otherwise the
-            slope of its straight-line null space is undetermined.
-        RuntimeError: If a Clarabel solve fails.
+            slope of its straight-line null space is undetermined. Pinned
+            endpoints of a trace without jumps must agree with its direction.
+            Also raised, before any spline solve, if even the closest monotone
+            sequence (isotonic regression, respecting pinned endpoints) misses
+            `s`.
+        RuntimeError: If the least-squares SSR on the final knots still
+            exceeds `s` (adaptive knot cap reached, no interval left to split,
+            or sample knots too few for the constraints), or if a Clarabel
+            solve fails.
     """
-    t, y, jumps, signs, s = _validate(t, y, s, jump_times, monotone)
+    t, y, jumps, signs, s = _validate(t, y, s, jump_times, monotone, pin_endpoints)
     if degree not in _DEGREES:
         raise ValueError(f"degree must be one of {_DEGREES}.")
     n = len(t)
@@ -216,8 +230,8 @@ def fit_smoothing(
     if max_knots < 0:
         raise ValueError("max_knots must be nonnegative.")
 
-    if all_knots_below < 0:
-        raise ValueError("all_knots_below must be nonnegative.")
+    if min_samples_for_adaptive_knots < 0:
+        raise ValueError("min_samples_for_adaptive_knots must be nonnegative.")
 
     t0, span = t[0], t[-1] - t[0]
     y0 = y.min()
@@ -225,17 +239,28 @@ def fit_smoothing(
     if scale <= _SCALE_FLOOR * np.max(np.abs(y)):
         scale = 1.0
     x, z, u = (t - t0) / span, (y - y0) / scale, (jumps - t0) / span
-    s_norm = max(s / scale**2, _S_FLOOR * n)
+    s_norm = max(s / scale**2 * (1 + _S_RTOL), _S_FLOOR * n)
     edges = np.r_[0.0, u, 1.0]
     segment = np.searchsorted(u, x, side="right")  # index of the segment between jumps
+    pins = (z[0], z[-1]) if pin_endpoints else None
+
+    if signs is not None:
+        floor = _monotone_floor(z, x, u, signs, pin_endpoints)
+        if floor > s_norm:
+            raise ValueError(
+                f"Monotone fit cannot meet s={s:.6g}: even the closest monotone "
+                f"sequence has SSR {floor * scale**2:.6g}. Increase s to at least "
+                "that, or check the requested directions and pinned endpoints."
+            )
 
     def least_squares(interior: np.ndarray) -> _Solution:
-        system = _System(x, z, _knot_vector(interior, u, degree), degree)
+        system = _System(x, z, _knot_vector(interior, u, degree), degree, pins)
         if signs is None:
             return system.solution(system.solve())
         return _conic(system, s_norm, edges, signs, target=None)
 
-    if n < all_knots_below or s == 0:
+    adaptive = n >= min_samples_for_adaptive_knots and s > 0
+    if not adaptive:
         # Knots at every interior sample: the exact smoothing spline among all
         # splines of this degree (per segment), so no refinement is needed.
         # Samples at jumps already sit on the jump knot.
@@ -246,18 +271,22 @@ def fit_smoothing(
         interior, best, batches = _refine(
             x, least_squares, s_norm, u, segment, max_knots
         )
-    budget_met = best.ssr <= s_norm
-    if budget_met and batches:
+    if best.ssr > s_norm:
+        capped = adaptive and len(interior) >= max_knots
+        raise RuntimeError(
+            f"Cannot meet s={s:.6g} with {len(interior)} interior knots (least "
+            f"SSR {best.ssr * scale**2:.6g}). Increase s"
+            + (" or max_knots." if capped else ".")
+        )
+    if batches:
         interior, best = _bisect_last_batch(
             interior, batches[-1], least_squares, s_norm, best
         )
-    solution = best
-    if budget_met:
-        smooth = _smoothest(best, s_norm, edges, signs)
-        if smooth.ssr <= s_norm:
-            solution = smooth
-        # Else solver tolerance overshot s at almost zero slack; the
-        # least-squares curve meets s and is the only feasible one.
+    solution = _smoothest(best, s_norm, edges, signs)
+    if solution.ssr > s_norm:
+        # Solver tolerance overshot s at almost zero slack; the least-squares
+        # curve meets s and is the only feasible one.
+        solution = best
 
     breaks, coeffs, starts = _to_power_basis(solution, u, t, jumps, t0, span, y0, scale)
     return SmoothingFit(
@@ -268,12 +297,11 @@ def fit_smoothing(
         degree=degree,
         s=float(s),
         ssr=float(solution.ssr * scale**2),
-        budget_met=bool(budget_met),
         interior_knots=len(interior),
     )
 
 
-def _validate(t, y, s, jump_times, monotone):
+def _validate(t, y, s, jump_times, monotone, pin_endpoints):
     """Return checked float arrays and the per-segment signs."""
     t = np.asarray(t, dtype=np.float64)
     y = np.asarray(y, dtype=np.float64)
@@ -313,6 +341,17 @@ def _validate(t, y, s, jump_times, monotone):
         signs = tuple(_MONOTONE_SIGNS[entry] for entry in entries)
         if not any(signs):
             signs = None
+    # Without jumps both pins act on one segment, so they must follow its
+    # direction. With jumps, the free jump in between absorbs any mismatch.
+    if (
+        pin_endpoints
+        and signs is not None
+        and not len(jumps)
+        and signs[0] * (y[-1] - y[0]) < 0
+    ):
+        raise ValueError(
+            f"Pinned endpoints {y[0]} and {y[-1]} contradict monotone={monotone!r}."
+        )
 
     counts = np.bincount(np.searchsorted(jumps, t, side="right"), minlength=n_pieces)
     if counts.min() < 2:
@@ -339,10 +378,13 @@ class _Solution:
 
 
 class _System:
-    """Banded normal equations of the degree-`k` B-spline design `B`."""
+    """Banded normal equations of the degree-`k` B-spline design `B`.
 
-    def __init__(self, x, z, knots, k):
-        self.x, self.z, self.knots, self.k = x, z, knots, k
+    `pins` is `None` or the fixed end values `(c[0], c[-1])`.
+    """
+
+    def __init__(self, x, z, knots, k, pins):
+        self.x, self.z, self.knots, self.k, self.pins = x, z, knots, k, pins
         self.design = BSpline.design_matrix(x, knots, k).tocsr()
         self.normal_band = _to_band(self.design.T @ self.design)
         self.ridge = _RIDGE * self.normal_band[_BAND].mean()
@@ -352,7 +394,17 @@ class _System:
         """Minimize `||Bc - z||**2 + c'Pc` with `P` given in banded form."""
         band = self.normal_band + penalty_band
         band[_BAND] += self.ridge
-        return solveh_banded(band, self.Btz)
+        if self.pins is None:
+            return solveh_banded(band, self.Btz)
+        # Move the pinned end coefficients to the right-hand side and solve for
+        # the others. Dropping the first and last band columns gives the
+        # reduced matrix in the same storage.
+        c = np.zeros(len(self.Btz))
+        c[0], c[-1] = self.pins
+        rhs = self.Btz - _band_matvec(band, c)
+        if len(c) > 2:
+            c[1:-1] = solveh_banded(band[:, 1:-1], rhs[1:-1])
+        return c
 
     def residual(self, c: np.ndarray) -> np.ndarray:
         return self.design @ c - self.z
@@ -408,6 +460,10 @@ def _bisect_last_batch(interior, last, least_squares, s_norm, best):
 
 def _smoothest(best: _Solution, s_norm, edges, signs) -> _Solution:
     """Least `f''` energy curve on `best`'s knots with SSR at the target."""
+    if best.ssr * (1 + 2 * _S_RTOL) >= s_norm:
+        # Only the roundoff allowance is left as slack, so the least-squares
+        # curve is practically the only feasible one; the QP would fail there.
+        return best
     system = best.system
     target = s_norm * (1.0 - min(_SMOOTHING_MARGIN, (1.0 - best.ssr / s_norm) / 2))
     gram = _curvature_gram(system.knots, system.k)
@@ -437,6 +493,47 @@ def _smoothest(best: _Solution, s_norm, edges, signs) -> _Solution:
         xtol=_LOG_LAM_XTOL,
     )
     return solve(log_lam)
+
+
+def _band_matvec(band: np.ndarray, c: np.ndarray) -> np.ndarray:
+    """Product of the symmetric matrix in upper band storage with `c`."""
+    out = band[_BAND] * c
+    for k in range(1, _BAND + 1):
+        diagonal = band[_BAND - k, k:]
+        out[:-k] += diagonal * c[k:]
+        out[k:] += diagonal * c[:-k]
+    return out
+
+
+def _monotone_floor(z, x, u, signs, pin_endpoints) -> float:
+    """Least SSR of any sequence that is monotone within constrained segments.
+
+    A monotone spline is monotone at the samples, so no monotone fit gets below
+    this, whatever its knots. Isotonic regression costs O(n) per segment. A
+    pinned trace end has zero residual and bounds the rest of its segment (an
+    increasing segment stays above a pinned start and below a pinned end).
+    Isotonic regression under constant bounds is the clipped unbounded one.
+    """
+    # Samples at a jump time belong to the right segment.
+    offsets = np.r_[0, np.searchsorted(x, u, side="left"), len(x)]
+    last = len(signs) - 1
+    floor = 0.0
+    for j, sign in enumerate(signs):
+        if not sign:
+            continue
+        w = sign * z[offsets[j] : offsets[j + 1]]  # increasing orientation
+        pin_start = pin_endpoints and j == 0
+        pin_end = pin_endpoints and j == last
+        free = w[int(pin_start) : len(w) - int(pin_end)]
+        if not len(free):
+            continue
+        fitted = np.clip(
+            isotonic_regression(free).x,
+            w[0] if pin_start else -np.inf,
+            w[-1] if pin_end else np.inf,
+        )
+        floor += float(np.sum((fitted - free) ** 2))
+    return floor
 
 
 def _to_band(matrix) -> np.ndarray:
@@ -507,18 +604,32 @@ def _monotone_pairs(knots, k, edges, signs):
     return np.concatenate(index), np.concatenate(sign)
 
 
-def _project(c, index, sign):
+def _project(c, index, sign, pins=None):
     """Clip coefficient increments to the allowed signs and re-accumulate.
 
     Removes solver-tolerance violations of the monotone constraints, so the
-    curve is exactly monotone.
+    curve is exactly monotone. With `pins`, the result starts and ends exactly
+    at the pinned values: the end mismatch goes onto the last unconstrained
+    increment (across a jump or inside an unconstrained segment), or, without
+    one, all increments are rescaled. The latter is a single monotone segment,
+    whose pins `_validate` checked against its direction.
     """
     lower = np.full(len(c) - 1, -np.inf)
     upper = np.full(len(c) - 1, np.inf)
     lower[index[sign > 0]] = 0.0
     upper[index[sign < 0]] = 0.0
     increments = np.clip(np.diff(c), lower, upper)
-    return c[0] + np.r_[0.0, np.cumsum(increments)]
+    if pins is None:
+        return c[0] + np.r_[0.0, np.cumsum(increments)]
+    total = pins[1] - pins[0]
+    free = np.flatnonzero(np.isinf(lower) & np.isinf(upper))
+    if len(free):
+        increments[free[-1]] += total - increments.sum()
+    elif increments.sum() != 0.0:
+        increments *= total / increments.sum()
+    else:
+        increments[:] = total / len(increments)
+    return pins[0] + np.r_[0.0, np.cumsum(increments)]
 
 
 def _conic(system: _System, s_norm, edges, signs, *, target, gram=None):
@@ -527,12 +638,17 @@ def _conic(system: _System, s_norm, edges, signs, *, target, gram=None):
     `target=None`: least SSR, `min tau` with `||Bc - z|| <= tau`.
     Otherwise: `min c'Gc` with `||Bc - z||**2 <= target`.
     Residuals are scaled by `sqrt(s_norm)`, so the cone tolerance is relative
-    to the budget.
+    to the budget. Pinned end coefficients are equality rows.
     """
     index, sign = _monotone_pairs(system.knots, system.k, edges, signs)
     m = system.design.shape[1]
     extra = 1 if target is None else 0
     size = m + extra
+    n_pins = 0 if system.pins is None else 2
+    pin_rows = sparse.csc_matrix(
+        ([1.0, 1.0], ([0, 1], [0, m - 1])) if n_pins else ([], ([], [])),
+        shape=(n_pins, size),
+    )
     root = np.sqrt(s_norm)
     rows = np.arange(len(index))
     order = sparse.csc_matrix(
@@ -543,10 +659,12 @@ def _conic(system: _System, s_norm, edges, signs, *, target, gram=None):
         ([-1.0], ([0], [size - 1])) if extra else ([], ([], [])), shape=(1, size)
     )
     model = sparse.hstack([system.design, sparse.csc_matrix((len(system.z), extra))])
-    A = sparse.vstack([order, cone_head, model / root], format="csc")
+    A = sparse.vstack([pin_rows, order, cone_head, model / root], format="csc")
     head = 0.0 if extra else np.sqrt(target / s_norm)
-    b = np.r_[np.zeros(len(index)), head, system.z / root]
-    cones = [
+    pin_values = system.pins if n_pins else ()
+    b = np.r_[pin_values, np.zeros(len(index)), head, system.z / root]
+    cones = [clarabel.ZeroConeT(n_pins)] if n_pins else []
+    cones += [
         clarabel.NonnegativeConeT(len(index)),
         clarabel.SecondOrderConeT(len(system.z) + 1),
     ]
@@ -565,7 +683,7 @@ def _conic(system: _System, s_norm, edges, signs, *, target, gram=None):
     ):
         raise RuntimeError(f"Clarabel failed: {result.status}.")
     x = np.asarray(result.x)
-    return system.solution(_project(x[:m], index, sign))
+    return system.solution(_project(x[:m], index, sign, system.pins))
 
 
 def _pilot_guide(x, z, segment, u, rms2):
