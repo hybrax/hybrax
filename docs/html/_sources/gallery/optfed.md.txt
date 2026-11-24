@@ -498,7 +498,8 @@ solvers such as Tsit5. Alternatively, increasing $K_G$, for example to
 $1\,\mathrm{g/kg}$, makes the problem less stiff and might allow an explicit
 solver.
 Before training, Hybrax integrates all controls together and checks whether each
-continuous feed integrates to its known cumulative increment within 1%. The
+continuous feed integrates to its known cumulative increment within 1%, or
+within a small fraction of the process volume for tiny feeds. The
 smoothed feeds pass this preflight with these solver settings. This diagnostic
 does not guarantee coupled-model accuracy, so we also check reactor mass against
 the feed and withdrawal balance.

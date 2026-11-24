@@ -299,9 +299,9 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/json_io/index.html">hybrax.format.json_io</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/mechanistic/index.html">hybrax.format.mechanistic</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/monotone_spline/index.html">hybrax.format.monotone_spline</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/serialization/index.html">hybrax.format.serialization</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/simulation/index.html">hybrax.format.simulation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/smoothing/index.html">hybrax.format.smoothing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/splines/index.html">hybrax.format.splines</a></li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../../../autoapi/hybrax/format/time_series/index.html">hybrax.format.time_series</a><input aria-label="Toggle navigation of hybrax.format.time_series" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../../autoapi/hybrax/format/time_series/constants/index.html">hybrax.format.time_series.constants</a></li>
@@ -440,6 +440,7 @@ overview of what Hybrax can do, see the
 <span class="kn">from</span><span class="w"> </span><span class="nn">.checkpointing</span><span class="w"> </span><span class="kn">import</span> <span class="n">CheckpointWriter</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.constants</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">DEFAULT_FLOW_INTEGRAL_RELATIVE_TOLERANCE</span><span class="p">,</span>
+    <span class="n">DEFAULT_FLOW_INTEGRAL_VOLUME_FRACTION</span><span class="p">,</span>
     <span class="n">DEFAULT_SOLVER</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.defaults</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
@@ -787,7 +788,7 @@ overview of what Hybrax can do, see the
 
 <div class="viewcode-block" id="TrainHarnessConfig">
 <a class="viewcode-back" href="../../../autoapi/hybrax/train/harness/index.html#hybrax.train.harness.TrainHarnessConfig">[docs]</a>
-<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">TrainHarnessConfig</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Configuration for collection-level training harness runs."""</span>
 
@@ -811,6 +812,7 @@ overview of what Hybrax can do, see the
     <span class="n">ode_solver</span><span class="p">:</span> <span class="n">diffrax</span><span class="o">.</span><span class="n">AbstractSolver</span> <span class="o">=</span> <span class="n">DEFAULT_SOLVER</span>
     <span class="n">solver_use_jump_ts</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
     <span class="n">flow_integral_relative_tolerance</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DEFAULT_FLOW_INTEGRAL_RELATIVE_TOLERANCE</span>
+    <span class="n">flow_integral_volume_fraction</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DEFAULT_FLOW_INTEGRAL_VOLUME_FRACTION</span>
     <span class="n">allow_stateful_models</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
     <span class="c1"># Logging / telemetry options (additive; all optional).</span>
     <span class="n">log_process_losses</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
@@ -1960,15 +1962,31 @@ overview of what Hybrax can do, see the
         <span class="ow">or</span> <span class="n">cfg</span><span class="o">.</span><span class="n">flow_integral_relative_tolerance</span> <span class="o">&lt;=</span> <span class="mf">0.0</span>
     <span class="p">):</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"flow_integral_relative_tolerance must be finite and positive"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="p">(</span>
+        <span class="ow">not</span> <span class="n">math</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">flow_integral_volume_fraction</span><span class="p">)</span>
+        <span class="ow">or</span> <span class="n">cfg</span><span class="o">.</span><span class="n">flow_integral_volume_fraction</span> <span class="o">&lt;=</span> <span class="mf">0.0</span>
+    <span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"flow_integral_volume_fraction must be finite and positive"</span><span class="p">)</span>
+
+    <span class="c1"># Build the wrapper first: it validates the scale shapes preflight uses.</span>
+    <span class="n">wrapper</span> <span class="o">=</span> <span class="n">_build_template_wrapper</span><span class="p">(</span>
+        <span class="n">store</span><span class="p">,</span>
+        <span class="n">reaction_module</span><span class="o">=</span><span class="n">reaction_module</span><span class="p">,</span>
+        <span class="n">selected_processes</span><span class="o">=</span><span class="n">selected_processes</span><span class="p">,</span>
+        <span class="n">loss_module</span><span class="o">=</span><span class="n">loss_module</span><span class="p">,</span>
+    <span class="p">)</span>
 
     <span class="n">check_continuous_flow_integration</span><span class="p">(</span>
         <span class="n">store</span><span class="p">,</span>
         <span class="n">selected_processes</span><span class="p">,</span>
+        <span class="n">volume_scaler</span><span class="o">=</span><span class="n">reaction_module</span><span class="o">.</span><span class="n">SCALE_V_in_cumulative</span><span class="p">,</span>
+        <span class="n">controlled_pv_scaler</span><span class="o">=</span><span class="n">reaction_module</span><span class="o">.</span><span class="n">SCALE_controlled_PVs</span><span class="p">,</span>
         <span class="n">max_steps</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">solver_max_steps</span><span class="p">),</span>
         <span class="n">rtol</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">solver_rtol</span><span class="p">),</span>
         <span class="n">atol</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">solver_atol</span><span class="p">),</span>
         <span class="n">use_jump_ts</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">solver_use_jump_ts</span><span class="p">),</span>
         <span class="n">flow_integral_relative_tolerance</span><span class="o">=</span><span class="n">cfg</span><span class="o">.</span><span class="n">flow_integral_relative_tolerance</span><span class="p">,</span>
+        <span class="n">flow_integral_volume_fraction</span><span class="o">=</span><span class="n">cfg</span><span class="o">.</span><span class="n">flow_integral_volume_fraction</span><span class="p">,</span>
     <span class="p">)</span>
 
     <span class="n">warmup_batch_indices</span> <span class="o">=</span> <span class="n">batch_index_stream</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
@@ -1976,13 +1994,6 @@ overview of what Hybrax can do, see the
     <span class="c1"># Per-target labels come straight from the loss module — one panel/column</span>
     <span class="c1"># per named loss term, in declared order.</span>
     <span class="n">_target_labels</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">loss_module</span><span class="o">.</span><span class="n">loss_names</span><span class="p">)</span>
-
-    <span class="n">wrapper</span> <span class="o">=</span> <span class="n">_build_template_wrapper</span><span class="p">(</span>
-        <span class="n">store</span><span class="p">,</span>
-        <span class="n">reaction_module</span><span class="o">=</span><span class="n">reaction_module</span><span class="p">,</span>
-        <span class="n">selected_processes</span><span class="o">=</span><span class="n">selected_processes</span><span class="p">,</span>
-        <span class="n">loss_module</span><span class="o">=</span><span class="n">loss_module</span><span class="p">,</span>
-    <span class="p">)</span>
 
     <span class="c1"># Partition the WHOLE wrapper so the loss module's trainable_field() leaves</span>
     <span class="c1"># are optimized alongside the reaction module's. Untagged leaves (controls,</span>
@@ -2761,6 +2772,7 @@ overview of what Hybrax can do, see the
         <span class="n">solver_atol</span><span class="o">=</span><span class="n">cfg</span><span class="o">.</span><span class="n">solver</span><span class="o">.</span><span class="n">atol</span><span class="p">,</span>
         <span class="n">solver_use_jump_ts</span><span class="o">=</span><span class="n">cfg</span><span class="o">.</span><span class="n">solver</span><span class="o">.</span><span class="n">jump_ts</span><span class="p">,</span>
         <span class="n">flow_integral_relative_tolerance</span><span class="o">=</span><span class="n">cfg</span><span class="o">.</span><span class="n">train</span><span class="o">.</span><span class="n">flow_integral_relative_tolerance</span><span class="p">,</span>
+        <span class="n">flow_integral_volume_fraction</span><span class="o">=</span><span class="n">cfg</span><span class="o">.</span><span class="n">train</span><span class="o">.</span><span class="n">flow_integral_volume_fraction</span><span class="p">,</span>
         <span class="n">log_decimals</span><span class="o">=</span><span class="n">cfg</span><span class="o">.</span><span class="n">logging</span><span class="o">.</span><span class="n">decimals</span><span class="p">,</span>
         <span class="n">metrics_csv</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">run_dir</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"metrics.csv"</span><span class="p">),</span>
         <span class="n">checkpoint_dir</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="n">run_dir</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"checkpoints"</span><span class="p">,</span>

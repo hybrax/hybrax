@@ -299,9 +299,9 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/json_io/index.html">hybrax.format.json_io</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/mechanistic/index.html">hybrax.format.mechanistic</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/monotone_spline/index.html">hybrax.format.monotone_spline</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/serialization/index.html">hybrax.format.serialization</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/simulation/index.html">hybrax.format.simulation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/smoothing/index.html">hybrax.format.smoothing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/splines/index.html">hybrax.format.splines</a></li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../../../autoapi/hybrax/format/time_series/index.html">hybrax.format.time_series</a><input aria-label="Toggle navigation of hybrax.format.time_series" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../../autoapi/hybrax/format/time_series/constants/index.html">hybrax.format.time_series.constants</a></li>
@@ -417,6 +417,7 @@ overview of what Hybrax can do, see the
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">dataclasses</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Sequence</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">equinox</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">eqx</span>
@@ -434,7 +435,11 @@ overview of what Hybrax can do, see the
     <span class="n">StaticVariable</span><span class="p">,</span>
     <span class="n">TimeSeries</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.monotone_spline</span><span class="w"> </span><span class="kn">import</span> <span class="n">fit_monotone_timeseries_spline</span>  <span class="c1"># noqa: F401</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.smoothing</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">_DEFAULT_MIN_SAMPLES_FOR_ADAPTIVE_KNOTS</span><span class="p">,</span>
+    <span class="n">Monotone</span><span class="p">,</span>
+    <span class="n">fit_smoothing</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.time_series</span><span class="w"> </span><span class="kn">import</span> <span class="n">PPoly</span><span class="p">,</span> <span class="n">spline_ops</span>
 
 <span class="c1"># ---------------------------------------------------------------------------</span>
@@ -857,6 +862,88 @@ overview of what Hybrax can do, see the
         <span class="n">segment_start_piece_idx</span><span class="o">=</span><span class="n">segment_start_piece_idx</span><span class="p">,</span>
         <span class="n">continuity_side</span><span class="o">=</span><span class="s2">"right"</span><span class="p">,</span>
         <span class="n">metadata</span><span class="o">=</span><span class="n">metadata</span><span class="p">,</span>
+    <span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="fit_smoothing_spline">
+<a class="viewcode-back" href="../../../autoapi/hybrax/format/splines/index.html#hybrax.format.splines.fit_smoothing_spline">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">fit_smoothing_spline</span><span class="p">(</span>
+    <span class="n">ts</span><span class="p">:</span> <span class="n">TimeSeries</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">s</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">degree</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">3</span><span class="p">,</span>
+    <span class="n">monotone</span><span class="p">:</span> <span class="n">Monotone</span> <span class="o">|</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Monotone</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">max_knots</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">min_samples_for_adaptive_knots</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">_DEFAULT_MIN_SAMPLES_FOR_ADAPTIVE_KNOTS</span><span class="p">,</span>
+    <span class="n">pin_endpoints</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">TimeSeries</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Fit a smoothing spline with fixed jumps to a series' samples.</span>
+
+<span class="sd">    Thin `TimeSeries` wrapper around `hybrax.format.smoothing.fit_smoothing`,</span>
+<span class="sd">    which documents the model, the arguments and the knot selection. The samples</span>
+<span class="sd">    are `ts.times`/`ts.values` and the jumps are `ts.jump_times` (value and</span>
+<span class="sd">    derivatives jump there). `s` is the total sum of squared residuals over all</span>
+<span class="sd">    samples, about `n * sigma**2` for noise standard deviation `sigma`.</span>
+
+<span class="sd">    Example::</span>
+
+<span class="sd">        fitted = fit_smoothing_spline(volume, s=len(volume.times) * 0.5**2)</span>
+<span class="sd">        rate = fitted.deriv()</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        A new TimeSeries with the same samples, jumps and `derived` flag, the</span>
+<span class="sd">        fitted spline (continuity side `"right"`, one segment per jump) and the</span>
+<span class="sd">        fit details under the `"smoothing_fit"` metadata key: `s`, `ssr`,</span>
+<span class="sd">        `interior_knots`, `degree`, `monotone` and `pin_endpoints`. Input</span>
+<span class="sd">        metadata is discarded.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        ValueError: For invalid input, a monotone budget below the isotonic</span>
+<span class="sd">            lower bound (see `fit_smoothing`), or if `ts.continuity_side` is</span>
+<span class="sd">            not `"right"`, since samples at a jump time belong to the right</span>
+<span class="sd">            side.</span>
+<span class="sd">        RuntimeError: If the fit cannot meet `s` on its final knots, or if a</span>
+<span class="sd">            Clarabel solve fails (see `fit_smoothing`).</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">ts</span><span class="o">.</span><span class="n">continuity_side</span> <span class="o">!=</span> <span class="s2">"right"</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"fit_smoothing_spline requires continuity_side 'right'."</span><span class="p">)</span>
+    <span class="n">fit</span> <span class="o">=</span> <span class="n">fit_smoothing</span><span class="p">(</span>
+        <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">ts</span><span class="o">.</span><span class="n">times</span><span class="p">),</span>
+        <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">ts</span><span class="o">.</span><span class="n">values</span><span class="p">),</span>
+        <span class="n">s</span><span class="o">=</span><span class="n">s</span><span class="p">,</span>
+        <span class="n">jump_times</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">ts</span><span class="o">.</span><span class="n">jump_times</span><span class="p">),</span>
+        <span class="n">degree</span><span class="o">=</span><span class="n">degree</span><span class="p">,</span>
+        <span class="n">monotone</span><span class="o">=</span><span class="n">monotone</span><span class="p">,</span>
+        <span class="n">max_knots</span><span class="o">=</span><span class="n">max_knots</span><span class="p">,</span>
+        <span class="n">min_samples_for_adaptive_knots</span><span class="o">=</span><span class="n">min_samples_for_adaptive_knots</span><span class="p">,</span>
+        <span class="n">pin_endpoints</span><span class="o">=</span><span class="n">pin_endpoints</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">TimeSeries</span><span class="p">(</span>
+        <span class="n">times</span><span class="o">=</span><span class="n">ts</span><span class="o">.</span><span class="n">times</span><span class="p">,</span>
+        <span class="n">values</span><span class="o">=</span><span class="n">ts</span><span class="o">.</span><span class="n">values</span><span class="p">,</span>
+        <span class="n">derived</span><span class="o">=</span><span class="n">ts</span><span class="o">.</span><span class="n">derived</span><span class="p">,</span>
+        <span class="n">jump_times</span><span class="o">=</span><span class="n">ts</span><span class="o">.</span><span class="n">jump_times</span><span class="p">,</span>
+        <span class="n">breaks</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">fit</span><span class="o">.</span><span class="n">breaks</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span>
+        <span class="n">coeffs</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">fit</span><span class="o">.</span><span class="n">coeffs</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span>
+        <span class="n">segment_start_piece_idx</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
+            <span class="n">fit</span><span class="o">.</span><span class="n">segment_start_piece_idx</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">int32</span>
+        <span class="p">),</span>
+        <span class="n">continuity_side</span><span class="o">=</span><span class="s2">"right"</span><span class="p">,</span>
+        <span class="n">metadata</span><span class="o">=</span><span class="p">{</span>
+            <span class="s2">"smoothing_fit"</span><span class="p">:</span> <span class="p">{</span>
+                <span class="s2">"s"</span><span class="p">:</span> <span class="n">fit</span><span class="o">.</span><span class="n">s</span><span class="p">,</span>
+                <span class="s2">"ssr"</span><span class="p">:</span> <span class="n">fit</span><span class="o">.</span><span class="n">ssr</span><span class="p">,</span>
+                <span class="s2">"interior_knots"</span><span class="p">:</span> <span class="n">fit</span><span class="o">.</span><span class="n">interior_knots</span><span class="p">,</span>
+                <span class="s2">"degree"</span><span class="p">:</span> <span class="n">fit</span><span class="o">.</span><span class="n">degree</span><span class="p">,</span>
+                <span class="s2">"monotone"</span><span class="p">:</span> <span class="p">(</span>
+                    <span class="n">monotone</span>
+                    <span class="k">if</span> <span class="n">monotone</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">monotone</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span>
+                    <span class="k">else</span> <span class="nb">list</span><span class="p">(</span><span class="n">monotone</span><span class="p">)</span>
+                <span class="p">),</span>
+                <span class="s2">"pin_endpoints"</span><span class="p">:</span> <span class="n">pin_endpoints</span><span class="p">,</span>
+            <span class="p">}</span>
+        <span class="p">},</span>
     <span class="p">)</span></div>
 
 

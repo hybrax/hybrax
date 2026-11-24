@@ -55,6 +55,7 @@ Functions
    hybrax.format.splines.detect_discrete_state_events
    hybrax.format.splines.evaluate_pseudobatch_transform
    hybrax.format.splines.evaluate_real_concentration
+   hybrax.format.splines.fit_smoothing_spline
    hybrax.format.splines.fit_timeseries_spline
    hybrax.format.splines.make_constant_spline
    hybrax.format.splines.make_cubic_ppoly
@@ -250,6 +251,35 @@ Module Contents
      - feed_correction via canonical ``TimeSeries.evaluate``
 
    :returns: array of backtransformed concentrations evaluated at t_eval
+
+
+.. py:function:: fit_smoothing_spline(ts, *, s, degree = 3, monotone = None, max_knots = None, min_samples_for_adaptive_knots = _DEFAULT_MIN_SAMPLES_FOR_ADAPTIVE_KNOTS, pin_endpoints = False)
+
+   Fit a smoothing spline with fixed jumps to a series' samples.
+
+   Thin `TimeSeries` wrapper around `hybrax.format.smoothing.fit_smoothing`,
+   which documents the model, the arguments and the knot selection. The samples
+   are `ts.times`/`ts.values` and the jumps are `ts.jump_times` (value and
+   derivatives jump there). `s` is the total sum of squared residuals over all
+   samples, about `n * sigma**2` for noise standard deviation `sigma`.
+
+   Example::
+
+       fitted = fit_smoothing_spline(volume, s=len(volume.times) * 0.5**2)
+       rate = fitted.deriv()
+
+   :returns: A new TimeSeries with the same samples, jumps and `derived` flag, the
+             fitted spline (continuity side `"right"`, one segment per jump) and the
+             fit details under the `"smoothing_fit"` metadata key: `s`, `ssr`,
+             `interior_knots`, `degree`, `monotone` and `pin_endpoints`. Input
+             metadata is discarded.
+
+   :raises ValueError: For invalid input, a monotone budget below the isotonic
+       lower bound (see `fit_smoothing`), or if `ts.continuity_side` is
+       not `"right"`, since samples at a jump time belong to the right
+       side.
+   :raises RuntimeError: If the fit cannot meet `s` on its final knots, or if a
+       Clarabel solve fails (see `fit_smoothing`).
 
 
 .. py:function:: fit_timeseries_spline(ts, *, boundaries = None, smoothing_s = 0.0)

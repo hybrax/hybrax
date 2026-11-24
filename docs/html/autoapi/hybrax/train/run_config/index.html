@@ -300,9 +300,9 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/json_io/index.html">hybrax.format.json_io</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/mechanistic/index.html">hybrax.format.mechanistic</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../../format/monotone_spline/index.html">hybrax.format.monotone_spline</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/serialization/index.html">hybrax.format.serialization</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/simulation/index.html">hybrax.format.simulation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../format/smoothing/index.html">hybrax.format.smoothing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/splines/index.html">hybrax.format.splines</a></li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../../format/time_series/index.html">hybrax.format.time_series</a><input aria-label="Toggle navigation of hybrax.format.time_series" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../format/time_series/constants/index.html">hybrax.format.time_series.constants</a></li>
@@ -1219,9 +1219,10 @@ it starts without it, because a latent state changes what the model
 training loss module at checkpoint boundaries. Default training excludes
 their parent groups; explicit overlapping training selections raise.
 LOO defines holdouts through folds and rejects this setting.</p>
-<p><code class="docutils literal notranslate"><span class="pre">flow_integral_relative_tolerance</span></code> (default <code class="docutils literal notranslate"><span class="pre">1e-2</span></code>) bounds the
-preflight’s relative error in each prescribed continuous-flow integral.
-It is independent of the solver’s adaptive-step tolerances.</p>
+<p><code class="docutils literal notranslate"><span class="pre">flow_integral_relative_tolerance</span></code> (default <code class="docutils literal notranslate"><span class="pre">1e-2</span></code>) sets the relative
+allowance for each prescribed continuous-flow integral. The absolute
+allowance is at least <code class="docutils literal notranslate"><span class="pre">flow_integral_volume_fraction</span></code> (default <code class="docutils literal notranslate"><span class="pre">1e-5</span></code>)
+times the process volume scale. Both are independent of solver tolerances.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>data</strong> (<em>Any</em>)</p>
@@ -1250,6 +1251,11 @@ It is independent of the solver’s adaptive-step tolerances.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="hybrax.train.run_config.TrainConfig.flow_integral_relative_tolerance">
 <span class="sig-name descname"><span class="pre">flow_integral_relative_tolerance</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">float</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#hybrax.train.run_config.TrainConfig.flow_integral_relative_tolerance" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="hybrax.train.run_config.TrainConfig.flow_integral_volume_fraction">
+<span class="sig-name descname"><span class="pre">flow_integral_volume_fraction</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">float</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#hybrax.train.run_config.TrainConfig.flow_integral_volume_fraction" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute">
@@ -1622,6 +1628,7 @@ run. No-op if <code class="docutils literal notranslate"><span class="pre">custo
 <li><a class="reference internal" href="#hybrax.train.run_config.TrainConfig.batch_size"><code class="docutils literal notranslate"><span class="pre">TrainConfig.batch_size</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.run_config.TrainConfig.epochs"><code class="docutils literal notranslate"><span class="pre">TrainConfig.epochs</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.run_config.TrainConfig.flow_integral_relative_tolerance"><code class="docutils literal notranslate"><span class="pre">TrainConfig.flow_integral_relative_tolerance</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.run_config.TrainConfig.flow_integral_volume_fraction"><code class="docutils literal notranslate"><span class="pre">TrainConfig.flow_integral_volume_fraction</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.run_config.TrainConfig.grad_clip_norm"><code class="docutils literal notranslate"><span class="pre">TrainConfig.grad_clip_norm</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.run_config.TrainConfig.holdout_processes"><code class="docutils literal notranslate"><span class="pre">TrainConfig.holdout_processes</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.run_config.TrainConfig.learning_rate"><code class="docutils literal notranslate"><span class="pre">TrainConfig.learning_rate</span></code></a></li>

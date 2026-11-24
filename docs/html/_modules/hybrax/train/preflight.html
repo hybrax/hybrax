@@ -299,9 +299,9 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/json_io/index.html">hybrax.format.json_io</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/mechanistic/index.html">hybrax.format.mechanistic</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/monotone_spline/index.html">hybrax.format.monotone_spline</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/serialization/index.html">hybrax.format.serialization</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/simulation/index.html">hybrax.format.simulation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/smoothing/index.html">hybrax.format.smoothing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/splines/index.html">hybrax.format.splines</a></li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../../../autoapi/hybrax/format/time_series/index.html">hybrax.format.time_series</a><input aria-label="Toggle navigation of hybrax.format.time_series" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../../autoapi/hybrax/format/time_series/constants/index.html">hybrax.format.time_series.constants</a></li>
@@ -384,7 +384,7 @@ overview of what Hybrax can do, see the
         </div>
         <article role="main" id="furo-main-content">
           <h1>Source code for hybrax.train.preflight</h1><div class="highlight"><pre>
-<span></span><span class="sd">"""Pre-training check of prescribed continuous-flow integration."""</span>
+<span></span><span class="sd">"""Check prescribed continuous-flow integration in training's scaled space."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -396,9 +396,11 @@ overview of what Hybrax can do, see the
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">.constants</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">DEFAULT_FLOW_INTEGRAL_RELATIVE_TOLERANCE</span><span class="p">,</span>
+    <span class="n">DEFAULT_FLOW_INTEGRAL_VOLUME_FRACTION</span><span class="p">,</span>
     <span class="n">INITIAL_STEP_FRACTION</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.controls_store</span><span class="w"> </span><span class="kn">import</span> <span class="n">BatchControls</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.model_api</span><span class="w"> </span><span class="kn">import</span> <span class="n">Scaler</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.trainer</span><span class="w"> </span><span class="kn">import</span> <span class="n">clamp_padded_time_rows</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.training_data</span><span class="w"> </span><span class="kn">import</span> <span class="n">TrainingDataStore</span>
 
@@ -408,29 +410,59 @@ overview of what Hybrax can do, see the
 <span class="c1"># with the actual training controls and settings; passing during prepare would not</span>
 <span class="c1"># establish that the eventual training run integrates the flows correctly.</span>
 <span class="nd">@eqx</span><span class="o">.</span><span class="n">filter_jit</span>
-<span class="k">def</span><span class="w"> </span><span class="nf">_integrate_controls</span><span class="p">(</span><span class="n">controls</span><span class="p">,</span> <span class="n">n_flows</span><span class="p">,</span> <span class="n">t0</span><span class="p">,</span> <span class="n">t1</span><span class="p">,</span> <span class="n">jump_ts</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">max_steps</span><span class="p">,</span> <span class="n">rtol</span><span class="p">,</span> <span class="n">atol</span><span class="p">):</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_integrate_controls</span><span class="p">(</span>
+    <span class="n">controls</span><span class="p">,</span>
+    <span class="n">n_flows</span><span class="p">,</span>
+    <span class="n">times</span><span class="p">,</span>
+    <span class="n">last_index</span><span class="p">,</span>
+    <span class="n">initial_volume</span><span class="p">,</span>
+    <span class="n">jump_ts</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">volume_scaler</span><span class="p">:</span> <span class="n">Scaler</span><span class="p">,</span>
+    <span class="n">controlled_pv_scaler</span><span class="p">:</span> <span class="n">Scaler</span><span class="p">,</span>
+    <span class="n">max_steps</span><span class="p">,</span>
+    <span class="n">rtol</span><span class="p">,</span>
+    <span class="n">atol</span><span class="p">,</span>
+<span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Integrate all controls in one solve, in the form the training RHS uses them.</span>
 
 <span class="sd">    The first `n_flows` columns are cumulative flows; the RHS uses their rates, so</span>
-<span class="sd">    their derivatives are integrated. The remaining process-variable columns enter</span>
-<span class="sd">    the RHS as values, so their values are integrated. Either way, a control that</span>
-<span class="sd">    changes often forces shorter steps for all columns, as in training. Uses the</span>
-<span class="sd">    training evaluators without biology or state-jump callbacks. Returns the flow</span>
-<span class="sd">    integrals, their expected increments and the solver result.</span>
+<span class="sd">    their derivatives are integrated, scaled like the volume they feed (offset-free</span>
+<span class="sd">    derivative scaling). The remaining process-variable columns enter the RHS as</span>
+<span class="sd">    values, so their scaled values are integrated. Either way, a control that</span>
+<span class="sd">    changes often forces shorter steps for all columns. In training, controls are</span>
+<span class="sd">    inputs rather than states, so only those the reaction module or mechanistic</span>
+<span class="sd">    equations use shape the steps; an unused, fast-changing process variable makes</span>
+<span class="sd">    this solve finer than training's. Uses the training evaluators without biology</span>
+<span class="sd">    or state-jump callbacks. Pass measurement times with the padded tail parked at</span>
+<span class="sd">    the final measurement time. Returns raw flow integrals, expected increments,</span>
+<span class="sd">    volume scale and solver result.</span>
 <span class="sd">    """</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">rhs</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">args</span><span class="p">):</span>
         <span class="n">rates</span> <span class="o">=</span> <span class="n">controls</span><span class="o">.</span><span class="n">_eval_derivatives</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">t</span><span class="p">)[:</span><span class="n">n_flows</span><span class="p">]</span>
-        <span class="k">return</span> <span class="n">jnp</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">rates</span><span class="p">,</span> <span class="n">controls</span><span class="o">.</span><span class="n">_eval_values</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">t</span><span class="p">)[</span><span class="n">n_flows</span><span class="p">:]])</span>
+        <span class="n">pv_values</span> <span class="o">=</span> <span class="n">controls</span><span class="o">.</span><span class="n">_eval_values</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">t</span><span class="p">)[</span><span class="n">n_flows</span><span class="p">:]</span>
+        <span class="k">return</span> <span class="n">jnp</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span>
+            <span class="p">[</span>
+                <span class="n">volume_scaler</span><span class="o">.</span><span class="n">scale_derivative</span><span class="p">(</span><span class="n">rates</span><span class="p">),</span>
+                <span class="n">controlled_pv_scaler</span><span class="o">.</span><span class="n">scale_value</span><span class="p">(</span><span class="n">pv_values</span><span class="p">),</span>
+            <span class="p">]</span>
+        <span class="p">)</span>
 
-    <span class="n">expected</span> <span class="o">=</span> <span class="p">(</span><span class="n">controls</span><span class="o">.</span><span class="n">_eval_values</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">t1</span><span class="p">)</span> <span class="o">-</span> <span class="n">controls</span><span class="o">.</span><span class="n">_eval_values</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">t0</span><span class="p">))[:</span><span class="n">n_flows</span><span class="p">]</span>
+    <span class="n">t0</span><span class="p">,</span> <span class="n">t1</span> <span class="o">=</span> <span class="n">times</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">times</span><span class="p">[</span><span class="n">last_index</span><span class="p">]</span>
+    <span class="n">values</span> <span class="o">=</span> <span class="n">controls</span><span class="o">.</span><span class="n">_eval_values</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">times</span><span class="p">)</span>
+    <span class="n">cumulative</span> <span class="o">=</span> <span class="n">values</span><span class="p">[:,</span> <span class="p">:</span><span class="n">n_flows</span><span class="p">]</span>
+    <span class="n">expected</span> <span class="o">=</span> <span class="n">cumulative</span><span class="p">[</span><span class="n">last_index</span><span class="p">]</span> <span class="o">-</span> <span class="n">cumulative</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="c1"># Outflow cumulatives already carry a negative sign.</span>
+    <span class="n">net</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">cumulative</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">volume_scale</span> <span class="o">=</span> <span class="n">initial_volume</span> <span class="o">+</span> <span class="n">jnp</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">net</span> <span class="o">-</span> <span class="n">net</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
     <span class="n">solution</span> <span class="o">=</span> <span class="n">diffrax</span><span class="o">.</span><span class="n">diffeqsolve</span><span class="p">(</span>
         <span class="n">diffrax</span><span class="o">.</span><span class="n">ODETerm</span><span class="p">(</span><span class="n">rhs</span><span class="p">),</span>
         <span class="n">diffrax</span><span class="o">.</span><span class="n">Tsit5</span><span class="p">(),</span>
         <span class="n">t0</span><span class="o">=</span><span class="n">t0</span><span class="p">,</span>
         <span class="n">t1</span><span class="o">=</span><span class="n">t1</span><span class="p">,</span>
         <span class="n">dt0</span><span class="o">=</span><span class="p">(</span><span class="n">t1</span> <span class="o">-</span> <span class="n">t0</span><span class="p">)</span> <span class="o">*</span> <span class="n">INITIAL_STEP_FRACTION</span><span class="p">,</span>
-        <span class="n">y0</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">controls</span><span class="o">.</span><span class="n">_eval_values</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">t0</span><span class="p">)),</span>
+        <span class="n">y0</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">values</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span>
         <span class="n">stepsize_controller</span><span class="o">=</span><span class="n">diffrax</span><span class="o">.</span><span class="n">PIDController</span><span class="p">(</span>
             <span class="n">rtol</span><span class="o">=</span><span class="n">rtol</span><span class="p">,</span> <span class="n">atol</span><span class="o">=</span><span class="n">atol</span><span class="p">,</span> <span class="n">jump_ts</span><span class="o">=</span><span class="n">jump_ts</span>
         <span class="p">),</span>
@@ -438,7 +470,8 @@ overview of what Hybrax can do, see the
         <span class="n">saveat</span><span class="o">=</span><span class="n">diffrax</span><span class="o">.</span><span class="n">SaveAt</span><span class="p">(</span><span class="n">t1</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
         <span class="n">throw</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
     <span class="p">)</span>
-    <span class="k">return</span> <span class="n">solution</span><span class="o">.</span><span class="n">ys</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="p">:</span><span class="n">n_flows</span><span class="p">],</span> <span class="n">expected</span><span class="p">,</span> <span class="n">solution</span><span class="o">.</span><span class="n">result</span>
+    <span class="n">integrals</span> <span class="o">=</span> <span class="n">volume_scaler</span><span class="o">.</span><span class="n">unscale_derivative</span><span class="p">(</span><span class="n">solution</span><span class="o">.</span><span class="n">ys</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="p">:</span><span class="n">n_flows</span><span class="p">])</span>
+    <span class="k">return</span> <span class="n">integrals</span><span class="p">,</span> <span class="n">expected</span><span class="p">,</span> <span class="n">volume_scale</span><span class="p">,</span> <span class="n">solution</span><span class="o">.</span><span class="n">result</span>
 
 
 <div class="viewcode-block" id="check_continuous_flow_integration">
@@ -447,23 +480,35 @@ overview of what Hybrax can do, see the
     <span class="n">store</span><span class="p">:</span> <span class="n">TrainingDataStore</span><span class="p">,</span>
     <span class="n">process_names</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span>
     <span class="o">*</span><span class="p">,</span>
+    <span class="n">volume_scaler</span><span class="p">:</span> <span class="n">Scaler</span><span class="p">,</span>
+    <span class="n">controlled_pv_scaler</span><span class="p">:</span> <span class="n">Scaler</span><span class="p">,</span>
     <span class="n">max_steps</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
     <span class="n">rtol</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
     <span class="n">atol</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
     <span class="n">use_jump_ts</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
     <span class="n">flow_integral_relative_tolerance</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DEFAULT_FLOW_INTEGRAL_RELATIVE_TOLERANCE</span><span class="p">,</span>
+    <span class="n">flow_integral_volume_fraction</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DEFAULT_FLOW_INTEGRAL_VOLUME_FRACTION</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Reject prescribed continuous flows whose integral misses its increment.</span>
 
 <span class="sd">    All controls of a process are integrated together in one Tsit5 solve over its</span>
-<span class="sd">    training measurement span with the configured PID settings: the continuous</span>
-<span class="sd">    inflow and outflow rates, and the process-variable values, as the training RHS</span>
-<span class="sd">    uses them. The step sizes therefore reflect every control, as in training.</span>
-<span class="sd">    Each inflow/outflow integral is then checked separately against its known</span>
-<span class="sd">    increment. The allowance is the increment's magnitude times</span>
-<span class="sd">    `flow_integral_relative_tolerance`, independent of solver tolerances. A zero</span>
-<span class="sd">    increment requires an exactly zero integral. Process variables only shape the</span>
-<span class="sd">    steps; their integrals are not checked. No control knots are added.</span>
+<span class="sd">    training measurement span with the configured PID settings. Use the reaction</span>
+<span class="sd">    module's volume and controlled process-variable scalers to run the solve in</span>
+<span class="sd">    the same scaled space as training. Compare each flow integral in raw units</span>
+<span class="sd">    against its known increment. The allowance is the larger of the relative</span>
+<span class="sd">    tolerance times the increment's magnitude and an absolute floor, independent</span>
+<span class="sd">    of solver tolerances.</span>
+<span class="sd">    The floor applies even to zero increments. Multiply the volume fraction by</span>
+<span class="sd">    the volume scale to get the floor. The volume scale adds the peak net</span>
+<span class="sd">    controlled-flow change since the first measurement to the initial volume.</span>
+<span class="sd">    It uses measurement times and ignores boluses, samples, modeled flows and</span>
+<span class="sd">    peaks between measurements. Flows and initial volume must use consistent units.</span>
+<span class="sd">    Process variables only shape the steps; their integrals are not checked. No</span>
+<span class="sd">    control knots are added.</span>
+
+<span class="sd">    A fully missed pulse at or below the floor can pass. For trace or concentrated</span>
+<span class="sd">    feeds, lower `flow_integral_volume_fraction` and include pulse boundaries in</span>
+<span class="sd">    `discrete_events` with `solver.jump_ts` enabled.</span>
 
 <span class="sd">    Passing is a preflight diagnostic, not proof of full-model integration accuracy;</span>
 <span class="sd">    the coupled model also adapts its steps to the state dynamics. Boluses,</span>
@@ -475,13 +520,19 @@ overview of what Hybrax can do, see the
     <span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">flow_names</span><span class="p">:</span>
         <span class="k">return</span>
+    <span class="n">rhs</span> <span class="o">=</span> <span class="n">store</span><span class="o">.</span><span class="n">rhs_ode</span>
+    <span class="n">volume_index</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">rhs</span><span class="o">.</span><span class="n">name_modeled_RMCs</span><span class="p">)</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">rhs</span><span class="o">.</span><span class="n">name_modeled_PVs</span><span class="p">)</span>
     <span class="n">process_indices</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">i</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">store</span><span class="o">.</span><span class="n">process_order</span><span class="p">)}</span>
     <span class="k">for</span> <span class="n">process_name</span> <span class="ow">in</span> <span class="n">process_names</span><span class="p">:</span>
         <span class="n">index</span> <span class="o">=</span> <span class="n">process_indices</span><span class="p">[</span><span class="n">process_name</span><span class="p">]</span>
-        <span class="n">t0</span> <span class="o">=</span> <span class="n">store</span><span class="o">.</span><span class="n">t_measured</span><span class="p">[</span><span class="n">index</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span>
-        <span class="n">t1</span> <span class="o">=</span> <span class="n">store</span><span class="o">.</span><span class="n">t_measured</span><span class="p">[</span><span class="n">index</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">store</span><span class="o">.</span><span class="n">n_measured</span><span class="p">[</span><span class="n">index</span><span class="p">])</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span>
+        <span class="n">last_index</span> <span class="o">=</span> <span class="n">store</span><span class="o">.</span><span class="n">n_measured</span><span class="p">[</span><span class="n">index</span><span class="p">]</span> <span class="o">-</span> <span class="mi">1</span>
+        <span class="n">t0</span><span class="p">,</span> <span class="n">t1</span> <span class="o">=</span> <span class="n">store</span><span class="o">.</span><span class="n">t_measured</span><span class="p">[</span><span class="n">index</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">store</span><span class="o">.</span><span class="n">t_measured</span><span class="p">[</span><span class="n">index</span><span class="p">,</span> <span class="n">last_index</span><span class="p">]</span>
         <span class="k">if</span> <span class="nb">bool</span><span class="p">(</span><span class="n">t0</span> <span class="o">==</span> <span class="n">t1</span><span class="p">):</span>
             <span class="k">continue</span>
+        <span class="n">times</span> <span class="o">=</span> <span class="n">clamp_padded_time_rows</span><span class="p">(</span>
+            <span class="n">store</span><span class="o">.</span><span class="n">t_measured</span><span class="p">[</span><span class="n">index</span> <span class="p">:</span> <span class="n">index</span> <span class="o">+</span> <span class="mi">1</span><span class="p">],</span>
+            <span class="n">store</span><span class="o">.</span><span class="n">n_measured</span><span class="p">[</span><span class="n">index</span> <span class="p">:</span> <span class="n">index</span> <span class="o">+</span> <span class="mi">1</span><span class="p">],</span>
+        <span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
         <span class="c1"># A one-row batch avoids recompiling for per-process static names/metadata.</span>
         <span class="n">controls</span><span class="p">:</span> <span class="n">BatchControls</span> <span class="o">=</span> <span class="n">controls_store</span><span class="o">.</span><span class="n">gather_batch</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">([</span><span class="n">index</span><span class="p">]))</span>
         <span class="n">jump_ts</span> <span class="o">=</span> <span class="p">(</span>
@@ -492,24 +543,31 @@ overview of what Hybrax can do, see the
             <span class="k">if</span> <span class="n">use_jump_ts</span> <span class="ow">and</span> <span class="n">controls_store</span><span class="o">.</span><span class="n">jump_ts</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
             <span class="k">else</span> <span class="kc">None</span>
         <span class="p">)</span>
-        <span class="n">integrals</span><span class="p">,</span> <span class="n">increments</span><span class="p">,</span> <span class="n">result</span> <span class="o">=</span> <span class="n">_integrate_controls</span><span class="p">(</span>
+        <span class="n">integrals</span><span class="p">,</span> <span class="n">increments</span><span class="p">,</span> <span class="n">volume_scale</span><span class="p">,</span> <span class="n">result</span> <span class="o">=</span> <span class="n">_integrate_controls</span><span class="p">(</span>
             <span class="n">controls</span><span class="p">,</span>
             <span class="nb">len</span><span class="p">(</span><span class="n">flow_names</span><span class="p">),</span>
-            <span class="n">t0</span><span class="p">,</span>
-            <span class="n">t1</span><span class="p">,</span>
+            <span class="n">times</span><span class="p">,</span>
+            <span class="n">last_index</span><span class="p">,</span>
+            <span class="n">store</span><span class="o">.</span><span class="n">y0_measured</span><span class="p">[</span><span class="n">index</span><span class="p">,</span> <span class="n">volume_index</span><span class="p">],</span>
             <span class="n">jump_ts</span><span class="p">,</span>
+            <span class="n">volume_scaler</span><span class="o">=</span><span class="n">volume_scaler</span><span class="p">,</span>
+            <span class="n">controlled_pv_scaler</span><span class="o">=</span><span class="n">controlled_pv_scaler</span><span class="p">,</span>
             <span class="n">max_steps</span><span class="o">=</span><span class="n">max_steps</span><span class="p">,</span>
             <span class="n">rtol</span><span class="o">=</span><span class="n">rtol</span><span class="p">,</span>
             <span class="n">atol</span><span class="o">=</span><span class="n">atol</span><span class="p">,</span>
         <span class="p">)</span>
+        <span class="n">volume_scale</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">volume_scale</span><span class="p">)</span>
+        <span class="n">floor</span> <span class="o">=</span> <span class="n">flow_integral_volume_fraction</span> <span class="o">*</span> <span class="n">volume_scale</span>
         <span class="c1"># Flow columns come first, in `flow_names` order.</span>
         <span class="k">for</span> <span class="n">flow_index</span><span class="p">,</span> <span class="n">flow_name</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">flow_names</span><span class="p">):</span>
             <span class="n">integrated</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">integrals</span><span class="p">[</span><span class="n">flow_index</span><span class="p">])</span>
             <span class="n">expected</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">increments</span><span class="p">[</span><span class="n">flow_index</span><span class="p">])</span>
-            <span class="n">tolerance</span> <span class="o">=</span> <span class="n">flow_integral_relative_tolerance</span> <span class="o">*</span> <span class="nb">abs</span><span class="p">(</span><span class="n">expected</span><span class="p">)</span>
+            <span class="n">relative_allowance</span> <span class="o">=</span> <span class="n">flow_integral_relative_tolerance</span> <span class="o">*</span> <span class="nb">abs</span><span class="p">(</span><span class="n">expected</span><span class="p">)</span>
+            <span class="n">tolerance</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">relative_allowance</span><span class="p">,</span> <span class="n">floor</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">result</span> <span class="o">!=</span> <span class="n">diffrax</span><span class="o">.</span><span class="n">RESULTS</span><span class="o">.</span><span class="n">successful</span> <span class="ow">or</span> <span class="ow">not</span> <span class="p">(</span>
                 <span class="n">math</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">integrated</span><span class="p">)</span>
                 <span class="ow">and</span> <span class="n">math</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">expected</span><span class="p">)</span>
+                <span class="ow">and</span> <span class="n">math</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">floor</span><span class="p">)</span>
                 <span class="ow">and</span> <span class="nb">abs</span><span class="p">(</span><span class="n">integrated</span> <span class="o">-</span> <span class="n">expected</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">tolerance</span>
             <span class="p">):</span>
                 <span class="n">status</span> <span class="o">=</span> <span class="p">(</span>
@@ -530,7 +588,9 @@ overview of what Hybrax can do, see the
                     <span class="sa">f</span><span class="s2">"Continuous-flow preflight failed for process </span><span class="si">{</span><span class="n">process_name</span><span class="si">!r}</span><span class="s2">, "</span>
                     <span class="sa">f</span><span class="s2">"flow </span><span class="si">{</span><span class="n">flow_name</span><span class="si">!r}</span><span class="s2"> over [</span><span class="si">{</span><span class="nb">float</span><span class="p">(</span><span class="n">t0</span><span class="p">)</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="nb">float</span><span class="p">(</span><span class="n">t1</span><span class="p">)</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">]: "</span>
                     <span class="sa">f</span><span class="s2">"integrated=</span><span class="si">{</span><span class="n">integrated</span><span class="si">:</span><span class="s2">.9g</span><span class="si">}</span><span class="s2">, expected=</span><span class="si">{</span><span class="n">expected</span><span class="si">:</span><span class="s2">.9g</span><span class="si">}</span><span class="s2">, "</span>
-                    <span class="sa">f</span><span class="s2">"tolerance=</span><span class="si">{</span><span class="n">tolerance</span><span class="si">:</span><span class="s2">.9g</span><span class="si">}</span><span class="s2">, solver_result=</span><span class="si">{</span><span class="n">status</span><span class="si">}</span><span class="s2">.</span><span class="se">\n\n</span><span class="s2">"</span>
+                    <span class="sa">f</span><span class="s2">"tolerance=</span><span class="si">{</span><span class="n">tolerance</span><span class="si">:</span><span class="s2">.9g</span><span class="si">}</span><span class="s2">, "</span>
+                    <span class="sa">f</span><span class="s2">"relative_allowance=</span><span class="si">{</span><span class="n">relative_allowance</span><span class="si">:</span><span class="s2">.9g</span><span class="si">}</span><span class="s2">, floor=</span><span class="si">{</span><span class="n">floor</span><span class="si">:</span><span class="s2">.9g</span><span class="si">}</span><span class="s2">, "</span>
+                    <span class="sa">f</span><span class="s2">"V_scale=</span><span class="si">{</span><span class="n">volume_scale</span><span class="si">:</span><span class="s2">.9g</span><span class="si">}</span><span class="s2">, solver_result=</span><span class="si">{</span><span class="n">status</span><span class="si">}</span><span class="s2">.</span><span class="se">\n\n</span><span class="s2">"</span>
                     <span class="s2">"Training stopped because this flow could not be integrated "</span>
                     <span class="sa">f</span><span class="s2">"reliably. </span><span class="si">{</span><span class="n">summary</span><span class="si">}</span><span class="se">\n\n</span><span class="s2">"</span>
                     <span class="s2">"More details:</span><span class="se">\n</span><span class="s2">"</span>
@@ -538,9 +598,9 @@ overview of what Hybrax can do, see the
                     <span class="s2">"process together and compares each prescribed continuous flow's "</span>
                     <span class="s2">"integral with the cumulative increment represented by that "</span>
                     <span class="s2">"runtime control over the interval above. The allowed absolute "</span>
-                    <span class="s2">"error is train.flow_integral_relative_tolerance times the "</span>
-                    <span class="s2">"magnitude of the expected increment. Failed solves and nonfinite "</span>
-                    <span class="s2">"values also reject.</span><span class="se">\n\n</span><span class="s2">"</span>
+                    <span class="s2">"error is the larger of the relative allowance and the floor. "</span>
+                    <span class="s2">"The floor is train.flow_integral_volume_fraction times V_scale. "</span>
+                    <span class="s2">"Failed solves and nonfinite values also reject.</span><span class="se">\n\n</span><span class="s2">"</span>
                     <span class="s2">"For raw cumulative data, linear interpolation produces a "</span>
                     <span class="s2">"constant rate between consecutive timestamps. An adaptive "</span>
                     <span class="s2">"solver can step across short feed intervals or abrupt rate "</span>
@@ -561,10 +621,13 @@ overview of what Hybrax can do, see the
                     <span class="s2">"appropriate. Tighter tolerances alone may still miss a pulse "</span>
                     <span class="s2">"if no solver evaluations encounter it.</span><span class="se">\n\n</span><span class="s2">"</span>
                     <span class="s2">"4. If the discrepancy is physically acceptable, adjust "</span>
-                    <span class="s2">"train.flow_integral_relative_tolerance (default: 1e-2, or "</span>
-                    <span class="s2">"1%). This acceptance threshold is independent of solver "</span>
-                    <span class="s2">"tolerances. Increasing it does not improve integration; do "</span>
-                    <span class="s2">"not use it to conceal substantial missed flow.</span><span class="se">\n\n</span><span class="s2">"</span>
+                    <span class="s2">"train.flow_integral_relative_tolerance (default 1%) or "</span>
+                    <span class="s2">"train.flow_integral_volume_fraction (default 1e-5). Lower "</span>
+                    <span class="s2">"the volume fraction for trace or concentrated feeds and "</span>
+                    <span class="s2">"supply pulse boundaries as described in remedy 1. These "</span>
+                    <span class="s2">"settings change the acceptance threshold only; increasing "</span>
+                    <span class="s2">"them does not improve integration. Do not use them to "</span>
+                    <span class="s2">"conceal substantial missed flow.</span><span class="se">\n\n</span><span class="s2">"</span>
                     <span class="s2">"The expected increment comes from the control used by "</span>
                     <span class="s2">"training. After changing or fitting that control, compare it "</span>
                     <span class="s2">"with the original cumulative measurements too: this check "</span>

@@ -776,9 +776,10 @@ Module Contents
    their parent groups; explicit overlapping training selections raise.
    LOO defines holdouts through folds and rejects this setting.
 
-   ``flow_integral_relative_tolerance`` (default ``1e-2``) bounds the
-   preflight's relative error in each prescribed continuous-flow integral.
-   It is independent of the solver's adaptive-step tolerances.
+   ``flow_integral_relative_tolerance`` (default ``1e-2``) sets the relative
+   allowance for each prescribed continuous-flow integral. The absolute
+   allowance is at least ``flow_integral_volume_fraction`` (default ``1e-5``)
+   times the process volume scale. Both are independent of solver tolerances.
 
 
    .. py:attribute:: allow_stateful_models
@@ -806,6 +807,12 @@ Module Contents
 
 
    .. py:attribute:: flow_integral_relative_tolerance
+      :type:  float
+      :value: None
+
+
+
+   .. py:attribute:: flow_integral_volume_fraction
       :type:  float
       :value: None
 

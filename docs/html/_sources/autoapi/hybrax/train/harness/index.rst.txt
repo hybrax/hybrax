@@ -270,6 +270,12 @@ Module Contents
 
 
 
+   .. py:attribute:: flow_integral_volume_fraction
+      :type:  float
+      :value: 1e-05
+
+
+
    .. py:attribute:: grad_clip_norm
       :type:  float
       :value: 1000.0

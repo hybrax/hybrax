@@ -15,6 +15,7 @@ Attributes
 .. autoapisummary::
 
    hybrax.train.constants.DEFAULT_FLOW_INTEGRAL_RELATIVE_TOLERANCE
+   hybrax.train.constants.DEFAULT_FLOW_INTEGRAL_VOLUME_FRACTION
    hybrax.train.constants.DEFAULT_SOLVER
    hybrax.train.constants.INITIAL_STEP_FRACTION
    hybrax.train.constants.METADATA_NAMESPACE
@@ -25,6 +26,10 @@ Module Contents
 
 .. py:data:: DEFAULT_FLOW_INTEGRAL_RELATIVE_TOLERANCE
    :value: 0.01
+
+
+.. py:data:: DEFAULT_FLOW_INTEGRAL_VOLUME_FRACTION
+   :value: 1e-05
 
 
 .. py:data:: DEFAULT_SOLVER

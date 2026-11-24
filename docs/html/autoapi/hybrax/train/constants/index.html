@@ -300,9 +300,9 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/json_io/index.html">hybrax.format.json_io</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/mechanistic/index.html">hybrax.format.mechanistic</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../../format/monotone_spline/index.html">hybrax.format.monotone_spline</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/serialization/index.html">hybrax.format.serialization</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/simulation/index.html">hybrax.format.simulation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../format/smoothing/index.html">hybrax.format.smoothing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/splines/index.html">hybrax.format.splines</a></li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../../format/time_series/index.html">hybrax.format.time_series</a><input aria-label="Toggle navigation of hybrax.format.time_series" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../format/time_series/constants/index.html">hybrax.format.time_series.constants</a></li>
@@ -401,13 +401,16 @@ overview of what Hybrax can do, see the
 <tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.constants.DEFAULT_FLOW_INTEGRAL_RELATIVE_TOLERANCE" title="hybrax.train.constants.DEFAULT_FLOW_INTEGRAL_RELATIVE_TOLERANCE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DEFAULT_FLOW_INTEGRAL_RELATIVE_TOLERANCE</span></code></a></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.constants.DEFAULT_SOLVER" title="hybrax.train.constants.DEFAULT_SOLVER"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DEFAULT_SOLVER</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.constants.DEFAULT_FLOW_INTEGRAL_VOLUME_FRACTION" title="hybrax.train.constants.DEFAULT_FLOW_INTEGRAL_VOLUME_FRACTION"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DEFAULT_FLOW_INTEGRAL_VOLUME_FRACTION</span></code></a></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.constants.INITIAL_STEP_FRACTION" title="hybrax.train.constants.INITIAL_STEP_FRACTION"><code class="xref py py-obj docutils literal notranslate"><span class="pre">INITIAL_STEP_FRACTION</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.constants.DEFAULT_SOLVER" title="hybrax.train.constants.DEFAULT_SOLVER"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DEFAULT_SOLVER</span></code></a></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.constants.METADATA_NAMESPACE" title="hybrax.train.constants.METADATA_NAMESPACE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">METADATA_NAMESPACE</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.constants.INITIAL_STEP_FRACTION" title="hybrax.train.constants.INITIAL_STEP_FRACTION"><code class="xref py py-obj docutils literal notranslate"><span class="pre">INITIAL_STEP_FRACTION</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.constants.METADATA_NAMESPACE" title="hybrax.train.constants.METADATA_NAMESPACE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">METADATA_NAMESPACE</span></code></a></p></td>
 <td><p></p></td>
 </tr>
 </tbody>
@@ -419,6 +422,11 @@ overview of what Hybrax can do, see the
 <dl class="py data">
 <dt class="sig sig-object py" id="hybrax.train.constants.DEFAULT_FLOW_INTEGRAL_RELATIVE_TOLERANCE">
 <span class="sig-prename descclassname"><span class="pre">hybrax.train.constants.</span></span><span class="sig-name descname"><span class="pre">DEFAULT_FLOW_INTEGRAL_RELATIVE_TOLERANCE</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0.01</span></span><a class="headerlink" href="#hybrax.train.constants.DEFAULT_FLOW_INTEGRAL_RELATIVE_TOLERANCE" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="hybrax.train.constants.DEFAULT_FLOW_INTEGRAL_VOLUME_FRACTION">
+<span class="sig-prename descclassname"><span class="pre">hybrax.train.constants.</span></span><span class="sig-name descname"><span class="pre">DEFAULT_FLOW_INTEGRAL_VOLUME_FRACTION</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1e-05</span></span><a class="headerlink" href="#hybrax.train.constants.DEFAULT_FLOW_INTEGRAL_VOLUME_FRACTION" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py data">
@@ -498,6 +506,7 @@ overview of what Hybrax can do, see the
 <li><a class="reference internal" href="#attributes">Attributes</a></li>
 <li><a class="reference internal" href="#module-contents">Module Contents</a><ul>
 <li><a class="reference internal" href="#hybrax.train.constants.DEFAULT_FLOW_INTEGRAL_RELATIVE_TOLERANCE"><code class="docutils literal notranslate"><span class="pre">DEFAULT_FLOW_INTEGRAL_RELATIVE_TOLERANCE</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.constants.DEFAULT_FLOW_INTEGRAL_VOLUME_FRACTION"><code class="docutils literal notranslate"><span class="pre">DEFAULT_FLOW_INTEGRAL_VOLUME_FRACTION</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.constants.DEFAULT_SOLVER"><code class="docutils literal notranslate"><span class="pre">DEFAULT_SOLVER</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.constants.INITIAL_STEP_FRACTION"><code class="docutils literal notranslate"><span class="pre">INITIAL_STEP_FRACTION</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.constants.METADATA_NAMESPACE"><code class="docutils literal notranslate"><span class="pre">METADATA_NAMESPACE</span></code></a></li>

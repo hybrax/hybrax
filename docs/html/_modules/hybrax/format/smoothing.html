@@ -1,0 +1,1230 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="../../../">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="../../../genindex.html"><link rel="search" title="Search" href="../../../search.html">
+        <link rel="prefetch" href="../../../_static/hybrax_logo.png" as="image">
+
+    <link rel="shortcut icon" href="../../../_static/favicon.png"><!-- Generated with Sphinx 9.1.0 and Furo 2025.12.19 -->
+        <title>hybrax.format.smoothing - Bioprocess Modeling with Hybrax</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=03e43079" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/graphviz.css?v=4ae1632d" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-design.min.css?v=95c83b7e" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/custom.css?v=65f60dd7" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #eeffcc;
+  --color-code-foreground: black;
+  --color-brand-primary: #2563eb;
+  --color-brand-content: #2563eb;
+  --color-announcement-background: #fdf1d3;
+  --color-announcement-text: #5c4300;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #272822;
+  --color-code-foreground: #f8f8f2;
+  --color-brand-primary: #60a5fa;
+  --color-brand-content: #60a5fa;
+  --color-announcement-background: #3a3018;
+  --color-announcement-text: #f3d68a;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #272822;
+  --color-code-foreground: #f8f8f2;
+  --color-brand-primary: #60a5fa;
+  --color-brand-content: #60a5fa;
+  --color-announcement-background: #3a3018;
+  --color-announcement-text: #f3d68a;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+<div class="announcement">
+  <aside class="announcement-content">
+    
+These docs are under construction and many pages are still rough. For an
+overview of what Hybrax can do, see the
+<a href="../../../gallery/hek293_lstm.html">HEK293</a> and OptFed
+(<a href="../../../gallery/optfed.html">mechanistic</a>,
+<a href="../../../gallery/optfed_neural.html">neural</a>) gallery examples.
+
+  </aside>
+</div>
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="../../../index.html"><div class="brand">Bioprocess Modeling with Hybrax</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon no-toc" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><a class="sidebar-brand" href="../../../index.html">
+  <div class="sidebar-logo-container">
+    <img class="sidebar-logo" src="../../../_static/hybrax_logo.png" alt="Logo"/>
+  </div>
+  
+  <span class="sidebar-brand-text">Hybrax Documentation</span>
+  
+</a><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Start here</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../start/why.html">Why this exists</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../start/install.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../start/quickstart.html">Quickstart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../start/concepts.html">Concepts and Vocabulary</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../start/find.html">Which page do I need?</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Tutorials</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../tutorials/01_your_first_dataset.html">1. Import your Data</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../tutorials/02_look_at_it.html">2. View your Dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../tutorials/03_train.html">3. Train a Model</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../tutorials/04_your_first_custom_py.html">4. Custom Models</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../tutorials/05_predict.html">5. Predict Processes</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">hybrax.format guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../format/index.html">Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../format/data_model.html">The Data Model</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../format/load_and_save.html">Loading and saving</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../format/validate_and_inspect.html">Validating and inspecting</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../format/volume_feeds_events.html">Volume, feeds and events</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../format/time_series_and_splines.html">Time series and splines</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../format/pseudobatch_transform.html">The pseudobatch transform</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../format/bioprocess_ode.html">The Bioprocess ODE</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../format/limits_and_gotchas.html">Limits and gotchas</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">hybrax.train guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../train/index.html">Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../train/config.html">Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../train/hooks_cheatsheet.html">Customization</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../train/prepare.html">Prepare</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../train/train.html">Training</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../train/reaction_module.html">The Reaction Module</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../train/loss_module.html">The Loss Module</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../train/scaling.html">Scaling</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../train/forward.html">Forward</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../train/loo.html">Cross-Validation (LOO)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../train/save_load_predict.html">The Python API</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Gallery</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../gallery/index.html">Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../gallery/pseudobatch_splines.html">Pseudobatch Splines</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../gallery/augmentation.html">Augmentation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../gallery/fed_batch.html">Feeds, Boluses, and Samples</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../gallery/modeled_pv.html">Modeled Process Variables</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../gallery/freezing.html">Freezing Parameters</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../gallery/mechanistic_rates.html">Mechanistic Models</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../gallery/dense_loss.html">Custom Losses</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../gallery/stateful.html">Stateful Models</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../gallery/glutamine_decay.html">Glutamine Degradation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../gallery/loo.html">Cross-Validation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../gallery/fba_hyb.html">FBA-Hyb</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../gallery/pls_dfba.html">PLS-dFBA</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../gallery/kan.html">KAN Models</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../gallery/optfed.html">OptFed mechanistic model</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../gallery/optfed_neural.html">OptFed with neural kinetics</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../gallery/hek293_lstm.html">HEK293: PCA reaction modes with an LSTM</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Troubleshooting</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../troubleshooting/errors.html">Errors</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../troubleshooting/silent_failures.html">Silent failures</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Under the hood</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../under_the_hood/design_rationale.html">Design Rationale</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../contributors.html">Contributors</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">API reference</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../../../autoapi/hybrax/format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/inspect/index.html">hybrax.format.inspect</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/json_io/index.html">hybrax.format.json_io</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/mechanistic/index.html">hybrax.format.mechanistic</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/serialization/index.html">hybrax.format.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/simulation/index.html">hybrax.format.simulation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/smoothing/index.html">hybrax.format.smoothing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/splines/index.html">hybrax.format.splines</a></li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../../../autoapi/hybrax/format/time_series/index.html">hybrax.format.time_series</a><input aria-label="Toggle navigation of hybrax.format.time_series" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../autoapi/hybrax/format/time_series/constants/index.html">hybrax.format.time_series.constants</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../autoapi/hybrax/format/time_series/grid_utils/index.html">hybrax.format.time_series.grid_utils</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../autoapi/hybrax/format/time_series/io/index.html">hybrax.format.time_series.io</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../autoapi/hybrax/format/time_series/ppoly/index.html">hybrax.format.time_series.ppoly</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../autoapi/hybrax/format/time_series/spline_ops/index.html">hybrax.format.time_series.spline_ops</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../autoapi/hybrax/format/time_series/timeseries/index.html">hybrax.format.time_series.timeseries</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/validate/index.html">hybrax.format.validate</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../../../autoapi/hybrax/train/index.html">hybrax.train</a><input aria-label="Toggle navigation of hybrax.train" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/augmentation/index.html">hybrax.train.augmentation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/augmentation_plot/index.html">hybrax.train.augmentation_plot</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/bounds_loss/index.html">hybrax.train.bounds_loss</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/checkpointing/index.html">hybrax.train.checkpointing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/cli/index.html">hybrax.train.cli</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/constants/index.html">hybrax.train.constants</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/controls/index.html">hybrax.train.controls</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/controls_store/index.html">hybrax.train.controls_store</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/cpu_affinity/index.html">hybrax.train.cpu_affinity</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/defaults/index.html">hybrax.train.defaults</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/dense/index.html">hybrax.train.dense</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/diffrax_callbacks/index.html">hybrax.train.diffrax_callbacks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/forward_plotting/index.html">hybrax.train.forward_plotting</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/harness/index.html">hybrax.train.harness</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/inspect/index.html">hybrax.train.inspect</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/logging/index.html">hybrax.train.logging</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/loo/index.html">hybrax.train.loo</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/physical_solve/index.html">hybrax.train.physical_solve</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/postprocessing/index.html">hybrax.train.postprocessing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/preflight/index.html">hybrax.train.preflight</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/prepare/index.html">hybrax.train.prepare</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/run_config/index.html">hybrax.train.run_config</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/trainer/index.html">hybrax.train.trainer</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/training_data/index.html">hybrax.train.training_data</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/utils/index.html">hybrax.train.utils</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/validate/index.html">hybrax.train.validate</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/worker_pool/index.html">hybrax.train.worker_pool</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/wrapper/index.html">hybrax.train.wrapper</a></li>
+</ul>
+</li>
+</ul>
+
+</div>
+</div>
+
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          <div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon no-toc" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <h1>Source code for hybrax.format.smoothing</h1><div class="highlight"><pre>
+<span></span><span class="sd">"""Smoothing spline with fixed jumps, a total SSR budget and few knots.</span>
+
+<span class="sd">`fit_smoothing` fits one B-spline `f` of degree 1, 2 or 3 over `[t[0], t[-1]]`</span>
+<span class="sd">per trace. It minimizes the integrated squared second derivative of `f` subject</span>
+<span class="sd">to `SSR &lt;= s`, with `s` the total sum of squared residuals in data units (FITPACK</span>
+<span class="sd">meaning, `s ~ n sigma**2` for noise standard deviation `sigma`). For degree 1,</span>
+<span class="sd">where `f''` vanishes between knots, the penalty is instead the sum of squared</span>
+<span class="sd">slope changes at the knots, each divided by the mean width of its two intervals</span>
+<span class="sd">(the discrete analogue). Either way, at very large `s` each segment between jumps</span>
+<span class="sd">becomes a straight line.</span>
+
+<span class="sd">At a jump, value and all derivatives are free: the jump time is an interior knot</span>
+<span class="sd">with multiplicity `degree + 1`, so no basis function spans it, and the penalty</span>
+<span class="sd">has nothing that crosses it. The segments between jumps are therefore fitted</span>
+<span class="sd">independently, coupled only by the shared budget `s` (and so a shared smoothing</span>
+<span class="sd">parameter). Samples exactly at a jump time belong to the right side (continuity</span>
+<span class="sd">side `"right"`), as in `TimeSeries`.</span>
+
+<span class="sd">Key ideas:</span>
+
+<span class="sd">- Everything runs in normalized coordinates `x = (t - t0) / T` and</span>
+<span class="sd">  `z = (y - min y) / ptp(y)`.</span>
+<span class="sd">- Knots: with fewer than `min_samples_for_adaptive_knots` samples, or with</span>
+<span class="sd">  `s = 0`, every interior sample is a knot, which gives the exact smoothing</span>
+<span class="sd">  spline (or the interpolating spline). Otherwise knots are added where</span>
+<span class="sd">  the squared residuals of the least-squares fit concentrate, at locations</span>
+<span class="sd">  suggested by an unconstrained per-segment pilot, until the least-squares SSR</span>
+<span class="sd">  meets `s` or the knot cap is reached. The last inserted batch is then bisected</span>
+<span class="sd">  to the shortest prefix (in score order) that still meets `s`.</span>
+<span class="sd">- Smoothing (unconstrained): solve the banded system `(B'B + lam G) c = B'z`</span>
+<span class="sd">  (bandwidth at most 3) and root-find `log lam` so that the SSR hits the budget</span>
+<span class="sd">  (Reinsch). Every solve is O(n).</span>
+<span class="sd">- Smoothing (monotone): Clarabel QP with ordered B-spline coefficients within</span>
+<span class="sd">  each segment between jumps. Before any spline solve, isotonic regression per</span>
+<span class="sd">  monotone segment gives the least SSR of any monotone curve; a budget below it</span>
+<span class="sd">  raises at once instead of refining to the knot cap.</span>
+<span class="sd">- Endpoint pinning: a clamped B-spline takes its first and last coefficients as</span>
+<span class="sd">  end values, so pinning fixes those two coefficients.</span>
+
+<span class="sd">This module depends on numpy, scipy and clarabel only. It deliberately does not</span>
+<span class="sd">import JAX, so interactive callers can refit and evaluate without JAX start-up or</span>
+<span class="sd">compilation. `hybrax.format.splines.fit_smoothing_spline` wraps it for</span>
+<span class="sd">`TimeSeries`.</span>
+<span class="sd">"""</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Sequence</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Literal</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">clarabel</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">scipy</span><span class="w"> </span><span class="kn">import</span> <span class="n">sparse</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">scipy.interpolate</span><span class="w"> </span><span class="kn">import</span> <span class="n">BSpline</span><span class="p">,</span> <span class="n">generate_knots</span><span class="p">,</span> <span class="n">make_lsq_spline</span><span class="p">,</span> <span class="n">make_splrep</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">scipy.linalg</span><span class="w"> </span><span class="kn">import</span> <span class="n">solveh_banded</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">scipy.optimize</span><span class="w"> </span><span class="kn">import</span> <span class="n">brentq</span><span class="p">,</span> <span class="n">isotonic_regression</span>
+
+<span class="n">Monotone</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"increasing"</span><span class="p">,</span> <span class="s2">"decreasing"</span><span class="p">]</span>
+
+<span class="n">_MONOTONE_SIGNS</span> <span class="o">=</span> <span class="p">{</span><span class="kc">None</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"increasing"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">"decreasing"</span><span class="p">:</span> <span class="o">-</span><span class="mi">1</span><span class="p">}</span>
+<span class="n">_DEGREES</span> <span class="o">=</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
+<span class="c1"># Band storage bandwidth: covers B'B (bandwidth = degree) and every penalty.</span>
+<span class="n">_BAND</span> <span class="o">=</span> <span class="mi">3</span>
+<span class="c1"># Below this sample count every interior sample is a knot (no refinement).</span>
+<span class="n">_DEFAULT_MIN_SAMPLES_FOR_ADAPTIVE_KNOTS</span> <span class="o">=</span> <span class="mi">30</span>
+<span class="c1"># Default knot cap: max(_MIN_DEFAULT_KNOTS, n // _DEFAULT_KNOT_DIVISOR).</span>
+<span class="n">_MIN_DEFAULT_KNOTS</span> <span class="o">=</span> <span class="mi">64</span>
+<span class="n">_DEFAULT_KNOT_DIVISOR</span> <span class="o">=</span> <span class="mi">10</span>
+<span class="c1"># Interior-knot target of the per-segment pilot that guides knot locations.</span>
+<span class="n">_PILOT_KNOTS</span> <span class="o">=</span> <span class="mi">32</span>
+<span class="n">_MIN_PILOT_SAMPLES</span> <span class="o">=</span> <span class="mi">4</span>
+<span class="c1"># Knots go into every interval whose residual score is at least this fraction of</span>
+<span class="c1"># the worst interval's score.</span>
+<span class="n">_BATCH_FRACTION</span> <span class="o">=</span> <span class="mf">0.1</span>
+<span class="c1"># New knots keep this fraction of their interval away from either end.</span>
+<span class="n">_SPLIT_GUARD</span> <span class="o">=</span> <span class="mf">0.25</span>
+<span class="n">_MIN_KNOT_GAP</span> <span class="o">=</span> <span class="mf">1e-7</span>
+<span class="c1"># Use the midpoint without guide mass when at most two interior samples remain.</span>
+<span class="n">_MEDIAN_SAMPLE_THRESHOLD</span> <span class="o">=</span> <span class="mi">2</span>
+<span class="c1"># ptp(y) at or below this fraction of max|y| counts as a constant trace.</span>
+<span class="n">_SCALE_FLOOR</span> <span class="o">=</span> <span class="mf">1e-12</span>
+<span class="c1"># Normalized SSR floor per sample: s = 0 is met up to roundoff.</span>
+<span class="n">_S_FLOOR</span> <span class="o">=</span> <span class="mf">1e-12</span>
+<span class="c1"># Relative SSR allowance on s for roundoff and Clarabel tolerance, so a budget</span>
+<span class="c1"># that a fit meets exactly is not rejected.</span>
+<span class="n">_S_RTOL</span> <span class="o">=</span> <span class="mf">1e-6</span>
+<span class="c1"># Ridge relative to mean(diag(B'B)); covers knot intervals without samples.</span>
+<span class="n">_RIDGE</span> <span class="o">=</span> <span class="mf">1e-12</span>
+<span class="c1"># The smoothing step aims this far (relative) inside the budget, or at half the</span>
+<span class="c1"># remaining slack if that is smaller, so solver tolerance cannot overshoot s.</span>
+<span class="n">_SMOOTHING_MARGIN</span> <span class="o">=</span> <span class="mf">1e-3</span>
+<span class="c1"># Root-find range of log10(lam). At the upper end the fit is numerically the</span>
+<span class="c1"># penalty's null space (one line per segment); 1e12 loses</span>
+<span class="c1"># accuracy to conditioning.</span>
+<span class="n">_LOG_LAM_MIN</span> <span class="o">=</span> <span class="o">-</span><span class="mf">12.0</span>
+<span class="n">_LOG_LAM_MAX</span> <span class="o">=</span> <span class="mf">10.0</span>
+<span class="n">_LOG_LAM_XTOL</span> <span class="o">=</span> <span class="mf">1e-6</span>
+
+
+<div class="viewcode-block" id="SmoothingFit">
+<a class="viewcode-back" href="../../../autoapi/hybrax/format/smoothing/index.html#hybrax.format.smoothing.SmoothingFit">[docs]</a>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">SmoothingFit</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Result of `fit_smoothing`: a piecewise cubic in local power basis.</span>
+
+<span class="sd">    Lower-degree fits have zero higher coefficients.</span>
+
+<span class="sd">    Piece `i` covers `[breaks[i], breaks[i + 1])` and evaluates to</span>
+<span class="sd">    `a + b dt + c dt**2 + d dt**3` with `(a, b, c, d) = coeffs[i]` and</span>
+<span class="sd">    `dt = t - breaks[i]`. Breaks include every jump time, and</span>
+<span class="sd">    `segment_start_piece_idx` holds the index of the piece starting at `t[0]` and</span>
+<span class="sd">    at each jump, so `breaks[segment_start_piece_idx[1:]] == jump_times`. These are</span>
+<span class="sd">    the `TimeSeries` spline arrays with continuity side `"right"`.</span>
+
+<span class="sd">    Attributes:</span>
+<span class="sd">        breaks: Ascending piece boundaries from `t[0]` to `t[-1]`.</span>
+<span class="sd">        coeffs: Local ascending power coefficients, shape `(n_pieces, 4)`.</span>
+<span class="sd">        segment_start_piece_idx: Piece index starting each segment.</span>
+<span class="sd">        jump_times: Jump times as passed in.</span>
+<span class="sd">        degree: Spline degree of the fit.</span>
+<span class="sd">        s: Requested SSR budget.</span>
+<span class="sd">        ssr: Achieved sum of squared residuals at the samples, at most `s` (up</span>
+<span class="sd">            to the relative allowance and roundoff floor of `s`).</span>
+<span class="sd">        interior_knots: Number of simple interior knots (jump knots excluded).</span>
+<span class="sd">    """</span>
+
+    <span class="n">breaks</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
+    <span class="n">coeffs</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
+    <span class="n">segment_start_piece_idx</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
+    <span class="n">jump_times</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
+    <span class="n">degree</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="n">s</span><span class="p">:</span> <span class="nb">float</span>
+    <span class="n">ssr</span><span class="p">:</span> <span class="nb">float</span>
+    <span class="n">interior_knots</span><span class="p">:</span> <span class="nb">int</span>
+
+<div class="viewcode-block" id="SmoothingFit.evaluate">
+<a class="viewcode-back" href="../../../autoapi/hybrax/format/smoothing/index.html#hybrax.format.smoothing.SmoothingFit.evaluate">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">evaluate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">nu</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="n">side</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"right"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Evaluate the `nu`-th derivative at times `t` with plain numpy.</span>
+
+<span class="sd">        At a break (jump or knot) `side="right"` uses the piece starting there,</span>
+<span class="sd">        `side="left"` the piece ending there, so at a jump time it returns the</span>
+<span class="sd">        left limit. Outside `[t[0], t[-1]]` the end pieces extrapolate.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="n">side</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"left"</span><span class="p">,</span> <span class="s2">"right"</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"side must be 'left' or 'right'."</span><span class="p">)</span>
+        <span class="n">t</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+        <span class="n">index</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">breaks</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">side</span><span class="o">=</span><span class="n">side</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">coeffs</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span>
+        <span class="p">)</span>
+        <span class="n">dt</span> <span class="o">=</span> <span class="n">t</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">breaks</span><span class="p">[</span><span class="n">index</span><span class="p">]</span>
+        <span class="n">coeffs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">coeffs</span>
+        <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">nu</span><span class="p">):</span>
+            <span class="n">coeffs</span> <span class="o">=</span> <span class="n">coeffs</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">:]</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">coeffs</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">dt</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="n">coeffs</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">])):</span>
+            <span class="n">out</span> <span class="o">=</span> <span class="n">out</span> <span class="o">*</span> <span class="n">dt</span> <span class="o">+</span> <span class="n">coeffs</span><span class="p">[</span><span class="n">index</span><span class="p">,</span> <span class="n">k</span><span class="p">]</span>
+        <span class="k">return</span> <span class="n">out</span></div>
+</div>
+
+
+
+<div class="viewcode-block" id="fit_smoothing">
+<a class="viewcode-back" href="../../../autoapi/hybrax/format/smoothing/index.html#hybrax.format.smoothing.fit_smoothing">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">fit_smoothing</span><span class="p">(</span>
+    <span class="n">t</span><span class="p">,</span>
+    <span class="n">y</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">s</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">jump_times</span><span class="o">=</span><span class="p">(),</span>
+    <span class="n">degree</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">3</span><span class="p">,</span>
+    <span class="n">monotone</span><span class="p">:</span> <span class="n">Monotone</span> <span class="o">|</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Monotone</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">max_knots</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">min_samples_for_adaptive_knots</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">_DEFAULT_MIN_SAMPLES_FOR_ADAPTIVE_KNOTS</span><span class="p">,</span>
+    <span class="n">pin_endpoints</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SmoothingFit</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Fit the smoothest spline with fixed jumps whose SSR is at most `s`.</span>
+
+<span class="sd">    Smoothest means least integrated squared second derivative (see the module</span>
+<span class="sd">    docstring for the model and the degree-1 penalty). Larger `s` gives a</span>
+<span class="sd">    smoother curve; at very large `s` each segment between jumps becomes a</span>
+<span class="sd">    straight line. A good `s` is about `n * sigma**2` for noise standard</span>
+<span class="sd">    deviation `sigma`; changing `s` by about 10% already visibly changes the fit.</span>
+
+<span class="sd">    Knots are chosen automatically (see the module docstring). With at least</span>
+<span class="sd">    `min_samples_for_adaptive_knots` samples and `s &gt; 0` the fit uses at most</span>
+<span class="sd">    `max_knots` interior knots. A budget that cannot be met raises.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        t: Sample times, finite and strictly increasing, at least two.</span>
+<span class="sd">        y: Finite sample values, same length as `t`.</span>
+<span class="sd">        s: Total SSR budget in units of `y**2`, `&gt;= 0`, met up to a relative</span>
+<span class="sd">            allowance of 1e-6. `s = 0` puts a knot at every sample and requests</span>
+<span class="sd">            interpolation (up to the roundoff floor `1e-12 * n * ptp(y)**2` on</span>
+<span class="sd">            `s`, or `1e-12 * n` for traces with `ptp(y) &lt;= 1e-12 * max|y|`),</span>
+<span class="sd">            which monotone constraints can make impossible.</span>
+<span class="sd">        jump_times: Sorted, unique jump times strictly inside `(t[0], t[-1])`.</span>
+<span class="sd">        degree: Spline degree, 1, 2 or 3.</span>
+<span class="sd">        monotone: `None` for an unconstrained fit, `"increasing"` or</span>
+<span class="sd">            `"decreasing"` for all segments, or a sequence with one entry</span>
+<span class="sd">            (possibly `None`) per segment between consecutive jumps.</span>
+<span class="sd">            Monotonicity is not imposed across jumps. The constraint orders the</span>
+<span class="sd">            B-spline coefficients that act on a segment, which is sufficient for</span>
+<span class="sd">            monotonicity, not necessary.</span>
+<span class="sd">        max_knots: Interior-knot cap for adaptive refinement. Defaults to</span>
+<span class="sd">            `max(64, n // 10)`. Ignored when using all sample knots.</span>
+<span class="sd">        min_samples_for_adaptive_knots: With fewer samples, every interior</span>
+<span class="sd">            sample location is a knot. Defaults to 30. Set to zero to use</span>
+<span class="sd">            adaptive knots for every positive budget. A zero budget always uses</span>
+<span class="sd">            sample knots.</span>
+<span class="sd">        pin_endpoints: Reproduce `y[0]` and `y[-1]` exactly (up to roundoff),</span>
+<span class="sd">            for example so that the derivative of a cumulative signal integrates</span>
+<span class="sd">            to the measured net change. Only the ends of the whole trace are</span>
+<span class="sd">            pinned, not the segment ends at jumps.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        The fit as a piecewise cubic, with the achieved `ssr`.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        ValueError: For invalid input: see the argument descriptions. Each</span>
+<span class="sd">            segment between jumps (or ends) needs two samples, otherwise the</span>
+<span class="sd">            slope of its straight-line null space is undetermined. Pinned</span>
+<span class="sd">            endpoints of a trace without jumps must agree with its direction.</span>
+<span class="sd">            Also raised, before any spline solve, if even the closest monotone</span>
+<span class="sd">            sequence (isotonic regression, respecting pinned endpoints) misses</span>
+<span class="sd">            `s`.</span>
+<span class="sd">        RuntimeError: If the least-squares SSR on the final knots still</span>
+<span class="sd">            exceeds `s` (adaptive knot cap reached, no interval left to split,</span>
+<span class="sd">            or sample knots too few for the constraints), or if a Clarabel</span>
+<span class="sd">            solve fails.</span>
+<span class="sd">    """</span>
+    <span class="n">t</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">jumps</span><span class="p">,</span> <span class="n">signs</span><span class="p">,</span> <span class="n">s</span> <span class="o">=</span> <span class="n">_validate</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">s</span><span class="p">,</span> <span class="n">jump_times</span><span class="p">,</span> <span class="n">monotone</span><span class="p">,</span> <span class="n">pin_endpoints</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">degree</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_DEGREES</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"degree must be one of </span><span class="si">{</span><span class="n">_DEGREES</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
+    <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">t</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">max_knots</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">max_knots</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">_MIN_DEFAULT_KNOTS</span><span class="p">,</span> <span class="n">n</span> <span class="o">//</span> <span class="n">_DEFAULT_KNOT_DIVISOR</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">max_knots</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"max_knots must be nonnegative."</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">min_samples_for_adaptive_knots</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"min_samples_for_adaptive_knots must be nonnegative."</span><span class="p">)</span>
+
+    <span class="n">t0</span><span class="p">,</span> <span class="n">span</span> <span class="o">=</span> <span class="n">t</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">t</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">t</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">y0</span> <span class="o">=</span> <span class="n">y</span><span class="o">.</span><span class="n">min</span><span class="p">()</span>
+    <span class="n">scale</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ptp</span><span class="p">(</span><span class="n">y</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">scale</span> <span class="o">&lt;=</span> <span class="n">_SCALE_FLOOR</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">y</span><span class="p">)):</span>
+        <span class="n">scale</span> <span class="o">=</span> <span class="mf">1.0</span>
+    <span class="n">x</span><span class="p">,</span> <span class="n">z</span><span class="p">,</span> <span class="n">u</span> <span class="o">=</span> <span class="p">(</span><span class="n">t</span> <span class="o">-</span> <span class="n">t0</span><span class="p">)</span> <span class="o">/</span> <span class="n">span</span><span class="p">,</span> <span class="p">(</span><span class="n">y</span> <span class="o">-</span> <span class="n">y0</span><span class="p">)</span> <span class="o">/</span> <span class="n">scale</span><span class="p">,</span> <span class="p">(</span><span class="n">jumps</span> <span class="o">-</span> <span class="n">t0</span><span class="p">)</span> <span class="o">/</span> <span class="n">span</span>
+    <span class="n">s_norm</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">s</span> <span class="o">/</span> <span class="n">scale</span><span class="o">**</span><span class="mi">2</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">+</span> <span class="n">_S_RTOL</span><span class="p">),</span> <span class="n">_S_FLOOR</span> <span class="o">*</span> <span class="n">n</span><span class="p">)</span>
+    <span class="n">edges</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">u</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">]</span>
+    <span class="n">segment</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span><span class="n">u</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">side</span><span class="o">=</span><span class="s2">"right"</span><span class="p">)</span>  <span class="c1"># index of the segment between jumps</span>
+    <span class="n">pins</span> <span class="o">=</span> <span class="p">(</span><span class="n">z</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">z</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span> <span class="k">if</span> <span class="n">pin_endpoints</span> <span class="k">else</span> <span class="kc">None</span>
+
+    <span class="k">if</span> <span class="n">signs</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">floor</span> <span class="o">=</span> <span class="n">_monotone_floor</span><span class="p">(</span><span class="n">z</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">u</span><span class="p">,</span> <span class="n">signs</span><span class="p">,</span> <span class="n">pin_endpoints</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">floor</span> <span class="o">&gt;</span> <span class="n">s_norm</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Monotone fit cannot meet s=</span><span class="si">{</span><span class="n">s</span><span class="si">:</span><span class="s2">.6g</span><span class="si">}</span><span class="s2">: even the closest monotone "</span>
+                <span class="sa">f</span><span class="s2">"sequence has SSR </span><span class="si">{</span><span class="n">floor</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">scale</span><span class="o">**</span><span class="mi">2</span><span class="si">:</span><span class="s2">.6g</span><span class="si">}</span><span class="s2">. Increase s to at least "</span>
+                <span class="s2">"that, or check the requested directions and pinned endpoints."</span>
+            <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">least_squares</span><span class="p">(</span><span class="n">interior</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">_Solution</span><span class="p">:</span>
+        <span class="n">system</span> <span class="o">=</span> <span class="n">_System</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">z</span><span class="p">,</span> <span class="n">_knot_vector</span><span class="p">(</span><span class="n">interior</span><span class="p">,</span> <span class="n">u</span><span class="p">,</span> <span class="n">degree</span><span class="p">),</span> <span class="n">degree</span><span class="p">,</span> <span class="n">pins</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">signs</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">system</span><span class="o">.</span><span class="n">solution</span><span class="p">(</span><span class="n">system</span><span class="o">.</span><span class="n">solve</span><span class="p">())</span>
+        <span class="k">return</span> <span class="n">_conic</span><span class="p">(</span><span class="n">system</span><span class="p">,</span> <span class="n">s_norm</span><span class="p">,</span> <span class="n">edges</span><span class="p">,</span> <span class="n">signs</span><span class="p">,</span> <span class="n">target</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+
+    <span class="n">adaptive</span> <span class="o">=</span> <span class="n">n</span> <span class="o">&gt;=</span> <span class="n">min_samples_for_adaptive_knots</span> <span class="ow">and</span> <span class="n">s</span> <span class="o">&gt;</span> <span class="mi">0</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">adaptive</span><span class="p">:</span>
+        <span class="c1"># Knots at every interior sample: the exact smoothing spline among all</span>
+        <span class="c1"># splines of this degree (per segment), so no refinement is needed.</span>
+        <span class="c1"># Samples at jumps already sit on the jump knot.</span>
+        <span class="n">interior</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">setdiff1d</span><span class="p">(</span><span class="n">x</span><span class="p">[</span><span class="mi">1</span><span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">u</span><span class="p">)</span>
+        <span class="n">best</span> <span class="o">=</span> <span class="n">least_squares</span><span class="p">(</span><span class="n">interior</span><span class="p">)</span>
+        <span class="n">batches</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">interior</span><span class="p">,</span> <span class="n">best</span><span class="p">,</span> <span class="n">batches</span> <span class="o">=</span> <span class="n">_refine</span><span class="p">(</span>
+            <span class="n">x</span><span class="p">,</span> <span class="n">least_squares</span><span class="p">,</span> <span class="n">s_norm</span><span class="p">,</span> <span class="n">u</span><span class="p">,</span> <span class="n">segment</span><span class="p">,</span> <span class="n">max_knots</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="n">best</span><span class="o">.</span><span class="n">ssr</span> <span class="o">&gt;</span> <span class="n">s_norm</span><span class="p">:</span>
+        <span class="n">capped</span> <span class="o">=</span> <span class="n">adaptive</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">interior</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">max_knots</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Cannot meet s=</span><span class="si">{</span><span class="n">s</span><span class="si">:</span><span class="s2">.6g</span><span class="si">}</span><span class="s2"> with </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">interior</span><span class="p">)</span><span class="si">}</span><span class="s2"> interior knots (least "</span>
+            <span class="sa">f</span><span class="s2">"SSR </span><span class="si">{</span><span class="n">best</span><span class="o">.</span><span class="n">ssr</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">scale</span><span class="o">**</span><span class="mi">2</span><span class="si">:</span><span class="s2">.6g</span><span class="si">}</span><span class="s2">). Increase s"</span>
+            <span class="o">+</span> <span class="p">(</span><span class="s2">" or max_knots."</span> <span class="k">if</span> <span class="n">capped</span> <span class="k">else</span> <span class="s2">"."</span><span class="p">)</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="n">batches</span><span class="p">:</span>
+        <span class="n">interior</span><span class="p">,</span> <span class="n">best</span> <span class="o">=</span> <span class="n">_bisect_last_batch</span><span class="p">(</span>
+            <span class="n">interior</span><span class="p">,</span> <span class="n">batches</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">least_squares</span><span class="p">,</span> <span class="n">s_norm</span><span class="p">,</span> <span class="n">best</span>
+        <span class="p">)</span>
+    <span class="n">solution</span> <span class="o">=</span> <span class="n">_smoothest</span><span class="p">(</span><span class="n">best</span><span class="p">,</span> <span class="n">s_norm</span><span class="p">,</span> <span class="n">edges</span><span class="p">,</span> <span class="n">signs</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">solution</span><span class="o">.</span><span class="n">ssr</span> <span class="o">&gt;</span> <span class="n">s_norm</span><span class="p">:</span>
+        <span class="c1"># Solver tolerance overshot s at almost zero slack; the least-squares</span>
+        <span class="c1"># curve meets s and is the only feasible one.</span>
+        <span class="n">solution</span> <span class="o">=</span> <span class="n">best</span>
+
+    <span class="n">breaks</span><span class="p">,</span> <span class="n">coeffs</span><span class="p">,</span> <span class="n">starts</span> <span class="o">=</span> <span class="n">_to_power_basis</span><span class="p">(</span><span class="n">solution</span><span class="p">,</span> <span class="n">u</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">jumps</span><span class="p">,</span> <span class="n">t0</span><span class="p">,</span> <span class="n">span</span><span class="p">,</span> <span class="n">y0</span><span class="p">,</span> <span class="n">scale</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">SmoothingFit</span><span class="p">(</span>
+        <span class="n">breaks</span><span class="o">=</span><span class="n">breaks</span><span class="p">,</span>
+        <span class="n">coeffs</span><span class="o">=</span><span class="n">coeffs</span><span class="p">,</span>
+        <span class="n">segment_start_piece_idx</span><span class="o">=</span><span class="n">starts</span><span class="p">,</span>
+        <span class="n">jump_times</span><span class="o">=</span><span class="n">jumps</span><span class="p">,</span>
+        <span class="n">degree</span><span class="o">=</span><span class="n">degree</span><span class="p">,</span>
+        <span class="n">s</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">s</span><span class="p">),</span>
+        <span class="n">ssr</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">solution</span><span class="o">.</span><span class="n">ssr</span> <span class="o">*</span> <span class="n">scale</span><span class="o">**</span><span class="mi">2</span><span class="p">),</span>
+        <span class="n">interior_knots</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">interior</span><span class="p">),</span>
+    <span class="p">)</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_validate</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">s</span><span class="p">,</span> <span class="n">jump_times</span><span class="p">,</span> <span class="n">monotone</span><span class="p">,</span> <span class="n">pin_endpoints</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Return checked float arrays and the per-segment signs."""</span>
+    <span class="n">t</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+    <span class="n">y</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">y</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+    <span class="n">jumps</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">atleast_1d</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">jump_times</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">t</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">y</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="n">t</span><span class="o">.</span><span class="n">shape</span> <span class="ow">or</span> <span class="n">jumps</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"t, y and jump_times must be 1D; t and y of equal length."</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">t</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"At least two samples are required."</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">t</span><span class="p">))</span> <span class="ow">and</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">y</span><span class="p">))):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"t and y must be finite."</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">diff</span><span class="p">(</span><span class="n">t</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"t must be strictly increasing."</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="ow">and</span> <span class="n">s</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"s must be finite and nonnegative."</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">jumps</span><span class="p">)):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"jump_times must be finite."</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">diff</span><span class="p">(</span><span class="n">jumps</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"jump_times must be sorted and unique."</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">jumps</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="n">jumps</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">t</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">and</span> <span class="n">jumps</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">t</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"jump_times must lie strictly inside (t[0], t[-1])."</span><span class="p">)</span>
+
+    <span class="n">n_pieces</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">jumps</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
+    <span class="k">if</span> <span class="n">monotone</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">signs</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">entries</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="p">(</span><span class="n">monotone</span><span class="p">,)</span> <span class="o">*</span> <span class="n">n_pieces</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">monotone</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">monotone</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">entries</span><span class="p">)</span> <span class="o">!=</span> <span class="n">n_pieces</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"monotone has </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">entries</span><span class="p">)</span><span class="si">}</span><span class="s2"> entries for </span><span class="si">{</span><span class="n">n_pieces</span><span class="si">}</span><span class="s2"> segments."</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="n">entry</span> <span class="ow">in</span> <span class="n">_MONOTONE_SIGNS</span> <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">entries</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"monotone entries must be None, 'increasing' or 'decreasing'."</span>
+            <span class="p">)</span>
+        <span class="n">signs</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">_MONOTONE_SIGNS</span><span class="p">[</span><span class="n">entry</span><span class="p">]</span> <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">entries</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">signs</span><span class="p">):</span>
+            <span class="n">signs</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="c1"># Without jumps both pins act on one segment, so they must follow its</span>
+    <span class="c1"># direction. With jumps, the free jump in between absorbs any mismatch.</span>
+    <span class="k">if</span> <span class="p">(</span>
+        <span class="n">pin_endpoints</span>
+        <span class="ow">and</span> <span class="n">signs</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="ow">and</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">jumps</span><span class="p">)</span>
+        <span class="ow">and</span> <span class="n">signs</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="n">y</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">y</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">&lt;</span> <span class="mi">0</span>
+    <span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Pinned endpoints </span><span class="si">{</span><span class="n">y</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2"> and </span><span class="si">{</span><span class="n">y</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2"> contradict monotone=</span><span class="si">{</span><span class="n">monotone</span><span class="si">!r}</span><span class="s2">."</span>
+        <span class="p">)</span>
+
+    <span class="n">counts</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">bincount</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span><span class="n">jumps</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">side</span><span class="o">=</span><span class="s2">"right"</span><span class="p">),</span> <span class="n">minlength</span><span class="o">=</span><span class="n">n_pieces</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">counts</span><span class="o">.</span><span class="n">min</span><span class="p">()</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="s2">"Every segment between jumps needs two samples; samples between "</span>
+            <span class="sa">f</span><span class="s2">"jumps: </span><span class="si">{</span><span class="n">counts</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span><span class="si">}</span><span class="s2">."</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">t</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">jumps</span><span class="p">,</span> <span class="n">signs</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">s</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_knot_vector</span><span class="p">(</span><span class="n">interior</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">u</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">k</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Clamped degree-`k` knots on [0, 1] with each jump repeated `k + 1` times."""</span>
+    <span class="n">ends</span> <span class="o">=</span> <span class="p">[</span><span class="mf">0.0</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="n">k</span> <span class="o">+</span> <span class="mi">1</span><span class="p">),</span> <span class="p">[</span><span class="mf">1.0</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="n">k</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span><span class="n">ends</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">np</span><span class="o">.</span><span class="n">repeat</span><span class="p">(</span><span class="n">u</span><span class="p">,</span> <span class="n">k</span> <span class="o">+</span> <span class="mi">1</span><span class="p">),</span> <span class="n">interior</span><span class="p">,</span> <span class="n">ends</span><span class="p">[</span><span class="mi">1</span><span class="p">]])</span>
+
+
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">_Solution</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""B-spline coefficients `c` for one knot layout and their SSR."""</span>
+
+    <span class="n">system</span><span class="p">:</span> <span class="n">_System</span>
+    <span class="n">c</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
+    <span class="n">ssr</span><span class="p">:</span> <span class="nb">float</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">_System</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Banded normal equations of the degree-`k` B-spline design `B`.</span>
+
+<span class="sd">    `pins` is `None` or the fixed end values `(c[0], c[-1])`.</span>
+<span class="sd">    """</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">z</span><span class="p">,</span> <span class="n">knots</span><span class="p">,</span> <span class="n">k</span><span class="p">,</span> <span class="n">pins</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">x</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">z</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">knots</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">k</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">pins</span> <span class="o">=</span> <span class="n">x</span><span class="p">,</span> <span class="n">z</span><span class="p">,</span> <span class="n">knots</span><span class="p">,</span> <span class="n">k</span><span class="p">,</span> <span class="n">pins</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">design</span> <span class="o">=</span> <span class="n">BSpline</span><span class="o">.</span><span class="n">design_matrix</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">knots</span><span class="p">,</span> <span class="n">k</span><span class="p">)</span><span class="o">.</span><span class="n">tocsr</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">normal_band</span> <span class="o">=</span> <span class="n">_to_band</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">design</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="bp">self</span><span class="o">.</span><span class="n">design</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">ridge</span> <span class="o">=</span> <span class="n">_RIDGE</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">normal_band</span><span class="p">[</span><span class="n">_BAND</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">Btz</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">design</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">z</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">solve</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">penalty_band</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Minimize `||Bc - z||**2 + c'Pc` with `P` given in banded form."""</span>
+        <span class="n">band</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">normal_band</span> <span class="o">+</span> <span class="n">penalty_band</span>
+        <span class="n">band</span><span class="p">[</span><span class="n">_BAND</span><span class="p">]</span> <span class="o">+=</span> <span class="bp">self</span><span class="o">.</span><span class="n">ridge</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">pins</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">solveh_banded</span><span class="p">(</span><span class="n">band</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">Btz</span><span class="p">)</span>
+        <span class="c1"># Move the pinned end coefficients to the right-hand side and solve for</span>
+        <span class="c1"># the others. Dropping the first and last band columns gives the</span>
+        <span class="c1"># reduced matrix in the same storage.</span>
+        <span class="n">c</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">Btz</span><span class="p">))</span>
+        <span class="n">c</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">c</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">pins</span>
+        <span class="n">rhs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">Btz</span> <span class="o">-</span> <span class="n">_band_matvec</span><span class="p">(</span><span class="n">band</span><span class="p">,</span> <span class="n">c</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="n">c</span><span class="p">[</span><span class="mi">1</span><span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="n">solveh_banded</span><span class="p">(</span><span class="n">band</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">rhs</span><span class="p">[</span><span class="mi">1</span><span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+        <span class="k">return</span> <span class="n">c</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">residual</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">c</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">design</span> <span class="o">@</span> <span class="n">c</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">z</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">solution</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">c</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">_Solution</span><span class="p">:</span>
+        <span class="n">r</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">residual</span><span class="p">(</span><span class="n">c</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">_Solution</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">c</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">r</span> <span class="o">@</span> <span class="n">r</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_refine</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">least_squares</span><span class="p">,</span> <span class="n">s_norm</span><span class="p">,</span> <span class="n">u</span><span class="p">,</span> <span class="n">segment</span><span class="p">,</span> <span class="n">max_knots</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Add knot batches until the least-squares SSR meets `s_norm` or the cap.</span>
+
+<span class="sd">    Returns the interior knots, the least-squares solution on them and the list</span>
+<span class="sd">    of inserted batches, each in score order (worst interval first).</span>
+<span class="sd">    """</span>
+    <span class="n">interior</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+    <span class="n">batches</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">guide</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+        <span class="n">best</span> <span class="o">=</span> <span class="n">least_squares</span><span class="p">(</span><span class="n">interior</span><span class="p">)</span>
+        <span class="n">limit</span> <span class="o">=</span> <span class="n">max_knots</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">interior</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">best</span><span class="o">.</span><span class="n">ssr</span> <span class="o">&lt;=</span> <span class="n">s_norm</span> <span class="ow">or</span> <span class="n">limit</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">interior</span><span class="p">,</span> <span class="n">best</span><span class="p">,</span> <span class="n">batches</span>
+        <span class="k">if</span> <span class="n">guide</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">guide</span> <span class="o">=</span> <span class="n">_pilot_guide</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">best</span><span class="o">.</span><span class="n">system</span><span class="o">.</span><span class="n">z</span><span class="p">,</span> <span class="n">segment</span><span class="p">,</span> <span class="n">u</span><span class="p">,</span> <span class="n">s_norm</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="p">))</span>
+        <span class="n">residual</span> <span class="o">=</span> <span class="n">best</span><span class="o">.</span><span class="n">system</span><span class="o">.</span><span class="n">residual</span><span class="p">(</span><span class="n">best</span><span class="o">.</span><span class="n">c</span><span class="p">)</span>
+        <span class="n">new</span> <span class="o">=</span> <span class="n">_choose_knots</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">residual</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span><span class="n">u</span><span class="p">,</span> <span class="n">interior</span><span class="p">]),</span> <span class="n">limit</span><span class="p">,</span> <span class="n">guide</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">new</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">interior</span><span class="p">,</span> <span class="n">best</span><span class="p">,</span> <span class="n">batches</span>
+        <span class="n">batches</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">new</span><span class="p">)</span>
+        <span class="n">interior</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span><span class="n">interior</span><span class="p">,</span> <span class="n">new</span><span class="p">])</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_bisect_last_batch</span><span class="p">(</span><span class="n">interior</span><span class="p">,</span> <span class="n">last</span><span class="p">,</span> <span class="n">least_squares</span><span class="p">,</span> <span class="n">s_norm</span><span class="p">,</span> <span class="n">best</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Keep the shortest prefix of the last batch that still meets `s_norm`.</span>
+
+<span class="sd">    Refinement adds whole batches, so the last one usually overshoots. The</span>
+<span class="sd">    batch is in score order, so a prefix keeps the knots where residuals were</span>
+<span class="sd">    largest. Costs about log2(len(last)) extra least-squares solves.</span>
+<span class="sd">    """</span>
+    <span class="n">previous</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">setdiff1d</span><span class="p">(</span><span class="n">interior</span><span class="p">,</span> <span class="n">last</span><span class="p">)</span>
+    <span class="n">lo</span><span class="p">,</span> <span class="n">hi</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">last</span><span class="p">)</span>  <span class="c1"># the prefix of length lo misses s, hi meets it</span>
+    <span class="k">while</span> <span class="n">hi</span> <span class="o">-</span> <span class="n">lo</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="n">mid</span> <span class="o">=</span> <span class="p">(</span><span class="n">lo</span> <span class="o">+</span> <span class="n">hi</span><span class="p">)</span> <span class="o">//</span> <span class="mi">2</span>
+        <span class="n">trial</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span><span class="n">previous</span><span class="p">,</span> <span class="n">last</span><span class="p">[:</span><span class="n">mid</span><span class="p">]])</span>
+        <span class="n">candidate</span> <span class="o">=</span> <span class="n">least_squares</span><span class="p">(</span><span class="n">trial</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">candidate</span><span class="o">.</span><span class="n">ssr</span> <span class="o">&lt;=</span> <span class="n">s_norm</span><span class="p">:</span>
+            <span class="n">hi</span><span class="p">,</span> <span class="n">best</span><span class="p">,</span> <span class="n">interior</span> <span class="o">=</span> <span class="n">mid</span><span class="p">,</span> <span class="n">candidate</span><span class="p">,</span> <span class="n">trial</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">lo</span> <span class="o">=</span> <span class="n">mid</span>
+    <span class="k">return</span> <span class="n">interior</span><span class="p">,</span> <span class="n">best</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_smoothest</span><span class="p">(</span><span class="n">best</span><span class="p">:</span> <span class="n">_Solution</span><span class="p">,</span> <span class="n">s_norm</span><span class="p">,</span> <span class="n">edges</span><span class="p">,</span> <span class="n">signs</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">_Solution</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Least `f''` energy curve on `best`'s knots with SSR at the target."""</span>
+    <span class="k">if</span> <span class="n">best</span><span class="o">.</span><span class="n">ssr</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">+</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">_S_RTOL</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">s_norm</span><span class="p">:</span>
+        <span class="c1"># Only the roundoff allowance is left as slack, so the least-squares</span>
+        <span class="c1"># curve is practically the only feasible one; the QP would fail there.</span>
+        <span class="k">return</span> <span class="n">best</span>
+    <span class="n">system</span> <span class="o">=</span> <span class="n">best</span><span class="o">.</span><span class="n">system</span>
+    <span class="n">target</span> <span class="o">=</span> <span class="n">s_norm</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="nb">min</span><span class="p">(</span><span class="n">_SMOOTHING_MARGIN</span><span class="p">,</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">best</span><span class="o">.</span><span class="n">ssr</span> <span class="o">/</span> <span class="n">s_norm</span><span class="p">)</span> <span class="o">/</span> <span class="mi">2</span><span class="p">))</span>
+    <span class="n">gram</span> <span class="o">=</span> <span class="n">_curvature_gram</span><span class="p">(</span><span class="n">system</span><span class="o">.</span><span class="n">knots</span><span class="p">,</span> <span class="n">system</span><span class="o">.</span><span class="n">k</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">gram</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+        <span class="k">return</span> <span class="n">best</span>  <span class="c1"># one line per segment (degree 1, no interior knots)</span>
+    <span class="k">if</span> <span class="n">signs</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_conic</span><span class="p">(</span><span class="n">system</span><span class="p">,</span> <span class="n">s_norm</span><span class="p">,</span> <span class="n">edges</span><span class="p">,</span> <span class="n">signs</span><span class="p">,</span> <span class="n">target</span><span class="o">=</span><span class="n">target</span><span class="p">,</span> <span class="n">gram</span><span class="o">=</span><span class="n">gram</span><span class="p">)</span>
+
+    <span class="n">penalty</span> <span class="o">=</span> <span class="n">_to_band</span><span class="p">(</span><span class="n">gram</span><span class="p">)</span>
+    <span class="c1"># Scale the penalty to the data term so the log-lam range fits all layouts.</span>
+    <span class="n">penalty</span> <span class="o">*=</span> <span class="n">system</span><span class="o">.</span><span class="n">normal_band</span><span class="p">[</span><span class="n">_BAND</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">/</span> <span class="n">penalty</span><span class="p">[</span><span class="n">_BAND</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">solve</span><span class="p">(</span><span class="n">log_lam</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">_Solution</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">system</span><span class="o">.</span><span class="n">solution</span><span class="p">(</span><span class="n">system</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="mf">10.0</span><span class="o">**</span><span class="n">log_lam</span> <span class="o">*</span> <span class="n">penalty</span><span class="p">))</span>
+
+    <span class="c1"># The SSR increases monotonically with lam, from the least-squares SSR to that</span>
+    <span class="c1"># of the penalty's null space.</span>
+    <span class="n">smoothest</span> <span class="o">=</span> <span class="n">solve</span><span class="p">(</span><span class="n">_LOG_LAM_MAX</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">smoothest</span><span class="o">.</span><span class="n">ssr</span> <span class="o">&lt;=</span> <span class="n">target</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">smoothest</span>
+    <span class="k">if</span> <span class="n">solve</span><span class="p">(</span><span class="n">_LOG_LAM_MIN</span><span class="p">)</span><span class="o">.</span><span class="n">ssr</span> <span class="o">&gt;=</span> <span class="n">target</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">best</span>
+    <span class="n">log_lam</span> <span class="o">=</span> <span class="n">brentq</span><span class="p">(</span>
+        <span class="k">lambda</span> <span class="n">g</span><span class="p">:</span> <span class="n">solve</span><span class="p">(</span><span class="n">g</span><span class="p">)</span><span class="o">.</span><span class="n">ssr</span> <span class="o">-</span> <span class="n">target</span><span class="p">,</span>
+        <span class="n">_LOG_LAM_MIN</span><span class="p">,</span>
+        <span class="n">_LOG_LAM_MAX</span><span class="p">,</span>
+        <span class="n">xtol</span><span class="o">=</span><span class="n">_LOG_LAM_XTOL</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">solve</span><span class="p">(</span><span class="n">log_lam</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_band_matvec</span><span class="p">(</span><span class="n">band</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">c</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Product of the symmetric matrix in upper band storage with `c`."""</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="n">band</span><span class="p">[</span><span class="n">_BAND</span><span class="p">]</span> <span class="o">*</span> <span class="n">c</span>
+    <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">_BAND</span> <span class="o">+</span> <span class="mi">1</span><span class="p">):</span>
+        <span class="n">diagonal</span> <span class="o">=</span> <span class="n">band</span><span class="p">[</span><span class="n">_BAND</span> <span class="o">-</span> <span class="n">k</span><span class="p">,</span> <span class="n">k</span><span class="p">:]</span>
+        <span class="n">out</span><span class="p">[:</span><span class="o">-</span><span class="n">k</span><span class="p">]</span> <span class="o">+=</span> <span class="n">diagonal</span> <span class="o">*</span> <span class="n">c</span><span class="p">[</span><span class="n">k</span><span class="p">:]</span>
+        <span class="n">out</span><span class="p">[</span><span class="n">k</span><span class="p">:]</span> <span class="o">+=</span> <span class="n">diagonal</span> <span class="o">*</span> <span class="n">c</span><span class="p">[:</span><span class="o">-</span><span class="n">k</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">out</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_monotone_floor</span><span class="p">(</span><span class="n">z</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">u</span><span class="p">,</span> <span class="n">signs</span><span class="p">,</span> <span class="n">pin_endpoints</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Least SSR of any sequence that is monotone within constrained segments.</span>
+
+<span class="sd">    A monotone spline is monotone at the samples, so no monotone fit gets below</span>
+<span class="sd">    this, whatever its knots. Isotonic regression costs O(n) per segment. A</span>
+<span class="sd">    pinned trace end has zero residual and bounds the rest of its segment (an</span>
+<span class="sd">    increasing segment stays above a pinned start and below a pinned end).</span>
+<span class="sd">    Isotonic regression under constant bounds is the clipped unbounded one.</span>
+<span class="sd">    """</span>
+    <span class="c1"># Samples at a jump time belong to the right segment.</span>
+    <span class="n">offsets</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">u</span><span class="p">,</span> <span class="n">side</span><span class="o">=</span><span class="s2">"left"</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="p">)]</span>
+    <span class="n">last</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">signs</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span>
+    <span class="n">floor</span> <span class="o">=</span> <span class="mf">0.0</span>
+    <span class="k">for</span> <span class="n">j</span><span class="p">,</span> <span class="n">sign</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">signs</span><span class="p">):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">sign</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="n">w</span> <span class="o">=</span> <span class="n">sign</span> <span class="o">*</span> <span class="n">z</span><span class="p">[</span><span class="n">offsets</span><span class="p">[</span><span class="n">j</span><span class="p">]</span> <span class="p">:</span> <span class="n">offsets</span><span class="p">[</span><span class="n">j</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]]</span>  <span class="c1"># increasing orientation</span>
+        <span class="n">pin_start</span> <span class="o">=</span> <span class="n">pin_endpoints</span> <span class="ow">and</span> <span class="n">j</span> <span class="o">==</span> <span class="mi">0</span>
+        <span class="n">pin_end</span> <span class="o">=</span> <span class="n">pin_endpoints</span> <span class="ow">and</span> <span class="n">j</span> <span class="o">==</span> <span class="n">last</span>
+        <span class="n">free</span> <span class="o">=</span> <span class="n">w</span><span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">pin_start</span><span class="p">)</span> <span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">w</span><span class="p">)</span> <span class="o">-</span> <span class="nb">int</span><span class="p">(</span><span class="n">pin_end</span><span class="p">)]</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">free</span><span class="p">):</span>
+            <span class="k">continue</span>
+        <span class="n">fitted</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span>
+            <span class="n">isotonic_regression</span><span class="p">(</span><span class="n">free</span><span class="p">)</span><span class="o">.</span><span class="n">x</span><span class="p">,</span>
+            <span class="n">w</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">pin_start</span> <span class="k">else</span> <span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">,</span>
+            <span class="n">w</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="n">pin_end</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">floor</span> <span class="o">+=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">((</span><span class="n">fitted</span> <span class="o">-</span> <span class="n">free</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">floor</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_to_band</span><span class="p">(</span><span class="n">matrix</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Upper band storage (bandwidth `_BAND`) of a symmetric banded matrix.</span>
+
+<span class="sd">    Takes a dense array or a sparse matrix (both have `.diagonal(k)`).</span>
+<span class="sd">    """</span>
+    <span class="n">band</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">_BAND</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">matrix</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]))</span>
+    <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">_BAND</span> <span class="o">+</span> <span class="mi">1</span><span class="p">):</span>
+        <span class="n">band</span><span class="p">[</span><span class="n">_BAND</span> <span class="o">-</span> <span class="n">k</span><span class="p">,</span> <span class="n">k</span><span class="p">:]</span> <span class="o">=</span> <span class="n">matrix</span><span class="o">.</span><span class="n">diagonal</span><span class="p">(</span><span class="n">k</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">band</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_curvature_gram</span><span class="p">(</span><span class="n">knots</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">k</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Penalty Gram matrix of the basis (dense, bandwidth at most 3).</span>
+
+<span class="sd">    Degree 2 and 3: Gram of the basis second derivatives, exact with a 2-point</span>
+<span class="sd">    Gauss rule per knot interval. `BSpline.derivative` rejects repeated interior</span>
+<span class="sd">    knots, hence the identity-coefficient evaluation. Degree 1: squared slope</span>
+<span class="sd">    change at each knot between two nonempty intervals, divided by their mean</span>
+<span class="sd">    width. Zero-width intervals at jump knots contribute nothing, so the Gram is</span>
+<span class="sd">    block diagonal across jumps.</span>
+<span class="sd">    """</span>
+    <span class="n">m</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">knots</span><span class="p">)</span> <span class="o">-</span> <span class="n">k</span> <span class="o">-</span> <span class="mi">1</span>
+    <span class="k">if</span> <span class="n">k</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="c1"># Coefficient j is the value at knots[j + 1]; slope j spans width[j].</span>
+        <span class="n">width</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">diff</span><span class="p">(</span><span class="n">knots</span><span class="p">[</span><span class="mi">1</span><span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+        <span class="n">rows</span><span class="p">,</span> <span class="n">weights</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">((</span><span class="n">width</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">width</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)):</span>
+            <span class="n">row</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">m</span><span class="p">)</span>
+            <span class="n">row</span><span class="p">[</span><span class="n">j</span> <span class="p">:</span> <span class="n">j</span> <span class="o">+</span> <span class="mi">3</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span>
+                <span class="mi">1</span> <span class="o">/</span> <span class="n">width</span><span class="p">[</span><span class="n">j</span><span class="p">],</span>
+                <span class="o">-</span><span class="mi">1</span> <span class="o">/</span> <span class="n">width</span><span class="p">[</span><span class="n">j</span><span class="p">]</span> <span class="o">-</span> <span class="mi">1</span> <span class="o">/</span> <span class="n">width</span><span class="p">[</span><span class="n">j</span> <span class="o">+</span> <span class="mi">1</span><span class="p">],</span>
+                <span class="mi">1</span> <span class="o">/</span> <span class="n">width</span><span class="p">[</span><span class="n">j</span> <span class="o">+</span> <span class="mi">1</span><span class="p">],</span>
+            <span class="p">]</span>
+            <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">row</span><span class="p">)</span>
+            <span class="n">weights</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="mi">2</span> <span class="o">/</span> <span class="p">(</span><span class="n">width</span><span class="p">[</span><span class="n">j</span><span class="p">]</span> <span class="o">+</span> <span class="n">width</span><span class="p">[</span><span class="n">j</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]))</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">rows</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">m</span><span class="p">,</span> <span class="n">m</span><span class="p">))</span>
+        <span class="n">change</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">change</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">weights</span><span class="p">)[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="n">change</span><span class="p">)</span>
+    <span class="n">lo</span><span class="p">,</span> <span class="n">hi</span> <span class="o">=</span> <span class="n">knots</span><span class="p">[</span><span class="n">k</span> <span class="p">:</span> <span class="o">-</span><span class="n">k</span> <span class="o">-</span> <span class="mi">1</span><span class="p">],</span> <span class="n">knots</span><span class="p">[</span><span class="n">k</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:</span> <span class="o">-</span><span class="n">k</span><span class="p">]</span>
+    <span class="n">keep</span> <span class="o">=</span> <span class="n">hi</span> <span class="o">&gt;</span> <span class="n">lo</span>
+    <span class="n">mid</span><span class="p">,</span> <span class="n">half</span> <span class="o">=</span> <span class="p">(</span><span class="n">lo</span><span class="p">[</span><span class="n">keep</span><span class="p">]</span> <span class="o">+</span> <span class="n">hi</span><span class="p">[</span><span class="n">keep</span><span class="p">])</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span> <span class="p">(</span><span class="n">hi</span><span class="p">[</span><span class="n">keep</span><span class="p">]</span> <span class="o">-</span> <span class="n">lo</span><span class="p">[</span><span class="n">keep</span><span class="p">])</span> <span class="o">/</span> <span class="mi">2</span>
+    <span class="n">offset</span> <span class="o">=</span> <span class="n">half</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="mf">3.0</span><span class="p">)</span>
+    <span class="n">nodes</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span><span class="n">mid</span> <span class="o">-</span> <span class="n">offset</span><span class="p">,</span> <span class="n">mid</span> <span class="o">+</span> <span class="n">offset</span><span class="p">]</span>
+    <span class="n">weights</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span><span class="n">half</span><span class="p">,</span> <span class="n">half</span><span class="p">]</span>
+    <span class="n">second</span> <span class="o">=</span> <span class="n">BSpline</span><span class="p">(</span><span class="n">knots</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="n">m</span><span class="p">),</span> <span class="n">k</span><span class="p">)(</span><span class="n">nodes</span><span class="p">,</span> <span class="n">nu</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">second</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="p">(</span><span class="n">weights</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="n">second</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_monotone_pairs</span><span class="p">(</span><span class="n">knots</span><span class="p">,</span> <span class="n">k</span><span class="p">,</span> <span class="n">edges</span><span class="p">,</span> <span class="n">signs</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Return `(i, sign)` arrays meaning `sign * (c[i + 1] - c[i]) &gt;= 0`.</span>
+
+<span class="sd">    For each constrained segment, all consecutive B-spline coefficients whose</span>
+<span class="sd">    basis functions act on that segment must be ordered. No basis function spans</span>
+<span class="sd">    a jump, so segments are constrained independently.</span>
+<span class="sd">    """</span>
+    <span class="n">m</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">knots</span><span class="p">)</span> <span class="o">-</span> <span class="n">k</span> <span class="o">-</span> <span class="mi">1</span>
+    <span class="n">index</span><span class="p">,</span> <span class="n">sign</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">j</span><span class="p">,</span> <span class="n">s</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">signs</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">s</span><span class="p">:</span>
+            <span class="n">active</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span>
+                <span class="p">(</span><span class="n">knots</span><span class="p">[:</span><span class="n">m</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">edges</span><span class="p">[</span><span class="n">j</span> <span class="o">+</span> <span class="mi">1</span><span class="p">])</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">knots</span><span class="p">[</span><span class="n">k</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:]</span> <span class="o">&gt;</span> <span class="n">edges</span><span class="p">[</span><span class="n">j</span><span class="p">])</span>
+            <span class="p">)</span>
+            <span class="n">index</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">active</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+            <span class="n">sign</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">active</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">s</span><span class="p">)))</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="n">index</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="n">sign</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_project</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="n">index</span><span class="p">,</span> <span class="n">sign</span><span class="p">,</span> <span class="n">pins</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Clip coefficient increments to the allowed signs and re-accumulate.</span>
+
+<span class="sd">    Removes solver-tolerance violations of the monotone constraints, so the</span>
+<span class="sd">    curve is exactly monotone. With `pins`, the result starts and ends exactly</span>
+<span class="sd">    at the pinned values: the end mismatch goes onto the last unconstrained</span>
+<span class="sd">    increment (across a jump or inside an unconstrained segment), or, without</span>
+<span class="sd">    one, all increments are rescaled. The latter is a single monotone segment,</span>
+<span class="sd">    whose pins `_validate` checked against its direction.</span>
+<span class="sd">    """</span>
+    <span class="n">lower</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">)</span>
+    <span class="n">upper</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">)</span>
+    <span class="n">lower</span><span class="p">[</span><span class="n">index</span><span class="p">[</span><span class="n">sign</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">]]</span> <span class="o">=</span> <span class="mf">0.0</span>
+    <span class="n">upper</span><span class="p">[</span><span class="n">index</span><span class="p">[</span><span class="n">sign</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">]]</span> <span class="o">=</span> <span class="mf">0.0</span>
+    <span class="n">increments</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">diff</span><span class="p">(</span><span class="n">c</span><span class="p">),</span> <span class="n">lower</span><span class="p">,</span> <span class="n">upper</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">pins</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">c</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">cumsum</span><span class="p">(</span><span class="n">increments</span><span class="p">)]</span>
+    <span class="n">total</span> <span class="o">=</span> <span class="n">pins</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">pins</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">free</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isinf</span><span class="p">(</span><span class="n">lower</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">np</span><span class="o">.</span><span class="n">isinf</span><span class="p">(</span><span class="n">upper</span><span class="p">))</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">free</span><span class="p">):</span>
+        <span class="n">increments</span><span class="p">[</span><span class="n">free</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]]</span> <span class="o">+=</span> <span class="n">total</span> <span class="o">-</span> <span class="n">increments</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+    <span class="k">elif</span> <span class="n">increments</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">!=</span> <span class="mf">0.0</span><span class="p">:</span>
+        <span class="n">increments</span> <span class="o">*=</span> <span class="n">total</span> <span class="o">/</span> <span class="n">increments</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">increments</span><span class="p">[:]</span> <span class="o">=</span> <span class="n">total</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">increments</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">pins</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">cumsum</span><span class="p">(</span><span class="n">increments</span><span class="p">)]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_conic</span><span class="p">(</span><span class="n">system</span><span class="p">:</span> <span class="n">_System</span><span class="p">,</span> <span class="n">s_norm</span><span class="p">,</span> <span class="n">edges</span><span class="p">,</span> <span class="n">signs</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="n">gram</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Monotone fits with Clarabel; variables are `c` (plus `tau`).</span>
+
+<span class="sd">    `target=None`: least SSR, `min tau` with `||Bc - z|| &lt;= tau`.</span>
+<span class="sd">    Otherwise: `min c'Gc` with `||Bc - z||**2 &lt;= target`.</span>
+<span class="sd">    Residuals are scaled by `sqrt(s_norm)`, so the cone tolerance is relative</span>
+<span class="sd">    to the budget. Pinned end coefficients are equality rows.</span>
+<span class="sd">    """</span>
+    <span class="n">index</span><span class="p">,</span> <span class="n">sign</span> <span class="o">=</span> <span class="n">_monotone_pairs</span><span class="p">(</span><span class="n">system</span><span class="o">.</span><span class="n">knots</span><span class="p">,</span> <span class="n">system</span><span class="o">.</span><span class="n">k</span><span class="p">,</span> <span class="n">edges</span><span class="p">,</span> <span class="n">signs</span><span class="p">)</span>
+    <span class="n">m</span> <span class="o">=</span> <span class="n">system</span><span class="o">.</span><span class="n">design</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+    <span class="n">extra</span> <span class="o">=</span> <span class="mi">1</span> <span class="k">if</span> <span class="n">target</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="mi">0</span>
+    <span class="n">size</span> <span class="o">=</span> <span class="n">m</span> <span class="o">+</span> <span class="n">extra</span>
+    <span class="n">n_pins</span> <span class="o">=</span> <span class="mi">0</span> <span class="k">if</span> <span class="n">system</span><span class="o">.</span><span class="n">pins</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="mi">2</span>
+    <span class="n">pin_rows</span> <span class="o">=</span> <span class="n">sparse</span><span class="o">.</span><span class="n">csc_matrix</span><span class="p">(</span>
+        <span class="p">([</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">],</span> <span class="p">([</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">],</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="n">m</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]))</span> <span class="k">if</span> <span class="n">n_pins</span> <span class="k">else</span> <span class="p">([],</span> <span class="p">([],</span> <span class="p">[])),</span>
+        <span class="n">shape</span><span class="o">=</span><span class="p">(</span><span class="n">n_pins</span><span class="p">,</span> <span class="n">size</span><span class="p">),</span>
+    <span class="p">)</span>
+    <span class="n">root</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">s_norm</span><span class="p">)</span>
+    <span class="n">rows</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">index</span><span class="p">))</span>
+    <span class="n">order</span> <span class="o">=</span> <span class="n">sparse</span><span class="o">.</span><span class="n">csc_matrix</span><span class="p">(</span>
+        <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span><span class="n">sign</span><span class="p">,</span> <span class="o">-</span><span class="n">sign</span><span class="p">],</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span><span class="n">rows</span><span class="p">,</span> <span class="n">rows</span><span class="p">],</span> <span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span><span class="n">index</span><span class="p">,</span> <span class="n">index</span> <span class="o">+</span> <span class="mi">1</span><span class="p">])),</span>
+        <span class="n">shape</span><span class="o">=</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">index</span><span class="p">),</span> <span class="n">size</span><span class="p">),</span>
+    <span class="p">)</span>
+    <span class="n">cone_head</span> <span class="o">=</span> <span class="n">sparse</span><span class="o">.</span><span class="n">csc_matrix</span><span class="p">(</span>
+        <span class="p">([</span><span class="o">-</span><span class="mf">1.0</span><span class="p">],</span> <span class="p">([</span><span class="mi">0</span><span class="p">],</span> <span class="p">[</span><span class="n">size</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]))</span> <span class="k">if</span> <span class="n">extra</span> <span class="k">else</span> <span class="p">([],</span> <span class="p">([],</span> <span class="p">[])),</span> <span class="n">shape</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">size</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="n">model</span> <span class="o">=</span> <span class="n">sparse</span><span class="o">.</span><span class="n">hstack</span><span class="p">([</span><span class="n">system</span><span class="o">.</span><span class="n">design</span><span class="p">,</span> <span class="n">sparse</span><span class="o">.</span><span class="n">csc_matrix</span><span class="p">((</span><span class="nb">len</span><span class="p">(</span><span class="n">system</span><span class="o">.</span><span class="n">z</span><span class="p">),</span> <span class="n">extra</span><span class="p">))])</span>
+    <span class="n">A</span> <span class="o">=</span> <span class="n">sparse</span><span class="o">.</span><span class="n">vstack</span><span class="p">([</span><span class="n">pin_rows</span><span class="p">,</span> <span class="n">order</span><span class="p">,</span> <span class="n">cone_head</span><span class="p">,</span> <span class="n">model</span> <span class="o">/</span> <span class="n">root</span><span class="p">],</span> <span class="nb">format</span><span class="o">=</span><span class="s2">"csc"</span><span class="p">)</span>
+    <span class="n">head</span> <span class="o">=</span> <span class="mf">0.0</span> <span class="k">if</span> <span class="n">extra</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">target</span> <span class="o">/</span> <span class="n">s_norm</span><span class="p">)</span>
+    <span class="n">pin_values</span> <span class="o">=</span> <span class="n">system</span><span class="o">.</span><span class="n">pins</span> <span class="k">if</span> <span class="n">n_pins</span> <span class="k">else</span> <span class="p">()</span>
+    <span class="n">b</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span><span class="n">pin_values</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">index</span><span class="p">)),</span> <span class="n">head</span><span class="p">,</span> <span class="n">system</span><span class="o">.</span><span class="n">z</span> <span class="o">/</span> <span class="n">root</span><span class="p">]</span>
+    <span class="n">cones</span> <span class="o">=</span> <span class="p">[</span><span class="n">clarabel</span><span class="o">.</span><span class="n">ZeroConeT</span><span class="p">(</span><span class="n">n_pins</span><span class="p">)]</span> <span class="k">if</span> <span class="n">n_pins</span> <span class="k">else</span> <span class="p">[]</span>
+    <span class="n">cones</span> <span class="o">+=</span> <span class="p">[</span>
+        <span class="n">clarabel</span><span class="o">.</span><span class="n">NonnegativeConeT</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">index</span><span class="p">)),</span>
+        <span class="n">clarabel</span><span class="o">.</span><span class="n">SecondOrderConeT</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">system</span><span class="o">.</span><span class="n">z</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">),</span>
+    <span class="p">]</span>
+    <span class="n">q</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">size</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">extra</span><span class="p">:</span>
+        <span class="n">q</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="mf">1.0</span>
+        <span class="n">P</span> <span class="o">=</span> <span class="n">sparse</span><span class="o">.</span><span class="n">csc_matrix</span><span class="p">((</span><span class="n">size</span><span class="p">,</span> <span class="n">size</span><span class="p">))</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">P</span> <span class="o">=</span> <span class="n">sparse</span><span class="o">.</span><span class="n">csc_matrix</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">triu</span><span class="p">(</span><span class="mf">2.0</span> <span class="o">*</span> <span class="n">gram</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">diag</span><span class="p">(</span><span class="n">gram</span><span class="p">))))</span>
+    <span class="n">settings</span> <span class="o">=</span> <span class="n">clarabel</span><span class="o">.</span><span class="n">DefaultSettings</span><span class="p">()</span>
+    <span class="n">settings</span><span class="o">.</span><span class="n">verbose</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">clarabel</span><span class="o">.</span><span class="n">DefaultSolver</span><span class="p">(</span><span class="n">P</span><span class="p">,</span> <span class="n">q</span><span class="p">,</span> <span class="n">A</span><span class="p">,</span> <span class="n">b</span><span class="p">,</span> <span class="n">cones</span><span class="p">,</span> <span class="n">settings</span><span class="p">)</span><span class="o">.</span><span class="n">solve</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">status</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span>
+        <span class="n">clarabel</span><span class="o">.</span><span class="n">SolverStatus</span><span class="o">.</span><span class="n">Solved</span><span class="p">,</span>
+        <span class="n">clarabel</span><span class="o">.</span><span class="n">SolverStatus</span><span class="o">.</span><span class="n">AlmostSolved</span><span class="p">,</span>
+    <span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Clarabel failed: </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">status</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
+    <span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">x</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">system</span><span class="o">.</span><span class="n">solution</span><span class="p">(</span><span class="n">_project</span><span class="p">(</span><span class="n">x</span><span class="p">[:</span><span class="n">m</span><span class="p">],</span> <span class="n">index</span><span class="p">,</span> <span class="n">sign</span><span class="p">,</span> <span class="n">system</span><span class="o">.</span><span class="n">pins</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_pilot_guide</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">z</span><span class="p">,</span> <span class="n">segment</span><span class="p">,</span> <span class="n">u</span><span class="p">,</span> <span class="n">rms2</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Per-segment unconstrained pilot; returns concatenated (edges, density).</span>
+
+<span class="sd">    The density is `abs(pilot''')`, constant per pilot interval, whose integral</span>
+<span class="sd">    is the variation of the pilot's second derivative. One pilot per segment</span>
+<span class="sd">    between jumps (so steps in the data do not attract knots), each at the same</span>
+<span class="sd">    per-sample RMS as the budget. Segments with fewer than four samples get zero</span>
+<span class="sd">    density. Adjacent segments share an edge, giving zero-width cells.</span>
+<span class="sd">    """</span>
+    <span class="n">edges</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">u</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">]</span>
+    <span class="n">all_edges</span><span class="p">,</span> <span class="n">all_density</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">edges</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">):</span>
+        <span class="n">xs</span><span class="p">,</span> <span class="n">zs</span> <span class="o">=</span> <span class="n">x</span><span class="p">[</span><span class="n">segment</span> <span class="o">==</span> <span class="n">j</span><span class="p">],</span> <span class="n">z</span><span class="p">[</span><span class="n">segment</span> <span class="o">==</span> <span class="n">j</span><span class="p">]</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">xs</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">_MIN_PILOT_SAMPLES</span><span class="p">:</span>
+            <span class="n">cell_edges</span><span class="p">,</span> <span class="n">density</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">edges</span><span class="p">[</span><span class="n">j</span><span class="p">],</span> <span class="n">edges</span><span class="p">[</span><span class="n">j</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]]),</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">weights</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full_like</span><span class="p">(</span><span class="n">xs</span><span class="p">,</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">rms2</span><span class="p">))</span>
+            <span class="n">nest</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">_PILOT_KNOTS</span> <span class="o">+</span> <span class="mi">8</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">xs</span><span class="p">)</span> <span class="o">+</span> <span class="mi">4</span><span class="p">)</span>
+            <span class="n">knots</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span>
+                <span class="n">generate_knots</span><span class="p">(</span><span class="n">xs</span><span class="p">,</span> <span class="n">zs</span><span class="p">,</span> <span class="n">w</span><span class="o">=</span><span class="n">weights</span><span class="p">,</span> <span class="n">s</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">xs</span><span class="p">)),</span> <span class="n">nest</span><span class="o">=</span><span class="n">nest</span><span class="p">)</span>
+            <span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+            <span class="n">pilot</span> <span class="o">=</span> <span class="n">make_lsq_spline</span><span class="p">(</span><span class="n">xs</span><span class="p">,</span> <span class="n">zs</span><span class="p">,</span> <span class="n">knots</span><span class="p">,</span> <span class="n">w</span><span class="o">=</span><span class="n">weights</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">((</span><span class="n">pilot</span><span class="p">(</span><span class="n">xs</span><span class="p">)</span> <span class="o">-</span> <span class="n">zs</span><span class="p">)</span> <span class="o">*</span> <span class="n">weights</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">xs</span><span class="p">)):</span>
+                <span class="n">pilot</span> <span class="o">=</span> <span class="n">make_splrep</span><span class="p">(</span><span class="n">xs</span><span class="p">,</span> <span class="n">zs</span><span class="p">,</span> <span class="n">w</span><span class="o">=</span><span class="n">weights</span><span class="p">,</span> <span class="n">s</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">xs</span><span class="p">)),</span> <span class="n">t</span><span class="o">=</span><span class="n">knots</span><span class="p">)</span>
+            <span class="n">cell_edges</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">pilot</span><span class="o">.</span><span class="n">t</span><span class="p">)</span>
+            <span class="n">midpoints</span> <span class="o">=</span> <span class="p">(</span><span class="n">cell_edges</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="n">cell_edges</span><span class="p">[</span><span class="mi">1</span><span class="p">:])</span> <span class="o">/</span> <span class="mi">2</span>
+            <span class="n">density</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">pilot</span><span class="o">.</span><span class="n">derivative</span><span class="p">(</span><span class="mi">3</span><span class="p">)(</span><span class="n">midpoints</span><span class="p">))</span>
+            <span class="c1"># The pilot spans [xs[0], xs[-1]]; extend it to the segment edges.</span>
+            <span class="n">cell_edges</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">cell_edges</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="n">edges</span><span class="p">[</span><span class="n">j</span><span class="p">],</span> <span class="n">edges</span><span class="p">[</span><span class="n">j</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span>
+        <span class="n">all_edges</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">cell_edges</span><span class="p">)</span>
+        <span class="n">all_density</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">density</span><span class="p">)</span>
+    <span class="n">density</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span>
+        <span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span><span class="n">d</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">]</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">all_density</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]]</span> <span class="o">+</span> <span class="p">[</span><span class="n">all_density</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]]</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="n">all_edges</span><span class="p">),</span> <span class="n">density</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_guide_location</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">,</span> <span class="n">guide</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Bisect the guide mass inside `[a, b]`; None if there is none."""</span>
+    <span class="n">edges</span><span class="p">,</span> <span class="n">density</span> <span class="o">=</span> <span class="n">guide</span>
+    <span class="n">lo</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">edges</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">a</span><span class="p">)</span>
+    <span class="n">hi</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">minimum</span><span class="p">(</span><span class="n">edges</span><span class="p">[</span><span class="mi">1</span><span class="p">:],</span> <span class="n">b</span><span class="p">)</span>
+    <span class="n">cumulative</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">cumsum</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">hi</span> <span class="o">-</span> <span class="n">lo</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">*</span> <span class="n">density</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">cumulative</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="mf">0.0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">half</span> <span class="o">=</span> <span class="n">cumulative</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">/</span> <span class="mi">2</span>
+    <span class="n">i</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span><span class="n">cumulative</span><span class="p">,</span> <span class="n">half</span><span class="p">))</span>
+    <span class="n">before</span> <span class="o">=</span> <span class="n">cumulative</span><span class="p">[</span><span class="n">i</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="n">i</span> <span class="k">else</span> <span class="mf">0.0</span>
+    <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">lo</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">+</span> <span class="p">(</span><span class="n">half</span> <span class="o">-</span> <span class="n">before</span><span class="p">)</span> <span class="o">/</span> <span class="n">density</span><span class="p">[</span><span class="n">i</span><span class="p">])</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_choose_knots</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">residual</span><span class="p">,</span> <span class="n">inner_edges</span><span class="p">,</span> <span class="n">limit</span><span class="p">,</span> <span class="n">guide</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Return up to `limit` new knots in score order (worst interval first).</span>
+
+<span class="sd">    Intervals lie between all distinct knots and jump times and are scored by</span>
+<span class="sd">    their sum of squared residuals. The split guard keeps new knots away from</span>
+<span class="sd">    interval ends, jump times included.</span>
+<span class="sd">    """</span>
+    <span class="n">edges</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">inner_edges</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">]</span>
+    <span class="n">n_intervals</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">edges</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span>
+    <span class="n">index</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span><span class="n">edges</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">side</span><span class="o">=</span><span class="s2">"right"</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">n_intervals</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="n">score</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">bincount</span><span class="p">(</span><span class="n">index</span><span class="p">,</span> <span class="n">residual</span><span class="o">**</span><span class="mi">2</span><span class="p">,</span> <span class="n">minlength</span><span class="o">=</span><span class="n">n_intervals</span><span class="p">)</span>
+    <span class="n">new</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="o">-</span><span class="n">score</span><span class="p">):</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">new</span><span class="p">)</span> <span class="o">==</span> <span class="n">limit</span> <span class="ow">or</span> <span class="n">score</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">_BATCH_FRACTION</span> <span class="o">*</span> <span class="n">score</span><span class="o">.</span><span class="n">max</span><span class="p">():</span>
+            <span class="k">break</span>
+        <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="o">=</span> <span class="n">edges</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="n">edges</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span>
+        <span class="n">knot</span> <span class="o">=</span> <span class="n">_guide_location</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">,</span> <span class="n">guide</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">knot</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">inside</span> <span class="o">=</span> <span class="n">x</span><span class="p">[(</span><span class="n">x</span> <span class="o">&gt;</span> <span class="n">a</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">x</span> <span class="o">&lt;</span> <span class="n">b</span><span class="p">)]</span>
+            <span class="n">knot</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">median</span><span class="p">(</span><span class="n">inside</span><span class="p">))</span>
+                <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">inside</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">_MEDIAN_SAMPLE_THRESHOLD</span>
+                <span class="k">else</span> <span class="p">(</span><span class="n">a</span> <span class="o">+</span> <span class="n">b</span><span class="p">)</span> <span class="o">/</span> <span class="mi">2</span>
+            <span class="p">)</span>
+        <span class="n">guard</span> <span class="o">=</span> <span class="n">_SPLIT_GUARD</span> <span class="o">*</span> <span class="p">(</span><span class="n">b</span> <span class="o">-</span> <span class="n">a</span><span class="p">)</span>
+        <span class="n">knot</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">knot</span><span class="p">,</span> <span class="n">a</span> <span class="o">+</span> <span class="n">guard</span><span class="p">,</span> <span class="n">b</span> <span class="o">-</span> <span class="n">guard</span><span class="p">))</span>
+        <span class="k">if</span> <span class="nb">min</span><span class="p">(</span><span class="n">knot</span> <span class="o">-</span> <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="o">-</span> <span class="n">knot</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">_MIN_KNOT_GAP</span><span class="p">:</span>
+            <span class="n">knot</span> <span class="o">=</span> <span class="p">(</span><span class="n">a</span> <span class="o">+</span> <span class="n">b</span><span class="p">)</span> <span class="o">/</span> <span class="mi">2</span>
+        <span class="k">if</span> <span class="nb">min</span><span class="p">(</span><span class="n">knot</span> <span class="o">-</span> <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="o">-</span> <span class="n">knot</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">_MIN_KNOT_GAP</span><span class="p">:</span>
+            <span class="n">new</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">knot</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">new</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_to_power_basis</span><span class="p">(</span><span class="n">solution</span><span class="p">,</span> <span class="n">u</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">jumps</span><span class="p">,</span> <span class="n">t0</span><span class="p">,</span> <span class="n">span</span><span class="p">,</span> <span class="n">y0</span><span class="p">,</span> <span class="n">scale</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Local ascending power coefficients in data units, one piece per interval.</span>
+
+<span class="sd">    Pieces start at every distinct knot and jump time. Each piece's Taylor</span>
+<span class="sd">    coefficients come from right-sided derivatives of the spline at its start.</span>
+<span class="sd">    """</span>
+    <span class="n">knots</span> <span class="o">=</span> <span class="n">solution</span><span class="o">.</span><span class="n">system</span><span class="o">.</span><span class="n">knots</span>
+    <span class="n">starts_x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">knots</span><span class="p">[(</span><span class="n">knots</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">knots</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">)],</span> <span class="n">u</span><span class="p">])</span>
+    <span class="n">k</span> <span class="o">=</span> <span class="n">solution</span><span class="o">.</span><span class="n">system</span><span class="o">.</span><span class="n">k</span>
+    <span class="n">spline</span> <span class="o">=</span> <span class="n">BSpline</span><span class="p">(</span><span class="n">knots</span><span class="p">,</span> <span class="n">solution</span><span class="o">.</span><span class="n">c</span><span class="p">,</span> <span class="n">k</span><span class="p">)</span>
+    <span class="n">local</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="nb">len</span><span class="p">(</span><span class="n">starts_x</span><span class="p">),</span> <span class="mi">4</span><span class="p">))</span>
+    <span class="k">for</span> <span class="n">nu</span><span class="p">,</span> <span class="n">factorial</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">((</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">6</span><span class="p">)[:</span> <span class="n">k</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]):</span>
+        <span class="n">local</span><span class="p">[:,</span> <span class="n">nu</span><span class="p">]</span> <span class="o">=</span> <span class="n">spline</span><span class="p">(</span><span class="n">starts_x</span><span class="p">,</span> <span class="n">nu</span><span class="o">=</span><span class="n">nu</span><span class="p">)</span> <span class="o">/</span> <span class="n">factorial</span>
+    <span class="n">coeffs</span> <span class="o">=</span> <span class="n">local</span> <span class="o">*</span> <span class="p">(</span><span class="n">scale</span> <span class="o">/</span> <span class="n">span</span> <span class="o">**</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mi">4</span><span class="p">))</span>
+    <span class="n">coeffs</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">+=</span> <span class="n">y0</span>
+    <span class="n">breaks</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span><span class="n">t0</span> <span class="o">+</span> <span class="n">span</span> <span class="o">*</span> <span class="n">starts_x</span><span class="p">,</span> <span class="n">t</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]]</span>
+    <span class="n">breaks</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="n">t</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">segment_starts</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span><span class="n">starts_x</span><span class="p">,</span> <span class="n">u</span><span class="p">)]</span>
+    <span class="n">breaks</span><span class="p">[</span><span class="n">segment_starts</span><span class="p">[</span><span class="mi">1</span><span class="p">:]]</span> <span class="o">=</span> <span class="n">jumps</span>
+    <span class="k">return</span> <span class="n">breaks</span><span class="p">,</span> <span class="n">coeffs</span><span class="p">,</span> <span class="n">segment_starts</span>
+</pre></div>
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          
+          
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2026, Mathias Gotsmy and Julian Libiseller-Egger
+            </div>
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer no-toc">
+      
+      
+      
+    </aside>
+  </div>
+</div><script src="../../../_static/documentation_options.js?v=5929fcd5"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../../../_static/copybutton.js?v=f281be69"></script>
+    <script src="../../../_static/design-tabs.js?v=f930bc37"></script>
+    <script src="../../../_static/custom.js?v=fec45a96"></script>
+    </body>
+</html>

@@ -1,0 +1,204 @@
+hybrax.format.smoothing
+=======================
+
+.. py:module:: hybrax.format.smoothing
+
+.. autoapi-nested-parse::
+
+   Smoothing spline with fixed jumps, a total SSR budget and few knots.
+
+   `fit_smoothing` fits one B-spline `f` of degree 1, 2 or 3 over `[t[0], t[-1]]`
+   per trace. It minimizes the integrated squared second derivative of `f` subject
+   to `SSR <= s`, with `s` the total sum of squared residuals in data units (FITPACK
+   meaning, `s ~ n sigma**2` for noise standard deviation `sigma`). For degree 1,
+   where `f''` vanishes between knots, the penalty is instead the sum of squared
+   slope changes at the knots, each divided by the mean width of its two intervals
+   (the discrete analogue). Either way, at very large `s` each segment between jumps
+   becomes a straight line.
+
+   At a jump, value and all derivatives are free: the jump time is an interior knot
+   with multiplicity `degree + 1`, so no basis function spans it, and the penalty
+   has nothing that crosses it. The segments between jumps are therefore fitted
+   independently, coupled only by the shared budget `s` (and so a shared smoothing
+   parameter). Samples exactly at a jump time belong to the right side (continuity
+   side `"right"`), as in `TimeSeries`.
+
+   Key ideas:
+
+   - Everything runs in normalized coordinates `x = (t - t0) / T` and
+     `z = (y - min y) / ptp(y)`.
+   - Knots: with fewer than `min_samples_for_adaptive_knots` samples, or with
+     `s = 0`, every interior sample is a knot, which gives the exact smoothing
+     spline (or the interpolating spline). Otherwise knots are added where
+     the squared residuals of the least-squares fit concentrate, at locations
+     suggested by an unconstrained per-segment pilot, until the least-squares SSR
+     meets `s` or the knot cap is reached. The last inserted batch is then bisected
+     to the shortest prefix (in score order) that still meets `s`.
+   - Smoothing (unconstrained): solve the banded system `(B'B + lam G) c = B'z`
+     (bandwidth at most 3) and root-find `log lam` so that the SSR hits the budget
+     (Reinsch). Every solve is O(n).
+   - Smoothing (monotone): Clarabel QP with ordered B-spline coefficients within
+     each segment between jumps. Before any spline solve, isotonic regression per
+     monotone segment gives the least SSR of any monotone curve; a budget below it
+     raises at once instead of refining to the knot cap.
+   - Endpoint pinning: a clamped B-spline takes its first and last coefficients as
+     end values, so pinning fixes those two coefficients.
+
+   This module depends on numpy, scipy and clarabel only. It deliberately does not
+   import JAX, so interactive callers can refit and evaluate without JAX start-up or
+   compilation. `hybrax.format.splines.fit_smoothing_spline` wraps it for
+   `TimeSeries`.
+
+
+
+Attributes
+----------
+
+.. autoapisummary::
+
+   hybrax.format.smoothing.Monotone
+
+
+Classes
+-------
+
+.. autoapisummary::
+
+   hybrax.format.smoothing.SmoothingFit
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   hybrax.format.smoothing.fit_smoothing
+
+
+Module Contents
+---------------
+
+.. py:class:: SmoothingFit
+
+   Result of `fit_smoothing`: a piecewise cubic in local power basis.
+
+   Lower-degree fits have zero higher coefficients.
+
+   Piece `i` covers `[breaks[i], breaks[i + 1])` and evaluates to
+   `a + b dt + c dt**2 + d dt**3` with `(a, b, c, d) = coeffs[i]` and
+   `dt = t - breaks[i]`. Breaks include every jump time, and
+   `segment_start_piece_idx` holds the index of the piece starting at `t[0]` and
+   at each jump, so `breaks[segment_start_piece_idx[1:]] == jump_times`. These are
+   the `TimeSeries` spline arrays with continuity side `"right"`.
+
+   :ivar breaks: Ascending piece boundaries from `t[0]` to `t[-1]`.
+   :ivar coeffs: Local ascending power coefficients, shape `(n_pieces, 4)`.
+   :ivar segment_start_piece_idx: Piece index starting each segment.
+   :ivar jump_times: Jump times as passed in.
+   :ivar degree: Spline degree of the fit.
+   :ivar s: Requested SSR budget.
+   :ivar ssr: Achieved sum of squared residuals at the samples, at most `s` (up
+              to the relative allowance and roundoff floor of `s`).
+   :ivar interior_knots: Number of simple interior knots (jump knots excluded).
+
+
+
+   .. py:method:: evaluate(t, nu = 0, side = 'right')
+
+      Evaluate the `nu`-th derivative at times `t` with plain numpy.
+
+      At a break (jump or knot) `side="right"` uses the piece starting there,
+      `side="left"` the piece ending there, so at a jump time it returns the
+      left limit. Outside `[t[0], t[-1]]` the end pieces extrapolate.
+
+
+
+   .. py:attribute:: breaks
+      :type:  numpy.ndarray
+
+
+   .. py:attribute:: coeffs
+      :type:  numpy.ndarray
+
+
+   .. py:attribute:: degree
+      :type:  int
+
+
+   .. py:attribute:: interior_knots
+      :type:  int
+
+
+   .. py:attribute:: jump_times
+      :type:  numpy.ndarray
+
+
+   .. py:attribute:: s
+      :type:  float
+
+
+   .. py:attribute:: segment_start_piece_idx
+      :type:  numpy.ndarray
+
+
+   .. py:attribute:: ssr
+      :type:  float
+
+
+.. py:function:: fit_smoothing(t, y, *, s, jump_times=(), degree = 3, monotone = None, max_knots = None, min_samples_for_adaptive_knots = _DEFAULT_MIN_SAMPLES_FOR_ADAPTIVE_KNOTS, pin_endpoints = False)
+
+   Fit the smoothest spline with fixed jumps whose SSR is at most `s`.
+
+   Smoothest means least integrated squared second derivative (see the module
+   docstring for the model and the degree-1 penalty). Larger `s` gives a
+   smoother curve; at very large `s` each segment between jumps becomes a
+   straight line. A good `s` is about `n * sigma**2` for noise standard
+   deviation `sigma`; changing `s` by about 10% already visibly changes the fit.
+
+   Knots are chosen automatically (see the module docstring). With at least
+   `min_samples_for_adaptive_knots` samples and `s > 0` the fit uses at most
+   `max_knots` interior knots. A budget that cannot be met raises.
+
+   :param t: Sample times, finite and strictly increasing, at least two.
+   :param y: Finite sample values, same length as `t`.
+   :param s: Total SSR budget in units of `y**2`, `>= 0`, met up to a relative
+             allowance of 1e-6. `s = 0` puts a knot at every sample and requests
+             interpolation (up to the roundoff floor `1e-12 * n * ptp(y)**2` on
+             `s`, or `1e-12 * n` for traces with `ptp(y) <= 1e-12 * max|y|`),
+             which monotone constraints can make impossible.
+   :param jump_times: Sorted, unique jump times strictly inside `(t[0], t[-1])`.
+   :param degree: Spline degree, 1, 2 or 3.
+   :param monotone: `None` for an unconstrained fit, `"increasing"` or
+                    `"decreasing"` for all segments, or a sequence with one entry
+                    (possibly `None`) per segment between consecutive jumps.
+                    Monotonicity is not imposed across jumps. The constraint orders the
+                    B-spline coefficients that act on a segment, which is sufficient for
+                    monotonicity, not necessary.
+   :param max_knots: Interior-knot cap for adaptive refinement. Defaults to
+                     `max(64, n // 10)`. Ignored when using all sample knots.
+   :param min_samples_for_adaptive_knots: With fewer samples, every interior
+                                          sample location is a knot. Defaults to 30. Set to zero to use
+                                          adaptive knots for every positive budget. A zero budget always uses
+                                          sample knots.
+   :param pin_endpoints: Reproduce `y[0]` and `y[-1]` exactly (up to roundoff),
+                         for example so that the derivative of a cumulative signal integrates
+                         to the measured net change. Only the ends of the whole trace are
+                         pinned, not the segment ends at jumps.
+
+   :returns: The fit as a piecewise cubic, with the achieved `ssr`.
+
+   :raises ValueError: For invalid input: see the argument descriptions. Each
+       segment between jumps (or ends) needs two samples, otherwise the
+       slope of its straight-line null space is undetermined. Pinned
+       endpoints of a trace without jumps must agree with its direction.
+       Also raised, before any spline solve, if even the closest monotone
+       sequence (isotonic regression, respecting pinned endpoints) misses
+       `s`.
+   :raises RuntimeError: If the least-squares SSR on the final knots still
+       exceeds `s` (adaptive knot cap reached, no interval left to split,
+       or sample knots too few for the constraints), or if a Clarabel
+       solve fails.
+
+
+.. py:data:: Monotone
+

@@ -300,9 +300,9 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/json_io/index.html">hybrax.format.json_io</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/mechanistic/index.html">hybrax.format.mechanistic</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../../format/monotone_spline/index.html">hybrax.format.monotone_spline</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/serialization/index.html">hybrax.format.serialization</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/simulation/index.html">hybrax.format.simulation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../format/smoothing/index.html">hybrax.format.smoothing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/splines/index.html">hybrax.format.splines</a></li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../../format/time_series/index.html">hybrax.format.time_series</a><input aria-label="Toggle navigation of hybrax.format.time_series" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../format/time_series/constants/index.html">hybrax.format.time_series.constants</a></li>
@@ -392,7 +392,7 @@ overview of what Hybrax can do, see the
         <article role="main" id="furo-main-content">
           <section id="module-hybrax.train.preflight">
 <span id="hybrax-train-preflight"></span><h1>hybrax.train.preflight<a class="headerlink" href="#module-hybrax.train.preflight" title="Link to this heading">¶</a></h1>
-<p>Pre-training check of prescribed continuous-flow integration.</p>
+<p>Check prescribed continuous-flow integration in training’s scaled space.</p>
 <section id="functions">
 <h2>Functions<a class="headerlink" href="#functions" title="Link to this heading">¶</a></h2>
 <div class="table-wrapper autosummary longtable docutils container">
@@ -409,17 +409,25 @@ overview of what Hybrax can do, see the
 <h2>Module Contents<a class="headerlink" href="#module-contents" title="Link to this heading">¶</a></h2>
 <dl class="py function">
 <dt class="sig sig-object py" id="hybrax.train.preflight.check_continuous_flow_integration">
-<span class="sig-prename descclassname"><span class="pre">hybrax.train.preflight.</span></span><span class="sig-name descname"><span class="pre">check_continuous_flow_integration</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">store</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">process_names</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_steps</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rtol</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">atol</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">use_jump_ts</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">flow_integral_relative_tolerance</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">DEFAULT_FLOW_INTEGRAL_RELATIVE_TOLERANCE</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/preflight.html#check_continuous_flow_integration"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.preflight.check_continuous_flow_integration" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">hybrax.train.preflight.</span></span><span class="sig-name descname"><span class="pre">check_continuous_flow_integration</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">store</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">process_names</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">volume_scaler</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">controlled_pv_scaler</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_steps</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rtol</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">atol</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">use_jump_ts</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">flow_integral_relative_tolerance</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">DEFAULT_FLOW_INTEGRAL_RELATIVE_TOLERANCE</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">flow_integral_volume_fraction</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">DEFAULT_FLOW_INTEGRAL_VOLUME_FRACTION</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/preflight.html#check_continuous_flow_integration"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.preflight.check_continuous_flow_integration" title="Link to this definition">¶</a></dt>
 <dd><p>Reject prescribed continuous flows whose integral misses its increment.</p>
 <p>All controls of a process are integrated together in one Tsit5 solve over its
-training measurement span with the configured PID settings: the continuous
-inflow and outflow rates, and the process-variable values, as the training RHS
-uses them. The step sizes therefore reflect every control, as in training.
-Each inflow/outflow integral is then checked separately against its known
-increment. The allowance is the increment’s magnitude times
-<code class="code docutils literal notranslate"><span class="pre">flow_integral_relative_tolerance</span></code>, independent of solver tolerances. A zero
-increment requires an exactly zero integral. Process variables only shape the
-steps; their integrals are not checked. No control knots are added.</p>
+training measurement span with the configured PID settings. Use the reaction
+module’s volume and controlled process-variable scalers to run the solve in
+the same scaled space as training. Compare each flow integral in raw units
+against its known increment. The allowance is the larger of the relative
+tolerance times the increment’s magnitude and an absolute floor, independent
+of solver tolerances.
+The floor applies even to zero increments. Multiply the volume fraction by
+the volume scale to get the floor. The volume scale adds the peak net
+controlled-flow change since the first measurement to the initial volume.
+It uses measurement times and ignores boluses, samples, modeled flows and
+peaks between measurements. Flows and initial volume must use consistent units.
+Process variables only shape the steps; their integrals are not checked. No
+control knots are added.</p>
+<p>A fully missed pulse at or below the floor can pass. For trace or concentrated
+feeds, lower <code class="code docutils literal notranslate"><span class="pre">flow_integral_volume_fraction</span></code> and include pulse boundaries in
+<code class="code docutils literal notranslate"><span class="pre">discrete_events</span></code> with <code class="code docutils literal notranslate"><span class="pre">solver.jump_ts</span></code> enabled.</p>
 <p>Passing is a preflight diagnostic, not proof of full-model integration accuracy;
 the coupled model also adapts its steps to the state dynamics. Boluses,
 samples and modeled flows are not prescribed continuous flows.</p>
@@ -428,11 +436,14 @@ samples and modeled flows are not prescribed continuous flows.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>store</strong> (<a class="reference internal" href="../training_data/index.html#hybrax.train.training_data.TrainingDataStore" title="hybrax.train.training_data.TrainingDataStore"><em>hybrax.train.training_data.TrainingDataStore</em></a>)</p></li>
 <li><p><strong>process_names</strong> (<em>tuple</em><em>[</em><em>str</em><em>, </em><em>...</em><em>]</em>)</p></li>
+<li><p><strong>volume_scaler</strong> (<a class="reference internal" href="../model_api/index.html#hybrax.train.model_api.Scaler" title="hybrax.train.model_api.Scaler"><em>hybrax.train.model_api.Scaler</em></a>)</p></li>
+<li><p><strong>controlled_pv_scaler</strong> (<a class="reference internal" href="../model_api/index.html#hybrax.train.model_api.Scaler" title="hybrax.train.model_api.Scaler"><em>hybrax.train.model_api.Scaler</em></a>)</p></li>
 <li><p><strong>max_steps</strong> (<em>int</em>)</p></li>
 <li><p><strong>rtol</strong> (<em>float</em>)</p></li>
 <li><p><strong>atol</strong> (<em>float</em>)</p></li>
 <li><p><strong>use_jump_ts</strong> (<em>bool</em>)</p></li>
 <li><p><strong>flow_integral_relative_tolerance</strong> (<em>float</em>)</p></li>
+<li><p><strong>flow_integral_volume_fraction</strong> (<em>float</em>)</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>

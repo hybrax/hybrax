@@ -3,7 +3,7 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="../../../../genindex.html"><link rel="search" title="Search" href="../../../../search.html"><link rel="next" title="hybrax.format.time_series" href="../time_series/index.html"><link rel="prev" title="hybrax.format.simulation" href="../simulation/index.html">
+<link rel="index" title="Index" href="../../../../genindex.html"><link rel="search" title="Search" href="../../../../search.html"><link rel="next" title="hybrax.format.time_series" href="../time_series/index.html"><link rel="prev" title="hybrax.format.smoothing" href="../smoothing/index.html">
         <link rel="prefetch" href="../../../../_static/hybrax_logo.png" as="image">
 
     <link rel="shortcut icon" href="../../../../_static/favicon.png"><!-- Generated with Sphinx 9.1.0 and Furo 2025.12.19 -->
@@ -300,9 +300,9 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../json_io/index.html">hybrax.format.json_io</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../mechanistic/index.html">hybrax.format.mechanistic</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../monotone_spline/index.html">hybrax.format.monotone_spline</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../serialization/index.html">hybrax.format.serialization</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../simulation/index.html">hybrax.format.simulation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../smoothing/index.html">hybrax.format.smoothing</a></li>
 <li class="toctree-l2 current current-page"><a class="current reference internal" href="#">hybrax.format.splines</a></li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../time_series/index.html">hybrax.format.time_series</a><input aria-label="Toggle navigation of hybrax.format.time_series" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l3"><a class="reference internal" href="../time_series/constants/index.html">hybrax.format.time_series.constants</a></li>
@@ -467,22 +467,25 @@ rather than silently producing wrong numbers.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.splines.evaluate_real_concentration" title="hybrax.format.splines.evaluate_real_concentration"><code class="xref py py-obj docutils literal notranslate"><span class="pre">evaluate_real_concentration</span></code></a>(t_eval, splines)</p></td>
 <td><p>Backtransform c*(t) -&gt; c(t) at arbitrary evaluation times t_eval.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.splines.fit_timeseries_spline" title="hybrax.format.splines.fit_timeseries_spline"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fit_timeseries_spline</span></code></a>(ts, *[, boundaries, smoothing_s])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.splines.fit_smoothing_spline" title="hybrax.format.splines.fit_smoothing_spline"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fit_smoothing_spline</span></code></a>(ts, *, s[, degree, monotone, ...])</p></td>
+<td><p>Fit a smoothing spline with fixed jumps to a series' samples.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.splines.fit_timeseries_spline" title="hybrax.format.splines.fit_timeseries_spline"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fit_timeseries_spline</span></code></a>(ts, *[, boundaries, smoothing_s])</p></td>
 <td><p>Fit segmented spline state onto a TimeSeries.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.splines.make_constant_spline" title="hybrax.format.splines.make_constant_spline"><code class="xref py py-obj docutils literal notranslate"><span class="pre">make_constant_spline</span></code></a>(value, t_min, t_max)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.splines.make_constant_spline" title="hybrax.format.splines.make_constant_spline"><code class="xref py py-obj docutils literal notranslate"><span class="pre">make_constant_spline</span></code></a>(value, t_min, t_max)</p></td>
 <td><p>Create a constant spline-backed TimeSeries over [t_min, t_max].</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.splines.make_cubic_ppoly" title="hybrax.format.splines.make_cubic_ppoly"><code class="xref py py-obj docutils literal notranslate"><span class="pre">make_cubic_ppoly</span></code></a>(t, y[, bc_type])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.splines.make_cubic_ppoly" title="hybrax.format.splines.make_cubic_ppoly"><code class="xref py py-obj docutils literal notranslate"><span class="pre">make_cubic_ppoly</span></code></a>(t, y[, bc_type])</p></td>
 <td><p>Build a robust cubic PPoly from arrays. Ensures unique, sorted knots.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.splines.make_segment_boundaries" title="hybrax.format.splines.make_segment_boundaries"><code class="xref py py-obj docutils literal notranslate"><span class="pre">make_segment_boundaries</span></code></a>(t_min, t_max, event_times)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.splines.make_segment_boundaries" title="hybrax.format.splines.make_segment_boundaries"><code class="xref py py-obj docutils literal notranslate"><span class="pre">make_segment_boundaries</span></code></a>(t_min, t_max, event_times)</p></td>
 <td><p>Return segment boundaries <code class="docutils literal notranslate"><span class="pre">[t_min,</span> <span class="pre">...events...,</span> <span class="pre">t_max]</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.splines.split_timeseries" title="hybrax.format.splines.split_timeseries"><code class="xref py py-obj docutils literal notranslate"><span class="pre">split_timeseries</span></code></a>(ts, boundaries)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.splines.split_timeseries" title="hybrax.format.splines.split_timeseries"><code class="xref py py-obj docutils literal notranslate"><span class="pre">split_timeseries</span></code></a>(ts, boundaries)</p></td>
 <td><p>Split <em>ts</em> into segments defined by <em>boundaries</em>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.splines.to_timeseries" title="hybrax.format.splines.to_timeseries"><code class="xref py py-obj docutils literal notranslate"><span class="pre">to_timeseries</span></code></a>(inputs, splines, species_name, *[, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.splines.to_timeseries" title="hybrax.format.splines.to_timeseries"><code class="xref py py-obj docutils literal notranslate"><span class="pre">to_timeseries</span></code></a>(inputs, splines, species_name, *[, ...])</p></td>
 <td><p>Convert pseudobatch pipeline outputs to a TimeSeries-first carrier.</p></td>
 </tr>
 </tbody>
@@ -775,6 +778,55 @@ discrete (<code class="docutils literal notranslate"><span class="pre">is_contin
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="hybrax.format.splines.fit_smoothing_spline">
+<span class="sig-prename descclassname"><span class="pre">hybrax.format.splines.</span></span><span class="sig-name descname"><span class="pre">fit_smoothing_spline</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ts</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">s</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">degree</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">monotone</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_knots</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">min_samples_for_adaptive_knots</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">_DEFAULT_MIN_SAMPLES_FOR_ADAPTIVE_KNOTS</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pin_endpoints</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/format/splines.html#fit_smoothing_spline"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.format.splines.fit_smoothing_spline" title="Link to this definition">¶</a></dt>
+<dd><p>Fit a smoothing spline with fixed jumps to a series’ samples.</p>
+<p>Thin <code class="code docutils literal notranslate"><span class="pre">TimeSeries</span></code> wrapper around <code class="code docutils literal notranslate"><span class="pre">hybrax.format.smoothing.fit_smoothing</span></code>,
+which documents the model, the arguments and the knot selection. The samples
+are <code class="code docutils literal notranslate"><span class="pre">ts.times</span></code>/<code class="code docutils literal notranslate"><span class="pre">ts.values</span></code> and the jumps are <code class="code docutils literal notranslate"><span class="pre">ts.jump_times</span></code> (value and
+derivatives jump there). <code class="code docutils literal notranslate"><span class="pre">s</span></code> is the total sum of squared residuals over all
+samples, about <code class="code docutils literal notranslate"><span class="pre">n</span> <span class="pre">*</span> <span class="pre">sigma**2</span></code> for noise standard deviation <code class="code docutils literal notranslate"><span class="pre">sigma</span></code>.</p>
+<p>Example:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">fitted</span> <span class="o">=</span> <span class="n">fit_smoothing_spline</span><span class="p">(</span><span class="n">volume</span><span class="p">,</span> <span class="n">s</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">volume</span><span class="o">.</span><span class="n">times</span><span class="p">)</span> <span class="o">*</span> <span class="mf">0.5</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
+<span class="n">rate</span> <span class="o">=</span> <span class="n">fitted</span><span class="o">.</span><span class="n">deriv</span><span class="p">()</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>A new TimeSeries with the same samples, jumps and <code class="code docutils literal notranslate"><span class="pre">derived</span></code> flag, the
+fitted spline (continuity side <code class="code docutils literal notranslate"><span class="pre">&quot;right&quot;</span></code>, one segment per jump) and the
+fit details under the <code class="code docutils literal notranslate"><span class="pre">&quot;smoothing_fit&quot;</span></code> metadata key: <code class="code docutils literal notranslate"><span class="pre">s</span></code>, <code class="code docutils literal notranslate"><span class="pre">ssr</span></code>,
+<code class="code docutils literal notranslate"><span class="pre">interior_knots</span></code>, <code class="code docutils literal notranslate"><span class="pre">degree</span></code>, <code class="code docutils literal notranslate"><span class="pre">monotone</span></code> and <code class="code docutils literal notranslate"><span class="pre">pin_endpoints</span></code>. Input
+metadata is discarded.</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><strong>ValueError</strong> – For invalid input, a monotone budget below the isotonic
+lower bound (see <code class="code docutils literal notranslate"><span class="pre">fit_smoothing</span></code>), or if <code class="code docutils literal notranslate"><span class="pre">ts.continuity_side</span></code> is
+not <code class="code docutils literal notranslate"><span class="pre">&quot;right&quot;</span></code>, since samples at a jump time belong to the right
+side.</p></li>
+<li><p><strong>RuntimeError</strong> – If the fit cannot meet <code class="code docutils literal notranslate"><span class="pre">s</span></code> on its final knots, or if a
+Clarabel solve fails (see <code class="code docutils literal notranslate"><span class="pre">fit_smoothing</span></code>).</p></li>
+</ul>
+</dd>
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>ts</strong> (<em>hybrax.format.dataclasses.TimeSeries</em>)</p></li>
+<li><p><strong>s</strong> (<em>float</em>)</p></li>
+<li><p><strong>degree</strong> (<em>int</em>)</p></li>
+<li><p><strong>monotone</strong> (<a class="reference internal" href="../smoothing/index.html#hybrax.format.smoothing.Monotone" title="hybrax.format.smoothing.Monotone"><em>hybrax.format.smoothing.Monotone</em></a><em> | </em><em>collections.abc.Sequence</em><em>[</em><a class="reference internal" href="../smoothing/index.html#hybrax.format.smoothing.Monotone" title="hybrax.format.smoothing.Monotone"><em>hybrax.format.smoothing.Monotone</em></a><em> | </em><em>None</em><em>] </em><em>| </em><em>None</em>)</p></li>
+<li><p><strong>max_knots</strong> (<em>int</em><em> | </em><em>None</em>)</p></li>
+<li><p><strong>min_samples_for_adaptive_knots</strong> (<em>int</em>)</p></li>
+<li><p><strong>pin_endpoints</strong> (<em>bool</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>hybrax.format.dataclasses.TimeSeries</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="hybrax.format.splines.fit_timeseries_spline">
 <span class="sig-prename descclassname"><span class="pre">hybrax.format.splines.</span></span><span class="sig-name descname"><span class="pre">fit_timeseries_spline</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ts</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">boundaries</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">smoothing_s</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/format/splines.html#fit_timeseries_spline"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.format.splines.fit_timeseries_spline" title="Link to this definition">¶</a></dt>
 <dd><p>Fit segmented spline state onto a TimeSeries.</p>
@@ -907,14 +959,14 @@ The result is a strictly-increasing array.</p>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
-          <a class="prev-page" href="../simulation/index.html">
+          <a class="prev-page" href="../smoothing/index.html">
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
               <div class="page-info">
                 <div class="context">
                   <span>Previous</span>
                 </div>
                 
-                <div class="title">hybrax.format.simulation</div>
+                <div class="title">hybrax.format.smoothing</div>
                 
               </div>
             </a>
@@ -978,6 +1030,7 @@ The result is a strictly-increasing array.</p>
 <li><a class="reference internal" href="#hybrax.format.splines.detect_discrete_state_events"><code class="docutils literal notranslate"><span class="pre">detect_discrete_state_events()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.splines.evaluate_pseudobatch_transform"><code class="docutils literal notranslate"><span class="pre">evaluate_pseudobatch_transform()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.splines.evaluate_real_concentration"><code class="docutils literal notranslate"><span class="pre">evaluate_real_concentration()</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.format.splines.fit_smoothing_spline"><code class="docutils literal notranslate"><span class="pre">fit_smoothing_spline()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.splines.fit_timeseries_spline"><code class="docutils literal notranslate"><span class="pre">fit_timeseries_spline()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.splines.make_constant_spline"><code class="docutils literal notranslate"><span class="pre">make_constant_spline()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.splines.make_cubic_ppoly"><code class="docutils literal notranslate"><span class="pre">make_cubic_ppoly()</span></code></a></li>

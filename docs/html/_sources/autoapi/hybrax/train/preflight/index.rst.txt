@@ -5,7 +5,7 @@ hybrax.train.preflight
 
 .. autoapi-nested-parse::
 
-   Pre-training check of prescribed continuous-flow integration.
+   Check prescribed continuous-flow integration in training's scaled space.
 
 
 
@@ -20,19 +20,28 @@ Functions
 Module Contents
 ---------------
 
-.. py:function:: check_continuous_flow_integration(store, process_names, *, max_steps, rtol, atol, use_jump_ts, flow_integral_relative_tolerance = DEFAULT_FLOW_INTEGRAL_RELATIVE_TOLERANCE)
+.. py:function:: check_continuous_flow_integration(store, process_names, *, volume_scaler, controlled_pv_scaler, max_steps, rtol, atol, use_jump_ts, flow_integral_relative_tolerance = DEFAULT_FLOW_INTEGRAL_RELATIVE_TOLERANCE, flow_integral_volume_fraction = DEFAULT_FLOW_INTEGRAL_VOLUME_FRACTION)
 
    Reject prescribed continuous flows whose integral misses its increment.
 
    All controls of a process are integrated together in one Tsit5 solve over its
-   training measurement span with the configured PID settings: the continuous
-   inflow and outflow rates, and the process-variable values, as the training RHS
-   uses them. The step sizes therefore reflect every control, as in training.
-   Each inflow/outflow integral is then checked separately against its known
-   increment. The allowance is the increment's magnitude times
-   `flow_integral_relative_tolerance`, independent of solver tolerances. A zero
-   increment requires an exactly zero integral. Process variables only shape the
-   steps; their integrals are not checked. No control knots are added.
+   training measurement span with the configured PID settings. Use the reaction
+   module's volume and controlled process-variable scalers to run the solve in
+   the same scaled space as training. Compare each flow integral in raw units
+   against its known increment. The allowance is the larger of the relative
+   tolerance times the increment's magnitude and an absolute floor, independent
+   of solver tolerances.
+   The floor applies even to zero increments. Multiply the volume fraction by
+   the volume scale to get the floor. The volume scale adds the peak net
+   controlled-flow change since the first measurement to the initial volume.
+   It uses measurement times and ignores boluses, samples, modeled flows and
+   peaks between measurements. Flows and initial volume must use consistent units.
+   Process variables only shape the steps; their integrals are not checked. No
+   control knots are added.
+
+   A fully missed pulse at or below the floor can pass. For trace or concentrated
+   feeds, lower `flow_integral_volume_fraction` and include pulse boundaries in
+   `discrete_events` with `solver.jump_ts` enabled.
 
    Passing is a preflight diagnostic, not proof of full-model integration accuracy;
    the coupled model also adapts its steps to the state dynamics. Boluses,

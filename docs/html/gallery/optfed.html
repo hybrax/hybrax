@@ -300,9 +300,9 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/json_io/index.html">hybrax.format.json_io</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/mechanistic/index.html">hybrax.format.mechanistic</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/monotone_spline/index.html">hybrax.format.monotone_spline</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/serialization/index.html">hybrax.format.serialization</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/simulation/index.html">hybrax.format.simulation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/smoothing/index.html">hybrax.format.smoothing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/splines/index.html">hybrax.format.splines</a></li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../autoapi/hybrax/format/time_series/index.html">hybrax.format.time_series</a><input aria-label="Toggle navigation of hybrax.format.time_series" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l3"><a class="reference internal" href="../autoapi/hybrax/format/time_series/constants/index.html">hybrax.format.time_series.constants</a></li>
@@ -615,10 +615,7 @@ clipped and rebased to that interval before the monotone splines are fitted.</p>
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">hybrax.format</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">hxf</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.splines</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">fit_monotone_timeseries_spline</span><span class="p">,</span>
-    <span class="n">fit_timeseries_spline</span><span class="p">,</span>
-<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.splines</span><span class="w"> </span><span class="kn">import</span> <span class="n">fit_smoothing_spline</span><span class="p">,</span> <span class="n">fit_timeseries_spline</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.time_series</span><span class="w"> </span><span class="kn">import</span> <span class="n">TimeSeries</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.time_series.spline_ops</span><span class="w"> </span><span class="kn">import</span> <span class="n">rebase_to_breaks</span>
 
@@ -684,10 +681,12 @@ clipped and rebased to that interval before the monotone splines are fitted.</p>
             <span class="p">(</span><span class="s2">"base_feed"</span><span class="p">,</span> <span class="s2">"f_base_cum"</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">),</span>
         <span class="p">):</span>
             <span class="c1"># Keep a 0.1 g RMS fit budget while preserving both endpoints/feed total.</span>
-            <span class="n">feed_values</span> <span class="o">=</span> <span class="n">fit_monotone_timeseries_spline</span><span class="p">(</span>
-                <span class="n">control_series</span><span class="p">(</span><span class="n">flow</span><span class="p">,</span> <span class="n">column</span><span class="p">,</span> <span class="n">end</span><span class="p">,</span> <span class="n">cumulative</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
-                <span class="n">rms_tol</span><span class="o">=</span><span class="mf">1e-4</span><span class="p">,</span>
-                <span class="n">increasing</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+            <span class="n">series</span> <span class="o">=</span> <span class="n">control_series</span><span class="p">(</span><span class="n">flow</span><span class="p">,</span> <span class="n">column</span><span class="p">,</span> <span class="n">end</span><span class="p">,</span> <span class="n">cumulative</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="n">feed_values</span> <span class="o">=</span> <span class="n">fit_smoothing_spline</span><span class="p">(</span>
+                <span class="n">series</span><span class="p">,</span>
+                <span class="n">s</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">series</span><span class="o">.</span><span class="n">times</span><span class="p">)</span> <span class="o">*</span> <span class="mf">1e-4</span><span class="o">**</span><span class="mi">2</span><span class="p">,</span>
+                <span class="n">monotone</span><span class="o">=</span><span class="s2">"increasing"</span><span class="p">,</span>
+                <span class="n">pin_endpoints</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
             <span class="p">)</span>
             <span class="n">feeds</span><span class="p">[</span><span class="n">feed_name</span><span class="p">]</span> <span class="o">=</span> <span class="n">hxf</span><span class="o">.</span><span class="n">Inflow</span><span class="p">(</span>
                 <span class="n">name</span><span class="o">=</span><span class="n">feed_name</span><span class="p">,</span>
@@ -1414,7 +1413,8 @@ solvers such as Tsit5. Alternatively, increasing <span class="math notranslate n
 <span class="math notranslate nohighlight">\(1\,\mathrm{g/kg}\)</span>, makes the problem less stiff and might allow an explicit
 solver.
 Before training, Hybrax integrates all controls together and checks whether each
-continuous feed integrates to its known cumulative increment within 1%. The
+continuous feed integrates to its known cumulative increment within 1%, or
+within a small fraction of the process volume for tiny feeds. The
 smoothed feeds pass this preflight with these solver settings. This diagnostic
 does not guarantee coupled-model accuracy, so we also check reactor mass against
 the feed and withdrawal balance.</p>
@@ -1465,7 +1465,7 @@ hybrax<span class="w"> </span>train<span class="w"> </span>--config<span class="
 </div>
 <div class="cell tag_remove-input docutils container">
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>INFO __main__: training complete: first_mean_loss=0.14494 last_mean_loss=0.00646188 delta=-0.138478
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>INFO __main__: training complete: first_mean_loss=0.144833 last_mean_loss=0.00637883 delta=-0.138454
 Run directory: docs/source/_data/out/runs/gallery_optfed/run/
 </pre></div>
 </div>
@@ -1501,10 +1501,10 @@ uses the pooled, scaled scores.</p>
 </details><div class="cell tag_remove-input docutils container">
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Selected checkpoint: step_00500
-biomass    R2 = 0.8636
-glycerol   R2 = 0.9499
-product    R2 = 0.8478
-P_X        R2 = 0.8158
+biomass    R2 = 0.8695
+glycerol   R2 = 0.9505
+product    R2 = 0.8484
+P_X        R2 = 0.8195
 </pre></div>
 </div>
 </div>
@@ -1532,7 +1532,7 @@ P_X        R2 = 0.8158
       <td id="T_optfed_parameters_row0_col0" class="data row0 col0" >activation_energy</td>
       <td id="T_optfed_parameters_row0_col1" class="data row0 col1" >J/mol</td>
       <td id="T_optfed_parameters_row0_col2" class="data row0 col2" >1e+04</td>
-      <td id="T_optfed_parameters_row0_col3" class="data row0 col3" >5.02e+04</td>
+      <td id="T_optfed_parameters_row0_col3" class="data row0 col3" >5.01e+04</td>
       <td id="T_optfed_parameters_row0_col4" class="data row0 col4" >1e+05</td>
     </tr>
     <tr>
@@ -1548,7 +1548,7 @@ P_X        R2 = 0.8158
       <td id="T_optfed_parameters_row2_col0" class="data row2 col0" >generation_inhibition</td>
       <td id="T_optfed_parameters_row2_col1" class="data row2 col1" >generations</td>
       <td id="T_optfed_parameters_row2_col2" class="data row2 col2" >1e-12</td>
-      <td id="T_optfed_parameters_row2_col3" class="data row2 col3" >1.53</td>
+      <td id="T_optfed_parameters_row2_col3" class="data row2 col3" >1.59</td>
       <td id="T_optfed_parameters_row2_col4" class="data row2 col4" >1e+04</td>
     </tr>
     <tr>
@@ -1556,7 +1556,7 @@ P_X        R2 = 0.8158
       <td id="T_optfed_parameters_row3_col0" class="data row3 col0" >glycerol_inhibition</td>
       <td id="T_optfed_parameters_row3_col1" class="data row3 col1" >g/kg</td>
       <td id="T_optfed_parameters_row3_col2" class="data row3 col2" >1e-05</td>
-      <td id="T_optfed_parameters_row3_col3" class="data row3 col3" >307</td>
+      <td id="T_optfed_parameters_row3_col3" class="data row3 col3" >496</td>
       <td id="T_optfed_parameters_row3_col4" class="data row3 col4" >1e+04</td>
     </tr>
     <tr>
@@ -1564,7 +1564,7 @@ P_X        R2 = 0.8158
       <td id="T_optfed_parameters_row4_col0" class="data row4 col0" >inactivation_enthalpy</td>
       <td id="T_optfed_parameters_row4_col1" class="data row4 col1" >J/mol</td>
       <td id="T_optfed_parameters_row4_col2" class="data row4 col2" >1e+05</td>
-      <td id="T_optfed_parameters_row4_col3" class="data row4 col3" >3.79e+06</td>
+      <td id="T_optfed_parameters_row4_col3" class="data row4 col3" >3.62e+06</td>
       <td id="T_optfed_parameters_row4_col4" class="data row4 col4" >1e+07</td>
     </tr>
     <tr>
@@ -1572,7 +1572,7 @@ P_X        R2 = 0.8158
       <td id="T_optfed_parameters_row5_col0" class="data row5 col0" >maintenance</td>
       <td id="T_optfed_parameters_row5_col1" class="data row5 col1" >g_G/(g_A h)</td>
       <td id="T_optfed_parameters_row5_col2" class="data row5 col2" >1e-12</td>
-      <td id="T_optfed_parameters_row5_col3" class="data row5 col3" >0.00451</td>
+      <td id="T_optfed_parameters_row5_col3" class="data row5 col3" >0.00489</td>
       <td id="T_optfed_parameters_row5_col4" class="data row5 col4" >1</td>
     </tr>
     <tr>
@@ -1580,7 +1580,7 @@ P_X        R2 = 0.8158
       <td id="T_optfed_parameters_row6_col0" class="data row6 col0" >product_maintenance</td>
       <td id="T_optfed_parameters_row6_col1" class="data row6 col1" >g_X/g_P</td>
       <td id="T_optfed_parameters_row6_col2" class="data row6 col2" >1e-12</td>
-      <td id="T_optfed_parameters_row6_col3" class="data row6 col3" >21.7</td>
+      <td id="T_optfed_parameters_row6_col3" class="data row6 col3" >24.1</td>
       <td id="T_optfed_parameters_row6_col4" class="data row6 col4" >1e+06</td>
     </tr>
     <tr>
@@ -1588,7 +1588,7 @@ P_X        R2 = 0.8158
       <td id="T_optfed_parameters_row7_col0" class="data row7 col0" >production_half_saturation</td>
       <td id="T_optfed_parameters_row7_col1" class="data row7 col1" >g_G/(g_A h)</td>
       <td id="T_optfed_parameters_row7_col2" class="data row7 col2" >1e-12</td>
-      <td id="T_optfed_parameters_row7_col3" class="data row7 col3" >0.277</td>
+      <td id="T_optfed_parameters_row7_col3" class="data row7 col3" >0.257</td>
       <td id="T_optfed_parameters_row7_col4" class="data row7 col4" >100</td>
     </tr>
     <tr>
@@ -1596,7 +1596,7 @@ P_X        R2 = 0.8158
       <td id="T_optfed_parameters_row8_col0" class="data row8 col0" >production_max</td>
       <td id="T_optfed_parameters_row8_col1" class="data row8 col1" >g_G/g_A</td>
       <td id="T_optfed_parameters_row8_col2" class="data row8 col2" >1e-12</td>
-      <td id="T_optfed_parameters_row8_col3" class="data row8 col3" >2.76e-09</td>
+      <td id="T_optfed_parameters_row8_col3" class="data row8 col3" >2.55e-09</td>
       <td id="T_optfed_parameters_row8_col4" class="data row8 col4" >1e-05</td>
     </tr>
     <tr>
@@ -1604,7 +1604,7 @@ P_X        R2 = 0.8158
       <td id="T_optfed_parameters_row9_col0" class="data row9 col0" >uptake_maintenance</td>
       <td id="T_optfed_parameters_row9_col1" class="data row9 col1" >g_A h/g_G</td>
       <td id="T_optfed_parameters_row9_col2" class="data row9 col2" >1e-12</td>
-      <td id="T_optfed_parameters_row9_col3" class="data row9 col3" >30.1</td>
+      <td id="T_optfed_parameters_row9_col3" class="data row9 col3" >25.4</td>
       <td id="T_optfed_parameters_row9_col4" class="data row9 col4" >1e+06</td>
     </tr>
     <tr>
@@ -1612,7 +1612,7 @@ P_X        R2 = 0.8158
       <td id="T_optfed_parameters_row10_col0" class="data row10 col0" >uptake_max</td>
       <td id="T_optfed_parameters_row10_col1" class="data row10 col1" >g_G/(g_A h)</td>
       <td id="T_optfed_parameters_row10_col2" class="data row10 col2" >1e-12</td>
-      <td id="T_optfed_parameters_row10_col3" class="data row10 col3" >0.442</td>
+      <td id="T_optfed_parameters_row10_col3" class="data row10 col3" >0.431</td>
       <td id="T_optfed_parameters_row10_col4" class="data row10 col4" >1</td>
     </tr>
   </tbody>
@@ -1621,7 +1621,7 @@ P_X        R2 = 0.8158
 </div>
 <div class="cell tag_remove-input docutils container">
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Maximum reactor-mass error at exported times: 0.00153064 kg
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Maximum reactor-mass error at exported times: 0.00116343 kg
 </pre></div>
 </div>
 </div>
@@ -1676,12 +1676,12 @@ unseen processes.</p>
     </tr>
     <tr>
       <th id="T_optfed_comparison_level0_row1" class="row_heading level0 row1" >Hybrax</th>
-      <td id="T_optfed_comparison_row1_col0" class="data row1 col0" >0.881</td>
-      <td id="T_optfed_comparison_row1_col1" class="data row1 col1" >0.0806</td>
-      <td id="T_optfed_comparison_row1_col2" class="data row1 col2" >0.864</td>
+      <td id="T_optfed_comparison_row1_col0" class="data row1 col0" >0.883</td>
+      <td id="T_optfed_comparison_row1_col1" class="data row1 col1" >0.08</td>
+      <td id="T_optfed_comparison_row1_col2" class="data row1 col2" >0.869</td>
       <td id="T_optfed_comparison_row1_col3" class="data row1 col3" >0.848</td>
-      <td id="T_optfed_comparison_row1_col4" class="data row1 col4" >0.816</td>
-      <td id="T_optfed_comparison_row1_col5" class="data row1 col5" >0.127</td>
+      <td id="T_optfed_comparison_row1_col4" class="data row1 col4" >0.819</td>
+      <td id="T_optfed_comparison_row1_col5" class="data row1 col5" >0.126</td>
     </tr>
   </tbody>
 </table>
@@ -1726,7 +1726,7 @@ The bundled <a class="reference download internal" download="" href="../_downloa
 comparison run without downloading or refitting OptFed.</p>
 <div class="cell tag_remove-input docutils container">
 <div class="cell_output docutils container">
-<img alt="../_images/194d0298074752ac215abd5d477b91fd05995981360ee23fc179eff1b6cde1c2.png" src="../_images/194d0298074752ac215abd5d477b91fd05995981360ee23fc179eff1b6cde1c2.png" />
+<img alt="../_images/95da185a2ea98a680f9173bd6de2a1d42a6697e0ca2787727b21c0c1be77f5a4.png" src="../_images/95da185a2ea98a680f9173bd6de2a1d42a6697e0ca2787727b21c0c1be77f5a4.png" />
 </div>
 </div>
 </section>

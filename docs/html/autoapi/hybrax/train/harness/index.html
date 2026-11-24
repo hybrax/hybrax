@@ -300,9 +300,9 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/json_io/index.html">hybrax.format.json_io</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/mechanistic/index.html">hybrax.format.mechanistic</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../../format/monotone_spline/index.html">hybrax.format.monotone_spline</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/serialization/index.html">hybrax.format.serialization</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/simulation/index.html">hybrax.format.simulation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../format/smoothing/index.html">hybrax.format.smoothing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/splines/index.html">hybrax.format.splines</a></li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../../format/time_series/index.html">hybrax.format.time_series</a><input aria-label="Toggle navigation of hybrax.format.time_series" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../format/time_series/constants/index.html">hybrax.format.time_series.constants</a></li>
@@ -706,6 +706,11 @@ selection, checkpointing, logging, and the public entry points.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="hybrax.train.harness.TrainHarnessConfig.flow_integral_relative_tolerance">
 <span class="sig-name descname"><span class="pre">flow_integral_relative_tolerance</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">float</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0.01</span></span><a class="headerlink" href="#hybrax.train.harness.TrainHarnessConfig.flow_integral_relative_tolerance" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="hybrax.train.harness.TrainHarnessConfig.flow_integral_volume_fraction">
+<span class="sig-name descname"><span class="pre">flow_integral_volume_fraction</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">float</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1e-05</span></span><a class="headerlink" href="#hybrax.train.harness.TrainHarnessConfig.flow_integral_volume_fraction" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute">
@@ -1490,6 +1495,7 @@ loaded parameters. Default optimizer state and schedule counters start fresh.</p
 <li><a class="reference internal" href="#hybrax.train.harness.TrainHarnessConfig.checkpoint_select_by"><code class="docutils literal notranslate"><span class="pre">TrainHarnessConfig.checkpoint_select_by</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.harness.TrainHarnessConfig.epochs"><code class="docutils literal notranslate"><span class="pre">TrainHarnessConfig.epochs</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.harness.TrainHarnessConfig.flow_integral_relative_tolerance"><code class="docutils literal notranslate"><span class="pre">TrainHarnessConfig.flow_integral_relative_tolerance</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.harness.TrainHarnessConfig.flow_integral_volume_fraction"><code class="docutils literal notranslate"><span class="pre">TrainHarnessConfig.flow_integral_volume_fraction</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.harness.TrainHarnessConfig.grad_clip_norm"><code class="docutils literal notranslate"><span class="pre">TrainHarnessConfig.grad_clip_norm</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.harness.TrainHarnessConfig.holdout_label"><code class="docutils literal notranslate"><span class="pre">TrainHarnessConfig.holdout_label</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.harness.TrainHarnessConfig.holdout_prediction_processes"><code class="docutils literal notranslate"><span class="pre">TrainHarnessConfig.holdout_prediction_processes</span></code></a></li>
