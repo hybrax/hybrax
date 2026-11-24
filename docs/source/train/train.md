@@ -25,10 +25,12 @@ The other three training hooks have their own pages:
 Before training warmup, Hybrax checks each selected process's prescribed continuous
 inflows and outflows. One Tsit5 solve integrates all of the process's runtime
 controls together over the measurement span, in the form training uses them: the
-flow rates and the process-variable values. It uses the configured solver
+flow rates and the process-variable values. The flow rates are scaled by the
+reaction module's volume scaler (`SCALE_V_in_cumulative`) and the
+process-variable values by `SCALE_controlled_PVs`. It uses the configured solver
 tolerances, step budget, and jump times, so the step sizes depend on every
-control, as they do in training. Each flow's
-integral must then match its cumulative endpoint difference within the larger
+control, as they do in training. Each flow's integral is converted back to raw
+units and must then match its cumulative endpoint difference within the larger
 of two allowances:
 
 - `train.flow_integral_relative_tolerance * abs(expected_increment)`.

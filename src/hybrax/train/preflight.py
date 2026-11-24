@@ -1,4 +1,4 @@
-"""Pre-training check of prescribed continuous-flow integration."""
+"""Check prescribed continuous-flow integration in training's scaled space."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from .constants import (
     INITIAL_STEP_FRACTION,
 )
 from .controls_store import BatchControls
+from .model_api import Scaler
 from .trainer import clamp_padded_time_rows
 from .training_data import TrainingDataStore
 
@@ -31,6 +32,8 @@ def _integrate_controls(
     initial_volume,
     jump_ts,
     *,
+    volume_scaler: Scaler,
+    controlled_pv_scaler: Scaler,
     max_steps,
     rtol,
     atol,
@@ -38,17 +41,24 @@ def _integrate_controls(
     """Integrate all controls in one solve, in the form the training RHS uses them.
 
     The first `n_flows` columns are cumulative flows; the RHS uses their rates, so
-    their derivatives are integrated. The remaining process-variable columns enter
-    the RHS as values, so their values are integrated. Either way, a control that
+    their derivatives are integrated, scaled like the volume they feed (offset-free
+    derivative scaling). The remaining process-variable columns enter the RHS as
+    values, so their scaled values are integrated. Either way, a control that
     changes often forces shorter steps for all columns, as in training. Uses the
     training evaluators without biology or state-jump callbacks. Pass measurement
-    times with the padded tail parked at the final measurement time. Returns the
+    times with the padded tail parked at the final measurement time. Returns raw
     flow integrals, expected increments, volume scale and solver result.
     """
 
     def rhs(t, y, args):
         rates = controls._eval_derivatives(0, t)[:n_flows]
-        return jnp.concatenate([rates, controls._eval_values(0, t)[n_flows:]])
+        pv_values = controls._eval_values(0, t)[n_flows:]
+        return jnp.concatenate(
+            [
+                volume_scaler.scale_derivative(rates),
+                controlled_pv_scaler.scale_value(pv_values),
+            ]
+        )
 
     t0, t1 = times[0], times[last_index]
     values = controls._eval_values(0, times)
@@ -71,13 +81,16 @@ def _integrate_controls(
         saveat=diffrax.SaveAt(t1=True),
         throw=False,
     )
-    return solution.ys[0, :n_flows], expected, volume_scale, solution.result
+    integrals = volume_scaler.unscale_derivative(solution.ys[0, :n_flows])
+    return integrals, expected, volume_scale, solution.result
 
 
 def check_continuous_flow_integration(
     store: TrainingDataStore,
     process_names: tuple[str, ...],
     *,
+    volume_scaler: Scaler,
+    controlled_pv_scaler: Scaler,
     max_steps: int,
     rtol: float,
     atol: float,
@@ -88,12 +101,12 @@ def check_continuous_flow_integration(
     """Reject prescribed continuous flows whose integral misses its increment.
 
     All controls of a process are integrated together in one Tsit5 solve over its
-    training measurement span with the configured PID settings: the continuous
-    inflow and outflow rates, and the process-variable values, as the training RHS
-    uses them. The step sizes therefore reflect every control, as in training.
-    Each inflow/outflow integral is then checked separately against its known
-    increment. The allowance is the larger of the relative tolerance times the
-    increment's magnitude and an absolute floor, independent of solver tolerances.
+    training measurement span with the configured PID settings. Use the reaction
+    module's volume and controlled process-variable scalers to run the solve in
+    the same scaled space as training. Compare each flow integral in raw units
+    against its known increment. The allowance is the larger of the relative
+    tolerance times the increment's magnitude and an absolute floor, independent
+    of solver tolerances.
     The floor applies even to zero increments. Multiply the volume fraction by
     the volume scale to get the floor. The volume scale adds the peak net
     controlled-flow change since the first measurement to the initial volume.
@@ -146,6 +159,8 @@ def check_continuous_flow_integration(
             last_index,
             store.y0_measured[index, volume_index],
             jump_ts,
+            volume_scaler=volume_scaler,
+            controlled_pv_scaler=controlled_pv_scaler,
             max_steps=max_steps,
             rtol=rtol,
             atol=atol,

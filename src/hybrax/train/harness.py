@@ -1544,9 +1544,19 @@ def train_collection(
     ):
         raise ValueError("flow_integral_volume_fraction must be finite and positive")
 
+    # Build the wrapper first: it validates the scale shapes preflight uses.
+    wrapper = _build_template_wrapper(
+        store,
+        reaction_module=reaction_module,
+        selected_processes=selected_processes,
+        loss_module=loss_module,
+    )
+
     check_continuous_flow_integration(
         store,
         selected_processes,
+        volume_scaler=reaction_module.SCALE_V_in_cumulative,
+        controlled_pv_scaler=reaction_module.SCALE_controlled_PVs,
         max_steps=int(cfg.solver_max_steps),
         rtol=float(cfg.solver_rtol),
         atol=float(cfg.solver_atol),
@@ -1560,13 +1570,6 @@ def train_collection(
     # Per-target labels come straight from the loss module — one panel/column
     # per named loss term, in declared order.
     _target_labels = list(loss_module.loss_names)
-
-    wrapper = _build_template_wrapper(
-        store,
-        reaction_module=reaction_module,
-        selected_processes=selected_processes,
-        loss_module=loss_module,
-    )
 
     # Partition the WHOLE wrapper so the loss module's trainable_field() leaves
     # are optimized alongside the reaction module's. Untagged leaves (controls,

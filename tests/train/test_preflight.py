@@ -25,9 +25,10 @@ from hybrax.format.dataclasses import (
     TimeSeries,
     Volume,
 )
-from hybrax.train import preflight
+from hybrax.train import harness, preflight
 from hybrax.train.defaults import default_build_reaction_module
 from hybrax.train.harness import TrainHarnessConfig, train_collection
+from hybrax.train.model_api import AffineScaler, LinearScaler
 from hybrax.train.training_data import TrainingDataStore
 
 SETTINGS = {"max_steps": 2048, "rtol": 1e-6, "atol": 1e-8, "use_jump_ts": True}
@@ -84,20 +85,61 @@ def _pulse(sign=1.0, *, amount=0.01):
     )
 
 
+def _check(store, process_names, **settings):
+    scales = {
+        "volume_scaler": LinearScaler(jnp.asarray(1.0)),
+        "controlled_pv_scaler": LinearScaler(
+            jnp.ones(len(store.controls_store.name_controlled_PVs))
+        ),
+    }
+    preflight.check_continuous_flow_integration(
+        store, process_names, **(scales | settings)
+    )
+
+
+def test_volume_scaling_matches_raw_solve_with_equivalent_atol():
+    series = TimeSeries(times=[0.0, 0.55, 1.43, 2.0], values=[0.0, 0.1, 0.9, 1.0])
+    store = _store(_process("variable", {"feed": _flow("feed", series)}))
+    controls = store.controls_store.gather_batch(jnp.asarray([0]))
+
+    def integrate(scale, offset, atol):
+        integrated, expected, _, result = preflight._integrate_controls(
+            controls,
+            1,
+            store.t_measured[0],
+            store.n_measured[0] - 1,
+            store.y0_measured[0, 1],
+            None,
+            volume_scaler=AffineScaler(jnp.asarray(scale), jnp.asarray(offset)),
+            controlled_pv_scaler=LinearScaler(jnp.ones(0)),
+            max_steps=2048,
+            rtol=1e-6,
+            atol=atol,
+        )
+        assert result == diffrax.RESULTS.successful
+        np.testing.assert_allclose(expected, [1.0])
+        return float(integrated[0])
+
+    raw = integrate(1.0, 0.0, 0.03)
+    scaled = integrate(128.0, 10.0, 0.03 / 128.0)
+    tight_raw = integrate(1.0, 0.0, 0.03 / 128.0)
+    assert tight_raw == pytest.approx(1.0, abs=5e-3)
+    assert abs(raw - tight_raw) > 1e-3
+    assert scaled == pytest.approx(raw, abs=1e-10)
+
+
 @pytest.mark.parametrize("flow_type,sign", [(Inflow, 1.0), (Outflow, -1.0)])
 def test_missed_pulse_is_rejected(flow_type, sign):
     store = _store(_process("pulse", {"flow": _flow("flow", _pulse(sign), flow_type)}))
     with pytest.raises(ValueError, match="process 'pulse'.*expected=.*0.01"):
-        preflight.check_continuous_flow_integration(store, ("pulse",), **SETTINGS)
+        _check(store, ("pulse",), **SETTINGS)
 
 
 def test_tiny_missed_pulse_passes_with_default_floor():
     store = _store(_process("pulse", {"feed": _flow("feed", _pulse(amount=5e-6))}))
     with pytest.raises(ValueError, match="flow 'feed'.*integrated=0"):
-        preflight.check_continuous_flow_integration(
-            store, ("pulse",), **SETTINGS, flow_integral_volume_fraction=1e-12
-        )
-    preflight.check_continuous_flow_integration(store, ("pulse",), **SETTINGS)
+        _check(store, ("pulse",), **SETTINGS, flow_integral_volume_fraction=1e-12)
+    _check(store, ("pulse",), **SETTINGS)
 
 
 def test_floor_uses_each_process_initial_volume_and_peak_net_feed():
@@ -117,9 +159,9 @@ def test_floor_uses_each_process_initial_volume_and_peak_net_feed():
     )
     # A 15 µL miss exceeds the small process's 12.5 µL floor but fits the
     # large process's 20 µL floor. Initial volume alone gives at most 10 µL.
-    preflight.check_continuous_flow_integration(store, ("large",), **SETTINGS)
+    _check(store, ("large",), **SETTINGS)
     with pytest.raises(ValueError, match="process 'small'.*flow 'pulse'.*integrated=0"):
-        preflight.check_continuous_flow_integration(store, ("small",), **SETTINGS)
+        _check(store, ("small",), **SETTINGS)
 
 
 def test_opposite_missed_pulses_cannot_cancel():
@@ -133,18 +175,16 @@ def test_opposite_missed_pulses_cannot_cancel():
         )
     )
     with pytest.raises(ValueError, match="process 'pulse'.*expected=.*0.01"):
-        preflight.check_continuous_flow_integration(store, ("pulse",), **SETTINGS)
+        _check(store, ("pulse",), **SETTINGS)
 
 
 def test_explicit_jump_times_are_used_only_when_enabled():
     store = _store(
         _process("pulse", {"feed": _flow("feed", _pulse())}, jumps=(0.4, 0.402))
     )
-    preflight.check_continuous_flow_integration(store, ("pulse",), **SETTINGS)
+    _check(store, ("pulse",), **SETTINGS)
     with pytest.raises(ValueError, match="flow 'feed'.*integrated=0"):
-        preflight.check_continuous_flow_integration(
-            store, ("pulse",), **{**SETTINGS, "use_jump_ts": False}
-        )
+        _check(store, ("pulse",), **{**SETTINGS, "use_jump_ts": False})
 
 
 def test_solver_uses_configured_tolerances(monkeypatch):
@@ -169,9 +209,7 @@ def test_solver_uses_configured_tolerances(monkeypatch):
     )
     configured = [(2e-5, 3e-7), (4e-8, 5e-10)]
     for rtol, atol in configured:
-        preflight.check_continuous_flow_integration(
-            store, ("linear",), **{**SETTINGS, "rtol": rtol, "atol": atol}
-        )
+        _check(store, ("linear",), **{**SETTINGS, "rtol": rtol, "atol": atol})
     assert observed == configured
 
 
@@ -179,9 +217,9 @@ def test_selected_process_uses_its_own_jump_row():
     first = _process("first", {"feed": _flow("feed", _pulse())})
     second = _process("second", {"feed": _flow("feed", _pulse())}, jumps=(0.4, 0.402))
     store = _store(first, second)
-    preflight.check_continuous_flow_integration(store, ("second",), **SETTINGS)
+    _check(store, ("second",), **SETTINGS)
     with pytest.raises(ValueError, match="process 'first'.*integrated=0"):
-        preflight.check_continuous_flow_integration(store, ("first",), **SETTINGS)
+        _check(store, ("first",), **SETTINGS)
 
 
 def test_different_jump_counts_reuse_solver_compilation(monkeypatch):
@@ -208,9 +246,7 @@ def test_different_jump_counts_reuse_solver_compilation(monkeypatch):
         "_integrate_controls",
         eqx.filter_jit(preflight._integrate_controls.__wrapped__),
     )
-    preflight.check_continuous_flow_integration(
-        store, tuple(p.metadata.name for p in processes), **SETTINGS
-    )
+    _check(store, tuple(p.metadata.name for p in processes), **SETTINGS)
     assert len(traces) == 1
 
 
@@ -232,7 +268,7 @@ def test_smooth_spline_pulse_is_also_checked():
     )
     store = _store(_process("spline", {"feed": _flow("feed", series)}))
     with pytest.raises(ValueError, match="process 'spline'.*expected=0.015625"):
-        preflight.check_continuous_flow_integration(store, ("spline",), **SETTINGS)
+        _check(store, ("spline",), **SETTINGS)
 
 
 def test_mixed_controls_offsets_subspan_and_padded_process(monkeypatch):
@@ -281,7 +317,7 @@ def test_mixed_controls_offsets_subspan_and_padded_process(monkeypatch):
         return integrated, expected, volume_scale, result
 
     monkeypatch.setattr(preflight, "_integrate_controls", record)
-    preflight.check_continuous_flow_integration(store, ("short",), **SETTINGS)
+    _check(store, ("short",), **SETTINGS)
     # One joint solve (temperature included); only the feed and bleed are returned.
     [(integrated, expected, volume_scale)] = observed
     np.testing.assert_allclose(integrated, [3.25, -4.0], atol=1e-10)
@@ -299,9 +335,7 @@ def test_step_budget_failure_rejected_even_when_endpoint_matches():
     with pytest.raises(
         ValueError, match="process 'zero'.*integrated=0, expected=0.*maximum"
     ):
-        preflight.check_continuous_flow_integration(
-            store, ("zero",), **{**SETTINGS, "max_steps": 1}
-        )
+        _check(store, ("zero",), **{**SETTINGS, "max_steps": 1})
 
 
 def test_constant_cumulative_flow_passes():
@@ -311,7 +345,7 @@ def test_constant_cumulative_flow_passes():
             {"feed": _flow("feed", TimeSeries(times=[0.0, 2.0], values=[4.0, 4.0]))},
         )
     )
-    preflight.check_continuous_flow_integration(store, ("zero",), **SETTINGS)
+    _check(store, ("zero",), **SETTINGS)
 
 
 @pytest.mark.parametrize("expected", [1.0, -1.0, 2**-30])
@@ -337,9 +371,9 @@ def test_relative_allowance_is_configurable_and_independent_of_solver(
             "atol": solver_atol,
             "flow_integral_volume_fraction": 1e-15,
         }
-        preflight.check_continuous_flow_integration(store, ("flow",), **settings)
+        _check(store, ("flow",), **settings)
         with pytest.raises(ValueError, match="Continuous-flow preflight failed"):
-            preflight.check_continuous_flow_integration(
+            _check(
                 store,
                 ("flow",),
                 **settings,
@@ -361,10 +395,10 @@ def test_zero_expected_increment_uses_absolute_floor(monkeypatch, integrated):
         ),
     )
     if integrated == 5e-6:
-        preflight.check_continuous_flow_integration(store, ("zero",), **SETTINGS)
+        _check(store, ("zero",), **SETTINGS)
     else:
         with pytest.raises(ValueError, match="floor=1e-05"):
-            preflight.check_continuous_flow_integration(store, ("zero",), **SETTINGS)
+            _check(store, ("zero",), **SETTINGS)
 
 
 def test_only_selected_processes_are_checked():
@@ -373,9 +407,9 @@ def test_only_selected_processes_are_checked():
     )
     bad = _process("bad", {"feed": _flow("feed", _pulse())})
     store = _store(good, bad)
-    preflight.check_continuous_flow_integration(store, ("good",), **SETTINGS)
+    _check(store, ("good",), **SETTINGS)
     with pytest.raises(ValueError, match="process 'bad'"):
-        preflight.check_continuous_flow_integration(store, ("bad",), **SETTINGS)
+        _check(store, ("bad",), **SETTINGS)
 
 
 def test_single_measurement_has_no_flow_interval(monkeypatch):
@@ -387,11 +421,17 @@ def test_single_measurement_has_no_flow_interval(monkeypatch):
         raise AssertionError("A zero-span interval must not run the solver")
 
     monkeypatch.setattr(preflight, "_integrate_controls", unexpected_solve)
-    preflight.check_continuous_flow_integration(store, ("single",), **SETTINGS)
+    _check(store, ("single",), **SETTINGS)
 
 
 def test_training_gate_precedes_warmup_and_uses_configured_jump_flag(monkeypatch):
     process = _process("pulse", {"feed": _flow("feed", _pulse())}, jumps=(0.4, 0.402))
+    process.process_variables["temperature"] = ProcessVariable(
+        name="temperature",
+        unit="C",
+        is_controlled=True,
+        values=TimeSeries(times=[0.0, 2.0], values=[30.0, 30.0]),
+    )
     store = _store(process)
     module = default_build_reaction_module(
         target_names=["biomass"],
@@ -402,6 +442,20 @@ def test_training_gate_precedes_warmup_and_uses_configured_jump_flag(monkeypatch
             metadata={}, processes={"pulse": process}
         ),
     )
+    volume_scaler = AffineScaler(jnp.asarray(2.0), jnp.asarray(1.0))
+    controlled_pv_scaler = AffineScaler(jnp.asarray([4.0]), jnp.asarray([30.0]))
+    module = eqx.tree_at(
+        lambda m: (m.SCALE_V_in_cumulative, m.SCALE_controlled_PVs),
+        module,
+        (volume_scaler, controlled_pv_scaler),
+    )
+
+    def check_scalers(*args, **kwargs):
+        assert kwargs["volume_scaler"] is module.SCALE_V_in_cumulative
+        assert kwargs["controlled_pv_scaler"] is module.SCALE_controlled_PVs
+        preflight.check_continuous_flow_integration(*args, **kwargs)
+
+    monkeypatch.setattr(harness, "check_continuous_flow_integration", check_scalers)
 
     def warmup_sentinel(*args, **kwargs):
         raise AssertionError("Reached training warmup")
@@ -497,7 +551,7 @@ def test_nonfinite_values_cannot_pass(monkeypatch, integrated, expected, volume_
         ),
     )
     with pytest.raises(ValueError, match="process 'finite'"):
-        preflight.check_continuous_flow_integration(store, ("finite",), **SETTINGS)
+        _check(store, ("finite",), **SETTINGS)
 
 
 def _zigzag_temperature(knots):
@@ -522,10 +576,17 @@ def test_other_controls_shape_the_shared_solver_steps():
     # short steps for the whole joint solve, so the pulse is resolved.
     alone = _store(_process("pulse", {"feed": _flow("feed", _pulse())}))
     with pytest.raises(ValueError, match="flow 'feed'.*integrated=0, "):
-        preflight.check_continuous_flow_integration(alone, ("pulse",), **SETTINGS)
-    preflight.check_continuous_flow_integration(
-        _pulse_with_temperature(201), ("pulse",), **SETTINGS
-    )
+        _check(alone, ("pulse",), **SETTINGS)
+    store = _pulse_with_temperature(201)
+    _check(store, ("pulse",), **SETTINGS)
+    # The same kinks on a large baseline give smaller relative step errors.
+    with pytest.raises(ValueError, match="flow 'feed'.*integrated=0, "):
+        _check(
+            store,
+            ("pulse",),
+            **SETTINGS,
+            controlled_pv_scaler=AffineScaler(jnp.ones(1), jnp.asarray([-1e6])),
+        )
 
 
 def test_process_variables_enter_as_values_not_rates():
@@ -533,9 +594,74 @@ def test_process_variables_enter_as_values_not_rates():
     # their step-shaped derivative instead would resolve this pulse too, so a pass
     # here would mean the check refines steps more than training does.
     with pytest.raises(ValueError, match="flow 'feed'.*integrated=0, "):
-        preflight.check_continuous_flow_integration(
-            _pulse_with_temperature(41), ("pulse",), **SETTINGS
+        _check(_pulse_with_temperature(41), ("pulse",), **SETTINGS)
+
+
+def test_scale_shapes_are_validated_before_preflight():
+    process = _process("pulse", {"feed": _flow("feed", _pulse())})
+    for name in ("temperature", "pH"):
+        process.process_variables[name] = ProcessVariable(
+            name=name,
+            unit="-",
+            is_controlled=True,
+            values=TimeSeries(times=[0.0, 2.0], values=[1.0, 1.0]),
         )
+    module = default_build_reaction_module(
+        target_names=["biomass"],
+        process_names=["pulse"],
+        seed=0,
+        config=TrainHarnessConfig(),
+        training_parent_collection=BioProcessCollection(
+            metadata={}, processes={"pulse": process}
+        ),
+    )
+    module = eqx.tree_at(
+        lambda m: m.SCALE_controlled_PVs, module, LinearScaler(jnp.ones(0))
+    )
+    config = TrainHarnessConfig(process_names=("pulse",), epochs=1, batch_size=1)
+    with pytest.raises(ValueError, match="SCALE_controlled_PVs has shape"):
+        train_collection(_store(process), reaction_module=module, config=config)
+
+
+def test_process_variables_are_scaled_in_controlled_order(monkeypatch):
+    process = _process("pvs", {"feed": _flow("feed", _pulse())})
+    raw = {"temperature": 30.0, "pH": 7.0}
+    for name, value in raw.items():
+        process.process_variables[name] = ProcessVariable(
+            name=name,
+            unit="-",
+            is_controlled=True,
+            values=TimeSeries(times=[0.0, 2.0], values=[value, value]),
+        )
+    store = _store(process)
+    controls = store.controls_store.gather_batch(jnp.asarray([0]))
+    terms = []
+    original = diffrax.ODETerm
+
+    def record_term(rhs):
+        terms.append(rhs)
+        return original(rhs)
+
+    monkeypatch.setattr(diffrax, "ODETerm", record_term)
+    pv_scaler = AffineScaler(jnp.asarray([2.0, 5.0]), jnp.asarray([1.0, 3.0]))
+    preflight._integrate_controls.__wrapped__(
+        controls,
+        1,
+        store.t_measured[0],
+        store.n_measured[0] - 1,
+        store.y0_measured[0, 1],
+        None,
+        volume_scaler=LinearScaler(jnp.asarray(1.0)),
+        controlled_pv_scaler=pv_scaler,
+        max_steps=2048,
+        rtol=1e-6,
+        atol=1e-8,
+    )
+    in_order = [raw[name] for name in store.controls_store.name_controlled_PVs]
+    np.testing.assert_allclose(
+        terms[0](1.0, None, None)[1:],
+        pv_scaler.scale_value(jnp.asarray(in_order)),
+    )
 
 
 def test_every_flow_of_a_joint_solve_is_checked(monkeypatch):
@@ -554,6 +680,4 @@ def test_every_flow_of_a_joint_solve_is_checked(monkeypatch):
         ),
     )
     with pytest.raises(ValueError, match="flow 'bleed'"):
-        preflight.check_continuous_flow_integration(
-            _store(process), ("two",), **SETTINGS
-        )
+        _check(_store(process), ("two",), **SETTINGS)

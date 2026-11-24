@@ -28,6 +28,10 @@ public API; such entries are marked **Breaking**.
 
 ### Changed
 
+- The continuous-flow preflight now scales what it integrates: flow rates by
+  the volume scaler, process-variable values by the controlled process-variable
+  scaler. Before, it integrated raw values and ignored the reaction module's
+  scales. Flow integrals are still checked in raw units.
 - The continuous-flow preflight accepts an absolute miss up to
   `train.flow_integral_volume_fraction` (default `1e-5`) times the process volume
   scale: the initial volume plus the peak net controlled-flow change. Before, the
