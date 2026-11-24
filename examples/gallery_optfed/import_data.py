@@ -6,10 +6,7 @@ import numpy as np
 import pandas as pd
 
 import hybrax.format as hxf
-from hybrax.format.splines import (
-    fit_monotone_timeseries_spline,
-    fit_timeseries_spline,
-)
+from hybrax.format.splines import fit_smoothing_spline, fit_timeseries_spline
 from hybrax.format.time_series import TimeSeries
 from hybrax.format.time_series.spline_ops import rebase_to_breaks
 
@@ -75,10 +72,12 @@ def build_collection(source=SOURCE):
             ("base_feed", "f_base_cum", 0.0, 1.0),
         ):
             # Keep a 0.1 g RMS fit budget while preserving both endpoints/feed total.
-            feed_values = fit_monotone_timeseries_spline(
-                control_series(flow, column, end, cumulative=True),
-                rms_tol=1e-4,
-                increasing=True,
+            series = control_series(flow, column, end, cumulative=True)
+            feed_values = fit_smoothing_spline(
+                series,
+                s=len(series.times) * 1e-4**2,
+                monotone="increasing",
+                pin_endpoints=True,
             )
             feeds[feed_name] = hxf.Inflow(
                 name=feed_name,

@@ -1,8 +1,8 @@
 {
   "status": "running",
-  "started_at": "2026-11-05T14:53:12+0100",
+  "started_at": "2026-11-24T18:36:44+0100",
   "cli_argv": [
-    "/data/worktrees/hybrax-2/t3-bf0b97bd/src/hybrax/train/cli.py",
+    "hybrax/train/cli.py",
     "train",
     "--config",
     "train-config.json",
@@ -30,9 +30,10 @@
       "microbatch_size": null,
       "shuffle": false,
       "batch_seed": null,
-      "devices": 1,
+      "workers": 4,
       "allow_stateful_models": true,
       "flow_integral_relative_tolerance": 0.01,
+      "flow_integral_volume_fraction": 1e-05,
       "holdout_processes": null
     },
     "solver": {
@@ -61,17 +62,18 @@
   "inputs": {
     "prepared_input": {
       "path": "prepared.json.gz",
-      "content_hash": "sha256:3adba59ed831f27b67dfc143f104bf77cbb23e7fc0e91e8a239df65a85c4fc87"
+      "content_hash": "sha256:b0167785a749dc49f81d19b04b1ffd5762730e87baf897329e09fcf711587c5f",
+      "raw_hash": "sha256:d8de5215c58a36c26f301cdc2c4ee89bd14e3fb206fd5f40fb716bfced281971"
     },
     "custom_py": {
       "bundled": "custom.py",
-      "file_hash": "sha256:5f852f9c614a1e190707a184689fd359c1135dcf841c20ee500681e020e5dee9"
+      "file_hash": "sha256:3afc901b24d433463d10b39f7f2e67d25257714338e4800b310e3e36b48390bd"
     }
   },
   "environment": {
     "python": "3.13.15",
-    "hybrax": "0.1.1.dev36+g6159097f0",
-    "jax": "0.10.0",
+    "hybrax": "0.3.1.dev39+g755f769cf",
+    "jax": "0.12.0.1",
     "optax": "0.2.8",
     "equinox": "0.13.8",
     "diffrax": "0.7.2",
