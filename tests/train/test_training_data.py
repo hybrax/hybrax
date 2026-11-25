@@ -387,6 +387,23 @@ def test_prepare_rejects_inconsistent_process_variable_set(tmp_path):
         _prepare_from_collection(collection, tmp_path, output_dir, custom_py=custom_py)
 
 
+@pytest.mark.parametrize("bad_name", ["a/b", "a\\b", ".."])
+def test_prepare_rejects_process_name_that_is_not_a_file_name(tmp_path, bad_name):
+    collection = _make_two_process_collection()
+    collection.processes[bad_name] = collection.processes.pop("p2")
+    collection.processes[bad_name].metadata.name = bad_name
+
+    custom_py = tmp_path / "custom.py"
+    _write_custom(custom_py)
+    output_dir = tmp_path / "prepared"
+
+    with (
+        pytest.warns(UserWarning, match="non-OK status"),
+        pytest.raises(ValueError, match="is not a valid file name"),
+    ):
+        _prepare_from_collection(collection, tmp_path, output_dir, custom_py=custom_py)
+
+
 def test_training_data_store_rejects_inconsistent_target_order(tmp_path):
     collection = _make_two_process_collection()
     p2 = collection.processes["p2"]

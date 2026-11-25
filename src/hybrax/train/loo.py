@@ -318,10 +318,14 @@ def _slug_from_name(name: str, idx: int) -> str:
     return safe.strip("_") or f"fold_{idx:03d}"
 
 
+def _safe_slug_chars(raw: str) -> str:
+    """Replace every character a fold directory name may not hold with ``_``."""
+    return "".join(c if (c.isalnum() or c in "+-_.") else "_" for c in raw)
+
+
 def _fold_slug(test: tuple[str, ...], idx: int) -> str:
     """Filesystem-safe fold directory name derived from the test set."""
-    raw = "+".join(test)
-    safe = "".join(c if (c.isalnum() or c in "+-_.") else "_" for c in raw)
+    safe = _safe_slug_chars("+".join(test))
     if not safe or len(safe) > 80:
         return f"fold_{idx:03d}"
     return safe
@@ -450,7 +454,9 @@ def resolve_folds(
                     idx=idx,
                     test=members,
                     train=train,
-                    slug=parent,
+                    # No length cap, unlike _fold_slug: names that were
+                    # already safe keep their directory, so resume still works.
+                    slug=_safe_slug_chars(parent),
                     seed=base_seed + idx,
                 )
             )

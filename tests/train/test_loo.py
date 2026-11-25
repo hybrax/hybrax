@@ -176,6 +176,32 @@ def test_resolve_folds_auto_one_per_parent():
     assert all(set(f.test).isdisjoint(f.train) for f in folds)
 
 
+def test_resolve_folds_auto_slug_replaces_unsafe_characters():
+    long_name = "p" * 100  # safe names keep their directory, with no length cap
+    collection = BioProcessCollection(
+        processes={
+            "Run 1": _make_process("Run 1"),
+            long_name: _make_process(long_name, biomass_values=(0.9, 0.72, 0.58)),
+        },
+        metadata={},
+    )
+    folds = resolve_folds(collection, None, 10)
+    assert [f.slug for f in folds] == ["Run_1", long_name]
+    assert folds[0].test == ("Run 1",)
+
+
+def test_resolve_folds_auto_slug_collision_raises():
+    collection = BioProcessCollection(
+        processes={
+            "Run 1": _make_process("Run 1"),
+            "Run_1": _make_process("Run_1", biomass_values=(0.9, 0.72, 0.58)),
+        },
+        metadata={},
+    )
+    with pytest.raises(ValueError, match="same output directory slug 'Run_1'"):
+        resolve_folds(collection, None, 10)
+
+
 def test_resolve_folds_auto_groups_augmented_with_parent():
     folds = resolve_folds(_augmented_collection(), None, 10)
     assert [f.slug for f in folds] == ["P0", "P1"]

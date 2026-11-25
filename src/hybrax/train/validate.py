@@ -58,6 +58,22 @@ def validate_for_training(
     for process_name, process in collection.processes.items():
         ok, results = validate_process(process)
         process_results = list(results)
+        # Plots are written as `plots/<process name>.png`, so the name must be a
+        # valid single path component.
+        if (
+            process_name in {"", ".", ".."}
+            or "/" in process_name
+            or "\\" in process_name
+        ):
+            ok = False
+            process_results.append(
+                _check_result(
+                    "FAIL",
+                    "process_name",
+                    f"{process_name!r} is not a valid file name; rename the "
+                    "process so it is not empty, '.' or '..' and has no '/' or '\\'",
+                )
+            )
         if require_reaction_ode and process.reaction_ode is None:
             ok = False
             process_results.append(

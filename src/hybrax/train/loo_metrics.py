@@ -12,7 +12,8 @@ rerunning the solver. Inputs:
 - `prepared.json`: source of truth for measurement timestamps and
   measured values per target.
 
-`<slug>` is the parent name in classic leave-one-out; otherwise it is the
+`<slug>` is the parent name, with characters other than letters, digits and
+`+-_.` replaced by `_`, in classic leave-one-out; otherwise it is the
 sanitized fold name or `+`-joined test set, with `fold_NNN` as a fallback.
 
 Each measurement time must match a prediction-grid node (within `np.isclose`
