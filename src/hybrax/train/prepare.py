@@ -41,6 +41,7 @@ from .utils import get_hook, split_hooks_by_customization
 from .validate import (
     ensure_prepared_training_semantics,
     ensure_required_controls,
+    ensure_valid_process_file_names,
     summarize_process_semantics,
     validate_for_training,
 )
@@ -370,6 +371,7 @@ def prepare_artifact(
             "augmented parent validation failed:\n"
             + "\n".join(message for _, message in augmented_parent_results)
         )
+    ensure_valid_process_file_names(collection)
     prepared_validation_report = validate_for_training(
         collection,
         strict=True,

@@ -104,6 +104,21 @@ public API; such entries are marked **Breaking**.
 - In `loo`, a hook that edits its `config` in place (for example a dict under
   `custom`) no longer changes the config of later folds: each fold now gets a
   deep copy. A `custom` object that cannot be deep-copied now raises in `loo`.
+- `loo` without `per_fold_holdout_sets` now accepts process names with spaces or
+  other punctuation, such as `Run 1`. Each fold directory replaces characters other
+  than letters, digits and `+-_.` with `_` (`folds/Run_1/`). Names that were already
+  valid keep their directory.
+- `prepare` (after `process_rename_map`) and `loo` now reject process names that
+  cannot be a file name: empty, `.`, `..`, or containing `/`, `\` or a NUL
+  character. Before, these failed only later, when writing plots or LOO fold
+  metadata, or lost their LOO results.
+- LOO metrics over several output directories now match each fold by its held-out
+  parent process instead of its directory name. Before, `equal_comparison` dropped
+  folds whose directory name differed from the held-out process, such as
+  `folds/Run_1/` for `Run 1`.
+- LOO loss and metrics readers keep process names such as `NA` or `#NA` as text
+  instead of reading them as missing values. A process named like a summary row,
+  such as `train (mean)`, keeps its own loss.
 
 ## [0.3.0] - 2026-11-15
 

@@ -79,7 +79,11 @@ from .serialization import (
     write_json,
 )
 from .training_data import TrainingDataStore
-from .validate import ensure_prepared_training_semantics, validate_for_training
+from .validate import (
+    ensure_prepared_training_semantics,
+    ensure_valid_process_file_names,
+    validate_for_training,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -712,6 +716,8 @@ def produce_runtime_artifact(
             "augmented parent validation failed:\n"
             + "\n".join(augmented_parent_messages)
         )
+    # prepared.json may not come from `prepare`, so check every name again.
+    ensure_valid_process_file_names(collection)
     folds = resolve_folds(
         collection,
         cfg.loo,
@@ -1232,19 +1238,22 @@ def _read_fold_losses(
 ) -> tuple[tuple[str, ...], dict[str, tuple[float, tuple[float, ...]]]]:
     """Parse ``losses.csv`` into ``(target_names, {process: (total, per_target)})``.
 
-    Only real per-process rows are returned (the appended ``* (mean)`` summary
-    rows are looked up by process name and never collide with them).
+    The appended ``* (mean)`` summary rows are returned under their labels, but
+    never replace a real process row of the same name: process rows come first
+    and the first row for a name wins.
     """
-    df = pd.read_csv(fold_dir / "losses.csv")
+    # Read process names as literal text: pandas would turn names such as
+    # "NA" or "#NA" into NaN.
+    df = pd.read_csv(fold_dir / "losses.csv", converters={"process": str})
     target_names = tuple(
         c for c in df.columns if c not in ("process", "total", "split")
     )
     out: dict[str, tuple[float, tuple[float, ...]]] = {}
     for _, row in df.iterrows():
-        name = str(row["process"])
-        out[name] = (
-            float(row["total"]),
-            tuple(float(row[c]) for c in target_names),
+        name = row["process"]
+        out.setdefault(
+            name,
+            (float(row["total"]), tuple(float(row[c]) for c in target_names)),
         )
     return target_names, out
 

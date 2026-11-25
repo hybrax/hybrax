@@ -179,9 +179,10 @@ def _write_fold(
                          All arrays must share the same "t" axis.
     """
     fold_dir.mkdir(parents=True, exist_ok=True)
+    # Like real LOO sidecars, the sidecar has no holdout_parent; the fold
+    # directory name (holdout_parent) stands in for it.
     sidecar = {
         "fold_idx": fold_idx,
-        "holdout_parent": holdout_parent,
         "targets": list(targets),
     }
     if legacy_sidecar_keys:
@@ -320,6 +321,30 @@ def test_compute_loo_metrics_legacy_sidecar_scores_augmented_holdout(tmp_path):
     result = compute_loo_metrics(out_dir, collection, write_outputs=False)
 
     assert set(result.per_fold_target["holdout_process"]) == {"p1", "p1_aug"}
+
+
+def test_compute_loo_metrics_reads_na_like_process_names_literally(tmp_path):
+    collection = BioProcessCollection(
+        processes={"#NA": _make_process("#NA")}, metadata={}
+    )
+    out_dir = _build_loo_dir(
+        tmp_path,
+        folds=[
+            {
+                "fold_idx": 0,
+                "holdout_parent": "_NA",
+                "holdout_group": ("#NA",),
+                "targets": ("biomass",),
+                "process_predictions": {
+                    "#NA": _perfect_pred_for(collection.processes["#NA"])
+                },
+            }
+        ],
+    )
+
+    result = compute_loo_metrics(out_dir, collection, write_outputs=False)
+
+    assert result.per_fold_target["holdout_process"].tolist() == ["#NA"]
 
 
 def test_public_metrics_parent_scope_skips_augmented_holdout(tmp_path, caplog):
@@ -703,6 +728,146 @@ def test_equal_comparison_restricts_to_intersection(tmp_path):
     drops = df.attrs["dropped_for_equal_comparison"]
     assert drops[str(dir_a)] == ["p1"]
     assert drops[str(dir_b)] == ["p4"]
+
+
+def test_equal_comparison_matches_processes_not_fold_dir_names(tmp_path):
+    """Classic LOO stores "Run 1" under folds/Run_1/; it must still match."""
+    collection = BioProcessCollection(
+        processes={
+            "Run 1": _make_process("Run 1", biomass_values=(1.0, 2.0, 3.0)),
+            "p2": _make_process("p2", biomass_values=(0.5, 1.0, 1.5)),
+        },
+        metadata={},
+    )
+    process_preds = {
+        name: _perfect_pred_for(process)
+        for name, process in collection.processes.items()
+    }
+    folds = [
+        {
+            "fold_idx": 0,
+            "holdout_parent": "Run_1",
+            "holdout_group": ("Run 1",),
+            "targets": ("biomass",),
+            "process_predictions": process_preds,
+        },
+        {
+            "fold_idx": 1,
+            "holdout_parent": "p2",
+            "holdout_group": ("p2",),
+            "targets": ("biomass",),
+            "process_predictions": process_preds,
+        },
+    ]
+    dir_a = _build_loo_dir(tmp_path, folds=folds, name="run_a")
+    dir_b = _build_loo_dir(tmp_path, folds=folds, name="run_b")
+
+    df = compute_per_process_metrics([dir_a, dir_b], collection, equal_comparison=True)
+    assert df.attrs["intersection_holdout_processes"] == ("Run 1", "p2")
+    assert set(df["holdout_process"]) == {"Run 1", "p2"}
+
+
+def test_equal_comparison_drops_folds_holding_out_only_augmented(tmp_path):
+    collection = BioProcessCollection(
+        processes={
+            "p1": _make_process("p1"),
+            "p1_aug": _make_augmented_process("p1_aug", "p1"),
+            "p2": _make_process("p2", biomass_values=(0.5, 1.0, 1.5)),
+        },
+        metadata={},
+    )
+    process_preds = {
+        name: _perfect_pred_for(process)
+        for name, process in collection.processes.items()
+    }
+
+    def fold(idx: int, name: str, group: tuple[str, ...]) -> dict:
+        return {
+            "fold_idx": idx,
+            "holdout_parent": name,
+            "holdout_group": group,
+            "targets": ("biomass",),
+            "process_predictions": process_preds,
+        }
+
+    shared = [fold(0, "p1", ("p1", "p1_aug")), fold(1, "p2", ("p2",))]
+    dir_a = _build_loo_dir(
+        tmp_path, folds=[*shared, fold(2, "aug_only", ("p1_aug",))], name="run_a"
+    )
+    dir_b = _build_loo_dir(tmp_path, folds=shared, name="run_b")
+
+    df = compute_per_process_metrics([dir_a, dir_b], collection, equal_comparison=True)
+    assert "aug_only" not in set(df["holdout_parent"])
+    counts = df["run_dir"].value_counts()
+    assert counts[str(dir_a)] == counts[str(dir_b)]
+
+
+def test_equal_comparison_keeps_augmented_holdout_in_another_parents_fold(
+    tmp_path,
+):
+    """p1_aug held out with p2, p1 in its own fold: p1_aug is still compared."""
+    collection = BioProcessCollection(
+        processes={
+            "p1": _make_process("p1"),
+            "p1_aug": _make_augmented_process("p1_aug", "p1"),
+            "p2": _make_process("p2", biomass_values=(0.5, 1.0, 1.5)),
+        },
+        metadata={},
+    )
+    process_preds = {
+        name: _perfect_pred_for(process)
+        for name, process in collection.processes.items()
+    }
+    folds = [
+        {
+            "fold_idx": idx,
+            "holdout_parent": name,
+            "holdout_group": group,
+            "targets": ("biomass",),
+            "process_predictions": process_preds,
+        }
+        for idx, (name, group) in enumerate([("p1", ("p1",)), ("p2", ("p2", "p1_aug"))])
+    ]
+    dir_a = _build_loo_dir(tmp_path, folds=folds, name="run_a")
+    dir_b = _build_loo_dir(tmp_path, folds=folds, name="run_b")
+
+    df = compute_per_process_metrics([dir_a, dir_b], collection, equal_comparison=True)
+    kept = set(zip(df["run_dir"], df["holdout_process"], strict=True))
+    assert kept == {
+        (str(run), name) for run in (dir_a, dir_b) for name in ("p1", "p1_aug", "p2")
+    }
+
+
+def test_equal_comparison_ignores_held_out_child_missing_from_collection(
+    tmp_path,
+):
+    """An augmented run scored against the unaugmented collection keeps P0."""
+    collection = _three_process_collection()
+    process_preds = {
+        name: _perfect_pred_for(process)
+        for name, process in collection.processes.items()
+    }
+
+    def folds(with_child: bool) -> list[dict]:
+        return [
+            {
+                "fold_idx": idx,
+                "holdout_parent": name,
+                "holdout_group": (name, f"{name}_aug") if with_child else (name,),
+                "targets": ("biomass",),
+                "process_predictions": process_preds,
+            }
+            for idx, name in enumerate(collection.processes)
+        ]
+
+    dir_a = _build_loo_dir(tmp_path, folds=folds(True), name="run_a")
+    dir_b = _build_loo_dir(tmp_path, folds=folds(False), name="run_b")
+
+    df = compute_per_process_metrics([dir_a, dir_b], collection, equal_comparison=True)
+    kept = set(zip(df["run_dir"], df["holdout_process"], strict=True))
+    assert kept == {
+        (str(run), name) for run in (dir_a, dir_b) for name in collection.processes
+    }
 
 
 def test_equal_comparison_false_keeps_per_dir_full(tmp_path):

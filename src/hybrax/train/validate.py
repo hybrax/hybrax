@@ -23,6 +23,27 @@ def _check_result(verdict: str, check_name: str, detail: str) -> tuple[bool, str
     return ok, f"{verdict} {check_name}: {detail}"
 
 
+def ensure_valid_process_file_names(collection: BioProcessCollection) -> None:
+    """Raise if any process name cannot be used as a single file name.
+
+    Plots are written as ``plots/<process name>.png``, so every name must be a
+    valid single path component. NUL also truncates the name when LOO loss and
+    prediction CSVs are read back. Run this on prepared names: raw names can
+    still be fixed by ``prepare.process_rename_map``.
+    """
+    invalid = [
+        name
+        for name in collection.processes
+        if name in {"", ".", ".."} or any(c in name for c in ("/", "\\", "\0"))
+    ]
+    if invalid:
+        raise ValueError(
+            f"process names are not valid file names: {invalid!r}; rename them "
+            "so they are not empty, '.' or '..' and have no '/', '\\' or NUL "
+            "character"
+        )
+
+
 def validate_for_training(
     collection: BioProcessCollection,
     *,
@@ -58,22 +79,6 @@ def validate_for_training(
     for process_name, process in collection.processes.items():
         ok, results = validate_process(process)
         process_results = list(results)
-        # Plots are written as `plots/<process name>.png`, so the name must be a
-        # valid single path component.
-        if (
-            process_name in {"", ".", ".."}
-            or "/" in process_name
-            or "\\" in process_name
-        ):
-            ok = False
-            process_results.append(
-                _check_result(
-                    "FAIL",
-                    "process_name",
-                    f"{process_name!r} is not a valid file name; rename the "
-                    "process so it is not empty, '.' or '..' and has no '/' or '\\'",
-                )
-            )
         if require_reaction_ode and process.reaction_ode is None:
             ok = False
             process_results.append(

@@ -202,6 +202,24 @@ def test_resolve_folds_auto_slug_collision_raises():
         resolve_folds(collection, None, 10)
 
 
+def test_read_fold_losses_keeps_literal_names_and_real_rows(tmp_path):
+    # A process may be called like a summary row or like a pandas NA token.
+    (tmp_path / "losses.csv").write_text(
+        "process,total,biomass,split\n"
+        "train (mean),1,1,train\n"
+        "#NA,2,2,holdout\n"
+        "total (mean),1.5,1.5,\n"
+        "train (mean),9,9,train\n"
+        "holdout (mean),2,2,holdout\n"
+    )
+
+    target_names, losses = loo_mod._read_fold_losses(tmp_path)
+
+    assert target_names == ("biomass",)
+    assert losses["train (mean)"] == (1.0, (1.0,))
+    assert losses["#NA"] == (2.0, (2.0,))
+
+
 def test_resolve_folds_auto_groups_augmented_with_parent():
     folds = resolve_folds(_augmented_collection(), None, 10)
     assert [f.slug for f in folds] == ["P0", "P1"]
@@ -836,6 +854,25 @@ def test_produce_runtime_artifact_validates_augmented_parent_refs(
     bundle.write_text("{}", encoding="utf-8")
 
     with pytest.raises(ValueError, match="bad parent"):
+        loo_mod.produce_runtime_artifact(
+            cfg=_run_config(),
+            custom_module=None,
+            output_dir=tmp_path,
+            bundle_path=bundle,
+        )
+
+
+def test_produce_runtime_artifact_rejects_invalid_augmented_name(monkeypatch, tmp_path):
+    collection = _augmented_collection()
+    collection.processes["P0\0aug"] = collection.processes.pop("P0_aug")
+    monkeypatch.setattr(
+        "hybrax.format.serialization.load_process_collection",
+        lambda _path: collection,
+    )
+    bundle = tmp_path / "loo-config.json"
+    bundle.write_text("{}", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="not valid file names"):
         loo_mod.produce_runtime_artifact(
             cfg=_run_config(),
             custom_module=None,

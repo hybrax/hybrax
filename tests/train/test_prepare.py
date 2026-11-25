@@ -682,6 +682,24 @@ def test_prepare_artifact_accepts_missing_process_metadata(tmp_path):
     ]
 
 
+def test_strict_prepare_accepts_invalid_file_name_fixed_by_rename(tmp_path):
+    collection = _make_explicit_ode_collection()
+    collection.processes["batch/1"] = collection.processes.pop("p1")
+    collection.processes["batch/1"].metadata.name = "batch/1"
+
+    prepared = _prepare_from_collection(
+        collection,
+        tmp_path,
+        tmp_path / "prepared-renamed-file-name",
+        prepare_config={
+            "strict_format_validation": True,
+            "process_rename_map": {"batch/1": "batch_1"},
+        },
+    )
+
+    assert list(prepared.processes) == ["batch_1"]
+
+
 def test_prepare_artifact_rename_provenance_tracks_changes(tmp_path):
     """Provenance must detect changes even when processes are renamed."""
     output_dir = tmp_path / "prepared-renamed-provenance"

@@ -349,7 +349,9 @@ def _read_predictions_csv(fold_dir: Path) -> pd.DataFrame:
     pred_path = fold_dir / "predictions.csv"
     if not pred_path.exists():
         raise FileNotFoundError(f"missing predictions.csv at {pred_path}")
-    return pd.read_csv(pred_path)
+    # Read process names as literal text: pandas would turn names such as
+    # "NA" or "#NA" into NaN.
+    return pd.read_csv(pred_path, converters={"process": str})
 
 
 def _numeric_pred_columns(sub: pd.DataFrame) -> dict[str, np.ndarray]:
@@ -586,6 +588,9 @@ class _PairedRecord:
     run_dir: str
     fold_idx: int
     holdout_parent: str
+    # The one parent process the fold held out, used by equal_comparison;
+    # None when the fold held out zero or several parent processes.
+    fold_parent: str | None
     holdout_process: str
     target_kind: str  # "reactor" | "volume_change"
     target_name: str
@@ -675,6 +680,10 @@ def _gather_paired_arrays(
                 for name in holdout_group
                 if not _is_augmented_process(collection.processes.get(name))
             )
+            # Only known parents count: a child missing from the scoring
+            # collection must not turn a classic fold into a multi-parent one.
+            parents = [name for name in holdout_group if name in expected_holdouts]
+            fold_parent = parents[0] if len(parents) == 1 else None
 
             try:
                 pred_df = _read_predictions_csv(fold_dir)
@@ -736,6 +745,7 @@ def _gather_paired_arrays(
                             run_dir=run_key,
                             fold_idx=fold_idx,
                             holdout_parent=holdout_parent,
+                            fold_parent=fold_parent,
                             holdout_process=proc_name,
                             target_kind="reactor",
                             target_name=tname,
@@ -764,6 +774,7 @@ def _gather_paired_arrays(
                                 run_dir=run_key,
                                 fold_idx=fold_idx,
                                 holdout_parent=holdout_parent,
+                                fold_parent=fold_parent,
                                 holdout_process=proc_name,
                                 target_kind="volume_change",
                                 target_name=vc_name,
@@ -817,14 +828,16 @@ def _gather_paired_arrays(
                 dropped_for_equal,
             )
 
-    # Apply intersection filter: drop any record whose holdout_parent is
-    # not in the cross-dir intersection. Train-side rows for an *included*
-    # parent stay (they're not part of the LOO comparison axis but are
-    # consistent across runs).
+    # Apply intersection filter: drop any record whose fold's held-out parent
+    # is not in the cross-dir intersection. Folds that held out zero or several
+    # parents are not comparable across runs and are dropped too. The fold is
+    # matched by its sidecar test set, not its directory name, which is a slug.
+    # Train-side rows for an *included* parent stay (they're not part of the
+    # LOO comparison axis but are consistent across runs).
     flat_records: list[_PairedRecord] = []
     for records in per_dir_records.values():
         for rec in records:
-            if apply_intersection and rec.holdout_parent not in intersection_set:
+            if apply_intersection and rec.fold_parent not in intersection_set:
                 continue
             flat_records.append(rec)
 
