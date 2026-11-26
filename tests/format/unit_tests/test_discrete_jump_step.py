@@ -48,7 +48,6 @@ def _make_bolus_process(feed_time=10.0, delta_v=0.2, c_feed=500.0):
                 name="glucose",
                 unit="g/L",
                 concentration=StaticVariable(value=c_feed),
-                is_controlled=True,
             ),
         },
     )
@@ -217,7 +216,6 @@ def test_start_boundary_same_time_sample_bolus_physical_invariants():
                 name="glucose",
                 unit="g/L",
                 concentration=StaticVariable(value=300.0),
-                is_controlled=True,
             ),
         },
     )

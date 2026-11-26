@@ -169,7 +169,6 @@ class FeedMediumComponent:
     name: str  # eg. "glucose", "ammonium", "inductor"
     unit: str  # e.g. "g/L", "mM"
     concentration: TimeSeries | StaticVariable
-    is_controlled: bool = False
 
     def __post_init__(self) -> None:
         if not isinstance(self.concentration, (TimeSeries, StaticVariable)):

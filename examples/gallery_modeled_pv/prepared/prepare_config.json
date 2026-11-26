@@ -1,7 +1,7 @@
 {
-  "prepared_at": "2026-10-23T13:37:31.551212+00:00",
+  "prepared_at": "2026-11-26T23:24:33.663970+00:00",
   "source_input_path": "../data.json",
-  "source_input_sha256": "ea02b5d50b15a84f0f29b4ca6b72e1b1793a2ef52b67f49d92bb324709c11a30",
+  "source_input_sha256": "25331c83e3195d8ca04cb251fe21b95e0d381703279b445610501d7948ae28da",
   "custom_py_sha256": null,
   "transform_hooks": {
     "transform_process_collection": "default_transform_process_collection"
@@ -730,7 +730,6 @@
             "biomass": {
               "name": "biomass",
               "unit": "g/L",
-              "is_controlled": false,
               "concentration": {
                 "kind": "static",
                 "value": 0.0
@@ -817,7 +816,6 @@
             "biomass": {
               "name": "biomass",
               "unit": "g/L",
-              "is_controlled": false,
               "concentration": {
                 "kind": "static",
                 "value": 0.0
@@ -904,7 +902,6 @@
             "biomass": {
               "name": "biomass",
               "unit": "g/L",
-              "is_controlled": false,
               "concentration": {
                 "kind": "static",
                 "value": 0.0
@@ -979,7 +976,6 @@
               "biomass": {
                 "name": "biomass",
                 "unit": "g/L",
-                "is_controlled": false,
                 "concentration": {
                   "kind": "static",
                   "value": 0.0
@@ -1049,7 +1045,6 @@
               "biomass": {
                 "name": "biomass",
                 "unit": "g/L",
-                "is_controlled": false,
                 "concentration": {
                   "kind": "static",
                   "value": 0.0
@@ -1126,7 +1121,6 @@
               "biomass": {
                 "name": "biomass",
                 "unit": "g/L",
-                "is_controlled": false,
                 "concentration": {
                   "kind": "static",
                   "value": 0.0
@@ -1196,7 +1190,6 @@
               "biomass": {
                 "name": "biomass",
                 "unit": "g/L",
-                "is_controlled": false,
                 "concentration": {
                   "kind": "static",
                   "value": 0.0
@@ -1273,7 +1266,6 @@
               "biomass": {
                 "name": "biomass",
                 "unit": "g/L",
-                "is_controlled": false,
                 "concentration": {
                   "kind": "static",
                   "value": 0.0
@@ -1343,7 +1335,6 @@
               "biomass": {
                 "name": "biomass",
                 "unit": "g/L",
-                "is_controlled": false,
                 "concentration": {
                   "kind": "static",
                   "value": 0.0
@@ -1395,9 +1386,9 @@
     }
   },
   "provenance": {
-    "prepared_at": "2026-10-23T13:37:31.555713+00:00",
+    "prepared_at": "2026-11-26T23:24:33.669483+00:00",
     "prepare_config": {
-      "raw_input": "/data/worktrees/hybrax-2/t3code-f551d023/examples/gallery_modeled_pv/data.json",
+      "raw_input": "/work/t3code-workspaces/hybrax-2/examples/gallery_modeled_pv/data.json",
       "augmentation": null,
       "strict_format_validation": false,
       "required_control_names": [],
@@ -1406,16 +1397,16 @@
       "diagnostics": true
     },
     "custom_py_file_hash": null,
-    "raw_input_sha256": "sha256:ea02b5d50b15a84f0f29b4ca6b72e1b1793a2ef52b67f49d92bb324709c11a30",
+    "raw_input_sha256": "sha256:25331c83e3195d8ca04cb251fe21b95e0d381703279b445610501d7948ae28da",
     "environment": {
       "python": "3.13.15",
-      "hybrax": "0.1.0",
-      "jax": "0.10.0",
+      "hybrax": "0.3.1.dev46+gd016e04ce.d20261126",
+      "jax": "0.12.0.1",
       "optax": "0.2.8",
       "equinox": "0.13.8",
       "diffrax": "0.7.2",
       "pydantic": "2.13.4"
     },
-    "content_hash": "sha256:b7a684f08ed844ef1ddf2e62f37731a18a1bd71aff8e5cc7c9c525371478764d"
+    "content_hash": "sha256:9f5d4d3c61e5643247561be173090d64955b93ee9c969a3caf21e29775942ec0"
   }
 }

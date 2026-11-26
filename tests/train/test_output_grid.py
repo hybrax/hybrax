@@ -93,7 +93,6 @@ def _process(name: str, *, n_sample: int, n_bolus: int, n_extra_meas: int = 0):
                         name="biomass",
                         unit="g/L",
                         concentration=StaticVariable(0.0),
-                        is_controlled=False,
                     )
                 },
             ),

@@ -154,7 +154,6 @@ def _controlled_feed(cin: float, final_amount: float = 0.1) -> Inflow:
                     name="biomass",
                     unit="g/L",
                     concentration=StaticVariable(cin),
-                    is_controlled=False,
                 )
             },
         ),

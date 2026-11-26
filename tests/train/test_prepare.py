@@ -73,7 +73,6 @@ def _make_feed_collection() -> BioProcessCollection:
                     times=jnp.asarray([0.0, 1.0]),
                     values=jnp.asarray([20.0, 20.0]),
                 ),
-                is_controlled=False,
             )
         },
     )
@@ -163,7 +162,6 @@ def _make_explicit_ode_collection() -> BioProcessCollection:
                 name="biomass",
                 unit="g/L",
                 concentration=StaticVariable(0.0),
-                is_controlled=False,
             )
         },
     )
@@ -289,7 +287,6 @@ def _write_feed_semantics_custom_py(path: Path) -> None:
                     name="biomass",
                     unit="g/L",
                     concentration=StaticVariable(0.0),
-                    is_controlled=False,
                 )
                 process.reaction_ode = None
                 process.__post_init__()
@@ -337,7 +334,6 @@ def _write_feed_semantics_incomplete_custom_py(path: Path) -> None:
                     name="unknown",
                     unit="g/L",
                     concentration=StaticVariable(0.0),
-                    is_controlled=False,
                 )
                 process.reaction_ode = None
                 process.__post_init__()

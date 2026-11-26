@@ -452,7 +452,6 @@ def _make_feed_mismatch_collection() -> BioProcessCollection:
                     name="biomass",
                     unit="g/L",
                     concentration=StaticVariable(feed_biomass_concentration),
-                    is_controlled=False,
                 )
             },
         )
@@ -2619,7 +2618,6 @@ def _with_events(process, name, sample_value, bolus_concentration):
                     name="biomass",
                     unit="g/L",
                     concentration=StaticVariable(bolus_concentration),
-                    is_controlled=False,
                 )
             },
         ),

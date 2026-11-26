@@ -362,7 +362,6 @@ def _feed_medium(name: str, concentrations: dict[str, float]) -> hxf.FeedMedium:
             concentration=hxf.StaticVariable(
                 value=float(concentrations.get(state_name, 0.0))
             ),
-            is_controlled=state_name in {"glucose", "glutamine"},
         )
     return hxf.FeedMedium(
         name=name,

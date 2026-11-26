@@ -100,7 +100,6 @@ def complex_process():
                 name="glucose",
                 unit="g/L",
                 concentration=StaticVariable(value=500.0),
-                is_controlled=True,
             )
         },
     )
@@ -770,7 +769,6 @@ def test_plot_process_draws_pseudobatch_bundle_backtransform_curve():
                 name="glucose",
                 unit="g/L",
                 concentration=StaticVariable(value=100.0),
-                is_controlled=True,
             )
         },
     )

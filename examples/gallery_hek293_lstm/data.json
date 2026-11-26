@@ -1727,7 +1727,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "g/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -1736,7 +1735,6 @@
                 "mAb": {
                   "name": "mAb",
                   "unit": "mg/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -1745,7 +1743,6 @@
                 "Ala": {
                   "name": "Ala",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -1754,7 +1751,6 @@
                 "Arg": {
                   "name": "Arg",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 29.71
@@ -1763,7 +1759,6 @@
                 "Asn": {
                   "name": "Asn",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -1772,7 +1767,6 @@
                 "Asp": {
                   "name": "Asp",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -1781,7 +1775,6 @@
                 "Cys": {
                   "name": "Cys",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 3.32
@@ -1790,7 +1783,6 @@
                 "Glc": {
                   "name": "Glc",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 42.8
@@ -1799,7 +1791,6 @@
                 "Gln": {
                   "name": "Gln",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 23.53
@@ -1808,7 +1799,6 @@
                 "Glu": {
                   "name": "Glu",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -1817,7 +1807,6 @@
                 "Pyr": {
                   "name": "Pyr",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 39.67
@@ -1826,7 +1815,6 @@
                 "Gly": {
                   "name": "Gly",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -1835,7 +1823,6 @@
                 "His": {
                   "name": "His",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 11.73
@@ -1844,7 +1831,6 @@
                 "Ile": {
                   "name": "Ile",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 46.96
@@ -1853,7 +1839,6 @@
                 "Lac": {
                   "name": "Lac",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -1862,7 +1847,6 @@
                 "Leu": {
                   "name": "Leu",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 27.71
@@ -1871,7 +1855,6 @@
                 "Lys": {
                   "name": "Lys",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 1.02
@@ -1880,7 +1863,6 @@
                 "Met": {
                   "name": "Met",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 3.57
@@ -1889,7 +1871,6 @@
                 "Nh4": {
                   "name": "Nh4",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -1898,7 +1879,6 @@
                 "Phe": {
                   "name": "Phe",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 23.89
@@ -1907,7 +1887,6 @@
                 "Pro": {
                   "name": "Pro",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 41.31
@@ -1916,7 +1895,6 @@
                 "Ser": {
                   "name": "Ser",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 72.97
@@ -1925,7 +1903,6 @@
                 "Thr": {
                   "name": "Thr",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 32.12
@@ -1934,7 +1911,6 @@
                 "Tyr": {
                   "name": "Tyr",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -1943,7 +1919,6 @@
                 "Val": {
                   "name": "Val",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 56.21
@@ -3802,7 +3777,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "g/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -3811,7 +3785,6 @@
                 "mAb": {
                   "name": "mAb",
                   "unit": "mg/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -3820,7 +3793,6 @@
                 "Ala": {
                   "name": "Ala",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -3829,7 +3801,6 @@
                 "Arg": {
                   "name": "Arg",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 29.71
@@ -3838,7 +3809,6 @@
                 "Asn": {
                   "name": "Asn",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -3847,7 +3817,6 @@
                 "Asp": {
                   "name": "Asp",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -3856,7 +3825,6 @@
                 "Cys": {
                   "name": "Cys",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 3.32
@@ -3865,7 +3833,6 @@
                 "Glc": {
                   "name": "Glc",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 42.8
@@ -3874,7 +3841,6 @@
                 "Gln": {
                   "name": "Gln",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 23.53
@@ -3883,7 +3849,6 @@
                 "Glu": {
                   "name": "Glu",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -3892,7 +3857,6 @@
                 "Pyr": {
                   "name": "Pyr",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 39.67
@@ -3901,7 +3865,6 @@
                 "Gly": {
                   "name": "Gly",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -3910,7 +3873,6 @@
                 "His": {
                   "name": "His",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 11.73
@@ -3919,7 +3881,6 @@
                 "Ile": {
                   "name": "Ile",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 46.96
@@ -3928,7 +3889,6 @@
                 "Lac": {
                   "name": "Lac",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -3937,7 +3897,6 @@
                 "Leu": {
                   "name": "Leu",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 27.71
@@ -3946,7 +3905,6 @@
                 "Lys": {
                   "name": "Lys",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 1.02
@@ -3955,7 +3913,6 @@
                 "Met": {
                   "name": "Met",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 3.57
@@ -3964,7 +3921,6 @@
                 "Nh4": {
                   "name": "Nh4",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -3973,7 +3929,6 @@
                 "Phe": {
                   "name": "Phe",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 23.89
@@ -3982,7 +3937,6 @@
                 "Pro": {
                   "name": "Pro",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 41.31
@@ -3991,7 +3945,6 @@
                 "Ser": {
                   "name": "Ser",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 72.97
@@ -4000,7 +3953,6 @@
                 "Thr": {
                   "name": "Thr",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 32.12
@@ -4009,7 +3961,6 @@
                 "Tyr": {
                   "name": "Tyr",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -4018,7 +3969,6 @@
                 "Val": {
                   "name": "Val",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 56.21
@@ -5877,7 +5827,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "g/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -5886,7 +5835,6 @@
                 "mAb": {
                   "name": "mAb",
                   "unit": "mg/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -5895,7 +5843,6 @@
                 "Ala": {
                   "name": "Ala",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -5904,7 +5851,6 @@
                 "Arg": {
                   "name": "Arg",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 29.71
@@ -5913,7 +5859,6 @@
                 "Asn": {
                   "name": "Asn",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -5922,7 +5867,6 @@
                 "Asp": {
                   "name": "Asp",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -5931,7 +5875,6 @@
                 "Cys": {
                   "name": "Cys",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 3.32
@@ -5940,7 +5883,6 @@
                 "Glc": {
                   "name": "Glc",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 42.8
@@ -5949,7 +5891,6 @@
                 "Gln": {
                   "name": "Gln",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 23.53
@@ -5958,7 +5899,6 @@
                 "Glu": {
                   "name": "Glu",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -5967,7 +5907,6 @@
                 "Pyr": {
                   "name": "Pyr",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 39.67
@@ -5976,7 +5915,6 @@
                 "Gly": {
                   "name": "Gly",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -5985,7 +5923,6 @@
                 "His": {
                   "name": "His",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 11.73
@@ -5994,7 +5931,6 @@
                 "Ile": {
                   "name": "Ile",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 46.96
@@ -6003,7 +5939,6 @@
                 "Lac": {
                   "name": "Lac",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -6012,7 +5947,6 @@
                 "Leu": {
                   "name": "Leu",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 27.71
@@ -6021,7 +5955,6 @@
                 "Lys": {
                   "name": "Lys",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 1.02
@@ -6030,7 +5963,6 @@
                 "Met": {
                   "name": "Met",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 3.57
@@ -6039,7 +5971,6 @@
                 "Nh4": {
                   "name": "Nh4",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -6048,7 +5979,6 @@
                 "Phe": {
                   "name": "Phe",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 23.89
@@ -6057,7 +5987,6 @@
                 "Pro": {
                   "name": "Pro",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 41.31
@@ -6066,7 +5995,6 @@
                 "Ser": {
                   "name": "Ser",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 72.97
@@ -6075,7 +6003,6 @@
                 "Thr": {
                   "name": "Thr",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 32.12
@@ -6084,7 +6011,6 @@
                 "Tyr": {
                   "name": "Tyr",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -6093,7 +6019,6 @@
                 "Val": {
                   "name": "Val",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 56.21
@@ -7952,7 +7877,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "g/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -7961,7 +7885,6 @@
                 "mAb": {
                   "name": "mAb",
                   "unit": "mg/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -7970,7 +7893,6 @@
                 "Ala": {
                   "name": "Ala",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -7979,7 +7901,6 @@
                 "Arg": {
                   "name": "Arg",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 29.71
@@ -7988,7 +7909,6 @@
                 "Asn": {
                   "name": "Asn",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -7997,7 +7917,6 @@
                 "Asp": {
                   "name": "Asp",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -8006,7 +7925,6 @@
                 "Cys": {
                   "name": "Cys",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 3.32
@@ -8015,7 +7933,6 @@
                 "Glc": {
                   "name": "Glc",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 42.8
@@ -8024,7 +7941,6 @@
                 "Gln": {
                   "name": "Gln",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 23.53
@@ -8033,7 +7949,6 @@
                 "Glu": {
                   "name": "Glu",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -8042,7 +7957,6 @@
                 "Pyr": {
                   "name": "Pyr",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 39.67
@@ -8051,7 +7965,6 @@
                 "Gly": {
                   "name": "Gly",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -8060,7 +7973,6 @@
                 "His": {
                   "name": "His",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 11.73
@@ -8069,7 +7981,6 @@
                 "Ile": {
                   "name": "Ile",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 46.96
@@ -8078,7 +7989,6 @@
                 "Lac": {
                   "name": "Lac",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -8087,7 +7997,6 @@
                 "Leu": {
                   "name": "Leu",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 27.71
@@ -8096,7 +8005,6 @@
                 "Lys": {
                   "name": "Lys",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 1.02
@@ -8105,7 +8013,6 @@
                 "Met": {
                   "name": "Met",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 3.57
@@ -8114,7 +8021,6 @@
                 "Nh4": {
                   "name": "Nh4",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -8123,7 +8029,6 @@
                 "Phe": {
                   "name": "Phe",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 23.89
@@ -8132,7 +8037,6 @@
                 "Pro": {
                   "name": "Pro",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 41.31
@@ -8141,7 +8045,6 @@
                 "Ser": {
                   "name": "Ser",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 72.97
@@ -8150,7 +8053,6 @@
                 "Thr": {
                   "name": "Thr",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 32.12
@@ -8159,7 +8061,6 @@
                 "Tyr": {
                   "name": "Tyr",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -8168,7 +8069,6 @@
                 "Val": {
                   "name": "Val",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 56.21
@@ -10027,7 +9927,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "g/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -10036,7 +9935,6 @@
                 "mAb": {
                   "name": "mAb",
                   "unit": "mg/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -10045,7 +9943,6 @@
                 "Ala": {
                   "name": "Ala",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -10054,7 +9951,6 @@
                 "Arg": {
                   "name": "Arg",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 29.71
@@ -10063,7 +9959,6 @@
                 "Asn": {
                   "name": "Asn",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -10072,7 +9967,6 @@
                 "Asp": {
                   "name": "Asp",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -10081,7 +9975,6 @@
                 "Cys": {
                   "name": "Cys",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 3.32
@@ -10090,7 +9983,6 @@
                 "Glc": {
                   "name": "Glc",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 42.8
@@ -10099,7 +9991,6 @@
                 "Gln": {
                   "name": "Gln",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 23.53
@@ -10108,7 +9999,6 @@
                 "Glu": {
                   "name": "Glu",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -10117,7 +10007,6 @@
                 "Pyr": {
                   "name": "Pyr",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 39.67
@@ -10126,7 +10015,6 @@
                 "Gly": {
                   "name": "Gly",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -10135,7 +10023,6 @@
                 "His": {
                   "name": "His",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 11.73
@@ -10144,7 +10031,6 @@
                 "Ile": {
                   "name": "Ile",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 46.96
@@ -10153,7 +10039,6 @@
                 "Lac": {
                   "name": "Lac",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -10162,7 +10047,6 @@
                 "Leu": {
                   "name": "Leu",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 27.71
@@ -10171,7 +10055,6 @@
                 "Lys": {
                   "name": "Lys",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 1.02
@@ -10180,7 +10063,6 @@
                 "Met": {
                   "name": "Met",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 3.57
@@ -10189,7 +10071,6 @@
                 "Nh4": {
                   "name": "Nh4",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -10198,7 +10079,6 @@
                 "Phe": {
                   "name": "Phe",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 23.89
@@ -10207,7 +10087,6 @@
                 "Pro": {
                   "name": "Pro",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 41.31
@@ -10216,7 +10095,6 @@
                 "Ser": {
                   "name": "Ser",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 72.97
@@ -10225,7 +10103,6 @@
                 "Thr": {
                   "name": "Thr",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 32.12
@@ -10234,7 +10111,6 @@
                 "Tyr": {
                   "name": "Tyr",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -10243,7 +10119,6 @@
                 "Val": {
                   "name": "Val",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 56.21
@@ -12102,7 +11977,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "g/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -12111,7 +11985,6 @@
                 "mAb": {
                   "name": "mAb",
                   "unit": "mg/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -12120,7 +11993,6 @@
                 "Ala": {
                   "name": "Ala",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -12129,7 +12001,6 @@
                 "Arg": {
                   "name": "Arg",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 29.71
@@ -12138,7 +12009,6 @@
                 "Asn": {
                   "name": "Asn",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -12147,7 +12017,6 @@
                 "Asp": {
                   "name": "Asp",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -12156,7 +12025,6 @@
                 "Cys": {
                   "name": "Cys",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 3.32
@@ -12165,7 +12033,6 @@
                 "Glc": {
                   "name": "Glc",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 42.8
@@ -12174,7 +12041,6 @@
                 "Gln": {
                   "name": "Gln",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 23.53
@@ -12183,7 +12049,6 @@
                 "Glu": {
                   "name": "Glu",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -12192,7 +12057,6 @@
                 "Pyr": {
                   "name": "Pyr",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 39.67
@@ -12201,7 +12065,6 @@
                 "Gly": {
                   "name": "Gly",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -12210,7 +12073,6 @@
                 "His": {
                   "name": "His",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 11.73
@@ -12219,7 +12081,6 @@
                 "Ile": {
                   "name": "Ile",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 46.96
@@ -12228,7 +12089,6 @@
                 "Lac": {
                   "name": "Lac",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -12237,7 +12097,6 @@
                 "Leu": {
                   "name": "Leu",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 27.71
@@ -12246,7 +12105,6 @@
                 "Lys": {
                   "name": "Lys",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 1.02
@@ -12255,7 +12113,6 @@
                 "Met": {
                   "name": "Met",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 3.57
@@ -12264,7 +12121,6 @@
                 "Nh4": {
                   "name": "Nh4",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -12273,7 +12129,6 @@
                 "Phe": {
                   "name": "Phe",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 23.89
@@ -12282,7 +12137,6 @@
                 "Pro": {
                   "name": "Pro",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 41.31
@@ -12291,7 +12145,6 @@
                 "Ser": {
                   "name": "Ser",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 72.97
@@ -12300,7 +12153,6 @@
                 "Thr": {
                   "name": "Thr",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 32.12
@@ -12309,7 +12161,6 @@
                 "Tyr": {
                   "name": "Tyr",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -12318,7 +12169,6 @@
                 "Val": {
                   "name": "Val",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 56.21
@@ -14177,7 +14027,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "g/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -14186,7 +14035,6 @@
                 "mAb": {
                   "name": "mAb",
                   "unit": "mg/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -14195,7 +14043,6 @@
                 "Ala": {
                   "name": "Ala",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -14204,7 +14051,6 @@
                 "Arg": {
                   "name": "Arg",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 29.71
@@ -14213,7 +14059,6 @@
                 "Asn": {
                   "name": "Asn",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -14222,7 +14067,6 @@
                 "Asp": {
                   "name": "Asp",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -14231,7 +14075,6 @@
                 "Cys": {
                   "name": "Cys",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 3.32
@@ -14240,7 +14083,6 @@
                 "Glc": {
                   "name": "Glc",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 42.8
@@ -14249,7 +14091,6 @@
                 "Gln": {
                   "name": "Gln",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 23.53
@@ -14258,7 +14099,6 @@
                 "Glu": {
                   "name": "Glu",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -14267,7 +14107,6 @@
                 "Pyr": {
                   "name": "Pyr",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 39.67
@@ -14276,7 +14115,6 @@
                 "Gly": {
                   "name": "Gly",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -14285,7 +14123,6 @@
                 "His": {
                   "name": "His",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 11.73
@@ -14294,7 +14131,6 @@
                 "Ile": {
                   "name": "Ile",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 46.96
@@ -14303,7 +14139,6 @@
                 "Lac": {
                   "name": "Lac",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -14312,7 +14147,6 @@
                 "Leu": {
                   "name": "Leu",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 27.71
@@ -14321,7 +14155,6 @@
                 "Lys": {
                   "name": "Lys",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 1.02
@@ -14330,7 +14163,6 @@
                 "Met": {
                   "name": "Met",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 3.57
@@ -14339,7 +14171,6 @@
                 "Nh4": {
                   "name": "Nh4",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -14348,7 +14179,6 @@
                 "Phe": {
                   "name": "Phe",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 23.89
@@ -14357,7 +14187,6 @@
                 "Pro": {
                   "name": "Pro",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 41.31
@@ -14366,7 +14195,6 @@
                 "Ser": {
                   "name": "Ser",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 72.97
@@ -14375,7 +14203,6 @@
                 "Thr": {
                   "name": "Thr",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 32.12
@@ -14384,7 +14211,6 @@
                 "Tyr": {
                   "name": "Tyr",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -14393,7 +14219,6 @@
                 "Val": {
                   "name": "Val",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 56.21
@@ -16252,7 +16077,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "g/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -16261,7 +16085,6 @@
                 "mAb": {
                   "name": "mAb",
                   "unit": "mg/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -16270,7 +16093,6 @@
                 "Ala": {
                   "name": "Ala",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -16279,7 +16101,6 @@
                 "Arg": {
                   "name": "Arg",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 29.71
@@ -16288,7 +16109,6 @@
                 "Asn": {
                   "name": "Asn",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -16297,7 +16117,6 @@
                 "Asp": {
                   "name": "Asp",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -16306,7 +16125,6 @@
                 "Cys": {
                   "name": "Cys",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 3.32
@@ -16315,7 +16133,6 @@
                 "Glc": {
                   "name": "Glc",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 42.8
@@ -16324,7 +16141,6 @@
                 "Gln": {
                   "name": "Gln",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 23.53
@@ -16333,7 +16149,6 @@
                 "Glu": {
                   "name": "Glu",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -16342,7 +16157,6 @@
                 "Pyr": {
                   "name": "Pyr",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 39.67
@@ -16351,7 +16165,6 @@
                 "Gly": {
                   "name": "Gly",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -16360,7 +16173,6 @@
                 "His": {
                   "name": "His",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 11.73
@@ -16369,7 +16181,6 @@
                 "Ile": {
                   "name": "Ile",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 46.96
@@ -16378,7 +16189,6 @@
                 "Lac": {
                   "name": "Lac",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -16387,7 +16197,6 @@
                 "Leu": {
                   "name": "Leu",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 27.71
@@ -16396,7 +16205,6 @@
                 "Lys": {
                   "name": "Lys",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 1.02
@@ -16405,7 +16213,6 @@
                 "Met": {
                   "name": "Met",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 3.57
@@ -16414,7 +16221,6 @@
                 "Nh4": {
                   "name": "Nh4",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -16423,7 +16229,6 @@
                 "Phe": {
                   "name": "Phe",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 23.89
@@ -16432,7 +16237,6 @@
                 "Pro": {
                   "name": "Pro",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 41.31
@@ -16441,7 +16245,6 @@
                 "Ser": {
                   "name": "Ser",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 72.97
@@ -16450,7 +16253,6 @@
                 "Thr": {
                   "name": "Thr",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 32.12
@@ -16459,7 +16261,6 @@
                 "Tyr": {
                   "name": "Tyr",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -16468,7 +16269,6 @@
                 "Val": {
                   "name": "Val",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 56.21
@@ -18327,7 +18127,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "g/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -18336,7 +18135,6 @@
                 "mAb": {
                   "name": "mAb",
                   "unit": "mg/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -18345,7 +18143,6 @@
                 "Ala": {
                   "name": "Ala",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -18354,7 +18151,6 @@
                 "Arg": {
                   "name": "Arg",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 29.71
@@ -18363,7 +18159,6 @@
                 "Asn": {
                   "name": "Asn",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -18372,7 +18167,6 @@
                 "Asp": {
                   "name": "Asp",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -18381,7 +18175,6 @@
                 "Cys": {
                   "name": "Cys",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 3.32
@@ -18390,7 +18183,6 @@
                 "Glc": {
                   "name": "Glc",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 42.8
@@ -18399,7 +18191,6 @@
                 "Gln": {
                   "name": "Gln",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 23.53
@@ -18408,7 +18199,6 @@
                 "Glu": {
                   "name": "Glu",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -18417,7 +18207,6 @@
                 "Pyr": {
                   "name": "Pyr",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 39.67
@@ -18426,7 +18215,6 @@
                 "Gly": {
                   "name": "Gly",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -18435,7 +18223,6 @@
                 "His": {
                   "name": "His",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 11.73
@@ -18444,7 +18231,6 @@
                 "Ile": {
                   "name": "Ile",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 46.96
@@ -18453,7 +18239,6 @@
                 "Lac": {
                   "name": "Lac",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -18462,7 +18247,6 @@
                 "Leu": {
                   "name": "Leu",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 27.71
@@ -18471,7 +18255,6 @@
                 "Lys": {
                   "name": "Lys",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 1.02
@@ -18480,7 +18263,6 @@
                 "Met": {
                   "name": "Met",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 3.57
@@ -18489,7 +18271,6 @@
                 "Nh4": {
                   "name": "Nh4",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -18498,7 +18279,6 @@
                 "Phe": {
                   "name": "Phe",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 23.89
@@ -18507,7 +18287,6 @@
                 "Pro": {
                   "name": "Pro",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 41.31
@@ -18516,7 +18295,6 @@
                 "Ser": {
                   "name": "Ser",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 72.97
@@ -18525,7 +18303,6 @@
                 "Thr": {
                   "name": "Thr",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 32.12
@@ -18534,7 +18311,6 @@
                 "Tyr": {
                   "name": "Tyr",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -18543,7 +18319,6 @@
                 "Val": {
                   "name": "Val",
                   "unit": "mM",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 56.21

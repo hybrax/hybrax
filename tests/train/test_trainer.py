@@ -1384,7 +1384,6 @@ def _make_feed_cin_collection(*, cin_lo: float, cin_hi: float) -> BioProcessColl
                                     name="biomass",
                                     unit="g/L",
                                     concentration=StaticVariable(feed_biomass),
-                                    is_controlled=False,
                                 )
                             },
                         ),

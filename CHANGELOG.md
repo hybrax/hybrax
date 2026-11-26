@@ -92,6 +92,14 @@ public API; such entries are marked **Breaking**.
   `monotone="increasing"` or `"decreasing"` and `pin_endpoints=True` on a
   right-continuous series; an RMS budget `rms_tol` corresponds to
   `s = n * rms_tol**2` for `n` samples.
+- **Breaking:** `FeedMediumComponent.is_controlled`. It had no effect on model
+  behavior: a feed's composition is always an input, and the format already describes
+  a time-varying one as a `TimeSeries` concentration. Loading ignores the key in
+  existing files. Content hashes of collections whose feed media list components
+  change. A run or checkpoint with such data, recorded before this change, still loads
+  only if its record holds a raw file hash that matches its unchanged prepared file;
+  otherwise it fails to load. `init_from` always recomputes the content hash, so it
+  rejects such checkpoints even with their original prepared file. Retrain these runs.
 
 ### Fixed
 

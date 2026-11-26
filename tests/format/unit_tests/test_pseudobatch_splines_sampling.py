@@ -144,7 +144,6 @@ def test_bolus_only_has_concentration_jump():
                 name="glucose",
                 unit="mmol/L",
                 concentration=StaticVariable(value=100.0),
-                is_controlled=True,
             ),
         },
     )
@@ -226,7 +225,6 @@ def test_mixed_continuous_bolus_sampling():
                 name="glucose",
                 unit="mmol/L",
                 concentration=StaticVariable(value=50.0),
-                is_controlled=True,
             ),
         },
     )
@@ -239,7 +237,6 @@ def test_mixed_continuous_bolus_sampling():
                 name="glucose",
                 unit="mmol/L",
                 concentration=StaticVariable(value=200.0),
-                is_controlled=True,
             ),
         },
     )

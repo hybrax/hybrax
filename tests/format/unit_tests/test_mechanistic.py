@@ -68,13 +68,11 @@ def _make_feed(name, glucose_conc=500.0, biomass_conc=0.0):
                 name="biomass",
                 unit="g/L",
                 concentration=StaticVariable(value=biomass_conc),
-                is_controlled=False,
             ),
             "glucose": FeedMediumComponent(
                 name="glucose",
                 unit="g/L",
                 concentration=StaticVariable(value=glucose_conc),
-                is_controlled=False,
             ),
         },
     )
@@ -321,7 +319,6 @@ class TestProcessOrdering:
                         name="phosphate",
                         unit="mM",
                         concentration=StaticVariable(value=10.0),
-                        is_controlled=False,
                     ),
                 },
             ),
@@ -720,7 +717,6 @@ def _minimal_feed_medium(name, rmc_name, concentration=0.0):
                 name=rmc_name,
                 unit="g/L",
                 concentration=StaticVariable(value=concentration),
-                is_controlled=False,
             )
         },
     )

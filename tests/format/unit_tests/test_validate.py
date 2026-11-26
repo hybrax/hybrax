@@ -473,7 +473,6 @@ class TestValidateVolumeChangeStates:
                 name=n,
                 unit="g/L",
                 concentration=StaticVariable(value=10.0),
-                is_controlled=True,
             )
             for n in component_names
         }
@@ -913,7 +912,6 @@ class TestValidateProcess:
                     name="biomass",
                     unit="g/L",
                     concentration=StaticVariable(value=0.0),
-                    is_controlled=True,
                 ),
             },
         )
@@ -1250,7 +1248,6 @@ def _make_feed_medium(component_names):
                 name=name,
                 unit="g/L",
                 concentration=StaticVariable(value=0.0),
-                is_controlled=True,
             )
             for name in component_names
         },

@@ -9142,7 +9142,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "mg/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -9151,7 +9150,6 @@
                 "product_extracellular": {
                   "name": "product_extracellular",
                   "unit": "mg/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -9160,7 +9158,6 @@
                 "product_intracellular": {
                   "name": "product_intracellular",
                   "unit": "mg/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -9169,7 +9166,6 @@
                 "dead_cells": {
                   "name": "dead_cells",
                   "unit": "mg/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -9178,7 +9174,6 @@
                 "glucose": {
                   "name": "glucose",
                   "unit": "mmol/L",
-                  "is_controlled": true,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 500.0
@@ -9187,7 +9182,6 @@
                 "glutamine": {
                   "name": "glutamine",
                   "unit": "mmol/L",
-                  "is_controlled": true,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 50.0
@@ -9196,7 +9190,6 @@
                 "lactate": {
                   "name": "lactate",
                   "unit": "mmol/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -9205,7 +9198,6 @@
                 "ammonia": {
                   "name": "ammonia",
                   "unit": "mmol/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -9214,7 +9206,6 @@
                 "tracer_unfed": {
                   "name": "tracer_unfed",
                   "unit": "-",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -9223,7 +9214,6 @@
                 "tracer_fed": {
                   "name": "tracer_fed",
                   "unit": "-",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 300.0
@@ -12146,7 +12136,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "mg/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -12155,7 +12144,6 @@
                 "product_extracellular": {
                   "name": "product_extracellular",
                   "unit": "mg/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -12164,7 +12152,6 @@
                 "product_intracellular": {
                   "name": "product_intracellular",
                   "unit": "mg/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -12173,7 +12160,6 @@
                 "dead_cells": {
                   "name": "dead_cells",
                   "unit": "mg/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -12182,7 +12168,6 @@
                 "glucose": {
                   "name": "glucose",
                   "unit": "mmol/L",
-                  "is_controlled": true,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -12191,7 +12176,6 @@
                 "glutamine": {
                   "name": "glutamine",
                   "unit": "mmol/L",
-                  "is_controlled": true,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -12200,7 +12184,6 @@
                 "lactate": {
                   "name": "lactate",
                   "unit": "mmol/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -12209,7 +12192,6 @@
                 "ammonia": {
                   "name": "ammonia",
                   "unit": "mmol/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -12218,7 +12200,6 @@
                 "tracer_unfed": {
                   "name": "tracer_unfed",
                   "unit": "-",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -12227,7 +12208,6 @@
                 "tracer_fed": {
                   "name": "tracer_fed",
                   "unit": "-",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -12308,7 +12288,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "mg/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -12317,7 +12296,6 @@
                 "product_extracellular": {
                   "name": "product_extracellular",
                   "unit": "mg/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -12326,7 +12304,6 @@
                 "product_intracellular": {
                   "name": "product_intracellular",
                   "unit": "mg/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -12335,7 +12312,6 @@
                 "dead_cells": {
                   "name": "dead_cells",
                   "unit": "mg/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -12344,7 +12320,6 @@
                 "glucose": {
                   "name": "glucose",
                   "unit": "mmol/L",
-                  "is_controlled": true,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 500.0
@@ -12353,7 +12328,6 @@
                 "glutamine": {
                   "name": "glutamine",
                   "unit": "mmol/L",
-                  "is_controlled": true,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 50.0
@@ -12362,7 +12336,6 @@
                 "lactate": {
                   "name": "lactate",
                   "unit": "mmol/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -12371,7 +12344,6 @@
                 "ammonia": {
                   "name": "ammonia",
                   "unit": "mmol/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -12380,7 +12352,6 @@
                 "tracer_unfed": {
                   "name": "tracer_unfed",
                   "unit": "-",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -12389,7 +12360,6 @@
                 "tracer_fed": {
                   "name": "tracer_fed",
                   "unit": "-",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 300.0
@@ -21566,7 +21536,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "mg/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -21575,7 +21544,6 @@
                 "product_extracellular": {
                   "name": "product_extracellular",
                   "unit": "mg/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -21584,7 +21552,6 @@
                 "product_intracellular": {
                   "name": "product_intracellular",
                   "unit": "mg/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -21593,7 +21560,6 @@
                 "dead_cells": {
                   "name": "dead_cells",
                   "unit": "mg/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -21602,7 +21568,6 @@
                 "glucose": {
                   "name": "glucose",
                   "unit": "mmol/L",
-                  "is_controlled": true,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 500.0
@@ -21611,7 +21576,6 @@
                 "glutamine": {
                   "name": "glutamine",
                   "unit": "mmol/L",
-                  "is_controlled": true,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 50.0
@@ -21620,7 +21584,6 @@
                 "lactate": {
                   "name": "lactate",
                   "unit": "mmol/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -21629,7 +21592,6 @@
                 "ammonia": {
                   "name": "ammonia",
                   "unit": "mmol/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -21638,7 +21600,6 @@
                 "tracer_unfed": {
                   "name": "tracer_unfed",
                   "unit": "-",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -21647,7 +21608,6 @@
                 "tracer_fed": {
                   "name": "tracer_fed",
                   "unit": "-",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 300.0
@@ -24570,7 +24530,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "mg/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -24579,7 +24538,6 @@
                 "product_extracellular": {
                   "name": "product_extracellular",
                   "unit": "mg/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -24588,7 +24546,6 @@
                 "product_intracellular": {
                   "name": "product_intracellular",
                   "unit": "mg/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -24597,7 +24554,6 @@
                 "dead_cells": {
                   "name": "dead_cells",
                   "unit": "mg/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -24606,7 +24562,6 @@
                 "glucose": {
                   "name": "glucose",
                   "unit": "mmol/L",
-                  "is_controlled": true,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -24615,7 +24570,6 @@
                 "glutamine": {
                   "name": "glutamine",
                   "unit": "mmol/L",
-                  "is_controlled": true,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -24624,7 +24578,6 @@
                 "lactate": {
                   "name": "lactate",
                   "unit": "mmol/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -24633,7 +24586,6 @@
                 "ammonia": {
                   "name": "ammonia",
                   "unit": "mmol/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -24642,7 +24594,6 @@
                 "tracer_unfed": {
                   "name": "tracer_unfed",
                   "unit": "-",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -24651,7 +24602,6 @@
                 "tracer_fed": {
                   "name": "tracer_fed",
                   "unit": "-",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -24732,7 +24682,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "mg/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -24741,7 +24690,6 @@
                 "product_extracellular": {
                   "name": "product_extracellular",
                   "unit": "mg/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -24750,7 +24698,6 @@
                 "product_intracellular": {
                   "name": "product_intracellular",
                   "unit": "mg/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -24759,7 +24706,6 @@
                 "dead_cells": {
                   "name": "dead_cells",
                   "unit": "mg/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -24768,7 +24714,6 @@
                 "glucose": {
                   "name": "glucose",
                   "unit": "mmol/L",
-                  "is_controlled": true,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 500.0
@@ -24777,7 +24722,6 @@
                 "glutamine": {
                   "name": "glutamine",
                   "unit": "mmol/L",
-                  "is_controlled": true,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 50.0
@@ -24786,7 +24730,6 @@
                 "lactate": {
                   "name": "lactate",
                   "unit": "mmol/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -24795,7 +24738,6 @@
                 "ammonia": {
                   "name": "ammonia",
                   "unit": "mmol/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -24804,7 +24746,6 @@
                 "tracer_unfed": {
                   "name": "tracer_unfed",
                   "unit": "-",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -24813,7 +24754,6 @@
                 "tracer_fed": {
                   "name": "tracer_fed",
                   "unit": "-",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 300.0

@@ -69,7 +69,6 @@ def estimate_all_scales(runtime_data, target_names, config):
     rmc_scale = {name: max_abs_state(name) for name in rhs.name_modeled_RMCs}
     pv_scale = {name: max_abs_state(name) for name in rhs.name_modeled_PVs}
     biomass = rmc_scale["biomass"]
-    empty = jnp.zeros(0)
 
     def rate_scale(rate_name):
         state_name = rate_name[2:]  # strip "q_" or "r_"
@@ -77,6 +76,7 @@ def estimate_all_scales(runtime_data, target_names, config):
             return rmc_scale[state_name] / (biomass * span)
         return pv_scale[state_name] / span
 
+    # This dataset has no flows or controlled process variables.
     return EstimatedScales(
         SCALE_modeled_RMCs=jnp.asarray([rmc_scale[n] for n in rhs.name_modeled_RMCs]),
         SCALE_modeled_PVs=jnp.asarray([pv_scale[n] for n in rhs.name_modeled_PVs]),
@@ -85,20 +85,5 @@ def estimate_all_scales(runtime_data, target_names, config):
         ),
         SCALE_V_in_cumulative=jnp.asarray(
             max(runtime_data.initial_volume(i) for i in range(n_processes))
-        ),
-        SCALE_modeled_Inflows_cumulative=empty,
-        SCALE_modeled_Inflows_rates=empty,
-        SCALE_modeled_Outflows_cumulative=empty,
-        SCALE_modeled_Outflows_rates=empty,
-        SCALE_controlled_Inflows_cumulative=empty,
-        SCALE_controlled_Inflows_rates=empty,
-        SCALE_controlled_Outflows_cumulative=empty,
-        SCALE_controlled_Outflows_rates=empty,
-        SCALE_controlled_PVs=empty,
-        SCALE_controlled_Inflows_Cin=jnp.maximum(
-            jnp.abs(jnp.asarray(rhs.Cin_controlled_Inflows)), 1.0
-        ),
-        SCALE_modeled_Inflows_Cin=jnp.maximum(
-            jnp.abs(jnp.asarray(rhs.Cin_modeled_Inflows)), 1.0
         ),
     )

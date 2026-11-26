@@ -691,7 +691,6 @@ def test_controls_store_exposes_discrete_event_metadata():
                 name="biomass",
                 unit="g/L",
                 concentration=StaticVariable(5.0),
-                is_controlled=False,
             )
         },
     )
@@ -868,7 +867,6 @@ def test_controls_store_rejects_not_consistent_controls_at_init():
                     name="biomass",
                     unit="g/L",
                     concentration=StaticVariable(0.0),
-                    is_controlled=False,
                 ),
             },
         ),
@@ -948,7 +946,6 @@ def test_controls_store_gather_batch_preserves_order_duplicates_and_events():
                         name="biomass",
                         unit="g/L",
                         concentration=StaticVariable(3.0 * index),
-                        is_controlled=False,
                     )
                 },
             ),

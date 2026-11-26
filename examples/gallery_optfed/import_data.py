@@ -93,7 +93,6 @@ def build_collection(source=SOURCE):
                         species: hxf.FeedMediumComponent(
                             name=species,
                             unit="g/kg",
-                            is_controlled=species == "glycerol",
                             concentration=hxf.StaticVariable(
                                 glycerol if species == "glycerol" else 0.0
                             ),

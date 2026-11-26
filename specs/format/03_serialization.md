@@ -148,7 +148,6 @@ Discriminated by `"type"`:
   "values": {"times": "...", "values": "..."},
   "feed_medium": {"name": "...", "density": 1.0, "density_unit": "kg/L",
                   "components": {"glucose": {"name": "glucose", "unit": "g/L",
-                                             "is_controlled": false,
                                              "concentration": {"type": "StaticVariable",
                                                                "value": 500.0}}}}
 }

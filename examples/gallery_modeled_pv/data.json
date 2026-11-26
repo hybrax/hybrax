@@ -162,7 +162,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "g/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -349,7 +348,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "g/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -536,7 +534,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "g/L",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0

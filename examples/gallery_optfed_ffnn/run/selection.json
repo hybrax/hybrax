@@ -1,4 +1,4 @@
 {
-  "checkpoint": "checkpoints/step_00500",
-  "concentration_nrmse": 0.07446350613956997
+  "checkpoint": "checkpoints/step_00470",
+  "concentration_nrmse": 0.07399749565213215
 }

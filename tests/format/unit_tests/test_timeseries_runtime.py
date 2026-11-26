@@ -112,7 +112,6 @@ def _build_process_with_spline_only_feed() -> BioProcess:
                 name="biomass",
                 unit="g/L",
                 concentration=StaticVariable(value=0.0),
-                is_controlled=True,
             )
         },
     )
@@ -179,7 +178,6 @@ def _build_process_with_discrete_continuous_feed() -> BioProcess:
                 name="biomass",
                 unit="g/L",
                 concentration=StaticVariable(value=0.0),
-                is_controlled=True,
             )
         },
     )
@@ -274,7 +272,6 @@ def test_mechanistic_control_splines_smoke_for_canonical_timeseries() -> None:
                                 name="biomass",
                                 unit="g/L",
                                 concentration=StaticVariable(value=0.0),
-                                is_controlled=True,
                             )
                         },
                     ),

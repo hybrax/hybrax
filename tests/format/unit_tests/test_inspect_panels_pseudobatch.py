@@ -65,7 +65,6 @@ def _make_process_with_continuous_feed():
                 name="glucose",
                 unit="mmol/L",
                 concentration=StaticVariable(value=0.0),
-                is_controlled=True,
             ),
         },
     )

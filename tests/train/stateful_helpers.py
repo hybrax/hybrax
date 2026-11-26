@@ -130,7 +130,6 @@ def make_process(*, feed_rate: float = 0.0, jump: bool = False) -> BioProcess:
                     name="biomass",
                     unit="g/L",
                     concentration=StaticVariable(0.0),
-                    is_controlled=False,
                 )
             },
         )
@@ -155,7 +154,6 @@ def make_process(*, feed_rate: float = 0.0, jump: bool = False) -> BioProcess:
                     name="biomass",
                     unit="g/L",
                     concentration=StaticVariable(2.0),
-                    is_controlled=False,
                 )
             },
         )

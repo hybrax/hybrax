@@ -78,7 +78,6 @@ def _process(name: str, feed_concentration: float, parent: str | None = None):
                 concentration=StaticVariable(
                     feed_concentration if component == "substrate" else 0.0
                 ),
-                is_controlled=False,
             )
             for component in ("biomass", "substrate", "product")
         },

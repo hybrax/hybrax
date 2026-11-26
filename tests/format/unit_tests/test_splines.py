@@ -704,7 +704,6 @@ def _make_process_with_bolus_feed(
                 name="glucose",
                 unit="mmol/L",
                 concentration=StaticVariable(value=glucose_feed_conc),
-                is_controlled=True,
             ),
         },
     )
@@ -760,7 +759,6 @@ def _make_process_continuous_only(glucose_feed_conc=100.0):
                 name="glucose",
                 unit="mmol/L",
                 concentration=StaticVariable(value=glucose_feed_conc),
-                is_controlled=True,
             ),
         },
     )
@@ -1296,7 +1294,6 @@ def test_backtransform_same_time_sampling_and_bolus_is_pre_event_at_tb():
                 name="glucose",
                 unit="mmol/L",
                 concentration=StaticVariable(value=300.0),
-                is_controlled=True,
             ),
         },
     )
@@ -1689,7 +1686,6 @@ def test_pseudobatch_with_sample_volume_change():
                 name="glucose",
                 unit="mmol/L",
                 concentration=StaticVariable(value=100.0),
-                is_controlled=True,
             ),
         },
     )
@@ -1773,7 +1769,6 @@ def test_pseudobatch_multiple_feed_streams():
                 name="glucose",
                 unit="mmol/L",
                 concentration=StaticVariable(value=200.0),
-                is_controlled=True,
             ),
         },
     )
@@ -1786,7 +1781,6 @@ def test_pseudobatch_multiple_feed_streams():
                 name="glucose",
                 unit="mmol/L",
                 concentration=StaticVariable(value=50.0),
-                is_controlled=True,
             ),
         },
     )

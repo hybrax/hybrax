@@ -71,7 +71,6 @@ def _process(
                                 name="biomass",
                                 unit="g/L",
                                 concentration=StaticVariable(feed_cin),
-                                is_controlled=False,
                             )
                         },
                     ),

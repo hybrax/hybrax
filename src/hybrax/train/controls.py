@@ -233,7 +233,6 @@ def _serialize_feed_medium(feed_medium: FeedMedium) -> dict[str, Any]:
             "name": component.name,
             "unit": component.unit,
             "concentration": _serialize_concentration(component.concentration),
-            "is_controlled": bool(component.is_controlled),
         }
 
     return {

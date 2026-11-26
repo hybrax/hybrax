@@ -1,8 +1,8 @@
 {
   "status": "complete",
-  "started_at": "2026-10-23T15:37:38+0200",
+  "started_at": "2026-11-27T00:36:45+0100",
   "cli_argv": [
-    "/data/worktrees/hybrax-2/t3code-f551d023/src/hybrax/train/cli.py",
+    "hybrax/train/cli.py",
     "train",
     "--config",
     "train-config.json",
@@ -10,12 +10,12 @@
   ],
   "config": {
     "data": {
-      "prepared": "/data/worktrees/hybrax-2/t3code-f551d023/examples/gallery_modeled_pv/prepared/prepared.json",
+      "prepared": "prepared.json.gz",
       "processes": null,
       "targets": null,
       "target_source": "combined"
     },
-    "custom_py": "/data/worktrees/hybrax-2/t3code-f551d023/examples/gallery_modeled_pv/custom.py",
+    "custom_py": "custom.py",
     "train": {
       "epochs": 400,
       "seed": 0,
@@ -26,9 +26,10 @@
       "microbatch_size": null,
       "shuffle": true,
       "batch_seed": null,
-      "devices": 1,
+      "workers": 1,
       "allow_stateful_models": false,
-      "flow_integral_relative_tolerance": 0.001,
+      "flow_integral_relative_tolerance": 0.01,
+      "flow_integral_volume_fraction": 1e-05,
       "holdout_processes": null
     },
     "solver": {
@@ -44,7 +45,7 @@
       "select_by": null
     },
     "output": {
-      "dir": "/data/worktrees/hybrax-2/t3code-f551d023/examples/gallery_modeled_pv/run",
+      "dir": "run",
       "predictions": "parents"
     },
     "logging": {
@@ -56,24 +57,25 @@
   },
   "inputs": {
     "prepared_input": {
-      "path": "/data/worktrees/hybrax-2/t3code-f551d023/examples/gallery_modeled_pv/prepared/prepared.json",
-      "content_hash": "sha256:b7a684f08ed844ef1ddf2e62f37731a18a1bd71aff8e5cc7c9c525371478764d"
+      "path": "prepared.json.gz",
+      "content_hash": "sha256:9f5d4d3c61e5643247561be173090d64955b93ee9c969a3caf21e29775942ec0",
+      "raw_hash": "sha256:8dcc9201ee475f747fb16ab2b4027256f7c4cd0e3379d50d9641143ce7eb7b40"
     },
     "custom_py": {
       "bundled": "custom.py",
-      "file_hash": "sha256:66731db446edaa3141a8620cced4cf0d17918d6615dfd79daefe4f731a28afb2"
+      "file_hash": "sha256:59ded647293c7563414da1abec43b6014aacfca2f401d09fb31bb238cdcaa862"
     }
   },
   "environment": {
     "python": "3.13.15",
-    "hybrax": "0.1.0",
-    "jax": "0.10.0",
+    "hybrax": "0.3.1.dev46+gd016e04ce.d20261126",
+    "jax": "0.12.0.1",
     "optax": "0.2.8",
     "equinox": "0.13.8",
     "diffrax": "0.7.2",
     "pydantic": "2.13.4"
   },
-  "finished_at": "2026-10-23T15:38:29+0200",
+  "finished_at": "2026-11-27T00:37:08+0100",
   "updates_completed": 400,
-  "final_mean_loss": 0.000226450269866636
+  "final_mean_loss": 0.00022645026986663582
 }

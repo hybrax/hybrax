@@ -554,7 +554,6 @@ def _feed_component_to_dict(comp: FeedMediumComponent) -> dict:
     return {
         "name": comp.name,
         "unit": comp.unit,
-        "is_controlled": comp.is_controlled,
         "concentration": _timeseries_or_static_to_dict(comp.concentration),
     }
 
@@ -928,7 +927,6 @@ def _dict_to_feed_component(comp_data: dict) -> FeedMediumComponent:
     return FeedMediumComponent(
         name=comp_data["name"],
         unit=comp_data["unit"],
-        is_controlled=comp_data["is_controlled"],
         concentration=_dict_to_timeseries_or_static(comp_data["concentration"]),
     )
 

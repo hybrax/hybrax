@@ -96,7 +96,6 @@ def _make_process(
                         name="biomass",
                         unit="g/L",
                         concentration=StaticVariable(value=0.0),
-                        is_controlled=False,
                     )
                 },
             ),

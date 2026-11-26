@@ -141,7 +141,6 @@ class FeedMediumComponent:
     name: str
     unit: str
     concentration: TimeSeries | StaticVariable   # in practice: StaticVariable
-    is_controlled: bool = False
 ```
 
 > The mechanistic code currently requires `StaticVariable` here. A `TimeSeries`

@@ -71,7 +71,6 @@ def sample_process():
         name="glucose",
         unit="g/L",
         concentration=StaticVariable(value=500.0),
-        is_controlled=True,
     )
     feed_medium = FeedMedium(
         name="glucose_feed",

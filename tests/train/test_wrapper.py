@@ -232,7 +232,6 @@ def _make_single_species_process(
                 name="biomass",
                 unit="g/L",
                 concentration=StaticVariable(feed_biomass_concentration),
-                is_controlled=False,
             )
         },
     )
@@ -337,13 +336,11 @@ def _make_two_species_two_feed_process() -> BioProcess:
                 name="biomass",
                 unit="g/L",
                 concentration=StaticVariable(10.0),
-                is_controlled=False,
             ),
             "product": FeedMediumComponent(
                 name="product",
                 unit="g/L",
                 concentration=StaticVariable(0.0),
-                is_controlled=False,
             ),
         },
     )
@@ -356,13 +353,11 @@ def _make_two_species_two_feed_process() -> BioProcess:
                 name="biomass",
                 unit="g/L",
                 concentration=StaticVariable(0.0),
-                is_controlled=False,
             ),
             "product": FeedMediumComponent(
                 name="product",
                 unit="g/L",
                 concentration=StaticVariable(5.0),
-                is_controlled=False,
             ),
         },
     )
@@ -693,7 +688,6 @@ def _make_bolus_ramp_process(*, bolus_time: float = 10.0) -> BioProcess:
                 name="biomass",
                 unit="g/L",
                 concentration=StaticVariable(0.0),
-                is_controlled=False,
             )
         },
     )
@@ -1324,7 +1318,6 @@ def test_continuous_feed_transport_volume_and_dilution():
                 name="biomass",
                 unit="g/L",
                 concentration=StaticVariable(0.0),
-                is_controlled=False,
             )
         },
     )

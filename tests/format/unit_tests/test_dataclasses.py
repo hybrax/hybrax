@@ -102,7 +102,6 @@ def test_feed_medium_component_static():
         name="glucose",
         unit="g/L",
         concentration=StaticVariable(value=500.0),
-        is_controlled=True,
     )
     assert fmc.name == "glucose"
     assert fmc.concentration.value == 500.0
@@ -110,9 +109,7 @@ def test_feed_medium_component_static():
 
 def test_feed_medium_component_timeseries():
     ts = TimeSeries(times=jnp.array([0.0, 1.0]), values=jnp.array([100.0, 200.0]))
-    fmc = FeedMediumComponent(
-        name="glucose", unit="g/L", concentration=ts, is_controlled=True
-    )
+    fmc = FeedMediumComponent(name="glucose", unit="g/L", concentration=ts)
     assert hasattr(fmc.concentration, "times")
 
 
@@ -160,7 +157,6 @@ def test_feed_medium_with_components():
         name="glucose",
         unit="g/L",
         concentration=StaticVariable(value=500.0),
-        is_controlled=True,
     )
     fm = FeedMedium(
         name="glucose_feed",
