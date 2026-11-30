@@ -22,6 +22,7 @@ from typing import Any
 
 import equinox as eqx
 import jax.numpy as jnp
+import numpy as np
 
 from .dataclasses import (
     BioProcess,
@@ -577,9 +578,8 @@ def _build_vc_matrix(
     extraction semantics (see their docstrings for why a missing entry means
     different things in each).
     """
-    n = len(vc_names)
-    n_RMCs = len(name_modeled_RMCs)
-    matrix = jnp.zeros((n, n_RMCs), dtype=float)
+    # Filled on the host: per-cell JAX updates dispatch one op per cell.
+    matrix = np.zeros((len(vc_names), len(name_modeled_RMCs)), dtype=np.float64)
     for k, vc_name in enumerate(vc_names):
         vc = process.volume.volume_changes[vc_name]
         if not isinstance(vc, vc_type):
@@ -587,8 +587,8 @@ def _build_vc_matrix(
         for j, sp_name in enumerate(name_modeled_RMCs):
             value = cell_value(vc, vc_name, sp_name)
             if value is not None:
-                matrix = matrix.at[k, j].set(value)
-    return matrix
+                matrix[k, j] = value
+    return jnp.asarray(matrix)
 
 
 # ---------------------------------------------------------------------------
