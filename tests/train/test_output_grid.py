@@ -251,17 +251,18 @@ def test_controls_store_builds_process_controls_once(monkeypatch):
 
         monkeypatch.setattr(controls_store_module, name, counted)
 
-    for name in (
+    names = (
         "get_process_ordering",
         "collect_discrete_event_metadata",
         "build_linear_payload",
         "build_spline_payload",
         "_discrete_event_jump_ts",
-    ):
+    )
+    for name in names:
         count(name)
     store = ControlsStore.from_collection(collection)
 
-    assert calls == dict.fromkeys(calls, len(processes)) and len(calls) == 5
+    assert calls == dict.fromkeys(names, len(processes))
     assert (
         store.max_event_gap_fraction,
         store.max_measurements_per_event_gap,
