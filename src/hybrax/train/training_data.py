@@ -435,6 +435,15 @@ class BatchTrainingData(eqx.Module):
     retention_modeled_Outflows: jax.Array
 
 
+def _stack_on_host(arrays: list[jax.Array]) -> jax.Array:
+    """Stack per-process arrays in NumPy and transfer the result once.
+
+    ``jnp.stack`` over thousands of small arrays compiles a concatenation whose
+    size grows with the process count.
+    """
+    return jax.device_put(np.stack([np.asarray(array) for array in arrays]))
+
+
 class TrainingDataStore(eqx.Module):
     """Collection-level training-data store built from a prepared collection.
 
@@ -767,16 +776,16 @@ class TrainingDataStore(eqx.Module):
             name_modeled_Outflows=name_modeled_Outflows,
             controls_store=controls_store,
             rhs_ode=ref_rhs_ode,
-            Cin_controlled_Inflows=jnp.stack(
+            Cin_controlled_Inflows=_stack_on_host(
                 [rhs_ode.Cin_controlled_Inflows for rhs_ode in rhs_odes]
             ),
-            Cin_modeled_Inflows=jnp.stack(
+            Cin_modeled_Inflows=_stack_on_host(
                 [rhs_ode.Cin_modeled_Inflows for rhs_ode in rhs_odes]
             ),
-            retention_controlled_Outflows=jnp.stack(
+            retention_controlled_Outflows=_stack_on_host(
                 [rhs_ode.retention_controlled_Outflows for rhs_ode in rhs_odes]
             ),
-            retention_modeled_Outflows=jnp.stack(
+            retention_modeled_Outflows=_stack_on_host(
                 [rhs_ode.retention_modeled_Outflows for rhs_ode in rhs_odes]
             ),
             t_measured=jnp.asarray(t_measured),
