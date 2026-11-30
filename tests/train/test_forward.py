@@ -1578,11 +1578,11 @@ def test_plot_volume_changes_samples_nonlinear_spline_on_dense_grid():
     t = np.linspace(0.0, 2.0, 5)
     change = SimpleNamespace(
         is_continuous=True,
-        values=SimpleNamespace(
-            breaks=np.array([0.0, 1.0, 2.0]),
-            times=None,
-            values=None,
-            evaluate_many=lambda values: np.asarray(values) ** 2,
+        # t**2 as a two-piece cubic spline.
+        values=TimeSeries(
+            breaks=[0.0, 1.0, 2.0],
+            coeffs=[[0.0, 0.0, 1.0, 0.0], [1.0, 2.0, 1.0, 0.0]],
+            segment_start_piece_idx=[0],
         ),
     )
     process = SimpleNamespace(
@@ -1595,6 +1595,24 @@ def test_plot_volume_changes_samples_nonlinear_spline_on_dense_grid():
 
     np.testing.assert_array_equal(axis.lines[0].get_xdata(), t)
     np.testing.assert_allclose(axis.lines[0].get_ydata(), t**2)
+
+
+@pytest.mark.parametrize(("side", "at_jump"), [("right", 5.0), ("left", 0.0)])
+def test_continuous_volume_values_follow_spline_continuity_side(side, at_jump):
+    change = SimpleNamespace(
+        values=TimeSeries(
+            breaks=[0.0, 1.0, 2.0],
+            coeffs=[[0.0, 0.0, 0.0, 0.0], [5.0, 0.0, 0.0, 0.0]],
+            segment_start_piece_idx=[0, 1],
+            continuity_side=side,
+        ),
+    )
+
+    values = forward_plotting._continuous_volume_values(
+        change, np.array([0.5, 1.0, 1.5])
+    )
+
+    np.testing.assert_array_equal(values, [0.0, at_jump, 5.0])
 
 
 def test_plot_volume_changes_empty_series_gets_correct_legend_color():

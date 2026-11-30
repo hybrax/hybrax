@@ -7,6 +7,7 @@ import numpy as np
 
 from hybrax.format import BioProcess, BioProcessCollection, Inflow, Outflow
 
+from .controls import _eval_ppoly_numpy
 from .postprocessing import DenseProcessExport
 from .wrapper import HybridOdeWrapper
 
@@ -300,7 +301,7 @@ def _volume_change_cumulative(
 
 def _continuous_volume_values(change, t: np.ndarray) -> np.ndarray:
     if change.values.breaks is not None:
-        return np.asarray(change.values.evaluate_many(t))
+        return _spline_values(change.values, t)
     times, values = _time_series_samples(change)
     return np.interp(t, times, values, left=values[0], right=values[-1])
 
@@ -309,7 +310,22 @@ def _time_series_samples(change) -> tuple[np.ndarray, np.ndarray]:
     if change.values.times is not None:
         return np.asarray(change.values.times), np.asarray(change.values.values)
     times = np.asarray(change.values.breaks)
-    return times, np.asarray(change.values.evaluate_many(times))
+    return times, _spline_values(change.values, times)
+
+
+def _spline_values(series, t: np.ndarray) -> np.ndarray:
+    """Evaluate a spline TimeSeries on the host, like ``evaluate_many``.
+
+    Eager JAX evaluation compiles for every new grid shape, which adds up over
+    the processes of a plotted collection.
+    """
+    breaks = np.asarray(series.breaks)
+    return _eval_ppoly_numpy(
+        breaks,
+        np.asarray(series.coeffs),
+        series.continuity_side,
+        np.asarray(t, dtype=breaks.dtype),
+    )
 
 
 def _plot_volume_changes(axis, process: BioProcess, t: np.ndarray) -> None:
