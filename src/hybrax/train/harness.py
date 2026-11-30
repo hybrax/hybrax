@@ -1576,6 +1576,16 @@ def train_collection(
     # rhs_ode Cin, indices) stay frozen exactly as before.
     trainable_params, trainable_static = partition_trainable(wrapper)
     _reject_complex_parameters(trainable_params)
+    # Fix trainable dtypes before initializing optimizer state. Otherwise a weak
+    # scalar and its moments can change JIT signatures during the first updates.
+    trainable_params = jax.tree.map(
+        lambda leaf: (
+            jnp.asarray(leaf, dtype=leaf.dtype)
+            if getattr(leaf, "weak_type", False)
+            else leaf
+        ),
+        trainable_params,
+    )
     print_model_tables(wrapper)
     if optimizer is None:
         optimizer = _build_optimizer(

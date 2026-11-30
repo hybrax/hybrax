@@ -2804,36 +2804,49 @@ def test_single_process_batch_matches_its_row_in_a_full_batch(make_collection, n
             np.testing.assert_allclose(observed, reference, rtol=1e-7, atol=1e-8)
 
 
-def test_microbatch_harness_preserves_updates_and_checkpoint_state(tmp_path):
+def test_microbatch_harness_preserves_updates_and_checkpoint_state(tmp_path, caplog):
     collection = _make_event_collection()
     store = TrainingDataStore.from_collection(
         collection,
         target_variable_order=["biomass"],
         target_source="reactor_components",
     )
+    schedule = optax.linear_schedule(0.02, 0.001, 10)
+    optimizer = _build_optimizer("adam", schedule, grad_clip_norm=0.001)
+    loss_module = _MicrobatchLoss()
+    # A weak-typed trainable leaf would retrace the step after the first update.
+    assert loss_module.weight.weak_type
+    caplog.set_level(logging.WARNING, logger="jax")
+
     reference = None
     for width in (None, 2):
         run_dir = tmp_path / str(width)
-        schedule = optax.linear_schedule(0.02, 0.001, 10)
-        result = train_collection(
-            store,
-            reaction_module=_LinearReactionModule(),
-            loss_module=_MicrobatchLoss(),
-            config=TrainHarnessConfig(
-                process_names=("p3", "p1", "p2"),
-                epochs=3,
-                batch_size=3,
-                microbatch_size=width,
-                shuffle_batches=False,
-                learning_rate=schedule,
-                grad_clip_norm=0.001,
-                metrics_jsonl=run_dir / "metrics.jsonl",
-                checkpoint_dir=run_dir / "checkpoints",
-                checkpoint_every=0,
-            ),
-        )
+        caplog.clear()
+        with jax.log_compiles():
+            result = train_collection(
+                store,
+                reaction_module=_LinearReactionModule(),
+                loss_module=loss_module,
+                config=TrainHarnessConfig(
+                    process_names=("p3", "p1", "p2"),
+                    epochs=3,
+                    batch_size=3,
+                    microbatch_size=width,
+                    shuffle_batches=False,
+                    learning_rate=schedule,
+                    grad_clip_norm=0.001,
+                    metrics_jsonl=run_dir / "metrics.jsonl",
+                    checkpoint_dir=run_dir / "checkpoints",
+                    checkpoint_every=0,
+                ),
+            )
+        step_compiles = [
+            record
+            for record in caplog.records
+            if "compilation of jit(_step_fn)" in record.getMessage()
+        ]
+        assert len(step_compiles) == 1
         params, _ = partition_trainable(result.trained_wrapper)
-        optimizer = _build_optimizer("adam", schedule, grad_clip_norm=0.001)
         latest = run_dir / "checkpoints/latest"
         state = load_opt_state(
             latest / "opt_state.eqx", template=optimizer.init(params)
