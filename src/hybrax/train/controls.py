@@ -442,9 +442,13 @@ def select_control_sources(process: BioProcess) -> ControlSourceBundle:
 
 
 def build_spline_payload(sources: list[SignalSource]) -> dict[str, Any]:
-    """Rebase spline sources onto one union break grid."""
+    """Rebase spline sources onto one union break grid.
+
+    Returns float64 ``breaks`` of shape ``(n_breaks,)`` and ``coeffs`` of shape
+    ``(n_breaks - 1, len(sources), 4)``.
+    """
     if not sources:
-        return {"breaks": [], "coeffs": []}
+        return {"breaks": np.empty(0), "coeffs": np.empty((0, 0, 4))}
 
     breaks = np.unique(
         np.concatenate(
@@ -468,7 +472,7 @@ def build_spline_payload(sources: list[SignalSource]) -> dict[str, Any]:
         ],
         axis=1,
     )
-    return {"breaks": breaks.tolist(), "coeffs": coeffs.tolist()}
+    return {"breaks": breaks, "coeffs": coeffs}
 
 
 def build_linear_payload(
@@ -488,11 +492,8 @@ def build_linear_payload(
     grid = np.unique(np.asarray([start, end, *raw_knots], dtype=float))
 
     if not sources:
-        return {
-            "grid": grid.tolist(),
-            "values": [[] for _ in range(grid.size)],
-            "derivatives": [[] for _ in range(grid.size)],
-        }
+        empty = np.empty((grid.size, 0), dtype=np.float64)
+        return {"grid": grid, "values": empty, "derivatives": empty}
 
     values = np.column_stack([source.evaluator(grid) for source in sources])
     if grid.size > 1:
@@ -505,8 +506,4 @@ def build_linear_payload(
     else:
         derivatives = np.zeros_like(values)
 
-    return {
-        "grid": grid.tolist(),
-        "values": values.tolist(),
-        "derivatives": derivatives.tolist(),
-    }
+    return {"grid": grid, "values": values, "derivatives": derivatives}

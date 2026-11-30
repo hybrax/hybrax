@@ -103,6 +103,7 @@ def _output_window_bounds(
     process_order: list[str],
     *,
     modeled_rmc_names_by_process: Mapping[str, tuple[str, ...]] | None = None,
+    event_metadata_by_process: Mapping[str, dict[str, Any]] | None = None,
 ) -> tuple[float, int]:
     """Collection-wide constants that size the solver's per-segment output window.
 
@@ -143,12 +144,15 @@ def _output_window_bounds(
         if measured.size < 2:
             continue
         t0, t1 = float(measured[0]), float(measured[-1])
-        species_names = (
-            tuple(get_process_ordering(process).name_modeled_RMCs)
-            if modeled_rmc_names_by_process is None
-            else modeled_rmc_names_by_process[process_name]
-        )
-        event_md = collect_discrete_event_metadata(process, species_names)
+        if event_metadata_by_process is None:
+            species_names = (
+                tuple(get_process_ordering(process).name_modeled_RMCs)
+                if modeled_rmc_names_by_process is None
+                else modeled_rmc_names_by_process[process_name]
+            )
+            event_md = collect_discrete_event_metadata(process, species_names)
+        else:
+            event_md = event_metadata_by_process[process_name]
         events = np.asarray(
             list(event_md["sample_times"]) + list(event_md["bolus_times"]),
             dtype=np.float64,
@@ -985,22 +989,25 @@ class ControlsStore(eqx.Module):
     def _pad_spline_payload(
         payload: dict[str, Any],
         max_breaks: int,
-    ) -> tuple[list[float], list[list[list[float]]]]:
-        breaks = list(payload["breaks"])
-        coeffs = [list(map(list, row)) for row in payload["coeffs"]]
-        if not breaks:
-            return [], []
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Pad a spline payload to ``max_breaks`` breaks.
 
+        Padded breaks are ``+inf``. Padded coefficient rows repeat the final
+        piece rebased to the last break, so evaluation past the end continues
+        the final polynomial.
+        """
+        breaks, coeffs = payload["breaks"], payload["coeffs"]
         padding = max_breaks - len(breaks)
-        if padding:
-            endpoint = breaks[-1]
-            shift = endpoint - breaks[-2]
-            final_row = [
-                rebase_piece(np.asarray(source_coeffs), shift).tolist()
-                for source_coeffs in coeffs[-1]
-            ]
-            coeffs.extend([final_row] * padding)
-            breaks.extend([float("inf")] * padding)
+        if not len(breaks) or not padding:
+            return breaks, coeffs
+        shift = breaks[-1] - breaks[-2]
+        final_row = np.stack(
+            [rebase_piece(source_coeffs, shift) for source_coeffs in coeffs[-1]]
+        )
+        breaks = np.concatenate([breaks, np.full(padding, np.inf)])
+        coeffs = np.concatenate(
+            [coeffs, np.broadcast_to(final_row, (padding, *final_row.shape))]
+        )
         return breaks, coeffs
 
     @classmethod
@@ -1047,7 +1054,12 @@ class ControlsStore(eqx.Module):
         linear_names = [canonical_names[index] for index in linear_indices]
 
         reference_species: tuple[str, ...] | None = None
-        modeled_rmc_names_by_process: dict[str, tuple[str, ...]] = {}
+        # Built once here and reused to fill the arrays and size save windows. The
+        # fill loop pops each payload so unpadded copies are freed row by row.
+        event_metadata_by_process: dict[str, dict[str, Any]] = {}
+        linear_payloads: dict[str, dict[str, np.ndarray]] = {}
+        spline_payloads: dict[str, dict[str, np.ndarray]] = {}
+        jump_ts_by_process: dict[str, list[float]] = {}
         max_grid_length = 0
         max_spline_breaks = 0
         max_jump_ts_length = 0
@@ -1057,7 +1069,6 @@ class ControlsStore(eqx.Module):
             process = collection.processes[process_name]
             bundle = process_bundles[process_name]
             species_names = tuple(get_process_ordering(process).name_modeled_RMCs)
-            modeled_rmc_names_by_process[process_name] = species_names
             if reference_species is None:
                 reference_species = species_names
             elif species_names != reference_species:
@@ -1074,11 +1085,14 @@ class ControlsStore(eqx.Module):
             spline_payload = build_spline_payload(
                 [bundle.sources_by_name[name] for name in spline_names]
             )
+            jump_ts = _discrete_event_jump_ts(process)
+            event_metadata_by_process[process_name] = event_md
+            linear_payloads[process_name] = payload
+            spline_payloads[process_name] = spline_payload
+            jump_ts_by_process[process_name] = jump_ts
             max_grid_length = max(max_grid_length, len(payload["grid"]))
             max_spline_breaks = max(max_spline_breaks, len(spline_payload["breaks"]))
-            max_jump_ts_length = max(
-                max_jump_ts_length, len(_discrete_event_jump_ts(process))
-            )
+            max_jump_ts_length = max(max_jump_ts_length, len(jump_ts))
             max_sample_events = max(max_sample_events, len(event_md["sample_times"]))
             max_bolus_events = max(max_bolus_events, len(event_md["bolus_times"]))
 
@@ -1118,22 +1132,16 @@ class ControlsStore(eqx.Module):
         for process_index, process_name in enumerate(process_order):
             process = collection.processes[process_name]
             bundle = process_bundles[process_name]
-            payload = build_linear_payload(
-                process=process,
-                sources=[bundle.sources_by_name[name] for name in linear_names],
-            )
-            jump_ts = _discrete_event_jump_ts(process)
+            payload = linear_payloads.pop(process_name)
+            jump_ts = jump_ts_by_process.pop(process_name)
             spline_breaks, spline_coeffs = cls._pad_spline_payload(
-                build_spline_payload(
-                    [bundle.sources_by_name[name] for name in spline_names]
-                ),
-                max_spline_breaks,
+                spline_payloads.pop(process_name), max_spline_breaks
             )
             grid_length = len(payload["grid"])
             jump_ts_length = len(jump_ts)
-            grid = np.asarray(payload["grid"], dtype=np.float64)
-            values = np.asarray(payload["values"], dtype=np.float64)
-            derivatives = np.asarray(payload["derivatives"], dtype=np.float64)
+            grid = payload["grid"]
+            values = payload["values"]
+            derivatives = payload["derivatives"]
 
             if n_splines:
                 spline_break_rows[process_index] = spline_breaks
@@ -1149,7 +1157,7 @@ class ControlsStore(eqx.Module):
             jump_ts_lengths[process_index] = jump_ts_length
             min_V_rows[process_index] = process.volume.initial_volume * 1e-3
 
-            event_md = collect_discrete_event_metadata(process, reference_species)
+            event_md = event_metadata_by_process[process_name]
             n_samples = len(event_md["sample_times"])
             n_bolus = len(event_md["bolus_times"])
             sample_event_time_rows[process_index, :n_samples] = event_md["sample_times"]
@@ -1180,7 +1188,7 @@ class ControlsStore(eqx.Module):
         gap_fraction, measurements_per_gap = _output_window_bounds(
             collection,
             process_order,
-            modeled_rmc_names_by_process=modeled_rmc_names_by_process,
+            event_metadata_by_process=event_metadata_by_process,
         )
 
         shape_metadata = {

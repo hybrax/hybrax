@@ -233,24 +233,35 @@ def test_solve_raises_when_the_grid_violates_the_window_precondition():
 # --------------------------------------------------------------------------------
 
 
-def test_controls_store_reuses_rhs_names_for_output_bounds(monkeypatch):
+def test_controls_store_builds_process_controls_once(monkeypatch):
     processes = {
         "a": _process("a", n_sample=2, n_bolus=1)[0],
         "b": _process("b", n_sample=3, n_bolus=2, n_extra_meas=4)[0],
     }
     collection = BioProcessCollection(processes=processes, metadata={})
     expected_bounds = _output_window_bounds(collection, list(processes))
-    build_calls = []
-    original_ordering = controls_store_module.get_process_ordering
+    calls = {}
 
-    def counted_ordering(process):
-        build_calls.append(process.metadata.name)
-        return original_ordering(process)
+    def count(name):
+        original = getattr(controls_store_module, name)
 
-    monkeypatch.setattr(controls_store_module, "get_process_ordering", counted_ordering)
+        def counted(*args, **kwargs):
+            calls[name] = calls.get(name, 0) + 1
+            return original(*args, **kwargs)
+
+        monkeypatch.setattr(controls_store_module, name, counted)
+
+    for name in (
+        "get_process_ordering",
+        "collect_discrete_event_metadata",
+        "build_linear_payload",
+        "build_spline_payload",
+        "_discrete_event_jump_ts",
+    ):
+        count(name)
     store = ControlsStore.from_collection(collection)
 
-    assert build_calls == list(processes)
+    assert calls == dict.fromkeys(calls, len(processes)) and len(calls) == 5
     assert (
         store.max_event_gap_fraction,
         store.max_measurements_per_event_gap,
