@@ -1578,10 +1578,10 @@ def test_plot_volume_changes_samples_nonlinear_spline_on_dense_grid():
     t = np.linspace(0.0, 2.0, 5)
     change = SimpleNamespace(
         is_continuous=True,
-        # t**2 as a two-piece cubic spline.
+        # t**3 as a two-piece cubic spline.
         values=TimeSeries(
             breaks=[0.0, 1.0, 2.0],
-            coeffs=[[0.0, 0.0, 1.0, 0.0], [1.0, 2.0, 1.0, 0.0]],
+            coeffs=[[0.0, 0.0, 0.0, 1.0], [1.0, 3.0, 3.0, 1.0]],
             segment_start_piece_idx=[0],
         ),
     )
@@ -1594,7 +1594,7 @@ def test_plot_volume_changes_samples_nonlinear_spline_on_dense_grid():
     forward_plotting._plot_volume_changes(axis, process, t)
 
     np.testing.assert_array_equal(axis.lines[0].get_xdata(), t)
-    np.testing.assert_allclose(axis.lines[0].get_ydata(), t**2)
+    np.testing.assert_allclose(axis.lines[0].get_ydata(), t**3)
 
 
 @pytest.mark.parametrize(("side", "at_jump"), [("right", 5.0), ("left", 0.0)])
