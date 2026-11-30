@@ -986,6 +986,26 @@ def _normalize_nonfinite(value):
     return value
 
 
+def _tolist_is_finite(array) -> bool:
+    """Whether ``array.tolist()`` cannot contain a non-finite float.
+
+    A whole-array check that lets large arrays skip the per-element
+    ``_normalize_nonfinite`` walk. Only plain bool/int arrays and finite float
+    arrays of at most 64 bits qualify; ndarray subclasses, structured and
+    extended-precision dtypes keep the per-element path.
+    """
+    if isinstance(array, np.ndarray) and type(array) is not np.ndarray:
+        return False
+    kind = array.dtype.kind
+    if kind in "biu":
+        return True
+    return (
+        kind == "f"
+        and array.dtype.itemsize <= 8
+        and bool(np.isfinite(np.asarray(array)).all())
+    )
+
+
 class NumpyEncoder(json.JSONEncoder):
     """JSON encoder that handles numpy/JAX arrays."""
 
@@ -994,10 +1014,10 @@ class NumpyEncoder(json.JSONEncoder):
             # String and object arrays would save, but JAX cannot load them back.
             if obj.dtype.kind in "UO":
                 raise TypeError(f"Array of dtype {obj.dtype} is not JSON serializable")
-            return {
-                "__ndarray__": _normalize_nonfinite(obj.tolist()),
-                "dtype": str(obj.dtype),
-            }
+            values = obj.tolist()
+            if not _tolist_is_finite(obj):
+                values = _normalize_nonfinite(values)
+            return {"__ndarray__": values, "dtype": str(obj.dtype)}
         if isinstance(obj, np.floating):
             return _normalize_nonfinite(obj)
         return super().default(obj)
