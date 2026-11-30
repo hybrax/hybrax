@@ -14,6 +14,7 @@ import dataclasses
 import equinox as eqx
 import jax.numpy as jnp
 import pytest
+import sympy
 
 from hybrax.format import (
     BioProcess,
@@ -35,6 +36,7 @@ from hybrax.format import (
 from hybrax.format.mechanistic import (
     ControlSplines,
     RhsOde,
+    _parse_expression_items,
     build_algebraic_func,
     build_rhs_ode,
     build_state_splines,
@@ -1360,3 +1362,32 @@ class TestBuildAlgebraicFunc:
         process.reaction_ode = None
         with pytest.raises(ValueError, match="reaction_ode"):
             build_algebraic_func(process)
+
+
+def test_reaction_ode_parses_are_shared_between_processes(monkeypatch):
+    """Processes with the same reaction ODE strings parse each expression once."""
+    parsed = []
+    sympify = sympy.sympify
+
+    def counted_sympify(expr, *args, **kwargs):
+        parsed.append(expr)
+        return sympify(expr, *args, **kwargs)
+
+    monkeypatch.setattr(sympy, "sympify", counted_sympify)
+    _parse_expression_items.cache_clear()
+    reaction_ode = ReactionOde(
+        algebraic={"X_active": "biomass - 0.1"},
+        rates={"q_b": (None, None), "q_g": (None, None)},
+        derivatives={"biomass": "q_b * X_active", "glucose": "q_g * X_active"},
+    )
+    for _ in range(2):
+        process = _make_batch_process()
+        process.reaction_ode = reaction_ode
+        build_rhs_ode(process)
+    assert parsed == ["biomass - 0.1", "q_b * X_active", "q_g * X_active"]
+
+    process.reaction_ode = dataclasses.replace(
+        reaction_ode, derivatives={"biomass": "q_b * X_active", "glucose": "q_g"}
+    )
+    build_rhs_ode(process)
+    assert parsed[3:] == ["biomass - 0.1", "q_b * X_active", "q_g"]

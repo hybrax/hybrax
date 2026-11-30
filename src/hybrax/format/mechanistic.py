@@ -16,6 +16,7 @@ is not implemented.
 
 from __future__ import annotations
 
+import functools
 from collections.abc import Callable
 from typing import Any
 
@@ -225,30 +226,46 @@ def _parse_reaction_ode_expressions(
 
     Returns ``(algebraic_exprs, derivative_exprs)`` keyed by name. Raises
     ``ValueError`` on parse failure.
+
+    Every process of a collection usually shares one reaction ODE, and each
+    process parses it several times while it is set up, so successful parses
+    are cached on the ordered expression strings and the allowed names.
+    """
+    algebraic_items, derivative_items = _parse_expression_items(
+        tuple(bo.algebraic.items()),
+        tuple(bo.derivatives.items()),
+        frozenset(allowed_names),
+    )
+    return dict(algebraic_items), dict(derivative_items)
+
+
+@functools.lru_cache(maxsize=128)
+def _parse_expression_items(
+    algebraic_items: tuple[tuple[str, str], ...],
+    derivative_items: tuple[tuple[str, str], ...],
+    allowed_names: frozenset[str],
+) -> tuple[tuple[tuple[str, Any], ...], tuple[tuple[str, Any], ...]]:
+    """Cached core of :func:`_parse_reaction_ode_expressions`.
+
+    Takes and returns tuples so cached results stay immutable. Failed parses
+    raise and are therefore not cached.
     """
     import sympy
 
     symbol_table = {n: sympy.Symbol(n) for n in allowed_names}
 
-    algebraic_exprs: dict[str, Any] = {}
-    for name, expr_str in bo.algebraic.items():
-        try:
-            algebraic_exprs[name] = sympy.sympify(expr_str, locals=symbol_table)
-        except Exception as exc:
-            raise ValueError(
-                f"reaction_ode.algebraic[{name!r}] failed to parse: {exc}"
-            ) from exc
+    def parse(group: str, items):
+        parsed = []
+        for name, expr_str in items:
+            try:
+                parsed.append((name, sympy.sympify(expr_str, locals=symbol_table)))
+            except Exception as exc:
+                raise ValueError(
+                    f"reaction_ode.{group}[{name!r}] failed to parse: {exc}"
+                ) from exc
+        return tuple(parsed)
 
-    derivative_exprs: dict[str, Any] = {}
-    for name, expr_str in bo.derivatives.items():
-        try:
-            derivative_exprs[name] = sympy.sympify(expr_str, locals=symbol_table)
-        except Exception as exc:
-            raise ValueError(
-                f"reaction_ode.derivatives[{name!r}] failed to parse: {exc}"
-            ) from exc
-
-    return algebraic_exprs, derivative_exprs
+    return parse("algebraic", algebraic_items), parse("derivatives", derivative_items)
 
 
 # ---------------------------------------------------------------------------
