@@ -860,8 +860,9 @@ def extract_discrete_events(
         if vc.is_continuous:
             continue
 
-        tp = jnp.asarray(vc.values.times, dtype=float)
-        vv = jnp.asarray(vc.values.values, dtype=float)
+        # Iterate host arrays: looping over JAX arrays dispatches per element.
+        tp = np.asarray(vc.values.times, dtype=np.float64)
+        vv = np.asarray(vc.values.values, dtype=np.float64)
 
         for t_event, dV_event in zip(tp, vv):
             if abs(dV_event) < 1e-15:

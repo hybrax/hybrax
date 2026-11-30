@@ -53,8 +53,12 @@ from .controls import (
 
 
 def _as_jax_array(values: Any, *, dtype: Any = jnp.float64) -> jax.Array:
-    """Convert JSON-loaded values into a JAX array."""
-    return jnp.asarray(np.asarray(values, dtype=dtype))
+    """Convert JSON-loaded values into a JAX array.
+
+    ``device_put`` transfers the finished host array without the per-shape
+    conversion compile that ``jnp.asarray`` can trigger.
+    """
+    return jax.device_put(np.asarray(values, dtype=dtype))
 
 
 def _offline_measurement_times(process: BioProcess) -> np.ndarray:
