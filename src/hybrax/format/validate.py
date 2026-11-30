@@ -5,7 +5,7 @@ Validation utilities for bioprocess data
 from collections.abc import Sequence
 from typing import Literal
 
-import jax.numpy as jnp
+import numpy as np
 
 from .dataclasses import (
     AugmentedBioProcess,
@@ -363,21 +363,21 @@ def _check_data_against_bounds(
     if not _is_dynamic_series(value):
         return True, ""
 
-    vals = jnp.asarray(value.values)
+    vals = np.asarray(value.values)
     fragments: list[str] = []
     if lo is not None:
-        n_below = int(jnp.sum(vals < lo))
+        n_below = int(np.sum(vals < lo))
         if n_below:
             fragments.append(
                 f"{n_below} datapoint(s) below lower bound {lo:g} "
-                f"(min observed {float(jnp.min(vals)):g})"
+                f"(min observed {float(np.min(vals)):g})"
             )
     if hi is not None:
-        n_above = int(jnp.sum(vals > hi))
+        n_above = int(np.sum(vals > hi))
         if n_above:
             fragments.append(
                 f"{n_above} datapoint(s) above upper bound {hi:g} "
-                f"(max observed {float(jnp.max(vals)):g})"
+                f"(max observed {float(np.max(vals)):g})"
             )
     if fragments:
         return False, f"{label} " + "; ".join(fragments)
@@ -467,8 +467,8 @@ def validate_timeseries_shape(
             f"TimeSeries {label}: missing discrete times/values arrays",
         )
 
-    tp = jnp.asarray(ts.times)
-    vals = jnp.asarray(ts.values)
+    tp = np.asarray(ts.times)
+    vals = np.asarray(ts.values)
 
     if tp.ndim != 1:
         errors.append(f"times must be 1-D, got shape {tp.shape}")
@@ -484,8 +484,8 @@ def validate_timeseries_shape(
                 f"values length ({vals.shape[0]})"
             )
         if tp.shape[0] > 1:
-            diffs = jnp.diff(tp)
-            if not bool(jnp.all(diffs > 0)):
+            diffs = np.diff(tp)
+            if not bool(np.all(diffs > 0)):
                 errors.append("times are not strictly monotonically increasing")
 
     if errors:
@@ -509,19 +509,19 @@ def validate_discrete_events(process: BioProcess) -> tuple[bool, str]:
             "process.discrete_events is None: timing/label checks skipped",
         )
 
-    times = jnp.asarray(events.times)
+    times = np.asarray(events.times)
     errors = []
     if times.ndim != 1:
         errors.append(f"times must be 1-D, got shape {times.shape}")
     else:
-        if times.shape[0] > 1 and not bool(jnp.all(jnp.diff(times) > 0)):
+        if times.shape[0] > 1 and not bool(np.all(np.diff(times) > 0)):
             errors.append("times are not strictly monotonically increasing")
 
         start = process.time_axis.start
         end = process.time_axis.end
         tolerance = _timestamp_bounds_tolerance(start, end)
         outside = ~((times >= start - tolerance) & (times <= end + tolerance))
-        count = int(jnp.sum(outside))
+        count = int(np.sum(outside))
         if count:
             errors.append(f"{count} timestamp(s) outside [{start}, {end}]")
 
@@ -585,9 +585,9 @@ def validate_timestamp_bounds(process: BioProcess) -> tuple[bool, str]:
     tolerance = _timestamp_bounds_tolerance(start, end)
     errors = []
     for label, time_series in series:
-        times = jnp.asarray(time_series.times)
+        times = np.asarray(time_series.times)
         invalid = ~((times >= start - tolerance) & (times <= end + tolerance))
-        count = int(jnp.sum(invalid))
+        count = int(np.sum(invalid))
         if count:
             errors.append(f"{label}: {count} timestamp(s) outside [{start}, {end}]")
 
@@ -617,10 +617,10 @@ def validate_volume_change_sign(
     Returns:
         A tuple ``(is_valid, message)``.
     """
-    vals = jnp.asarray(volume_change.values.values)
+    vals = np.asarray(volume_change.values.values)
 
     if isinstance(volume_change, Inflow):
-        if bool(jnp.all(vals >= -_VOLUME_SIGN_EPS)):
+        if bool(np.all(vals >= -_VOLUME_SIGN_EPS)):
             return _check_result(
                 "PASS",
                 "volume_change_sign",
@@ -633,7 +633,7 @@ def validate_volume_change_sign(
             "Inflows must have all values >= 0",
         )
     elif isinstance(volume_change, Outflow):
-        if bool(jnp.all(vals <= _VOLUME_SIGN_EPS)):
+        if bool(np.all(vals <= _VOLUME_SIGN_EPS)):
             return _check_result(
                 "PASS",
                 "volume_change_sign",
@@ -647,8 +647,8 @@ def validate_volume_change_sign(
         )
     else:
         # Fallback for unknown types
-        all_non_negative = bool(jnp.all(vals >= 0))
-        all_non_positive = bool(jnp.all(vals <= 0))
+        all_non_negative = bool(np.all(vals >= 0))
+        all_non_positive = bool(np.all(vals <= 0))
 
         if all_non_negative or all_non_positive:
             sign = "positive" if all_non_negative else "negative"
@@ -699,9 +699,9 @@ def validate_volume_change_states(
     errors: list[str] = []
 
     for vc_name, vc in process.volume.volume_changes.items():
-        vals = jnp.asarray(vc.values.values)
-        all_non_negative = bool(jnp.all(vals >= -_VOLUME_SIGN_EPS))
-        has_positive = bool(jnp.any(vals > 0))
+        vals = np.asarray(vc.values.values)
+        all_non_negative = bool(np.all(vals >= -_VOLUME_SIGN_EPS))
+        has_positive = bool(np.any(vals > 0))
         is_positive = all_non_negative and has_positive
         if not is_positive:
             continue  # only check positive (inflowing) volume changes
@@ -821,14 +821,14 @@ def validate_initial_state_alignment(process: BioProcess) -> tuple[bool, str]:
     if process.reactor_medium and process.reactor_medium.components:
         for name, comp in process.reactor_medium.components.items():
             if _is_dynamic_series(comp.concentration):
-                ts = jnp.asarray(comp.concentration.times)
-                if ts.shape[0] == 0 or not bool(jnp.any(jnp.abs(ts - t0) <= tolerance)):
+                ts = np.asarray(comp.concentration.times)
+                if ts.shape[0] == 0 or not bool(np.any(np.abs(ts - t0) <= tolerance)):
                     missing.append(f"reactor component {name!r}")
 
     for name, pv in process.process_variables.items():
         if _is_dynamic_series(pv.values):
-            ts = jnp.asarray(pv.values.times)
-            if ts.shape[0] == 0 or not bool(jnp.any(jnp.abs(ts - t0) <= tolerance)):
+            ts = np.asarray(pv.values.times)
+            if ts.shape[0] == 0 or not bool(np.any(np.abs(ts - t0) <= tolerance)):
                 missing.append(f"process variable {name!r}")
 
     if missing:
@@ -1022,7 +1022,7 @@ def validate_measurement_sampling_alignment(
                 and _is_dynamic_series(vc.values)
             ):
                 sampling_times_list.extend(
-                    float(t) for t in jnp.asarray(vc.values.times)
+                    float(t) for t in np.asarray(vc.values.times)
                 )
 
     if not sampling_times_list:
@@ -1030,7 +1030,7 @@ def validate_measurement_sampling_alignment(
             "SKIP", "measurement_sampling_alignment", "no sampling events found"
         )
 
-    sampling_times = jnp.array(sorted(sampling_times_list))
+    sampling_times = np.array(sorted(sampling_times_list))
     proc_length = float(process.time_axis.end - process.time_axis.start)
     if proc_length <= 0:
         return _check_result(
@@ -1044,10 +1044,10 @@ def validate_measurement_sampling_alignment(
         for comp_name, comp in process.reactor_medium.components.items():
             if not _is_dynamic_series(comp.concentration):
                 continue
-            meas_times = jnp.asarray(comp.concentration.times)
+            meas_times = np.asarray(comp.concentration.times)
             for mt in meas_times:
                 mt_f = float(mt)
-                idx = int(jnp.argmin(jnp.abs(sampling_times - mt_f)))
+                idx = int(np.argmin(np.abs(sampling_times - mt_f)))
                 nearest_st = float(sampling_times[idx])
                 delta = mt_f - nearest_st
                 if 0 < delta <= abs_threshold:
@@ -1113,15 +1113,15 @@ def validate_volume_consistency(
     for name, change in volume.volume_changes.items():
         if change.is_continuous:
             # For continuous changes, data should be cumulative
-            values = change.values.values
+            values = np.asarray(change.values.values)
             # Cumulative volume: final - initial
             change_vol = float(values[-1] - values[0])
             total_change += change_vol
             table.append(f"  {name:15}: {change_vol:+8.2f} {volume.unit} (continuous)")
         elif not change.is_continuous:
             # For discrete changes, sum all values from the timeseries
-            values = change.values.values
-            change_vol = float(jnp.sum(values))
+            values = np.asarray(change.values.values)
+            change_vol = float(np.sum(values))
             total_change += change_vol
             table.append(f"  {name:15}: {change_vol:+8.2f} {volume.unit} (discrete)")
 
