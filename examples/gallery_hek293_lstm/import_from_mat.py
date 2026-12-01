@@ -156,9 +156,9 @@ config = {
         "seed": 0,
         "allow_stateful_models": True,
         "learning_rate": 1e-3,
-        "workers": 5,
         "holdout_processes": ["Br7"],
     },
+    "parallel": {"workers_per_run": 5},
     "checkpoint": {
         "every": 50,
         "keep_best": 20,

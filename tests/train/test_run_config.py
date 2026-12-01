@@ -11,11 +11,13 @@ from hybrax.train.harness import train_harness_config_from_run_config
 from hybrax.train.run_config import (
     DefaultCustomConfig,
     ForwardRunConfig,
+    ParallelConfig,
     RunConfig,
     load_loo_config,
     load_prepare_config,
     load_train_config,
 )
+from hybrax.train.serialization import read_run_config_json
 
 
 def _write_json(path: Path, data: object) -> Path:
@@ -256,6 +258,23 @@ def test_relative_typed_paths_resolve_relative_to_config_parent(
     assert prepare_loaded.config.prepare.raw_input == config_dir / "raw" / "input.json"
 
 
+def test_saved_run_config_drops_pre_parallel_keys(tmp_path: Path) -> None:
+    path = _write_json(
+        tmp_path / "config.json",
+        {
+            "config": {
+                "train": {"workers": 4, "epochs": 3},
+                "loo": {"parallel_folds": 2, "workers_per_fold": 2, "cpus_per_fold": 2},
+            }
+        },
+    )
+
+    config, _ = read_run_config_json(path)
+
+    assert config.train.epochs == 3
+    assert config.parallel == ParallelConfig()
+
+
 def test_custom_py_hash_and_null(tmp_path: Path) -> None:
     custom_py = tmp_path / "custom.py"
     custom_source = b"VALUE = 1\n"
@@ -339,14 +358,17 @@ def test_train_typed_fields_resolve_from_config(tmp_path: Path) -> None:
 @pytest.mark.parametrize("workers", [1, 2])
 @pytest.mark.parametrize("width", [None, 1])
 def test_microbatch_requires_configured_single_worker(workers, width):
-    config = {"train": {"workers": workers, "microbatch_size": width}}
+    config = {
+        "train": {"microbatch_size": width},
+        "parallel": {"workers_per_run": workers},
+    }
     if width is not None and workers != 1:
-        with pytest.raises(ValidationError, match="train.workers=1"):
+        with pytest.raises(ValidationError, match="parallel.workers_per_run=1"):
             RunConfig.model_validate(config)
     else:
-        train = RunConfig.model_validate(config).train
-        assert train.workers == workers
-        assert train.microbatch_size == width
+        config = RunConfig.model_validate(config)
+        assert config.parallel.workers_per_run == workers
+        assert config.train.microbatch_size == width
 
 
 @pytest.mark.parametrize("width", [0, -1])
@@ -507,10 +529,9 @@ def test_train_holdouts_must_be_nonempty_and_unique(holdouts):
 @pytest.mark.parametrize("devices", [1, 8, "max"])
 def test_train_config_drops_legacy_devices(devices):
     train = RunConfig.model_validate({"train": {"devices": devices}}).train
-    assert train.workers == 1
     assert "devices" not in train.model_dump()
 
 
 def test_loo_config_drops_legacy_devices_per_fold():
     loo = RunConfig.model_validate({"loo": {"devices_per_fold": None}}).loo
-    assert loo.workers_per_fold == 1
+    assert "devices_per_fold" not in loo.model_dump()

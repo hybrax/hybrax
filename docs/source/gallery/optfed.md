@@ -478,7 +478,7 @@ predicted concentrations with the supplied measurements. No rate targets are
 constructed.
 Omitting `batch_size` uses all twelve processes in each update, so
 500 epochs give 500 updates. Save a checkpoint every 10 epochs.
-`workers: 4` spreads the twelve solves of each update over four
+`parallel.workers_per_run: 4` spreads the twelve solves of each update over four
 [worker processes](../train/train.md#running-on-more-than-one-core).
 Training and evaluation use Kvaerno5 with `rtol=1e-4` and `atol=1e-6`.
 The `build_solver` hook in `custom.py` selects this solver:

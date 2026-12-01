@@ -1,6 +1,6 @@
 """CPU worker processes that compute per-process gradients for one training run.
 
-``train.workers > 1`` spreads the ODE solves of one optimizer update over
+``parallel.workers_per_run > 1`` spreads the ODE solves of one optimizer update over
 spawned computer processes. The parent keeps the optimizer, checkpoints, and
 holdout evaluation. Per update it sends every worker the same parameters,
 collects one loss and gradient per batch process, averages them in batch
@@ -157,12 +157,12 @@ class GradientWorkerPool:
         self, workers: int, build_gradient: Callable, context: tuple, params
     ) -> None:
         if jax.default_backend() != "cpu":
-            raise ValueError("train.workers > 1 is only supported on CPU")
+            raise ValueError("parallel.workers_per_run > 1 is only supported on CPU")
         try:
             payload = _dumps((build_gradient, context, params))
         except Exception as exc:
             raise TypeError(
-                "train.workers > 1 must send the model to worker processes, but "
+                "parallel.workers_per_run > 1 must send the model to workers, but "
                 f"it cannot be pickled: {exc}"
             ) from exc
         custom_module = sys.modules.get(CUSTOM_MODULE_NAME)

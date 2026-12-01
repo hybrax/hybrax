@@ -550,7 +550,7 @@ def test_loo_fold_models_load_through_the_shared_path(tmp_path: Path):
                 "train": {"epochs": 1, "learning_rate": 0.05, "seed": 3},
                 "solver": {"max_steps": 2048, "rtol": 1e-4, "atol": 1e-6},
                 "output": {"dir": str(output_dir), "predictions": "none"},
-                "loo": {"parallel_folds": 1},
+                "parallel": {"runs": 1},
             }
         ),
         encoding="utf-8",

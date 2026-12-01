@@ -162,11 +162,13 @@ optional [`loo`](../../src/hybrax/train/run_config.py) section. The CLI is
   "per_fold_holdout_sets": [
     {"name": "high feed",  "test": ["proc_1", "proc_1b"]},
     {"name": "no feed",    "test": ["proc_2", "proc_3"], "train": ["proc_4"]}
-  ],
+  ]
+},
+"parallel": {
   // How many folds to train at once (you own the RAM call).
-  "parallel_folds": 4,
+  "runs": 4,
   // Worker processes per fold (default 1).
-  "workers_per_fold": 1
+  "workers_per_run": 1
 }
 ```
 
@@ -179,21 +181,16 @@ optional [`loo`](../../src/hybrax/train/run_config.py) section. The CLI is
   or siblings into the fold (a pinned `train` that does so fails fast).
 - **Parallel folds** ([`run_loo_cv`](../../src/hybrax/train/loo.py) → per-fold
   [`run_single_fold`](../../src/hybrax/train/loo.py)): each fold trains as **its own
-  subprocess**. Set `parallel_folds` (default `1`, sequential) from what your
+  subprocess**. Set `parallel.runs` (default `1`, sequential) from what your
   RAM and CPU budget can hold. The orchestrator
   ([`compute_parallel_folds`](../../src/hybrax/train/loo.py)) takes
-  `(n_folds, n_cpu, parallel_folds, workers_per_fold)` and returns the
-  concurrent fold count, reduced so that
-  `parallel_folds * workers_per_fold <= n_cpu`. `run_loo_cv` first caps
-  `workers_per_fold` at the largest fold batch, since training never starts
-  more workers than that. With `cpus_per_fold` set, the
-  lease check stops LOO before that, if `parallel_folds` leases do not fit the
-  allowed CPUs. Each fold uses
-  `workers_per_fold` worker processes (default `1`), capped at its batch size.
-  Leave `train.workers` at `1` for LOO. Multiple workers are CPU-only;
-  `microbatch_size` requires `workers_per_fold: 1`.
-  Worker CPU affinity is unrestricted unless `cpus_per_fold` is set.
-  There is deliberately **no automatic RAM sizing**.
+  `(n_folds, n_cpu, runs, workers_per_run)` and returns the
+  concurrent fold count, reduced so that `runs * workers_per_run <= n_cpu`.
+  `run_loo_cv` first caps `workers_per_run` at the largest fold batch, since
+  training never starts more workers than that. Each fold uses
+  `parallel.workers_per_run` worker processes (default `1`), capped at its batch
+  size. Multiple workers are CPU-only; `microbatch_size` requires
+  `workers_per_run: 1`. There is deliberately **no automatic RAM sizing**.
 - **Holdout evaluation:** each fold uses its `test` set as a diagnostic holdout,
   evaluated at every periodic checkpoint and at the mandatory final checkpoint.
   It never drives the optimizer.
@@ -212,7 +209,7 @@ optional [`loo`](../../src/hybrax/train/run_config.py) section. The CLI is
   manifest is authoritative for runtime inputs and resolved folds. Editing or
   moving the source tree mid-run cannot desync workers.
 - **Resume** (`--resume <run_dir>`): reloads the bundled `loo-config.json`
-  verbatim (no overrides — `parallel_folds` etc. come from the run dir), validates
+  verbatim (no overrides — `parallel` etc. come from the run dir), validates
   the top-level artifact anchor and manifest, and re-runs folds with missing or
   incomplete completion records. A present malformed or mismatched per-fold
   artifact-identity/fold-ID binding fails loudly before that fold is deleted.
@@ -231,21 +228,6 @@ optional [`loo`](../../src/hybrax/train/run_config.py) section. The CLI is
   each fold's `test` set; a single-fold run reports `NaN` for the cross-fold
   std). Post-hoc metrics honor the stored prediction scope and do not score
   augmented holdout children omitted by `parents`.
-
-### CPU budget for parallel folds
-
-Set `loo.cpus_per_fold` to an integer >= 2 to lease disjoint CPU sets before
-worker imports. The default `null` leaves affinity unrestricted. The budget
-`cpus_per_fold * min(parallel_folds, n_folds)` must fit the parent's allowed
-CPU mask. Linux affinity support is required. The pool prefers distinct
-physical cores using sysfs package/core IDs, falls back to sorted CPU IDs,
-logs each assignment, and reuses sets when workers exit. A `workers_per_fold`
-count above `cpus_per_fold` is a config validation error.
-
-One CPU can fail at warmup in Equinox `error_if` host callbacks with
-`No registered implementation for untyped custom call to
-xla_ffi_python_cpu_callback for Host`. `EQX_ON_ERROR=nan` is diagnostic only;
-it changes error handling and is not a recommended workaround.
 
 ## Recreating predictions after training
 

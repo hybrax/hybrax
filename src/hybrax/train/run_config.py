@@ -39,6 +39,7 @@ _ALLOWED_TOP_LEVEL = {
     "prepare",
     "custom",
     "loo",
+    "parallel",
 }
 _TRAIN_SECTIONS = {
     "data",
@@ -49,12 +50,13 @@ _TRAIN_SECTIONS = {
     "logging",
     "custom_py",
     "custom",
+    "parallel",
 }
 _COMMAND_SECTIONS = {
     "prepare": {"prepare", "custom_py", "custom", "output"},
     "train": _TRAIN_SECTIONS,
     # loo reuses every train section (each fold is a train run) plus its own
-    # `loo` block (holdout sets + fold-level parallelism).
+    # `loo` block (holdout sets).
     "loo": _TRAIN_SECTIONS | {"loo"},
 }
 _Command = Literal["prepare", "train", "loo"]
@@ -115,7 +117,7 @@ class DataConfig(ConfigBase):
 
 
 class TrainConfig(ConfigBase):
-    """Optimizer, batching, and worker settings for one training run.
+    """Optimizer and batching settings for one training run.
 
     ``epochs`` (default 5) is how many passes over the selected process set
     to run; ``--epochs`` on the CLI overrides this, since it is the one knob
@@ -132,14 +134,11 @@ class TrainConfig(ConfigBase):
     many processes contribute to one optimizer update; ``None`` means full-batch.
     ``microbatch_size`` optionally limits how many process solves execute
     together, while preserving that batch mean and one optimizer update. It
-    requires ``workers=1``. A width at least as
+    requires ``parallel.workers_per_run=1``. A width at least as
     large as the batch uses unsplit execution. ``shuffle``
     (default ``True``) reshuffles the process order every epoch;
     ``batch_seed`` (optional) seeds that shuffling independently of ``seed``.
-    ``workers`` (default 1) counts worker processes computing gradients for one
-    update. One solves the whole batch in the training computer process. More
-    workers trade memory for speed: each holds its own compiled solve. They are
-    CPU-only and capped at the batch size. ``allow_stateful_models``
+    ``allow_stateful_models``
     (default ``False``) is the required opt-in
     for reaction modules with a nonzero latent state: training raises before
     it starts without it, because a latent state changes what the model
@@ -165,7 +164,6 @@ class TrainConfig(ConfigBase):
     microbatch_size: int | None = Field(None, gt=0)
     shuffle: bool = True
     batch_seed: int | None = None
-    workers: int = Field(1, gt=0)
     allow_stateful_models: bool = False
     flow_integral_relative_tolerance: float = Field(
         DEFAULT_FLOW_INTEGRAL_RELATIVE_TOLERANCE, gt=0, allow_inf_nan=False
@@ -183,12 +181,6 @@ class TrainConfig(ConfigBase):
         if isinstance(value, dict):
             value = {key: item for key, item in value.items() if key != "devices"}
         return value
-
-    @model_validator(mode="after")
-    def _microbatch_requires_one_worker(self):
-        if self.microbatch_size is not None and self.workers != 1:
-            raise ValueError("microbatching requires train.workers=1")
-        return self
 
     @field_validator("holdout_processes")
     @classmethod
@@ -430,32 +422,11 @@ class LooConfig(ConfigBase):
     """Leave-one/some-process-out cross-validation settings.
 
     ``per_fold_holdout_sets=None`` runs classic leave-one-out: one fold per
-    parent process group. ``parallel_folds`` is how many folds train at once
-    (each fold is its own subprocess). ``workers_per_fold`` (default 1) counts
-    worker processes for each fold's training, capped at the fold's batch size
-    and limited to ``cpus_per_fold`` when that is set. Without ``cpus_per_fold``
-    the orchestrator reduces concurrent folds to keep
-    ``parallel_folds * workers_per_fold <= n_cpu``; with it, LOO stops before
-    training if ``parallel_folds`` leases do not fit the allowed CPUs.
-    `cpus_per_fold` optionally leases disjoint allowed CPUs before worker
-    imports; its default leaves affinity unrestricted.
-    Set these from what your RAM can hold — there is deliberately no automatic
-    RAM sizing.
+    parent process group. Each fold trains in its own subprocess; the
+    ``parallel`` section sets how many folds train at once.
     """
 
     per_fold_holdout_sets: tuple[HoldoutSet, ...] | None = None
-    parallel_folds: int = Field(1, gt=0)
-    workers_per_fold: int = Field(1, gt=0)
-    cpus_per_fold: int | None = Field(None, ge=2)
-
-    @field_validator(
-        "parallel_folds", "workers_per_fold", "cpus_per_fold", mode="before"
-    )
-    @classmethod
-    def _reject_bool(cls, value: Any) -> Any:
-        if isinstance(value, bool):
-            raise ValueError("loo counts must be integers, not bool")
-        return value
 
     @model_validator(mode="before")
     @classmethod
@@ -465,21 +436,39 @@ class LooConfig(ConfigBase):
             value = {k: v for k, v in value.items() if k != "devices_per_fold"}
         return value
 
-    @model_validator(mode="after")
-    def _workers_fit_leased_cpus(self):
-        if (
-            self.cpus_per_fold is not None
-            and self.workers_per_fold > self.cpus_per_fold
-        ):
-            raise ValueError("loo.workers_per_fold must not exceed loo.cpus_per_fold")
-        return self
+
+class ParallelConfig(ConfigBase):
+    """How a ``train`` or ``loo`` command spreads its work over computer processes.
+
+    ``runs`` (default 1) is how many training runs execute at once, each in its
+    own subprocess. Today only LOO uses it: every fold is one run. It is
+    capped at the fold count and reduced until ``runs * workers_per_run``
+    fits the CPU count. Set it from what your RAM holds: there is no
+    automatic RAM sizing.
+
+    ``workers_per_run`` (default 1) counts worker processes computing the
+    gradients of one update. One worker solves the whole batch in the training
+    process itself. More workers trade memory for speed: each holds its own
+    compiled solve. They are CPU-only and capped at the batch size.
+
+    """
+
+    runs: int = Field(1, gt=0)
+    workers_per_run: int = Field(1, gt=0)
+
+    @field_validator("runs", "workers_per_run", mode="before")
+    @classmethod
+    def _reject_bool(cls, value: Any) -> Any:
+        if isinstance(value, bool):
+            raise ValueError("parallel counts must be integers, not bool")
+        return value
 
 
 class RunConfig(ConfigBase):
     """Top-level config object: assembles every ``prepare``/``train``/``loo``
     section (``data``, ``custom_py``, ``train``, ``solver``, ``checkpoint``,
-    ``output``, ``logging``, ``prepare``, ``custom``, ``loo``) — see each
-    section's own docstring for its fields. A given command only reads and
+    ``output``, ``logging``, ``prepare``, ``custom``, ``loo``, ``parallel``) — see
+    each section's own docstring for its fields. A given command only reads and
     validates the sections it actually uses.
     """
 
@@ -493,6 +482,16 @@ class RunConfig(ConfigBase):
     prepare: PrepareConfig | None = None
     custom: Any | None = None
     loo: LooConfig | None = None
+    parallel: ParallelConfig = Field(default_factory=ParallelConfig)
+
+    @model_validator(mode="after")
+    def _microbatch_requires_one_worker(self):
+        if (
+            self.train.microbatch_size is not None
+            and self.parallel.workers_per_run != 1
+        ):
+            raise ValueError("microbatching requires parallel.workers_per_run=1")
+        return self
 
 
 class DefaultCustomConfig(BaseModel):

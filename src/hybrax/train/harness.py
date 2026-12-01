@@ -602,7 +602,7 @@ def _validate_batching_config(
         if config.microbatch_size <= 0:
             raise ValueError("microbatch_size must be positive")
         if config.workers > 1:
-            raise ValueError("microbatching requires train.workers=1")
+            raise ValueError("microbatching requires workers=1")
     if config.workers <= 0:
         raise ValueError("workers must be positive")
     effective_batch_size = _resolve_effective_batch_size(
@@ -2325,7 +2325,7 @@ def train_harness_config_from_run_config(
         epochs=cfg.train.epochs,
         batch_size=cfg.train.batch_size,
         microbatch_size=cfg.train.microbatch_size,
-        workers=cfg.train.workers,
+        workers=cfg.parallel.workers_per_run,
         shuffle_batches=cfg.train.shuffle,
         batch_seed=cfg.train.batch_seed,
         optimizer_name=cfg.train.optimizer,

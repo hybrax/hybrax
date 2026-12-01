@@ -94,8 +94,7 @@ interpolant evaluations, not extra solver steps.
     "batch_size": 8,
     "shuffle": true,
     "seed": 0,
-    "optimizer": "adam",
-    "workers": 1
+    "optimizer": "adam"
   },
   "solver": { "max_steps": 4096, "rtol": 1e-5, "atol": 1e-7 }
 }
@@ -119,7 +118,7 @@ you get a `ValueError`.
 It preserves the logical batch, its process mean, and one optimizer update:
 
 ```json
-{ "train": { "batch_size": null, "microbatch_size": 1, "workers": 1 } }
+{ "train": { "batch_size": null, "microbatch_size": 1 } }
 ```
 
 For twelve processes, this evaluates twelve one-process groups at unchanged
@@ -127,7 +126,7 @@ parameters, then applies one update. Setting `batch_size=1` instead applies twel
 updates per epoch. Omit `microbatch_size` to keep full-width execution. A width at
 least as large as the logical batch also uses full width.
 
-Microbatching requires `train.workers=1`.
+Microbatching requires `parallel.workers_per_run=1`.
 Smaller groups can improve throughput, but can also lose parallelism.
 Numerical results can change with execution width. Compare losses, gradients, and
 short training trajectories on your workload before choosing a width.
@@ -209,12 +208,13 @@ optimizer yourself, wire the schedule in yourself too.
 
 ## Running on more than one core
 
-By default one computer process solves the whole batch. `train.workers` spreads
-the per-process solves of each update over that many worker processes, while the
-training process keeps the optimizer, checkpoints and holdout evaluation:
+By default one computer process solves the whole batch.
+[`parallel.workers_per_run`](config.md#parallel-execution) spreads the per-process
+solves of each update over that many worker processes, while the training process
+keeps the optimizer, checkpoints and holdout evaluation:
 
 ```json
-{ "train": { "workers": 4 } }
+{ "parallel": { "workers_per_run": 4 } }
 ```
 
 Workers trade memory and start-up time for faster updates. Each worker compiles
@@ -228,8 +228,8 @@ committing to a long run.
 Things to know:
 
 - Workers are CPU-only, and the count is capped at the batch size.
-- `microbatch_size` requires `workers: 1`.
-- Results differ slightly from `workers: 1` (and from `microbatch_size`), while
+- `microbatch_size` requires `workers_per_run: 1`.
+- Results differ slightly from `workers_per_run: 1` (and from `microbatch_size`), while
   each setting on its own reproduces exactly. With an explicit solver such as
   `Tsit5`, one update differs only by rounding, but training amplifies such
   differences: on the [HEK293 example](../gallery/hek293_lstm.md), parameters

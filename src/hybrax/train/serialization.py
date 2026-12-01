@@ -287,8 +287,26 @@ def read_run_config_json(path: str | Path) -> tuple[RunConfig, dict[str, Any]]:
     document = read_json(path)
     if "config" not in document:
         raise ValueError(f"{path}: config.json is missing the 'config' block")
-    config = RunConfig.model_validate(document["config"])
+    config = RunConfig.model_validate(_drop_legacy_parallel(document["config"]))
     return config, document
+
+
+def _drop_legacy_parallel(config: dict[str, Any]) -> dict[str, Any]:
+    """Remove the pre-``parallel`` execution keys from a saved config.
+
+    Runs saved before the ``parallel`` section record ``train.workers`` and
+    ``loo.parallel_folds``/``workers_per_fold``/``cpus_per_fold``. They only
+    affected execution, so loading such a run ignores them.
+    """
+    if not isinstance(config, dict):
+        return config  # RunConfig validation reports it
+    config = dict(config)
+    if isinstance(config.get("train"), dict):
+        config["train"] = {k: v for k, v in config["train"].items() if k != "workers"}
+    if isinstance(config.get("loo"), dict):
+        legacy = {"parallel_folds", "workers_per_fold", "cpus_per_fold"}
+        config["loo"] = {k: v for k, v in config["loo"].items() if k not in legacy}
+    return config
 
 
 def update_json(path: str | Path, **fields: Any) -> dict[str, Any]:

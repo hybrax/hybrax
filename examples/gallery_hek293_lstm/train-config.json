@@ -15,10 +15,12 @@
     "seed": 0,
     "allow_stateful_models": true,
     "learning_rate": 0.001,
-    "workers": 5,
     "holdout_processes": [
       "Br7"
     ]
+  },
+  "parallel": {
+    "workers_per_run": 5
   },
   "checkpoint": {
     "every": 50,

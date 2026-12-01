@@ -18,7 +18,6 @@ from hybrax.format.json_io import load_json
 from hybrax.format.serialization import load_process_collection
 
 from .checkpointing import CheckpointWriter, _bundle_prepared_gz
-from .cpu_affinity import check_cpu_budget
 from .forward_plotting import plot_forward_predictions
 from .harness import (
     ForwardConfig,
@@ -51,7 +50,6 @@ from .postprocessing import (
 )
 from .prepare import prepare_artifact
 from .run_config import (
-    LooConfig,
     ModelRef,
     PredictionScope,
     RunConfig,
@@ -241,7 +239,7 @@ def _build_parser() -> argparse.ArgumentParser:
         help=(
             "Path to the run config JSON (same schema as `train` with "
             "`train.holdout_processes` unset, plus an optional `loo` section: "
-            "per_fold_holdout_sets, parallel_folds, workers_per_fold). "
+            "per_fold_holdout_sets). "
             "Required unless --resume."
         ),
     )
@@ -1216,8 +1214,8 @@ def _handle_loo(args: argparse.Namespace) -> int:
             status="complete",
             finished_at=_now_iso(),
             n_folds=len(result.fold_dirs),
-            parallel_folds=result.parallel_folds,
-            workers_per_fold=result.workers_per_fold,
+            runs=result.runs,
+            workers_per_run=result.workers_per_run,
             aggregate=result.aggregate,
         )
         log.info(
@@ -1235,17 +1233,6 @@ def _handle_loo(args: argparse.Namespace) -> int:
     cfg = _apply_train_cli_overrides(loaded.config, args, resolve_output_symlinks=False)
     if cfg.data is None:
         raise ValueError("loo command requires a data config section")
-    loo_cfg = cfg.loo or LooConfig()
-    if loo_cfg.cpus_per_fold is not None:
-        # Fail before the producer. Classic LOO's fold count needs the data, so
-        # assume parallel_folds folds there.
-        holdout_sets = loo_cfg.per_fold_holdout_sets
-        check_cpu_budget(
-            loo_cfg.cpus_per_fold,
-            min(loo_cfg.parallel_folds, len(holdout_sets))
-            if holdout_sets is not None
-            else loo_cfg.parallel_folds,
-        )
     output_dir = Path(cfg.output.dir)
 
     config_json = output_dir / "config.json"
@@ -1330,15 +1317,15 @@ def _handle_loo(args: argparse.Namespace) -> int:
         status="complete",
         finished_at=_now_iso(),
         n_folds=len(result.fold_dirs),
-        parallel_folds=result.parallel_folds,
-        workers_per_fold=result.workers_per_fold,
+        runs=result.runs,
+        workers_per_run=result.workers_per_run,
         aggregate=result.aggregate,
     )
     log.info(
         "LOO complete: %d fold(s) (%d parallel x %d worker(s) each); aggregate=%s",
         len(result.fold_dirs),
-        result.parallel_folds,
-        result.workers_per_fold,
+        result.runs,
+        result.workers_per_run,
         result.aggregate,
     )
     return 0

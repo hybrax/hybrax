@@ -140,7 +140,7 @@ trainable controls. Every checkpoint directory is self-contained (it bundles
 
 ## 9. Opt-in worker processes
 
-Training defaults to `train.workers: 1`. More workers spread each update's
+Training defaults to `parallel.workers_per_run: 1`. More workers spread each update's
 per-process ODE solves over spawned worker processes, trading memory and a few
 seconds of startup for faster updates. Multiple workers are CPU-only and capped
-at the batch size. `microbatch_size` requires `workers: 1`.
+at the batch size. `microbatch_size` requires `workers_per_run: 1`.

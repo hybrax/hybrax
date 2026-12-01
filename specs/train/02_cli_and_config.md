@@ -138,9 +138,10 @@ The `loo` config section:
 | Key | Meaning |
 |---|---|
 | `per_fold_holdout_sets` | List of `{"name"?: ..., "test": [...], "train"?: [...]}` folds. `train` omitted → every process not in `test`; `name` (optional) labels the `folds/<slug>/` dir. Omit the whole key → classic leave-one-out (one fold per process). Holding out any member of an augmentation group excludes the whole group (parent + children) from `train`. |
-| `parallel_folds` | How many folds to train concurrently (default `1`, sequential). Worker CPU affinity is unrestricted unless `cpus_per_fold` is set. You set concurrency from what your RAM holds — there is no automatic RAM sizing. |
-| `workers_per_fold` | Positive worker-process count per fold, default 1. Each fold caps it at its batch size. Without `cpus_per_fold`, concurrent folds are reduced so that `parallel_folds * workers_per_fold <= n_cpu`, with the capped count; with it, the worker count must not exceed `cpus_per_fold`. Leave `train.workers` at 1 for LOO. |
-| `cpus_per_fold` | Optional integer >= 2, default `null` (unrestricted). Leases disjoint allowed logical CPUs per worker before JAX imports, preferring distinct physical cores. Concurrent leases must fit the parent affinity mask. A `workers_per_fold` count above this budget is a config validation error. |
+
+Fold concurrency and workers come from the `parallel` section (see
+[Parallel execution](#parallel-execution)).
+
 Each fold's holdout loss is evaluated at every checkpoint boundary, including the final step.
 
 A fresh LOO run requires the exact output directory not to exist. Use
@@ -349,7 +350,7 @@ for per-leaf control (e.g. freezing some MLP layers). No default — the standar
 
 Top-level keys (unknown keys are rejected):
 `data`, `custom_py`, `train`, `solver`, `checkpoint`, `output`, `logging`,
-`prepare`, `custom`, `loo`. `prepare` needs the `prepare` section; `train`
+`prepare`, `custom`, `loo`, `parallel`. `prepare` needs the `prepare` section; `train`
 needs the `data` section. All paths resolve relative to the config file's
 directory.
 
@@ -374,7 +375,6 @@ directory.
 | `batch_size` | null | Processes per update; null = all. Values larger than the selected process count are invalid. |
 | `shuffle` | true | Independently shuffle each epoch. |
 | `batch_seed` | null | Batch-index seed. |
-| `workers` | 1 | Worker processes for each update's per-process ODE solves. CPU-only with multiple workers; capped at batch size. Trades memory and a few seconds of startup for faster updates. `microbatch_size` requires `workers: 1`. |
 | `allow_stateful_models` | false | Allow reaction modules with latent state (`n_latent > 0`); otherwise they fail fast. |
 
 **`solver`** — [`SolverConfig`](../../src/hybrax/train/run_config.py)
@@ -430,15 +430,23 @@ Inline comments, block comments, trailing commas, and other JSON5-only syntax
 remain invalid. The stdlib parser and generated files retain its
 `NaN`/`Infinity` extensions for non-finite floats.
 
-## Worker processes
+## Parallel execution
+
+**`parallel`** — [`ParallelConfig`](../../src/hybrax/train/run_config.py), read by
+`train` and `loo`:
 
 ```json
-{ "train": { "workers": 4 } }
+{ "parallel": { "runs": 4, "workers_per_run": 1 } }
 ```
-The default is 1. More workers spread each update's per-process ODE solves over
-spawned worker processes. Multiple workers are CPU-only and capped at the batch
-size; `microbatch_size` requires `workers: 1`. See
-[01_design_rationale.md](01_design_rationale.md#9-opt-in-worker-processes).
+
+| Key | Default | Meaning |
+|---|---|---|
+| `runs` | 1 | Training runs executing at once, one subprocess each. Only LOO uses it (one run per fold). Capped at the fold count and reduced until `runs * workers_per_run <= n_cpu`. No automatic RAM sizing. |
+| `workers_per_run` | 1 | Worker processes for each update's per-process ODE solves. CPU-only with multiple workers; capped at batch size. Trades memory and a few seconds of startup for faster updates. `train.microbatch_size` requires `workers_per_run: 1`. See [01_design_rationale.md](01_design_rationale.md#9-opt-in-worker-processes). |
+
+Run directories saved before this section existed record `train.workers` and
+`loo.parallel_folds`/`workers_per_fold`/`cpus_per_fold`; loading their
+`config.json` ignores those keys.
 
 ## Example: `train-config.json`
 
@@ -453,8 +461,10 @@ A minimal training config:
   "custom_py": "custom.py",
   "train": {
     "epochs": 1,
-    "seed": 0,
-    "workers": 4
+    "seed": 0
+  },
+  "parallel": {
+    "workers_per_run": 4
   },
   "solver": {
     "max_steps": 4096,

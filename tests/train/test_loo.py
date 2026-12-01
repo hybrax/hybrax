@@ -5,7 +5,6 @@ from __future__ import annotations
 import gzip
 import json
 import math
-import os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
@@ -46,6 +45,7 @@ from hybrax.train.run_config import (
     DataConfig,
     HoldoutSet,
     LooConfig,
+    ParallelConfig,
     RunConfig,
     TrainConfig,
 )
@@ -1155,7 +1155,7 @@ def _patch_dispatch(monkeypatch) -> dict[str, Any]:
     """Replace the subprocess pool with a stub-fold writer (no real training)."""
     seen: dict[str, Any] = {}
 
-    def fake_pool(config_path, output_dir, artifact_path, folds, parallel, cpu_leases):
+    def fake_pool(config_path, output_dir, artifact_path, folds, parallel):
         seen["pool_folds"] = [f.slug for f in folds]
         seen["artifact_path"] = Path(artifact_path)
         seen["parallel"] = parallel
@@ -1173,7 +1173,7 @@ def test_run_loo_cv_dispatches_only_manifest_folds(monkeypatch, tmp_path):
     cfg = RunConfig(
         data=DataConfig(prepared=Path("prepared.json")),
         train=TrainConfig(epochs=2, seed=10),
-        loo=LooConfig(parallel_folds=2),
+        parallel=ParallelConfig(runs=2),
     )
 
     result = run_loo_cv(
@@ -1184,12 +1184,12 @@ def test_run_loo_cv_dispatches_only_manifest_folds(monkeypatch, tmp_path):
     assert seen["pool_folds"] == ["p1", "p2", "p3"]
     assert seen["artifact_path"] == artifact_path
     assert seen["parallel"] == 2
-    assert result.parallel_folds == 2
+    assert result.runs == 2
     assert result.aggregate["n_folds"] == 3
 
 
 @pytest.mark.parametrize(
-    ("workers_per_fold", "batch_size", "n_cpu", "parallel", "workers"),
+    ("workers_per_run", "batch_size", "n_cpu", "parallel", "workers"),
     [
         # Three CPUs fit only one fold with two workers.
         (2, None, 3, 1, 2),
@@ -1200,7 +1200,7 @@ def test_run_loo_cv_dispatches_only_manifest_folds(monkeypatch, tmp_path):
     ],
 )
 def test_run_loo_cv_reserves_the_workers_folds_start(
-    monkeypatch, tmp_path, workers_per_fold, batch_size, n_cpu, parallel, workers
+    monkeypatch, tmp_path, workers_per_run, batch_size, n_cpu, parallel, workers
 ):
     monkeypatch.setattr(loo_mod.os, "cpu_count", lambda: n_cpu)
     metadata = _runtime_metadata(_three_parent_collection())
@@ -1209,7 +1209,7 @@ def test_run_loo_cv_reserves_the_workers_folds_start(
     cfg = RunConfig(
         data=DataConfig(prepared=Path("prepared.json")),
         train=TrainConfig(epochs=2, seed=10, batch_size=batch_size),
-        loo=LooConfig(parallel_folds=3, workers_per_fold=workers_per_fold),
+        parallel=ParallelConfig(runs=3, workers_per_run=workers_per_run),
     )
 
     result = run_loo_cv(
@@ -1219,33 +1219,7 @@ def test_run_loo_cv_reserves_the_workers_folds_start(
     )
 
     assert seen["parallel"] == parallel
-    assert result.workers_per_fold == workers
-
-
-@pytest.mark.parametrize("workers", [1, 2])
-def test_microbatch_loo_requires_one_worker_before_dispatch(
-    monkeypatch, tmp_path, workers
-):
-    monkeypatch.setattr(loo_mod.os, "cpu_count", lambda: 16)
-    metadata = _runtime_metadata(_three_parent_collection())
-    _patch_runtime_metadata(monkeypatch, tmp_path, metadata)
-    seen = _patch_dispatch(monkeypatch)
-    cfg = RunConfig(
-        data=DataConfig(prepared=Path("prepared.json")),
-        train=TrainConfig(microbatch_size=3),
-        loo=LooConfig(workers_per_fold=workers),
-    )
-    if workers == 1:
-        result = run_loo_cv(
-            cfg=cfg, config_path=tmp_path / "loo-config.json", output_dir=tmp_path
-        )
-        assert result.workers_per_fold == 1
-    else:
-        with pytest.raises(ValueError, match="loo.workers_per_fold=1"):
-            run_loo_cv(
-                cfg=cfg, config_path=tmp_path / "loo-config.json", output_dir=tmp_path
-            )
-        assert not seen
+    assert result.workers_per_run == workers
 
 
 def test_run_loo_cv_resume_requires_identity_bound_completion(monkeypatch, tmp_path):
@@ -1258,7 +1232,6 @@ def test_run_loo_cv_resume_requires_identity_bound_completion(monkeypatch, tmp_p
     cfg = RunConfig(
         data=DataConfig(prepared=Path("prepared.json")),
         train=TrainConfig(epochs=2, seed=10),
-        loo=LooConfig(parallel_folds=1),
     )
 
     run_loo_cv(
@@ -1288,7 +1261,6 @@ def test_run_loo_cv_resume_skips_matching_completed_fold(monkeypatch, tmp_path):
     cfg = RunConfig(
         data=DataConfig(prepared=Path("prepared.json")),
         train=TrainConfig(epochs=2, seed=10),
-        loo=LooConfig(parallel_folds=1),
     )
 
     run_loo_cv(
@@ -1425,7 +1397,6 @@ def _write_min_config(path: Path) -> None:
             {
                 "data": {"prepared": "prepared.json"},
                 "train": {"epochs": 2, "seed": 7},
-                "loo": {"parallel_folds": 1},
             }
         )
     )
@@ -1523,8 +1494,8 @@ def test_loo_cli_orchestrator_produces_before_dispatch(monkeypatch, tmp_path):
         }
         return LOOResult(
             fold_dirs=(out_dir / "folds" / "p1",),
-            parallel_folds=1,
-            workers_per_fold=1,
+            runs=1,
+            workers_per_run=1,
             summary_csv_path=out_dir / "loo_summary.csv",
             aggregate_json_path=out_dir / "loo_aggregate.json",
             aggregate={"n_folds": 1},
@@ -1560,8 +1531,8 @@ def test_loo_cli_orchestrator_produces_before_dispatch(monkeypatch, tmp_path):
 def _stub_loo_result(output_dir: Path) -> LOOResult:
     return LOOResult(
         fold_dirs=(),
-        parallel_folds=1,
-        workers_per_fold=1,
+        runs=1,
+        workers_per_run=1,
         summary_csv_path=output_dir / "loo_summary.csv",
         aggregate_json_path=output_dir / "loo_aggregate.json",
         aggregate={"n_folds": 0},
@@ -1821,8 +1792,8 @@ def test_loo_cli_resume_does_not_load_collection(monkeypatch, tmp_path):
         "run_loo_cv",
         lambda **kwargs: LOOResult(
             fold_dirs=(),
-            parallel_folds=1,
-            workers_per_fold=1,
+            runs=1,
+            workers_per_run=1,
             summary_csv_path=run_dir / "loo_summary.csv",
             aggregate_json_path=run_dir / "loo_aggregate.json",
             aggregate={"n_folds": 2},
@@ -1850,91 +1821,34 @@ def test_loo_cli_rejects_config_and_resume_together(tmp_path):
     assert cli.main(["loo", "--config", "x.json", "--resume", str(tmp_path)]) == 1
 
 
-def test_run_loo_cv_affinity_budget(monkeypatch, tmp_path):
-    metadata = _runtime_metadata(_three_parent_collection())
-    _patch_runtime_metadata(monkeypatch, tmp_path, metadata)
-    _patch_dispatch(monkeypatch)
-    monkeypatch.setattr(os, "sched_getaffinity", lambda _: {2, 4, 6, 8}, raising=False)
-    monkeypatch.setattr(os, "sched_setaffinity", lambda *_: None, raising=False)
-    original_pool = loo_mod._dispatch_pool
+def test_dispatch_pool_runs_every_fold_and_reports_failures(monkeypatch, tmp_path):
+    calls = []
 
-    def pool(*args, cpu_leases):
-        with cpu_leases.lease() as first, cpu_leases.lease() as second:
-            assert len(first) == len(second) == 2
-            assert set(first).isdisjoint(second)
-        original_pool(*args, cpu_leases=cpu_leases)
+    def dispatch(_config, _output, _artifact, idx):
+        calls.append(idx)
+        if idx == 0:
+            raise OSError("launch failed")
+        return 2 if idx == 2 else 0
 
-    monkeypatch.setattr(loo_mod, "_dispatch_pool", pool)
-    cfg = RunConfig(
-        data=DataConfig(prepared=Path("prepared.json")),
-        loo=LooConfig(parallel_folds=2, cpus_per_fold=2),
-    )
-    result = run_loo_cv(
-        cfg=cfg, config_path=tmp_path / "loo-config.json", output_dir=tmp_path
-    )
-    assert result.parallel_folds == 2
-
-    with pytest.raises(ValueError, match="requires 6 CPUs.*allows 4"):
-        run_loo_cv(
-            cfg=cfg.model_copy(
-                update={"loo": LooConfig(parallel_folds=3, cpus_per_fold=2)}
-            ),
-            config_path=tmp_path / "loo-config.json",
-            output_dir=tmp_path,
-        )
+    monkeypatch.setattr(loo_mod, "_dispatch_worker", dispatch)
+    folds = [loo_mod.Fold(i, (f"p{i}",), ("train",), f"p{i}", i) for i in range(3)]
+    with pytest.raises(
+        RuntimeError, match=r"p0 \(OSError: launch failed\).*p2 \(exit 2\)"
+    ):
+        loo_mod._dispatch_pool(tmp_path, tmp_path, tmp_path, folds, 1)
+    assert calls == [0, 1, 2]
 
 
-def test_loo_config_rejects_more_workers_than_leased_cpus():
-    with pytest.raises(ValueError, match="must not exceed loo.cpus_per_fold"):
-        LooConfig(cpus_per_fold=2, workers_per_fold=4)
-
-
-@pytest.mark.parametrize(("holdout_sets", "allowed"), [(None, 3), (3, 5)])
-def test_loo_cli_checks_cpu_budget_before_producer(
-    monkeypatch, tmp_path, holdout_sets, allowed
-):
-    cfg_path = tmp_path / "config.json"
-    _write_min_config(cfg_path)
-    config = json.loads(cfg_path.read_text())
-    config["loo"] = {"parallel_folds": 4, "cpus_per_fold": 2}
-    if holdout_sets is not None:
-        # Fewer folds than parallel_folds: only three leases are needed.
-        config["loo"]["per_fold_holdout_sets"] = [
-            {"test": [f"p{i}"]} for i in range(1, holdout_sets + 1)
-        ]
-    cfg_path.write_text(json.dumps(config))
-    (tmp_path / "prepared.json").write_text("{}")
-    monkeypatch.setattr(
-        os, "sched_getaffinity", lambda _: set(range(allowed)), raising=False
-    )
-    monkeypatch.setattr(os, "sched_setaffinity", lambda *_: None, raising=False)
-    monkeypatch.setattr(cli, "_dispatch_producer", lambda *_a: pytest.fail("produced"))
-    out_dir = tmp_path / "out"
-    with pytest.raises(ValueError, match=f"allows {allowed}"):
-        cli.main(["loo", "--config", str(cfg_path), "--output-dir", str(out_dir)])
-    assert not out_dir.exists()
-
-
-@pytest.mark.parametrize("workers", [1, 3])
-def test_effective_fold_config_sets_worker_count(tmp_path, workers):
+def test_fold_harness_config_gets_fold_seed_and_workers(tmp_path):
     cfg = RunConfig(
         data=DataConfig(prepared=Path("data.json")),
-        loo=LooConfig(workers_per_fold=workers),
+        parallel=ParallelConfig(workers_per_run=2),
     )
     fold = loo_mod.Fold(0, ("test",), ("train",), "fold-0", 42)
-    effective, _, _ = loo_mod._effective_fold_config(cfg, fold, tmp_path, None)
-    assert effective.train.workers == workers
-    assert effective.train.seed == 42
-
-
-def test_loo_rejects_train_workers(tmp_path):
-    cfg = RunConfig(
-        train=TrainConfig(workers=2),
-        data=DataConfig(prepared=Path("data.json")),
-    )
-    fold = loo_mod.Fold(0, ("test",), ("train",), "fold-0", 42)
-    with pytest.raises(ValueError, match="use loo.workers_per_fold"):
-        loo_mod._effective_fold_config(cfg, fold, tmp_path, None)
+    effective, fold_dir, _ = loo_mod._effective_fold_config(cfg, fold, tmp_path, None)
+    harness_cfg = loo_mod._fold_harness_config(effective, fold, fold_dir)
+    assert harness_cfg.seed == 42
+    assert harness_cfg.workers == 2
 
 
 def test_fold_configs_do_not_share_mutable_custom_state(tmp_path):

@@ -241,6 +241,6 @@ See [The Python API](../train/save_load_predict.md).
 
 ### 9. Worker processes
 
-Training uses `train.workers` worker processes, default 1. Each worker holds its
+Training uses `parallel.workers_per_run` worker processes, default 1. Each worker holds its
 own compiled solve, trading memory for speed. Counts are capped at the batch size;
 multiple workers are CPU-only.

@@ -30,6 +30,14 @@ public API; such entries are marked **Breaking**.
 
 ### Changed
 
+- **Breaking:** a new top-level `parallel` section holds the execution settings:
+  `parallel.runs` replaces `loo.parallel_folds`, and `parallel.workers_per_run`
+  replaces `train.workers` and `loo.workers_per_fold`. Configs with the old keys
+  fail validation. Saved run directories that record them still load, but LOO runs
+  whose config set them cannot be resumed. `compute_parallel_folds` takes `runs`
+  and `workers_per_run` instead of `parallel_folds` and `workers_per_fold`, and
+  `LOOResult` and the completion record in a LOO run's `config.json` use the same
+  new names.
 - Continuous cumulative flows stored as splines pass the direction check if their
   rate has the wrong sign by at most 1e-9 of their largest rate. Before, any
   wrong-sign rate failed, which rejected monotone fits whose flat stretches leave
@@ -87,6 +95,7 @@ public API; such entries are marked **Breaking**.
 
 ### Removed
 
+- **Breaking:** `loo.cpus_per_fold` and the CPU pinning of LOO folds.
 - **Breaking:** `hybrax.format.splines.fit_monotone_timeseries_spline` and the
   `hybrax.format.monotone_spline` module. Use `fit_smoothing_spline` with
   `monotone="increasing"` or `"decreasing"` and `pin_endpoints=True` on a

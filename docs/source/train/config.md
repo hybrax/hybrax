@@ -61,14 +61,15 @@ pipeline if you want to.
 |---|---|---|
 | `prepare` | prepare | `raw_input`, validation strictness, required controls, `augmentation` |
 | `data` | train, loo | `prepared`, `processes`, `targets`, `target_source` |
-| `train` | train, loo | `epochs`, `seed`, `optimizer`, `learning_rate`, `grad_clip_norm`, `batch_size`, `microbatch_size`, `shuffle`, `workers`, `allow_stateful_models`, `flow_integral_relative_tolerance`, `flow_integral_volume_fraction`; `holdout_processes` for train only |
+| `train` | train, loo | `epochs`, `seed`, `optimizer`, `learning_rate`, `grad_clip_norm`, `batch_size`, `microbatch_size`, `shuffle`, `allow_stateful_models`, `flow_integral_relative_tolerance`, `flow_integral_volume_fraction`; `holdout_processes` for train only |
 | `solver` | train, forward, loo | `max_steps`, `rtol`, `atol` |
 | `checkpoint` | train, loo | `every`, `bundle_prepared`, `keep_best`, `select_by` |
 | `output` | all | `dir`, plotting |
 | `logging` | all | `decimals`: rounding precision for logged numbers |
 | `custom_py` | all | path to your hooks file |
 | `custom` | all | free-form, handed to your hooks |
-| `loo` | loo | `per_fold_holdout_sets`, `parallel_folds`, `workers_per_fold`, `cpus_per_fold` |
+| `loo` | loo | `per_fold_holdout_sets` |
+| `parallel` | train, loo | `runs`, `workers_per_run` |
 | `models` | forward | list of run or checkpoint directories |
 
 The [`build_solver`](train.md#hook-build_solver) hook selects the solver instance;
@@ -120,9 +121,9 @@ help or hurt depending on the filesystem and workload.
     "epochs": 2000,
     "seed": 0,
     "learning_rate": 3e-4,
-    "grad_clip_norm": 10.0,
-    "workers": 1
+    "grad_clip_norm": 10.0
   },
+  "parallel": { "workers_per_run": 1 },
   "solver": { "max_steps": 4096, "rtol": 1e-5, "atol": 1e-7 },
   "checkpoint": { "every": 100 },
   "custom": { "hidden_width": 32 }
@@ -203,24 +204,24 @@ for defaults you do not want to repeat in every config file.
 - **`hybrax loo` has a hidden `--fold` flag.** It is internal fold dispatch. Do not
   use it.
 
-## LOO CPU affinity
+## Parallel execution
 
-`loo.cpus_per_fold` defaults to `null`, leaving fold CPU affinity
-unrestricted. An integer of at least 2 leases that many allowed logical CPUs
-per fold. The concurrent folds must fit within the parent's allowed CPU set;
-otherwise the run fails before the runtime producer starts. Concurrency is
-capped at the number of folds; for classic leave-one-out the early check
-assumes `parallel_folds` folds. Linux CPU affinity support is required when this option is set.
+The `parallel` section sets how a `train` or `loo` command uses computer
+processes:
 
-The pool prefers distinct physical cores across all leases using Linux sysfs
-package/core IDs, then uses SMT siblings. Without readable topology it uses
-sorted CPU IDs. Each completed fold returns its CPUs to the pool. Affinity
-is applied before importing JAX, is inherited by the fold's worker processes,
-and is logged for each fold.
+```json
+{ "parallel": { "runs": 4, "workers_per_run": 2 } }
+```
 
-`workers_per_fold` controls worker processes, separately from CPU affinity. With
-`cpus_per_fold` set, a worker count above that CPU budget is a config validation
-error. See [CPU budget for parallel folds](loo.md#cpu-budget-for-parallel-folds).
+- `runs` (default 1) is how many training runs execute at once, each in its own
+  computer process. Only `loo` uses it today: every fold is one run. LOO caps it at
+  the fold count and lowers it until `runs * workers_per_run` fits the CPU count.
+  Each run holds its own data and compiled model, so choose it from what your RAM
+  holds.
+- `workers_per_run` (default 1) spreads the per-process solves of each training
+  update over that many worker processes, capped at the batch size. One worker
+  solves the batch in the training process itself. Multiple workers are CPU-only
+  and require `train.microbatch_size` to be unset.
 
 ## See also
 

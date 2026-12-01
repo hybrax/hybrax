@@ -38,7 +38,6 @@ from hybrax.format import validate_augmented_parent_refs
 from hybrax.format.dataclasses import AugmentedBioProcess, BioProcessCollection
 from hybrax.format.json_io import load_json
 
-from .cpu_affinity import CpuLeases
 from .harness import (
     ForwardConfig,
     ForwardResult,
@@ -127,8 +126,8 @@ class LOOResult:
     """Outputs of a full LOO sweep (returned by :func:`run_loo_cv`)."""
 
     fold_dirs: tuple[Path, ...]
-    parallel_folds: int
-    workers_per_fold: int
+    runs: int
+    workers_per_run: int
     summary_csv_path: Path
     aggregate_json_path: Path
     aggregate: dict[str, Any]
@@ -509,15 +508,14 @@ def resolve_folds(
 
 
 def compute_parallel_folds(
-    n_folds: int, n_cpu: int, parallel_folds: int, workers_per_fold: int
+    n_folds: int, n_cpu: int, runs: int, workers_per_run: int
 ) -> int:
     """Return how many folds train at once.
 
-    That is the requested ``parallel_folds``, capped at the fold count and
-    reduced until ``parallel_folds * workers_per_fold <= n_cpu`` (but never
-    below one fold).
+    That is the requested ``runs``, capped at the fold count and reduced until
+    ``runs * workers_per_run <= n_cpu`` (but never below one fold).
     """
-    return max(1, min(parallel_folds, n_folds, n_cpu // workers_per_fold))
+    return max(1, min(runs, n_folds, n_cpu // workers_per_run))
 
 
 # ---------------------------------------------------------------------------
@@ -576,26 +574,10 @@ def _dispatch_worker(
     output_dir: Path,
     artifact_path: Path,
     fold_idx: int,
-    cpus: tuple[int, ...] | None = None,
 ) -> int:
     """Run one fold subprocess. Returns its exit code."""
-    cmd = _worker_cmd(config_path, output_dir, artifact_path, fold_idx)
-    if cpus is not None:
-        # A fresh interpreter pins its only thread before any Hybrax/JAX import.
-        # Exec preserves affinity, which all later runtime threads inherit.
-        cmd = [
-            sys.executable,
-            "-c",
-            (
-                "import os, sys; "
-                "os.sched_setaffinity(0, {int(c) for c in sys.argv[1].split(',')}); "
-                "os.execv(sys.argv[2], sys.argv[2:])"
-            ),
-            ",".join(map(str, cpus)),
-            *cmd,
-        ]
     proc = subprocess.Popen(
-        cmd,
+        _worker_cmd(config_path, output_dir, artifact_path, fold_idx),
         env=_worker_env(),
     )
     return proc.wait()
@@ -607,21 +589,13 @@ def _dispatch_pool(
     artifact_path: Path,
     folds: list[Fold],
     parallel: int,
-    cpu_leases: CpuLeases | None = None,
 ) -> None:
     """Run ``folds`` in a pool of ``parallel`` worker subprocesses."""
     failures: list[tuple[str, str]] = []
 
     def _run(fold: Fold) -> None:
         try:
-            if cpu_leases is None:
-                rc = _dispatch_worker(config_path, output_dir, artifact_path, fold.idx)
-            else:
-                with cpu_leases.lease() as cpus:
-                    logger.info("LOO fold %d (%s): CPUs %s", fold.idx, fold.slug, cpus)
-                    rc = _dispatch_worker(
-                        config_path, output_dir, artifact_path, fold.idx, cpus
-                    )
+            rc = _dispatch_worker(config_path, output_dir, artifact_path, fold.idx)
             if rc != 0:
                 failures.append((fold.slug, f"exit {rc}"))
         except Exception as exc:  # noqa: BLE001 - record, don't abort other folds
@@ -672,10 +646,6 @@ class TrainedFold:
 def _effective_fold_config(
     cfg: RunConfig, fold: Fold, output_dir: Path, custom_py: Path | None
 ) -> tuple[RunConfig, Path, Path | None]:
-    if cfg.train.workers != 1:
-        raise ValueError(
-            "LOO training must use loo.workers_per_fold, not train.workers"
-        )
     # Deep copy: frozen configs still hold mutable containers (``custom``, noise
     # dicts, ...), and the runtime producer runs every fold's scale hook in one
     # process. A hook editing its config must not reach later folds. Hooks of one
@@ -686,12 +656,7 @@ def _effective_fold_config(
     effective_cfg = cfg.model_copy(
         update={
             "data": cfg.data.model_copy(update={"processes": fold.train}),
-            "train": cfg.train.model_copy(
-                update={
-                    "seed": fold.seed,
-                    "workers": cfg.loo.workers_per_fold if cfg.loo is not None else 1,
-                }
-            ),
+            "train": cfg.train.model_copy(update={"seed": fold.seed}),
             "output": cfg.output.model_copy(update={"dir": fold_dir.resolve()}),
             "custom_py": fold_custom,
         }
@@ -1147,28 +1112,18 @@ def run_loo_cv(
     )
     folds = tuple(_fold_from_record(fold) for fold in metadata.folds)
     n_folds = len(folds)
-    loo_cfg = cfg.loo or LooConfig()
-    cpu_leases = (
-        CpuLeases(loo_cfg.cpus_per_fold, min(loo_cfg.parallel_folds, n_folds))
-        if loo_cfg.cpus_per_fold is not None
-        else None
-    )
-    n_cpu = (
-        len(os.sched_getaffinity(0)) if cpu_leases is not None else os.cpu_count() or 1
-    )
-    if cfg.train.microbatch_size is not None and loo_cfg.workers_per_fold > 1:
-        raise ValueError("microbatching requires loo.workers_per_fold=1")
+    n_cpu = os.cpu_count() or 1
     # Training starts at most one worker per batch process, so reserve CPUs for
     # no more than that.
     workers = min(
-        loo_cfg.workers_per_fold,
+        cfg.parallel.workers_per_run,
         max(cfg.train.batch_size or len(fold.train) for fold in folds),
     )
-    parallel = compute_parallel_folds(n_folds, n_cpu, loo_cfg.parallel_folds, workers)
-    if loo_cfg.parallel_folds > n_folds:
+    parallel = compute_parallel_folds(n_folds, n_cpu, cfg.parallel.runs, workers)
+    if cfg.parallel.runs > n_folds:
         logger.info(
-            "LOO: parallel_folds=%d exceeds the %d resolved fold(s); clamped to %d.",
-            loo_cfg.parallel_folds,
+            "LOO: parallel.runs=%d exceeds the %d resolved fold(s); clamped to %d.",
+            cfg.parallel.runs,
             n_folds,
             parallel,
         )
@@ -1205,7 +1160,6 @@ def run_loo_cv(
             artifact_path,
             pending,
             parallel,
-            cpu_leases=cpu_leases,
         )
 
     summary_csv_path = output_dir / "loo_summary.csv"
@@ -1220,8 +1174,8 @@ def run_loo_cv(
     _plot_cross_fold_losses(folds=folds, output_dir=output_dir)
     return LOOResult(
         fold_dirs=tuple(output_dir / "folds" / fold.slug for fold in folds),
-        parallel_folds=parallel,
-        workers_per_fold=workers,
+        runs=parallel,
+        workers_per_run=workers,
         summary_csv_path=summary_csv_path,
         aggregate_json_path=aggregate_json_path,
         aggregate=aggregate,
