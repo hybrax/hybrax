@@ -325,7 +325,6 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../constants/index.html">hybrax.train.constants</a></li>
 <li class="toctree-l2 current current-page"><a class="current reference internal" href="#">hybrax.train.controls</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../controls_store/index.html">hybrax.train.controls_store</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../cpu_affinity/index.html">hybrax.train.cpu_affinity</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../defaults/index.html">hybrax.train.defaults</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../dense/index.html">hybrax.train.dense</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../diffrax_callbacks/index.html">hybrax.train.diffrax_callbacks</a></li>
@@ -579,6 +578,8 @@ spline/linear evaluator.</p>
 <dt class="sig sig-object py" id="hybrax.train.controls.build_spline_payload">
 <span class="sig-prename descclassname"><span class="pre">hybrax.train.controls.</span></span><span class="sig-name descname"><span class="pre">build_spline_payload</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sources</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/controls.html#build_spline_payload"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.controls.build_spline_payload" title="Link to this definition">¶</a></dt>
 <dd><p>Rebase spline sources onto one union break grid.</p>
+<p>Returns float64 <code class="docutils literal notranslate"><span class="pre">breaks</span></code> of shape <code class="docutils literal notranslate"><span class="pre">(n_breaks,)</span></code> and <code class="docutils literal notranslate"><span class="pre">coeffs</span></code> of shape
+<code class="docutils literal notranslate"><span class="pre">(n_breaks</span> <span class="pre">-</span> <span class="pre">1,</span> <span class="pre">len(sources),</span> <span class="pre">4)</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>sources</strong> (<em>list</em><em>[</em><a class="reference internal" href="#hybrax.train.controls.SignalSource" title="hybrax.train.controls.SignalSource"><em>SignalSource</em></a><em>]</em>)</p>

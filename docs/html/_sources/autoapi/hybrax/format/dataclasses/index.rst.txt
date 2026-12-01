@@ -259,12 +259,6 @@ Module Contents
       :type:  hybrax.format.time_series.TimeSeries | StaticVariable
 
 
-   .. py:attribute:: is_controlled
-      :type:  bool
-      :value: False
-
-
-
    .. py:attribute:: name
       :type:  str
 

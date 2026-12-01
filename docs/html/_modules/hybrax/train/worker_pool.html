@@ -324,7 +324,6 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/constants/index.html">hybrax.train.constants</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/controls/index.html">hybrax.train.controls</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/controls_store/index.html">hybrax.train.controls_store</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/cpu_affinity/index.html">hybrax.train.cpu_affinity</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/defaults/index.html">hybrax.train.defaults</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/dense/index.html">hybrax.train.dense</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/diffrax_callbacks/index.html">hybrax.train.diffrax_callbacks</a></li>
@@ -386,7 +385,7 @@ overview of what Hybrax can do, see the
           <h1>Source code for hybrax.train.worker_pool</h1><div class="highlight"><pre>
 <span></span><span class="sd">"""CPU worker processes that compute per-process gradients for one training run.</span>
 
-<span class="sd">``train.workers &gt; 1`` spreads the ODE solves of one optimizer update over</span>
+<span class="sd">``parallel.workers_per_run &gt; 1`` spreads the ODE solves of one optimizer update over</span>
 <span class="sd">spawned computer processes. The parent keeps the optimizer, checkpoints, and</span>
 <span class="sd">holdout evaluation. Per update it sends every worker the same parameters,</span>
 <span class="sd">collects one loss and gradient per batch process, averages them in batch</span>
@@ -545,12 +544,12 @@ overview of what Hybrax can do, see the
         <span class="bp">self</span><span class="p">,</span> <span class="n">workers</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">build_gradient</span><span class="p">:</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">context</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">,</span> <span class="n">params</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">jax</span><span class="o">.</span><span class="n">default_backend</span><span class="p">()</span> <span class="o">!=</span> <span class="s2">"cpu"</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"train.workers &gt; 1 is only supported on CPU"</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"parallel.workers_per_run &gt; 1 is only supported on CPU"</span><span class="p">)</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">payload</span> <span class="o">=</span> <span class="n">_dumps</span><span class="p">((</span><span class="n">build_gradient</span><span class="p">,</span> <span class="n">context</span><span class="p">,</span> <span class="n">params</span><span class="p">))</span>
         <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
-                <span class="s2">"train.workers &gt; 1 must send the model to worker processes, but "</span>
+                <span class="s2">"parallel.workers_per_run &gt; 1 must send the model to workers, but "</span>
                 <span class="sa">f</span><span class="s2">"it cannot be pickled: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span>
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
         <span class="n">custom_module</span> <span class="o">=</span> <span class="n">sys</span><span class="o">.</span><span class="n">modules</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">CUSTOM_MODULE_NAME</span><span class="p">)</span>

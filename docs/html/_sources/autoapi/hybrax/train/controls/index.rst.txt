@@ -147,6 +147,9 @@ Module Contents
 
    Rebase spline sources onto one union break grid.
 
+   Returns float64 ``breaks`` of shape ``(n_breaks,)`` and ``coeffs`` of shape
+   ``(n_breaks - 1, len(sources), 4)``.
+
 
 .. py:function:: collect_discrete_event_metadata(process, species_names)
 

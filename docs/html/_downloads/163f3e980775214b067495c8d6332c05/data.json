@@ -16274,7 +16274,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -16283,7 +16282,6 @@
                 "glycerol": {
                   "name": "glycerol",
                   "unit": "g/kg",
-                  "is_controlled": true,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 359.6726325328567
@@ -16292,7 +16290,6 @@
                 "product": {
                   "name": "product",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -19458,7 +19455,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -19467,7 +19463,6 @@
                 "glycerol": {
                   "name": "glycerol",
                   "unit": "g/kg",
-                  "is_controlled": true,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -19476,7 +19471,6 @@
                 "product": {
                   "name": "product",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -35881,7 +35875,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -35890,7 +35883,6 @@
                 "glycerol": {
                   "name": "glycerol",
                   "unit": "g/kg",
-                  "is_controlled": true,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 359.6726325328567
@@ -35899,7 +35891,6 @@
                 "product": {
                   "name": "product",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -39055,7 +39046,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -39064,7 +39054,6 @@
                 "glycerol": {
                   "name": "glycerol",
                   "unit": "g/kg",
-                  "is_controlled": true,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -39073,7 +39062,6 @@
                 "product": {
                   "name": "product",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -55493,7 +55481,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -55502,7 +55489,6 @@
                 "glycerol": {
                   "name": "glycerol",
                   "unit": "g/kg",
-                  "is_controlled": true,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 359.6726325328567
@@ -55511,7 +55497,6 @@
                 "product": {
                   "name": "product",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -58544,7 +58529,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -58553,7 +58537,6 @@
                 "glycerol": {
                   "name": "glycerol",
                   "unit": "g/kg",
-                  "is_controlled": true,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -58562,7 +58545,6 @@
                 "product": {
                   "name": "product",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -75114,7 +75096,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -75123,7 +75104,6 @@
                 "glycerol": {
                   "name": "glycerol",
                   "unit": "g/kg",
-                  "is_controlled": true,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 359.6726325328567
@@ -75132,7 +75112,6 @@
                 "product": {
                   "name": "product",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -78263,7 +78242,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -78272,7 +78250,6 @@
                 "glycerol": {
                   "name": "glycerol",
                   "unit": "g/kg",
-                  "is_controlled": true,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -78281,7 +78258,6 @@
                 "product": {
                   "name": "product",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -94696,7 +94672,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -94705,7 +94680,6 @@
                 "glycerol": {
                   "name": "glycerol",
                   "unit": "g/kg",
-                  "is_controlled": true,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 369.67705797087456
@@ -94714,7 +94688,6 @@
                 "product": {
                   "name": "product",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -97835,7 +97808,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -97844,7 +97816,6 @@
                 "glycerol": {
                   "name": "glycerol",
                   "unit": "g/kg",
-                  "is_controlled": true,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -97853,7 +97824,6 @@
                 "product": {
                   "name": "product",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -114130,7 +114100,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -114139,7 +114108,6 @@
                 "glycerol": {
                   "name": "glycerol",
                   "unit": "g/kg",
-                  "is_controlled": true,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 369.67705797087456
@@ -114148,7 +114116,6 @@
                 "product": {
                   "name": "product",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -117218,7 +117185,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -117227,7 +117193,6 @@
                 "glycerol": {
                   "name": "glycerol",
                   "unit": "g/kg",
-                  "is_controlled": true,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -117236,7 +117201,6 @@
                 "product": {
                   "name": "product",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -133387,7 +133351,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -133396,7 +133359,6 @@
                 "glycerol": {
                   "name": "glycerol",
                   "unit": "g/kg",
-                  "is_controlled": true,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 369.67705797087456
@@ -133405,7 +133367,6 @@
                 "product": {
                   "name": "product",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -136388,7 +136349,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -136397,7 +136357,6 @@
                 "glycerol": {
                   "name": "glycerol",
                   "unit": "g/kg",
-                  "is_controlled": true,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -136406,7 +136365,6 @@
                 "product": {
                   "name": "product",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -152648,7 +152606,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -152657,7 +152614,6 @@
                 "glycerol": {
                   "name": "glycerol",
                   "unit": "g/kg",
-                  "is_controlled": true,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 369.67705797087456
@@ -152666,7 +152622,6 @@
                 "product": {
                   "name": "product",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -155739,7 +155694,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -155748,7 +155702,6 @@
                 "glycerol": {
                   "name": "glycerol",
                   "unit": "g/kg",
-                  "is_controlled": true,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -155757,7 +155710,6 @@
                 "product": {
                   "name": "product",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -171501,7 +171453,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -171510,7 +171461,6 @@
                 "glycerol": {
                   "name": "glycerol",
                   "unit": "g/kg",
-                  "is_controlled": true,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 361.3202927687222
@@ -171519,7 +171469,6 @@
                 "product": {
                   "name": "product",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -174400,7 +174349,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -174409,7 +174357,6 @@
                 "glycerol": {
                   "name": "glycerol",
                   "unit": "g/kg",
-                  "is_controlled": true,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -174418,7 +174365,6 @@
                 "product": {
                   "name": "product",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -190932,7 +190878,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -190941,7 +190886,6 @@
                 "glycerol": {
                   "name": "glycerol",
                   "unit": "g/kg",
-                  "is_controlled": true,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 361.3202927687222
@@ -190950,7 +190894,6 @@
                 "product": {
                   "name": "product",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -194125,7 +194068,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -194134,7 +194076,6 @@
                 "glycerol": {
                   "name": "glycerol",
                   "unit": "g/kg",
-                  "is_controlled": true,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -194143,7 +194084,6 @@
                 "product": {
                   "name": "product",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -210535,7 +210475,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -210544,7 +210483,6 @@
                 "glycerol": {
                   "name": "glycerol",
                   "unit": "g/kg",
-                  "is_controlled": true,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 361.3202927687222
@@ -210553,7 +210491,6 @@
                 "product": {
                   "name": "product",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -213600,7 +213537,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -213609,7 +213545,6 @@
                 "glycerol": {
                   "name": "glycerol",
                   "unit": "g/kg",
-                  "is_controlled": true,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -213618,7 +213553,6 @@
                 "product": {
                   "name": "product",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -229868,7 +229802,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -229877,7 +229810,6 @@
                 "glycerol": {
                   "name": "glycerol",
                   "unit": "g/kg",
-                  "is_controlled": true,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 361.3202927687222
@@ -229886,7 +229818,6 @@
                 "product": {
                   "name": "product",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -232942,7 +232873,6 @@
                 "biomass": {
                   "name": "biomass",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -232951,7 +232881,6 @@
                 "glycerol": {
                   "name": "glycerol",
                   "unit": "g/kg",
-                  "is_controlled": true,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0
@@ -232960,7 +232889,6 @@
                 "product": {
                   "name": "product",
                   "unit": "g/kg",
-                  "is_controlled": false,
                   "concentration": {
                     "type": "StaticVariable",
                     "value": 0.0

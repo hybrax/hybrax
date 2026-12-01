@@ -325,7 +325,6 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/constants/index.html">hybrax.train.constants</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/controls/index.html">hybrax.train.controls</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/controls_store/index.html">hybrax.train.controls_store</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/cpu_affinity/index.html">hybrax.train.cpu_affinity</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/defaults/index.html">hybrax.train.defaults</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/dense/index.html">hybrax.train.dense</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/diffrax_callbacks/index.html">hybrax.train.diffrax_callbacks</a></li>
@@ -626,7 +625,7 @@ See <a class="reference internal" href="../train/save_load_predict.html"><span c
 </section>
 <section id="worker-processes">
 <h3>9. Worker processes<a class="headerlink" href="#worker-processes" title="Link to this heading">¶</a></h3>
-<p>Training uses <code class="docutils literal notranslate"><span class="pre">train.workers</span></code> worker processes, default 1. Each worker holds its
+<p>Training uses <code class="docutils literal notranslate"><span class="pre">parallel.workers_per_run</span></code> worker processes, default 1. Each worker holds its
 own compiled solve, trading memory for speed. Counts are capped at the batch size;
 multiple workers are CPU-only.</p>
 </section>

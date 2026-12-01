@@ -325,7 +325,6 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../constants/index.html">hybrax.train.constants</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../controls/index.html">hybrax.train.controls</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../controls_store/index.html">hybrax.train.controls_store</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../cpu_affinity/index.html">hybrax.train.cpu_affinity</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../defaults/index.html">hybrax.train.defaults</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../dense/index.html">hybrax.train.dense</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../diffrax_callbacks/index.html">hybrax.train.diffrax_callbacks</a></li>
@@ -448,7 +447,7 @@ calculation.</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.loo.compute_parallel_folds" title="hybrax.train.loo.compute_parallel_folds"><code class="xref py py-obj docutils literal notranslate"><span class="pre">compute_parallel_folds</span></code></a>(n_folds, n_cpu, parallel_folds, ...)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.loo.compute_parallel_folds" title="hybrax.train.loo.compute_parallel_folds"><code class="xref py py-obj docutils literal notranslate"><span class="pre">compute_parallel_folds</span></code></a>(n_folds, n_cpu, runs, ...)</p></td>
 <td><p>Return how many folds train at once.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.loo.execute_trained_fold" title="hybrax.train.loo.execute_trained_fold"><code class="xref py py-obj docutils literal notranslate"><span class="pre">execute_trained_fold</span></code></a>(trained)</p></td>
@@ -566,8 +565,8 @@ directory name under <code class="docutils literal notranslate"><span class="pre
 <dd></dd></dl>
 
 <dl class="py attribute">
-<dt class="sig sig-object py" id="hybrax.train.loo.LOOResult.parallel_folds">
-<span class="sig-name descname"><span class="pre">parallel_folds</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><a class="headerlink" href="#hybrax.train.loo.LOOResult.parallel_folds" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="hybrax.train.loo.LOOResult.runs">
+<span class="sig-name descname"><span class="pre">runs</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><a class="headerlink" href="#hybrax.train.loo.LOOResult.runs" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute">
@@ -576,8 +575,8 @@ directory name under <code class="docutils literal notranslate"><span class="pre
 <dd></dd></dl>
 
 <dl class="py attribute">
-<dt class="sig sig-object py" id="hybrax.train.loo.LOOResult.workers_per_fold">
-<span class="sig-name descname"><span class="pre">workers_per_fold</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><a class="headerlink" href="#hybrax.train.loo.LOOResult.workers_per_fold" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="hybrax.train.loo.LOOResult.workers_per_run">
+<span class="sig-name descname"><span class="pre">workers_per_run</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><a class="headerlink" href="#hybrax.train.loo.LOOResult.workers_per_run" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 </dd></dl>
@@ -681,18 +680,17 @@ directory name under <code class="docutils literal notranslate"><span class="pre
 
 <dl class="py function">
 <dt class="sig sig-object py" id="hybrax.train.loo.compute_parallel_folds">
-<span class="sig-prename descclassname"><span class="pre">hybrax.train.loo.</span></span><span class="sig-name descname"><span class="pre">compute_parallel_folds</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">n_folds</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_cpu</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">parallel_folds</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">workers_per_fold</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/loo.html#compute_parallel_folds"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.loo.compute_parallel_folds" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">hybrax.train.loo.</span></span><span class="sig-name descname"><span class="pre">compute_parallel_folds</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">n_folds</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_cpu</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">runs</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">workers_per_run</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/loo.html#compute_parallel_folds"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.loo.compute_parallel_folds" title="Link to this definition">¶</a></dt>
 <dd><p>Return how many folds train at once.</p>
-<p>That is the requested <code class="docutils literal notranslate"><span class="pre">parallel_folds</span></code>, capped at the fold count and
-reduced until <code class="docutils literal notranslate"><span class="pre">parallel_folds</span> <span class="pre">*</span> <span class="pre">workers_per_fold</span> <span class="pre">&lt;=</span> <span class="pre">n_cpu</span></code> (but never
-below one fold).</p>
+<p>That is the requested <code class="docutils literal notranslate"><span class="pre">runs</span></code>, capped at the fold count and reduced until
+<code class="docutils literal notranslate"><span class="pre">runs</span> <span class="pre">*</span> <span class="pre">workers_per_run</span> <span class="pre">&lt;=</span> <span class="pre">n_cpu</span></code> (but never below one fold).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>n_folds</strong> (<em>int</em>)</p></li>
 <li><p><strong>n_cpu</strong> (<em>int</em>)</p></li>
-<li><p><strong>parallel_folds</strong> (<em>int</em>)</p></li>
-<li><p><strong>workers_per_fold</strong> (<em>int</em>)</p></li>
+<li><p><strong>runs</strong> (<em>int</em>)</p></li>
+<li><p><strong>workers_per_run</strong> (<em>int</em>)</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
@@ -957,9 +955,9 @@ than the full augmented prepared collection.</p>
 <li><a class="reference internal" href="#hybrax.train.loo.LOOResult.aggregate"><code class="docutils literal notranslate"><span class="pre">LOOResult.aggregate</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.loo.LOOResult.aggregate_json_path"><code class="docutils literal notranslate"><span class="pre">LOOResult.aggregate_json_path</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.loo.LOOResult.fold_dirs"><code class="docutils literal notranslate"><span class="pre">LOOResult.fold_dirs</span></code></a></li>
-<li><a class="reference internal" href="#hybrax.train.loo.LOOResult.parallel_folds"><code class="docutils literal notranslate"><span class="pre">LOOResult.parallel_folds</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.loo.LOOResult.runs"><code class="docutils literal notranslate"><span class="pre">LOOResult.runs</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.loo.LOOResult.summary_csv_path"><code class="docutils literal notranslate"><span class="pre">LOOResult.summary_csv_path</span></code></a></li>
-<li><a class="reference internal" href="#hybrax.train.loo.LOOResult.workers_per_fold"><code class="docutils literal notranslate"><span class="pre">LOOResult.workers_per_fold</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.loo.LOOResult.workers_per_run"><code class="docutils literal notranslate"><span class="pre">LOOResult.workers_per_run</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#hybrax.train.loo.PreparedFold"><code class="docutils literal notranslate"><span class="pre">PreparedFold</span></code></a><ul>

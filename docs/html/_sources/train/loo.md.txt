@@ -20,14 +20,14 @@ from a run the model otherwise saw tests interpolation, not generalisation.
 
 ## Configuration
 
-The config is a train config plus a `loo` section:
+The config is a train config plus an optional `loo` section:
 
 ```json
 {
   "data": { "prepared": "prepared" },
   "custom_py": "custom.py",
   "train": { "epochs": 2000, "seed": 0 },
-  "loo": { "parallel_folds": 2, "workers_per_fold": 2 }
+  "parallel": { "runs": 2, "workers_per_run": 2 }
 }
 ```
 
@@ -83,59 +83,35 @@ informative than the average.
 
 ## Parallelism
 
-Folds are independent, and each runs in its own subprocess.
+Folds are independent, and each runs in its own subprocess. The
+[`parallel` section](config.md#parallel-execution) sets how many folds train at once
+and how many worker processes each uses:
 
 ```json
-{ "loo": { "parallel_folds": 2, "workers_per_fold": 2 } }
+{ "parallel": { "runs": 2, "workers_per_run": 2 } }
 ```
 
-`workers_per_fold` defaults to 1 and sets each fold's worker-process count,
-capped at that fold's batch size. Multiple workers are CPU-only. Without
-`cpus_per_fold`, the orchestrator reduces concurrent folds to keep
-`parallel_folds * workers_per_fold <= n_cpu`, counting the capped worker count.
-With `cpus_per_fold`, the worker count must not exceed it, and LOO stops before
-training if the CPU leases do not fit (see [below](#cpu-budget-for-parallel-folds)).
-Use `loo.workers_per_fold` for LOO; leave `train.workers` at 1.
+`workers_per_run` is capped at each fold's batch size. The orchestrator reduces
+concurrent folds to keep `runs * workers_per_run <= n_cpu`, counting the capped
+worker count.
 
 :::{admonition} Do not also fan out at the shell level
 :class: warning
-`parallel_folds` already runs multiple JAX processes. Launching several `hybrax loo`
+`parallel.runs` already runs multiple JAX processes. Launching several `hybrax loo`
 commands alongside each other oversubscribes the machine and, on constrained systems,
 gets processes OOM-killed.
 :::
 
-To use [microbatching](train.md#the-knobs-that-matter), set one worker process per fold:
+To use [microbatching](train.md#the-knobs-that-matter), keep one worker process per
+fold:
 
 ```json
-{ "train": { "microbatch_size": 1 }, "loo": { "workers_per_fold": 1 } }
+{ "train": { "microbatch_size": 1 }, "parallel": { "workers_per_run": 1 } }
 ```
 
 Microbatching preserves each fold's logical batch and optimizer update count.
 Larger execution widths are capped by that fold's batch size. A
-`workers_per_fold` above one raises before any folds are dispatched.
-
-## CPU budget for parallel folds
-
-CPU affinity is unrestricted by default. To limit each fold, including its
-worker processes, to two logical CPUs:
-
-```json
-{ "loo": { "parallel_folds": 4, "workers_per_fold": 1, "cpus_per_fold": 2 } }
-```
-
-This requires eight CPUs in the parent's allowed affinity mask; otherwise LOO
-stops before training. Folds lease disjoint sets, preferring distinct physical
-cores, and return them on exit.
-The child applies affinity before importing JAX, so its runtime threads inherit
-the same set. Assignments appear in the orchestrator log. See
-[LOO CPU affinity](config.md#loo-cpu-affinity) for validation and topology fallback.
-
-Two CPUs are the minimum. One-CPU training can fail during JAX warmup with
-`No registered implementation for untyped custom call to
-xla_ffi_python_cpu_callback for Host` from Equinox `error_if` callbacks.
-`EQX_ON_ERROR=nan` changes error handling and is diagnostic only, not a
-recommended workaround. Affinity can reduce CPU contention in long parallel
-runs, but extra warmup can outweigh training gains in short runs.
+`workers_per_run` above one is a config validation error.
 
 ## Resuming
 
@@ -145,7 +121,9 @@ hybrax loo --resume loo_run
 
 Reloads the bundled `loo-config.json` verbatim (**no overrides**) and re-runs only the
 folds that have no `losses.csv`. That is what the self-contained run directory buys you:
-an interrupted twelve-hour cross-validation picks up where it stopped.
+an interrupted twelve-hour cross-validation picks up where it stopped. A run whose
+bundled config still sets a removed key (`loo.parallel_folds`, `loo.workers_per_fold`,
+`loo.cpus_per_fold` or `train.workers`) fails validation and cannot be resumed.
 
 `--resume` and `--config` are mutually exclusive.
 

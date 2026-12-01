@@ -324,7 +324,6 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/constants/index.html">hybrax.train.constants</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/controls/index.html">hybrax.train.controls</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/controls_store/index.html">hybrax.train.controls_store</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/cpu_affinity/index.html">hybrax.train.cpu_affinity</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/defaults/index.html">hybrax.train.defaults</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/dense/index.html">hybrax.train.dense</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/diffrax_callbacks/index.html">hybrax.train.diffrax_callbacks</a></li>
@@ -625,7 +624,6 @@ overview of what Hybrax can do, see the
             <span class="s2">"name"</span><span class="p">:</span> <span class="n">component</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
             <span class="s2">"unit"</span><span class="p">:</span> <span class="n">component</span><span class="o">.</span><span class="n">unit</span><span class="p">,</span>
             <span class="s2">"concentration"</span><span class="p">:</span> <span class="n">_serialize_concentration</span><span class="p">(</span><span class="n">component</span><span class="o">.</span><span class="n">concentration</span><span class="p">),</span>
-            <span class="s2">"is_controlled"</span><span class="p">:</span> <span class="nb">bool</span><span class="p">(</span><span class="n">component</span><span class="o">.</span><span class="n">is_controlled</span><span class="p">),</span>
         <span class="p">}</span>
 
     <span class="k">return</span> <span class="p">{</span>
@@ -852,9 +850,13 @@ overview of what Hybrax can do, see the
 <div class="viewcode-block" id="build_spline_payload">
 <a class="viewcode-back" href="../../../autoapi/hybrax/train/controls/index.html#hybrax.train.controls.build_spline_payload">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">build_spline_payload</span><span class="p">(</span><span class="n">sources</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">SignalSource</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""Rebase spline sources onto one union break grid."""</span>
+<span class="w">    </span><span class="sd">"""Rebase spline sources onto one union break grid.</span>
+
+<span class="sd">    Returns float64 ``breaks`` of shape ``(n_breaks,)`` and ``coeffs`` of shape</span>
+<span class="sd">    ``(n_breaks - 1, len(sources), 4)``.</span>
+<span class="sd">    """</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">sources</span><span class="p">:</span>
-        <span class="k">return</span> <span class="p">{</span><span class="s2">"breaks"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"coeffs"</span><span class="p">:</span> <span class="p">[]}</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"breaks"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span> <span class="s2">"coeffs"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">4</span><span class="p">))}</span>
 
     <span class="n">breaks</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span>
         <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span>
@@ -878,7 +880,7 @@ overview of what Hybrax can do, see the
         <span class="p">],</span>
         <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
     <span class="p">)</span>
-    <span class="k">return</span> <span class="p">{</span><span class="s2">"breaks"</span><span class="p">:</span> <span class="n">breaks</span><span class="o">.</span><span class="n">tolist</span><span class="p">(),</span> <span class="s2">"coeffs"</span><span class="p">:</span> <span class="n">coeffs</span><span class="o">.</span><span class="n">tolist</span><span class="p">()}</span></div>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"breaks"</span><span class="p">:</span> <span class="n">breaks</span><span class="p">,</span> <span class="s2">"coeffs"</span><span class="p">:</span> <span class="n">coeffs</span><span class="p">}</span></div>
 
 
 
@@ -901,11 +903,8 @@ overview of what Hybrax can do, see the
     <span class="n">grid</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">([</span><span class="n">start</span><span class="p">,</span> <span class="n">end</span><span class="p">,</span> <span class="o">*</span><span class="n">raw_knots</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">))</span>
 
     <span class="k">if</span> <span class="ow">not</span> <span class="n">sources</span><span class="p">:</span>
-        <span class="k">return</span> <span class="p">{</span>
-            <span class="s2">"grid"</span><span class="p">:</span> <span class="n">grid</span><span class="o">.</span><span class="n">tolist</span><span class="p">(),</span>
-            <span class="s2">"values"</span><span class="p">:</span> <span class="p">[[]</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">grid</span><span class="o">.</span><span class="n">size</span><span class="p">)],</span>
-            <span class="s2">"derivatives"</span><span class="p">:</span> <span class="p">[[]</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">grid</span><span class="o">.</span><span class="n">size</span><span class="p">)],</span>
-        <span class="p">}</span>
+        <span class="n">empty</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="n">grid</span><span class="o">.</span><span class="n">size</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"grid"</span><span class="p">:</span> <span class="n">grid</span><span class="p">,</span> <span class="s2">"values"</span><span class="p">:</span> <span class="n">empty</span><span class="p">,</span> <span class="s2">"derivatives"</span><span class="p">:</span> <span class="n">empty</span><span class="p">}</span>
 
     <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">column_stack</span><span class="p">([</span><span class="n">source</span><span class="o">.</span><span class="n">evaluator</span><span class="p">(</span><span class="n">grid</span><span class="p">)</span> <span class="k">for</span> <span class="n">source</span> <span class="ow">in</span> <span class="n">sources</span><span class="p">])</span>
     <span class="k">if</span> <span class="n">grid</span><span class="o">.</span><span class="n">size</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
@@ -918,11 +917,7 @@ overview of what Hybrax can do, see the
     <span class="k">else</span><span class="p">:</span>
         <span class="n">derivatives</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">values</span><span class="p">)</span>
 
-    <span class="k">return</span> <span class="p">{</span>
-        <span class="s2">"grid"</span><span class="p">:</span> <span class="n">grid</span><span class="o">.</span><span class="n">tolist</span><span class="p">(),</span>
-        <span class="s2">"values"</span><span class="p">:</span> <span class="n">values</span><span class="o">.</span><span class="n">tolist</span><span class="p">(),</span>
-        <span class="s2">"derivatives"</span><span class="p">:</span> <span class="n">derivatives</span><span class="o">.</span><span class="n">tolist</span><span class="p">(),</span>
-    <span class="p">}</span></div>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"grid"</span><span class="p">:</span> <span class="n">grid</span><span class="p">,</span> <span class="s2">"values"</span><span class="p">:</span> <span class="n">values</span><span class="p">,</span> <span class="s2">"derivatives"</span><span class="p">:</span> <span class="n">derivatives</span><span class="p">}</span></div>
 
 </pre></div>
         </article>

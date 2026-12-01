@@ -324,7 +324,6 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/constants/index.html">hybrax.train.constants</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/controls/index.html">hybrax.train.controls</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/controls_store/index.html">hybrax.train.controls_store</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/cpu_affinity/index.html">hybrax.train.cpu_affinity</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/defaults/index.html">hybrax.train.defaults</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/dense/index.html">hybrax.train.dense</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/diffrax_callbacks/index.html">hybrax.train.diffrax_callbacks</a></li>
@@ -427,6 +426,7 @@ overview of what Hybrax can do, see the
 <span class="kn">from</span><span class="w"> </span><span class="nn">.validate</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">ensure_prepared_training_semantics</span><span class="p">,</span>
     <span class="n">ensure_required_controls</span><span class="p">,</span>
+    <span class="n">ensure_valid_process_file_names</span><span class="p">,</span>
     <span class="n">summarize_process_semantics</span><span class="p">,</span>
     <span class="n">validate_for_training</span><span class="p">,</span>
 <span class="p">)</span>
@@ -761,6 +761,7 @@ overview of what Hybrax can do, see the
             <span class="s2">"augmented parent validation failed:</span><span class="se">\n</span><span class="s2">"</span>
             <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">message</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">message</span> <span class="ow">in</span> <span class="n">augmented_parent_results</span><span class="p">)</span>
         <span class="p">)</span>
+    <span class="n">ensure_valid_process_file_names</span><span class="p">(</span><span class="n">collection</span><span class="p">)</span>
     <span class="n">prepared_validation_report</span> <span class="o">=</span> <span class="n">validate_for_training</span><span class="p">(</span>
         <span class="n">collection</span><span class="p">,</span>
         <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>

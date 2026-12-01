@@ -173,10 +173,10 @@ Not one error, but the common cluster.
 
 ### Something was OOM-killed
 
-**Why.** Several JAX processes each claiming cores. `parallel_folds` in LOO already runs
+**Why.** Several JAX processes each claiming cores. `parallel.runs` in LOO already runs
 multiple processes.
 
-**Fix.** Run one training at a time; use `train.workers` within one run. Do not
+**Fix.** Run one training at a time; use `parallel.workers_per_run` within one run. Do not
 launch parallel `hybrax` commands from a shell loop.
 
 ## Runtime aborts

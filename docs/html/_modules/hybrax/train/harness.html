@@ -324,7 +324,6 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/constants/index.html">hybrax.train.constants</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/controls/index.html">hybrax.train.controls</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/controls_store/index.html">hybrax.train.controls_store</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/cpu_affinity/index.html">hybrax.train.cpu_affinity</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/defaults/index.html">hybrax.train.defaults</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/dense/index.html">hybrax.train.dense</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/diffrax_callbacks/index.html">hybrax.train.diffrax_callbacks</a></li>
@@ -1006,7 +1005,7 @@ overview of what Hybrax can do, see the
         <span class="k">if</span> <span class="n">config</span><span class="o">.</span><span class="n">microbatch_size</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"microbatch_size must be positive"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">config</span><span class="o">.</span><span class="n">workers</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"microbatching requires train.workers=1"</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"microbatching requires workers=1"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">config</span><span class="o">.</span><span class="n">workers</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"workers must be positive"</span><span class="p">)</span>
     <span class="n">effective_batch_size</span> <span class="o">=</span> <span class="n">_resolve_effective_batch_size</span><span class="p">(</span>
@@ -2000,6 +1999,16 @@ overview of what Hybrax can do, see the
     <span class="c1"># rhs_ode Cin, indices) stay frozen exactly as before.</span>
     <span class="n">trainable_params</span><span class="p">,</span> <span class="n">trainable_static</span> <span class="o">=</span> <span class="n">partition_trainable</span><span class="p">(</span><span class="n">wrapper</span><span class="p">)</span>
     <span class="n">_reject_complex_parameters</span><span class="p">(</span><span class="n">trainable_params</span><span class="p">)</span>
+    <span class="c1"># Fix trainable dtypes before initializing optimizer state. Otherwise a weak</span>
+    <span class="c1"># scalar and its moments can change JIT signatures during the first updates.</span>
+    <span class="n">trainable_params</span> <span class="o">=</span> <span class="n">jax</span><span class="o">.</span><span class="n">tree</span><span class="o">.</span><span class="n">map</span><span class="p">(</span>
+        <span class="k">lambda</span> <span class="n">leaf</span><span class="p">:</span> <span class="p">(</span>
+            <span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">leaf</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">leaf</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
+            <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">leaf</span><span class="p">,</span> <span class="s2">"weak_type"</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
+            <span class="k">else</span> <span class="n">leaf</span>
+        <span class="p">),</span>
+        <span class="n">trainable_params</span><span class="p">,</span>
+    <span class="p">)</span>
     <span class="n">print_model_tables</span><span class="p">(</span><span class="n">wrapper</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">optimizer</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">optimizer</span> <span class="o">=</span> <span class="n">_build_optimizer</span><span class="p">(</span>
@@ -2760,7 +2769,7 @@ overview of what Hybrax can do, see the
         <span class="n">epochs</span><span class="o">=</span><span class="n">cfg</span><span class="o">.</span><span class="n">train</span><span class="o">.</span><span class="n">epochs</span><span class="p">,</span>
         <span class="n">batch_size</span><span class="o">=</span><span class="n">cfg</span><span class="o">.</span><span class="n">train</span><span class="o">.</span><span class="n">batch_size</span><span class="p">,</span>
         <span class="n">microbatch_size</span><span class="o">=</span><span class="n">cfg</span><span class="o">.</span><span class="n">train</span><span class="o">.</span><span class="n">microbatch_size</span><span class="p">,</span>
-        <span class="n">workers</span><span class="o">=</span><span class="n">cfg</span><span class="o">.</span><span class="n">train</span><span class="o">.</span><span class="n">workers</span><span class="p">,</span>
+        <span class="n">workers</span><span class="o">=</span><span class="n">cfg</span><span class="o">.</span><span class="n">parallel</span><span class="o">.</span><span class="n">workers_per_run</span><span class="p">,</span>
         <span class="n">shuffle_batches</span><span class="o">=</span><span class="n">cfg</span><span class="o">.</span><span class="n">train</span><span class="o">.</span><span class="n">shuffle</span><span class="p">,</span>
         <span class="n">batch_seed</span><span class="o">=</span><span class="n">cfg</span><span class="o">.</span><span class="n">train</span><span class="o">.</span><span class="n">batch_seed</span><span class="p">,</span>
         <span class="n">optimizer_name</span><span class="o">=</span><span class="n">cfg</span><span class="o">.</span><span class="n">train</span><span class="o">.</span><span class="n">optimizer</span><span class="p">,</span>

@@ -325,7 +325,6 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../constants/index.html">hybrax.train.constants</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../controls/index.html">hybrax.train.controls</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../controls_store/index.html">hybrax.train.controls_store</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../cpu_affinity/index.html">hybrax.train.cpu_affinity</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../defaults/index.html">hybrax.train.defaults</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../dense/index.html">hybrax.train.dense</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../diffrax_callbacks/index.html">hybrax.train.diffrax_callbacks</a></li>
@@ -404,10 +403,13 @@ overview of what Hybrax can do, see the
 <tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.validate.ensure_required_controls" title="hybrax.train.validate.ensure_required_controls"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ensure_required_controls</span></code></a>(process_name, ...)</p></td>
 <td><p>Raise if any config-declared required control is missing from a process.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.validate.summarize_process_semantics" title="hybrax.train.validate.summarize_process_semantics"><code class="xref py py-obj docutils literal notranslate"><span class="pre">summarize_process_semantics</span></code></a>(process)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.validate.ensure_valid_process_file_names" title="hybrax.train.validate.ensure_valid_process_file_names"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ensure_valid_process_file_names</span></code></a>(collection)</p></td>
+<td><p>Raise if any process name cannot be used as a single file name.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.validate.summarize_process_semantics" title="hybrax.train.validate.summarize_process_semantics"><code class="xref py py-obj docutils literal notranslate"><span class="pre">summarize_process_semantics</span></code></a>(process)</p></td>
 <td><p>Snapshot one process's reactor/feed component structure for provenance diffing.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.validate.validate_for_training" title="hybrax.train.validate.validate_for_training"><code class="xref py py-obj docutils literal notranslate"><span class="pre">validate_for_training</span></code></a>(collection, *[, strict, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.validate.validate_for_training" title="hybrax.train.validate.validate_for_training"><code class="xref py py-obj docutils literal notranslate"><span class="pre">validate_for_training</span></code></a>(collection, *[, strict, ...])</p></td>
 <td><p>hybrax.train's training-readiness validator.</p></td>
 </tr>
 </tbody>
@@ -460,6 +462,24 @@ declares as required for this process.</p></li>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="hybrax.train.validate.ensure_valid_process_file_names">
+<span class="sig-prename descclassname"><span class="pre">hybrax.train.validate.</span></span><span class="sig-name descname"><span class="pre">ensure_valid_process_file_names</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">collection</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/validate.html#ensure_valid_process_file_names"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.validate.ensure_valid_process_file_names" title="Link to this definition">¶</a></dt>
+<dd><p>Raise if any process name cannot be used as a single file name.</p>
+<p>Plots are written as <code class="docutils literal notranslate"><span class="pre">plots/&lt;process</span> <span class="pre">name&gt;.png</span></code>, so every name must be a
+valid single path component. NUL also truncates the name when LOO loss and
+prediction CSVs are read back. Run this on prepared names: raw names can
+still be fixed by <code class="docutils literal notranslate"><span class="pre">prepare.process_rename_map</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>collection</strong> (<a class="reference internal" href="../../format/dataclasses/index.html#hybrax.format.dataclasses.BioProcessCollection" title="hybrax.format.dataclasses.BioProcessCollection"><em>hybrax.format.dataclasses.BioProcessCollection</em></a>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>None</p>
 </dd>
 </dl>
 </dd></dl>
@@ -585,6 +605,7 @@ cross-process check fails.</p>
 <li><a class="reference internal" href="#module-contents">Module Contents</a><ul>
 <li><a class="reference internal" href="#hybrax.train.validate.ensure_prepared_training_semantics"><code class="docutils literal notranslate"><span class="pre">ensure_prepared_training_semantics()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.validate.ensure_required_controls"><code class="docutils literal notranslate"><span class="pre">ensure_required_controls()</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.validate.ensure_valid_process_file_names"><code class="docutils literal notranslate"><span class="pre">ensure_valid_process_file_names()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.validate.summarize_process_semantics"><code class="docutils literal notranslate"><span class="pre">summarize_process_semantics()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.validate.validate_for_training"><code class="docutils literal notranslate"><span class="pre">validate_for_training()</span></code></a></li>
 </ul>

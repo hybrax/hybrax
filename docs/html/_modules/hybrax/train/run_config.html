@@ -324,7 +324,6 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/constants/index.html">hybrax.train.constants</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/controls/index.html">hybrax.train.controls</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/controls_store/index.html">hybrax.train.controls_store</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/cpu_affinity/index.html">hybrax.train.cpu_affinity</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/defaults/index.html">hybrax.train.defaults</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/dense/index.html">hybrax.train.dense</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/diffrax_callbacks/index.html">hybrax.train.diffrax_callbacks</a></li>
@@ -425,6 +424,7 @@ overview of what Hybrax can do, see the
     <span class="s2">"prepare"</span><span class="p">,</span>
     <span class="s2">"custom"</span><span class="p">,</span>
     <span class="s2">"loo"</span><span class="p">,</span>
+    <span class="s2">"parallel"</span><span class="p">,</span>
 <span class="p">}</span>
 <span class="n">_TRAIN_SECTIONS</span> <span class="o">=</span> <span class="p">{</span>
     <span class="s2">"data"</span><span class="p">,</span>
@@ -435,12 +435,13 @@ overview of what Hybrax can do, see the
     <span class="s2">"logging"</span><span class="p">,</span>
     <span class="s2">"custom_py"</span><span class="p">,</span>
     <span class="s2">"custom"</span><span class="p">,</span>
+    <span class="s2">"parallel"</span><span class="p">,</span>
 <span class="p">}</span>
 <span class="n">_COMMAND_SECTIONS</span> <span class="o">=</span> <span class="p">{</span>
     <span class="s2">"prepare"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"prepare"</span><span class="p">,</span> <span class="s2">"custom_py"</span><span class="p">,</span> <span class="s2">"custom"</span><span class="p">,</span> <span class="s2">"output"</span><span class="p">},</span>
     <span class="s2">"train"</span><span class="p">:</span> <span class="n">_TRAIN_SECTIONS</span><span class="p">,</span>
     <span class="c1"># loo reuses every train section (each fold is a train run) plus its own</span>
-    <span class="c1"># `loo` block (holdout sets + fold-level parallelism).</span>
+    <span class="c1"># `loo` block (holdout sets).</span>
     <span class="s2">"loo"</span><span class="p">:</span> <span class="n">_TRAIN_SECTIONS</span> <span class="o">|</span> <span class="p">{</span><span class="s2">"loo"</span><span class="p">},</span>
 <span class="p">}</span>
 <span class="n">_Command</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"prepare"</span><span class="p">,</span> <span class="s2">"train"</span><span class="p">,</span> <span class="s2">"loo"</span><span class="p">]</span>
@@ -509,7 +510,7 @@ overview of what Hybrax can do, see the
 <div class="viewcode-block" id="TrainConfig">
 <a class="viewcode-back" href="../../../autoapi/hybrax/train/run_config/index.html#hybrax.train.run_config.TrainConfig">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">TrainConfig</span><span class="p">(</span><span class="n">ConfigBase</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Optimizer, batching, and worker settings for one training run.</span>
+<span class="w">    </span><span class="sd">"""Optimizer and batching settings for one training run.</span>
 
 <span class="sd">    ``epochs`` (default 5) is how many passes over the selected process set</span>
 <span class="sd">    to run; ``--epochs`` on the CLI overrides this, since it is the one knob</span>
@@ -526,14 +527,11 @@ overview of what Hybrax can do, see the
 <span class="sd">    many processes contribute to one optimizer update; ``None`` means full-batch.</span>
 <span class="sd">    ``microbatch_size`` optionally limits how many process solves execute</span>
 <span class="sd">    together, while preserving that batch mean and one optimizer update. It</span>
-<span class="sd">    requires ``workers=1``. A width at least as</span>
+<span class="sd">    requires ``parallel.workers_per_run=1``. A width at least as</span>
 <span class="sd">    large as the batch uses unsplit execution. ``shuffle``</span>
 <span class="sd">    (default ``True``) reshuffles the process order every epoch;</span>
 <span class="sd">    ``batch_seed`` (optional) seeds that shuffling independently of ``seed``.</span>
-<span class="sd">    ``workers`` (default 1) counts worker processes computing gradients for one</span>
-<span class="sd">    update. One solves the whole batch in the training computer process. More</span>
-<span class="sd">    workers trade memory for speed: each holds its own compiled solve. They are</span>
-<span class="sd">    CPU-only and capped at the batch size. ``allow_stateful_models``</span>
+<span class="sd">    ``allow_stateful_models``</span>
 <span class="sd">    (default ``False``) is the required opt-in</span>
 <span class="sd">    for reaction modules with a nonzero latent state: training raises before</span>
 <span class="sd">    it starts without it, because a latent state changes what the model</span>
@@ -559,7 +557,6 @@ overview of what Hybrax can do, see the
     <span class="n">microbatch_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">gt</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
     <span class="n">shuffle</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
     <span class="n">batch_seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-    <span class="n">workers</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">gt</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
     <span class="n">allow_stateful_models</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
     <span class="n">flow_integral_relative_tolerance</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
         <span class="n">DEFAULT_FLOW_INTEGRAL_RELATIVE_TOLERANCE</span><span class="p">,</span> <span class="n">gt</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">allow_inf_nan</span><span class="o">=</span><span class="kc">False</span>
@@ -577,12 +574,6 @@ overview of what Hybrax can do, see the
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
             <span class="n">value</span> <span class="o">=</span> <span class="p">{</span><span class="n">key</span><span class="p">:</span> <span class="n">item</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">value</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">key</span> <span class="o">!=</span> <span class="s2">"devices"</span><span class="p">}</span>
         <span class="k">return</span> <span class="n">value</span>
-
-    <span class="nd">@model_validator</span><span class="p">(</span><span class="n">mode</span><span class="o">=</span><span class="s2">"after"</span><span class="p">)</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">_microbatch_requires_one_worker</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">microbatch_size</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">workers</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"microbatching requires train.workers=1"</span><span class="p">)</span>
-        <span class="k">return</span> <span class="bp">self</span>
 
     <span class="nd">@field_validator</span><span class="p">(</span><span class="s2">"holdout_processes"</span><span class="p">)</span>
     <span class="nd">@classmethod</span>
@@ -848,32 +839,11 @@ overview of what Hybrax can do, see the
 <span class="w">    </span><span class="sd">"""Leave-one/some-process-out cross-validation settings.</span>
 
 <span class="sd">    ``per_fold_holdout_sets=None`` runs classic leave-one-out: one fold per</span>
-<span class="sd">    parent process group. ``parallel_folds`` is how many folds train at once</span>
-<span class="sd">    (each fold is its own subprocess). ``workers_per_fold`` (default 1) counts</span>
-<span class="sd">    worker processes for each fold's training, capped at the fold's batch size</span>
-<span class="sd">    and limited to ``cpus_per_fold`` when that is set. Without ``cpus_per_fold``</span>
-<span class="sd">    the orchestrator reduces concurrent folds to keep</span>
-<span class="sd">    ``parallel_folds * workers_per_fold &lt;= n_cpu``; with it, LOO stops before</span>
-<span class="sd">    training if ``parallel_folds`` leases do not fit the allowed CPUs.</span>
-<span class="sd">    `cpus_per_fold` optionally leases disjoint allowed CPUs before worker</span>
-<span class="sd">    imports; its default leaves affinity unrestricted.</span>
-<span class="sd">    Set these from what your RAM can hold — there is deliberately no automatic</span>
-<span class="sd">    RAM sizing.</span>
+<span class="sd">    parent process group. Each fold trains in its own subprocess; the</span>
+<span class="sd">    ``parallel`` section sets how many folds train at once.</span>
 <span class="sd">    """</span>
 
     <span class="n">per_fold_holdout_sets</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">HoldoutSet</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-    <span class="n">parallel_folds</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">gt</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
-    <span class="n">workers_per_fold</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">gt</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
-    <span class="n">cpus_per_fold</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">ge</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
-
-    <span class="nd">@field_validator</span><span class="p">(</span>
-        <span class="s2">"parallel_folds"</span><span class="p">,</span> <span class="s2">"workers_per_fold"</span><span class="p">,</span> <span class="s2">"cpus_per_fold"</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s2">"before"</span>
-    <span class="p">)</span>
-    <span class="nd">@classmethod</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">_reject_bool</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"loo counts must be integers, not bool"</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">value</span>
 
     <span class="nd">@model_validator</span><span class="p">(</span><span class="n">mode</span><span class="o">=</span><span class="s2">"before"</span><span class="p">)</span>
     <span class="nd">@classmethod</span>
@@ -881,16 +851,44 @@ overview of what Hybrax can do, see the
         <span class="c1"># Old saved configs carry devices_per_fold; it only affected execution.</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
             <span class="n">value</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">value</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="o">!=</span> <span class="s2">"devices_per_fold"</span><span class="p">}</span>
-        <span class="k">return</span> <span class="n">value</span>
+        <span class="k">return</span> <span class="n">value</span></div>
 
-    <span class="nd">@model_validator</span><span class="p">(</span><span class="n">mode</span><span class="o">=</span><span class="s2">"after"</span><span class="p">)</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">_workers_fit_leased_cpus</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-        <span class="k">if</span> <span class="p">(</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">cpus_per_fold</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-            <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">workers_per_fold</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">cpus_per_fold</span>
-        <span class="p">):</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"loo.workers_per_fold must not exceed loo.cpus_per_fold"</span><span class="p">)</span>
-        <span class="k">return</span> <span class="bp">self</span></div>
+
+
+<div class="viewcode-block" id="ParallelConfig">
+<a class="viewcode-back" href="../../../autoapi/hybrax/train/run_config/index.html#hybrax.train.run_config.ParallelConfig">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">ParallelConfig</span><span class="p">(</span><span class="n">ConfigBase</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""How a ``train`` or ``loo`` command spreads its work over computer processes.</span>
+
+<span class="sd">    ``runs`` (default 1) is how many training runs execute at once, each in its</span>
+<span class="sd">    own subprocess. Today only LOO uses it: every fold is one run. It is</span>
+<span class="sd">    capped at the fold count and reduced until ``runs * workers_per_run``</span>
+<span class="sd">    fits the CPU count. Set it from what your RAM holds: there is no</span>
+<span class="sd">    automatic RAM sizing.</span>
+
+<span class="sd">    ``workers_per_run`` (default 1) counts worker processes computing the</span>
+<span class="sd">    gradients of one update. One worker solves the whole batch in the training</span>
+<span class="sd">    process itself. More workers trade memory for speed: each holds its own</span>
+<span class="sd">    compiled solve. They are CPU-only and capped at the batch size.</span>
+
+<span class="sd">    ``xla_threads`` (default 1) sets ``PJRT_NPROC`` for every computer process</span>
+<span class="sd">    of the command. XLA otherwise sizes its CPU thread pools from all CPUs of</span>
+<span class="sd">    the machine, and hundreds of threads per process slow training down.</span>
+<span class="sd">    ``None`` keeps the JAX default. A ``PJRT_NPROC`` already set in the</span>
+<span class="sd">    environment wins. XLA still starts a code-generation pool of up to 32</span>
+<span class="sd">    threads, so this is not a hard thread limit.</span>
+<span class="sd">    """</span>
+
+    <span class="n">runs</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">gt</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="n">workers_per_run</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">gt</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="n">xla_threads</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">gt</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+
+    <span class="nd">@field_validator</span><span class="p">(</span><span class="s2">"runs"</span><span class="p">,</span> <span class="s2">"workers_per_run"</span><span class="p">,</span> <span class="s2">"xla_threads"</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s2">"before"</span><span class="p">)</span>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_reject_bool</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"parallel counts must be integers, not bool"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">value</span></div>
 
 
 
@@ -899,8 +897,8 @@ overview of what Hybrax can do, see the
 <span class="k">class</span><span class="w"> </span><span class="nc">RunConfig</span><span class="p">(</span><span class="n">ConfigBase</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Top-level config object: assembles every ``prepare``/``train``/``loo``</span>
 <span class="sd">    section (``data``, ``custom_py``, ``train``, ``solver``, ``checkpoint``,</span>
-<span class="sd">    ``output``, ``logging``, ``prepare``, ``custom``, ``loo``) — see each</span>
-<span class="sd">    section's own docstring for its fields. A given command only reads and</span>
+<span class="sd">    ``output``, ``logging``, ``prepare``, ``custom``, ``loo``, ``parallel``) — see</span>
+<span class="sd">    each section's own docstring for its fields. A given command only reads and</span>
 <span class="sd">    validates the sections it actually uses.</span>
 <span class="sd">    """</span>
 
@@ -913,7 +911,17 @@ overview of what Hybrax can do, see the
     <span class="n">logging</span><span class="p">:</span> <span class="n">LoggingConfig</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">LoggingConfig</span><span class="p">)</span>
     <span class="n">prepare</span><span class="p">:</span> <span class="n">PrepareConfig</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">custom</span><span class="p">:</span> <span class="n">Any</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-    <span class="n">loo</span><span class="p">:</span> <span class="n">LooConfig</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span></div>
+    <span class="n">loo</span><span class="p">:</span> <span class="n">LooConfig</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">parallel</span><span class="p">:</span> <span class="n">ParallelConfig</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">ParallelConfig</span><span class="p">)</span>
+
+    <span class="nd">@model_validator</span><span class="p">(</span><span class="n">mode</span><span class="o">=</span><span class="s2">"after"</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_microbatch_requires_one_worker</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">train</span><span class="o">.</span><span class="n">microbatch_size</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">parallel</span><span class="o">.</span><span class="n">workers_per_run</span> <span class="o">!=</span> <span class="mi">1</span>
+        <span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"microbatching requires parallel.workers_per_run=1"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span></div>
 
 
 
@@ -1113,6 +1121,9 @@ overview of what Hybrax can do, see the
 <span class="sd">    ``data.prepared``, ``prepare.raw_input``, ``output.dir``) relative to the</span>
 <span class="sd">    config file's directory, loads ``custom_py`` if set, and resolves the</span>
 <span class="sd">    ``custom`` section through its hook (or :class:`DefaultCustomConfig`).</span>
+<span class="sd">    For ``train`` and ``loo`` it first applies ``parallel.xla_threads`` to the</span>
+<span class="sd">    environment (see :func:`apply_xla_threads`), before ``custom_py`` can</span>
+<span class="sd">    start JAX.</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        config_path: Path to the run config JSON file.</span>
@@ -1144,6 +1155,8 @@ overview of what Hybrax can do, see the
             <span class="s2">"train.holdout_processes is train-only; LOO folds define holdouts"</span>
         <span class="p">)</span>
     <span class="n">_validate_required_sections</span><span class="p">(</span><span class="n">config</span><span class="p">,</span> <span class="n">command</span><span class="o">=</span><span class="n">command</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">command</span> <span class="o">!=</span> <span class="s2">"prepare"</span><span class="p">:</span>
+        <span class="n">apply_xla_threads</span><span class="p">(</span><span class="n">config</span><span class="o">.</span><span class="n">parallel</span><span class="p">)</span>
     <span class="n">config</span> <span class="o">=</span> <span class="n">_resolve_config_paths</span><span class="p">(</span>
         <span class="n">config</span><span class="p">,</span>
         <span class="n">base_dir</span><span class="o">=</span><span class="n">base_dir</span><span class="p">,</span>
@@ -1158,6 +1171,20 @@ overview of what Hybrax can do, see the
         <span class="n">custom_module</span><span class="o">=</span><span class="n">custom_module</span><span class="p">,</span>
         <span class="n">custom_py_sha256</span><span class="o">=</span><span class="n">custom_py_sha256</span><span class="p">,</span>
     <span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="apply_xla_threads">
+<a class="viewcode-back" href="../../../autoapi/hybrax/train/run_config/index.html#hybrax.train.run_config.apply_xla_threads">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">apply_xla_threads</span><span class="p">(</span><span class="n">parallel</span><span class="p">:</span> <span class="n">ParallelConfig</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Set ``PJRT_NPROC`` from ``parallel.xla_threads`` unless already set.</span>
+
+<span class="sd">    XLA reads the variable once, when the JAX backend starts, so this only</span>
+<span class="sd">    affects the current process if JAX has not run a computation yet. Child</span>
+<span class="sd">    processes (LOO folds, gradient workers) inherit it either way.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">parallel</span><span class="o">.</span><span class="n">xla_threads</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">"PJRT_NPROC"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">parallel</span><span class="o">.</span><span class="n">xla_threads</span><span class="p">))</span></div>
 
 
 

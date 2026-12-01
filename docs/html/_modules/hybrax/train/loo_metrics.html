@@ -324,7 +324,6 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/constants/index.html">hybrax.train.constants</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/controls/index.html">hybrax.train.controls</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/controls_store/index.html">hybrax.train.controls_store</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/cpu_affinity/index.html">hybrax.train.cpu_affinity</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/defaults/index.html">hybrax.train.defaults</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/dense/index.html">hybrax.train.dense</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/diffrax_callbacks/index.html">hybrax.train.diffrax_callbacks</a></li>
@@ -398,7 +397,8 @@ overview of what Hybrax can do, see the
 <span class="sd">- `prepared.json`: source of truth for measurement timestamps and</span>
 <span class="sd">  measured values per target.</span>
 
-<span class="sd">`&lt;slug&gt;` is the parent name in classic leave-one-out; otherwise it is the</span>
+<span class="sd">`&lt;slug&gt;` is the parent name, with characters other than letters, digits and</span>
+<span class="sd">`+-_.` replaced by `_`, in classic leave-one-out; otherwise it is the</span>
 <span class="sd">sanitized fold name or `+`-joined test set, with `fold_NNN` as a fallback.</span>
 
 <span class="sd">Each measurement time must match a prediction-grid node (within `np.isclose`</span>
@@ -737,7 +737,9 @@ overview of what Hybrax can do, see the
     <span class="n">pred_path</span> <span class="o">=</span> <span class="n">fold_dir</span> <span class="o">/</span> <span class="s2">"predictions.csv"</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">pred_path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
         <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"missing predictions.csv at </span><span class="si">{</span><span class="n">pred_path</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="n">pred_path</span><span class="p">)</span>
+    <span class="c1"># Read process names as literal text: pandas would turn names such as</span>
+    <span class="c1"># "NA" or "#NA" into NaN.</span>
+    <span class="k">return</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="n">pred_path</span><span class="p">,</span> <span class="n">converters</span><span class="o">=</span><span class="p">{</span><span class="s2">"process"</span><span class="p">:</span> <span class="nb">str</span><span class="p">})</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_numeric_pred_columns</span><span class="p">(</span><span class="n">sub</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
@@ -977,6 +979,9 @@ overview of what Hybrax can do, see the
     <span class="n">run_dir</span><span class="p">:</span> <span class="nb">str</span>
     <span class="n">fold_idx</span><span class="p">:</span> <span class="nb">int</span>
     <span class="n">holdout_parent</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="c1"># The one parent process the fold held out, used by equal_comparison;</span>
+    <span class="c1"># None when the fold held out zero or several parent processes.</span>
+    <span class="n">fold_parent</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span>
     <span class="n">holdout_process</span><span class="p">:</span> <span class="nb">str</span>
     <span class="n">target_kind</span><span class="p">:</span> <span class="nb">str</span>  <span class="c1"># "reactor" | "volume_change"</span>
     <span class="n">target_name</span><span class="p">:</span> <span class="nb">str</span>
@@ -1066,6 +1071,10 @@ overview of what Hybrax can do, see the
                 <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">holdout_group</span>
                 <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_augmented_process</span><span class="p">(</span><span class="n">collection</span><span class="o">.</span><span class="n">processes</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">))</span>
             <span class="p">)</span>
+            <span class="c1"># Only known parents count: a child missing from the scoring</span>
+            <span class="c1"># collection must not turn a classic fold into a multi-parent one.</span>
+            <span class="n">parents</span> <span class="o">=</span> <span class="p">[</span><span class="n">name</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">holdout_group</span> <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">expected_holdouts</span><span class="p">]</span>
+            <span class="n">fold_parent</span> <span class="o">=</span> <span class="n">parents</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">parents</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="k">else</span> <span class="kc">None</span>
 
             <span class="k">try</span><span class="p">:</span>
                 <span class="n">pred_df</span> <span class="o">=</span> <span class="n">_read_predictions_csv</span><span class="p">(</span><span class="n">fold_dir</span><span class="p">)</span>
@@ -1127,6 +1136,7 @@ overview of what Hybrax can do, see the
                             <span class="n">run_dir</span><span class="o">=</span><span class="n">run_key</span><span class="p">,</span>
                             <span class="n">fold_idx</span><span class="o">=</span><span class="n">fold_idx</span><span class="p">,</span>
                             <span class="n">holdout_parent</span><span class="o">=</span><span class="n">holdout_parent</span><span class="p">,</span>
+                            <span class="n">fold_parent</span><span class="o">=</span><span class="n">fold_parent</span><span class="p">,</span>
                             <span class="n">holdout_process</span><span class="o">=</span><span class="n">proc_name</span><span class="p">,</span>
                             <span class="n">target_kind</span><span class="o">=</span><span class="s2">"reactor"</span><span class="p">,</span>
                             <span class="n">target_name</span><span class="o">=</span><span class="n">tname</span><span class="p">,</span>
@@ -1155,6 +1165,7 @@ overview of what Hybrax can do, see the
                                 <span class="n">run_dir</span><span class="o">=</span><span class="n">run_key</span><span class="p">,</span>
                                 <span class="n">fold_idx</span><span class="o">=</span><span class="n">fold_idx</span><span class="p">,</span>
                                 <span class="n">holdout_parent</span><span class="o">=</span><span class="n">holdout_parent</span><span class="p">,</span>
+                                <span class="n">fold_parent</span><span class="o">=</span><span class="n">fold_parent</span><span class="p">,</span>
                                 <span class="n">holdout_process</span><span class="o">=</span><span class="n">proc_name</span><span class="p">,</span>
                                 <span class="n">target_kind</span><span class="o">=</span><span class="s2">"volume_change"</span><span class="p">,</span>
                                 <span class="n">target_name</span><span class="o">=</span><span class="n">vc_name</span><span class="p">,</span>
@@ -1208,14 +1219,16 @@ overview of what Hybrax can do, see the
                 <span class="n">dropped_for_equal</span><span class="p">,</span>
             <span class="p">)</span>
 
-    <span class="c1"># Apply intersection filter: drop any record whose holdout_parent is</span>
-    <span class="c1"># not in the cross-dir intersection. Train-side rows for an *included*</span>
-    <span class="c1"># parent stay (they're not part of the LOO comparison axis but are</span>
-    <span class="c1"># consistent across runs).</span>
+    <span class="c1"># Apply intersection filter: drop any record whose fold's held-out parent</span>
+    <span class="c1"># is not in the cross-dir intersection. Folds that held out zero or several</span>
+    <span class="c1"># parents are not comparable across runs and are dropped too. The fold is</span>
+    <span class="c1"># matched by its sidecar test set, not its directory name, which is a slug.</span>
+    <span class="c1"># Train-side rows for an *included* parent stay (they're not part of the</span>
+    <span class="c1"># LOO comparison axis but are consistent across runs).</span>
     <span class="n">flat_records</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">_PairedRecord</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">records</span> <span class="ow">in</span> <span class="n">per_dir_records</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
         <span class="k">for</span> <span class="n">rec</span> <span class="ow">in</span> <span class="n">records</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">apply_intersection</span> <span class="ow">and</span> <span class="n">rec</span><span class="o">.</span><span class="n">holdout_parent</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">intersection_set</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">apply_intersection</span> <span class="ow">and</span> <span class="n">rec</span><span class="o">.</span><span class="n">fold_parent</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">intersection_set</span><span class="p">:</span>
                 <span class="k">continue</span>
             <span class="n">flat_records</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">rec</span><span class="p">)</span>
 

@@ -325,7 +325,6 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/constants/index.html">hybrax.train.constants</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/controls/index.html">hybrax.train.controls</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/controls_store/index.html">hybrax.train.controls_store</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/cpu_affinity/index.html">hybrax.train.cpu_affinity</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/defaults/index.html">hybrax.train.defaults</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/dense/index.html">hybrax.train.dense</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/diffrax_callbacks/index.html">hybrax.train.diffrax_callbacks</a></li>
@@ -693,9 +692,11 @@ Because the model has a latent state, the generation count, the config sets
 <span class="w">    </span><span class="nt">"epochs"</span><span class="p">:</span><span class="w"> </span><span class="mi">500</span><span class="p">,</span>
 <span class="w">    </span><span class="nt">"seed"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
 <span class="w">    </span><span class="nt">"learning_rate"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.03</span><span class="p">,</span>
-<span class="w">    </span><span class="nt">"workers"</span><span class="p">:</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span>
 <span class="w">    </span><span class="nt">"allow_stateful_models"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
 <span class="w">    </span><span class="nt">"shuffle"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">"parallel"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"workers_per_run"</span><span class="p">:</span><span class="w"> </span><span class="mi">4</span>
 <span class="w">  </span><span class="p">},</span>
 <span class="w">  </span><span class="nt">"solver"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="nt">"max_steps"</span><span class="p">:</span><span class="w"> </span><span class="mi">100000</span><span class="p">,</span>
@@ -844,7 +845,7 @@ directory:</p>
 <p>The bundled forward configuration loads <code class="docutils literal notranslate"><span class="pre">run</span></code>, which points to its latest
 checkpoint. After a refit, that is the final epoch. To simulate a specific
 checkpoint, set <code class="docutils literal notranslate"><span class="pre">models</span></code> to its directory, for example
-<code class="docutils literal notranslate"><span class="pre">[&quot;run/checkpoints/step_00500&quot;]</span></code>.</p>
+<code class="docutils literal notranslate"><span class="pre">[&quot;run/checkpoints/step_00470&quot;]</span></code>.</p>
 <p>The optional <code class="docutils literal notranslate"><span class="pre">run.py</span></code> script prepares, trains, selects the checkpoint with the
 lowest concentration NRMSE, and runs that checkpoint:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>run.py

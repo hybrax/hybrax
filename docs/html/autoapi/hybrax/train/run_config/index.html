@@ -325,7 +325,6 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../constants/index.html">hybrax.train.constants</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../controls/index.html">hybrax.train.controls</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../controls_store/index.html">hybrax.train.controls_store</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../cpu_affinity/index.html">hybrax.train.cpu_affinity</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../defaults/index.html">hybrax.train.defaults</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../dense/index.html">hybrax.train.dense</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../diffrax_callbacks/index.html">hybrax.train.diffrax_callbacks</a></li>
@@ -460,17 +459,20 @@ its fields.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.run_config.OutputConfig" title="hybrax.train.run_config.OutputConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">OutputConfig</span></code></a></p></td>
 <td><p>Where a <code class="docutils literal notranslate"><span class="pre">train</span></code>/<code class="docutils literal notranslate"><span class="pre">loo</span></code> run writes its output, and what it exports.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.run_config.PrepareConfig" title="hybrax.train.run_config.PrepareConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PrepareConfig</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.run_config.ParallelConfig" title="hybrax.train.run_config.ParallelConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ParallelConfig</span></code></a></p></td>
+<td><p>How a <code class="docutils literal notranslate"><span class="pre">train</span></code> or <code class="docutils literal notranslate"><span class="pre">loo</span></code> command spreads its work over computer processes.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.run_config.PrepareConfig" title="hybrax.train.run_config.PrepareConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PrepareConfig</span></code></a></p></td>
 <td><p>Dataset-preparation settings: the <code class="docutils literal notranslate"><span class="pre">prepare</span></code> command's own config section.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.run_config.RunConfig" title="hybrax.train.run_config.RunConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RunConfig</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.run_config.RunConfig" title="hybrax.train.run_config.RunConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RunConfig</span></code></a></p></td>
 <td><p>Top-level config object: assembles every <code class="docutils literal notranslate"><span class="pre">prepare</span></code>/<code class="docutils literal notranslate"><span class="pre">train</span></code>/<code class="docutils literal notranslate"><span class="pre">loo</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.run_config.SolverConfig" title="hybrax.train.run_config.SolverConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SolverConfig</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.run_config.SolverConfig" title="hybrax.train.run_config.SolverConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SolverConfig</span></code></a></p></td>
 <td><p>diffrax ODE solver settings for every forward and backward solve.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.run_config.TrainConfig" title="hybrax.train.run_config.TrainConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TrainConfig</span></code></a></p></td>
-<td><p>Optimizer, batching, and worker settings for one training run.</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.run_config.TrainConfig" title="hybrax.train.run_config.TrainConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TrainConfig</span></code></a></p></td>
+<td><p>Optimizer and batching settings for one training run.</p></td>
 </tr>
 </tbody>
 </table>
@@ -481,25 +483,28 @@ its fields.</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.run_config.load_forward_config" title="hybrax.train.run_config.load_forward_config"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load_forward_config</span></code></a>(config_path)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.run_config.apply_xla_threads" title="hybrax.train.run_config.apply_xla_threads"><code class="xref py py-obj docutils literal notranslate"><span class="pre">apply_xla_threads</span></code></a>(parallel)</p></td>
+<td><p>Set <code class="docutils literal notranslate"><span class="pre">PJRT_NPROC</span></code> from <code class="docutils literal notranslate"><span class="pre">parallel.xla_threads</span></code> unless already set.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.run_config.load_forward_config" title="hybrax.train.run_config.load_forward_config"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load_forward_config</span></code></a>(config_path)</p></td>
 <td><p>Load + validate a forward_config.json, resolving model paths and the</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.run_config.load_loo_config" title="hybrax.train.run_config.load_loo_config"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load_loo_config</span></code></a>(config_path)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.run_config.load_loo_config" title="hybrax.train.run_config.load_loo_config"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load_loo_config</span></code></a>(config_path)</p></td>
 <td><p>Load and validate a config for the <code class="docutils literal notranslate"><span class="pre">loo</span></code> command; see</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.run_config.load_prepare_config" title="hybrax.train.run_config.load_prepare_config"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load_prepare_config</span></code></a>(config_path)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.run_config.load_prepare_config" title="hybrax.train.run_config.load_prepare_config"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load_prepare_config</span></code></a>(config_path)</p></td>
 <td><p>Load and validate a config for the <code class="docutils literal notranslate"><span class="pre">prepare</span></code> command; see</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.run_config.load_run_config" title="hybrax.train.run_config.load_run_config"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load_run_config</span></code></a>(config_path, *, command)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.run_config.load_run_config" title="hybrax.train.run_config.load_run_config"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load_run_config</span></code></a>(config_path, *, command)</p></td>
 <td><p>Load, validate, and resolve a run config JSON for one command.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.run_config.load_train_config" title="hybrax.train.run_config.load_train_config"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load_train_config</span></code></a>(config_path)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.run_config.load_train_config" title="hybrax.train.run_config.load_train_config"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load_train_config</span></code></a>(config_path)</p></td>
 <td><p>Load and validate a config for the <code class="docutils literal notranslate"><span class="pre">train</span></code> command; see</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.run_config.reresolve_custom" title="hybrax.train.run_config.reresolve_custom"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reresolve_custom</span></code></a>(config, custom_module)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.run_config.reresolve_custom" title="hybrax.train.run_config.reresolve_custom"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reresolve_custom</span></code></a>(config, custom_module)</p></td>
 <td><p>Re-resolve <code class="docutils literal notranslate"><span class="pre">config.custom</span></code> (a raw dict loaded from a run's config.json)</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.run_config.resolve_prepared_path" title="hybrax.train.run_config.resolve_prepared_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_prepared_path</span></code></a>(path)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.run_config.resolve_prepared_path" title="hybrax.train.run_config.resolve_prepared_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_prepared_path</span></code></a>(path)</p></td>
 <td><p>Resolve a prepared-data reference to the prepared.json file.</p></td>
 </tr>
 </tbody>
@@ -915,40 +920,16 @@ digits.</p>
 <dd><p>Bases: <a class="reference internal" href="#hybrax.train.run_config.ConfigBase" title="hybrax.train.run_config.ConfigBase"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ConfigBase</span></code></a></p>
 <p>Leave-one/some-process-out cross-validation settings.</p>
 <p><code class="docutils literal notranslate"><span class="pre">per_fold_holdout_sets=None</span></code> runs classic leave-one-out: one fold per
-parent process group. <code class="docutils literal notranslate"><span class="pre">parallel_folds</span></code> is how many folds train at once
-(each fold is its own subprocess). <code class="docutils literal notranslate"><span class="pre">workers_per_fold</span></code> (default 1) counts
-worker processes for each fold’s training, capped at the fold’s batch size
-and limited to <code class="docutils literal notranslate"><span class="pre">cpus_per_fold</span></code> when that is set. Without <code class="docutils literal notranslate"><span class="pre">cpus_per_fold</span></code>
-the orchestrator reduces concurrent folds to keep
-<code class="docutils literal notranslate"><span class="pre">parallel_folds</span> <span class="pre">*</span> <span class="pre">workers_per_fold</span> <span class="pre">&lt;=</span> <span class="pre">n_cpu</span></code>; with it, LOO stops before
-training if <code class="docutils literal notranslate"><span class="pre">parallel_folds</span></code> leases do not fit the allowed CPUs.
-<code class="code docutils literal notranslate"><span class="pre">cpus_per_fold</span></code> optionally leases disjoint allowed CPUs before worker
-imports; its default leaves affinity unrestricted.
-Set these from what your RAM can hold — there is deliberately no automatic
-RAM sizing.</p>
+parent process group. Each fold trains in its own subprocess; the
+<code class="docutils literal notranslate"><span class="pre">parallel</span></code> section sets how many folds train at once.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>data</strong> (<em>Any</em>)</p>
 </dd>
 </dl>
 <dl class="py attribute">
-<dt class="sig sig-object py" id="hybrax.train.run_config.LooConfig.cpus_per_fold">
-<span class="sig-name descname"><span class="pre">cpus_per_fold</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#hybrax.train.run_config.LooConfig.cpus_per_fold" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
-
-<dl class="py attribute">
-<dt class="sig sig-object py" id="hybrax.train.run_config.LooConfig.parallel_folds">
-<span class="sig-name descname"><span class="pre">parallel_folds</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#hybrax.train.run_config.LooConfig.parallel_folds" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
-
-<dl class="py attribute">
 <dt class="sig sig-object py" id="hybrax.train.run_config.LooConfig.per_fold_holdout_sets">
 <span class="sig-name descname"><span class="pre">per_fold_holdout_sets</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#hybrax.train.run_config.HoldoutSet" title="hybrax.train.run_config.HoldoutSet"><span class="pre">HoldoutSet</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#hybrax.train.run_config.LooConfig.per_fold_holdout_sets" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
-
-<dl class="py attribute">
-<dt class="sig sig-object py" id="hybrax.train.run_config.LooConfig.workers_per_fold">
-<span class="sig-name descname"><span class="pre">workers_per_fold</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#hybrax.train.run_config.LooConfig.workers_per_fold" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 </dd></dl>
@@ -1001,6 +982,48 @@ process, and <code class="docutils literal notranslate"><span class="pre">&quot;
 <dl class="py attribute">
 <dt class="sig sig-object py" id="hybrax.train.run_config.OutputConfig.predictions">
 <span class="sig-name descname"><span class="pre">predictions</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="#hybrax.train.run_config.PredictionScope" title="hybrax.train.run_config.PredictionScope"><span class="pre">PredictionScope</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'none'</span></span><a class="headerlink" href="#hybrax.train.run_config.OutputConfig.predictions" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="hybrax.train.run_config.ParallelConfig">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">hybrax.train.run_config.</span></span><span class="sig-name descname"><span class="pre">ParallelConfig</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">/</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">**data</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/run_config.html#ParallelConfig"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.run_config.ParallelConfig" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <a class="reference internal" href="#hybrax.train.run_config.ConfigBase" title="hybrax.train.run_config.ConfigBase"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ConfigBase</span></code></a></p>
+<p>How a <code class="docutils literal notranslate"><span class="pre">train</span></code> or <code class="docutils literal notranslate"><span class="pre">loo</span></code> command spreads its work over computer processes.</p>
+<p><code class="docutils literal notranslate"><span class="pre">runs</span></code> (default 1) is how many training runs execute at once, each in its
+own subprocess. Today only LOO uses it: every fold is one run. It is
+capped at the fold count and reduced until <code class="docutils literal notranslate"><span class="pre">runs</span> <span class="pre">*</span> <span class="pre">workers_per_run</span></code>
+fits the CPU count. Set it from what your RAM holds: there is no
+automatic RAM sizing.</p>
+<p><code class="docutils literal notranslate"><span class="pre">workers_per_run</span></code> (default 1) counts worker processes computing the
+gradients of one update. One worker solves the whole batch in the training
+process itself. More workers trade memory for speed: each holds its own
+compiled solve. They are CPU-only and capped at the batch size.</p>
+<p><code class="docutils literal notranslate"><span class="pre">xla_threads</span></code> (default 1) sets <code class="docutils literal notranslate"><span class="pre">PJRT_NPROC</span></code> for every computer process
+of the command. XLA otherwise sizes its CPU thread pools from all CPUs of
+the machine, and hundreds of threads per process slow training down.
+<code class="docutils literal notranslate"><span class="pre">None</span></code> keeps the JAX default. A <code class="docutils literal notranslate"><span class="pre">PJRT_NPROC</span></code> already set in the
+environment wins. XLA still starts a code-generation pool of up to 32
+threads, so this is not a hard thread limit.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>data</strong> (<em>Any</em>)</p>
+</dd>
+</dl>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="hybrax.train.run_config.ParallelConfig.runs">
+<span class="sig-name descname"><span class="pre">runs</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#hybrax.train.run_config.ParallelConfig.runs" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="hybrax.train.run_config.ParallelConfig.workers_per_run">
+<span class="sig-name descname"><span class="pre">workers_per_run</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#hybrax.train.run_config.ParallelConfig.workers_per_run" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="hybrax.train.run_config.ParallelConfig.xla_threads">
+<span class="sig-name descname"><span class="pre">xla_threads</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#hybrax.train.run_config.ParallelConfig.xla_threads" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 </dd></dl>
@@ -1076,8 +1099,8 @@ diagnostic plots (raw data vs. the stored control spline) into
 <dd><p>Bases: <a class="reference internal" href="#hybrax.train.run_config.ConfigBase" title="hybrax.train.run_config.ConfigBase"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ConfigBase</span></code></a></p>
 <p>Top-level config object: assembles every <code class="docutils literal notranslate"><span class="pre">prepare</span></code>/<code class="docutils literal notranslate"><span class="pre">train</span></code>/<code class="docutils literal notranslate"><span class="pre">loo</span></code>
 section (<code class="docutils literal notranslate"><span class="pre">data</span></code>, <code class="docutils literal notranslate"><span class="pre">custom_py</span></code>, <code class="docutils literal notranslate"><span class="pre">train</span></code>, <code class="docutils literal notranslate"><span class="pre">solver</span></code>, <code class="docutils literal notranslate"><span class="pre">checkpoint</span></code>,
-<code class="docutils literal notranslate"><span class="pre">output</span></code>, <code class="docutils literal notranslate"><span class="pre">logging</span></code>, <code class="docutils literal notranslate"><span class="pre">prepare</span></code>, <code class="docutils literal notranslate"><span class="pre">custom</span></code>, <code class="docutils literal notranslate"><span class="pre">loo</span></code>) — see each
-section’s own docstring for its fields. A given command only reads and
+<code class="docutils literal notranslate"><span class="pre">output</span></code>, <code class="docutils literal notranslate"><span class="pre">logging</span></code>, <code class="docutils literal notranslate"><span class="pre">prepare</span></code>, <code class="docutils literal notranslate"><span class="pre">custom</span></code>, <code class="docutils literal notranslate"><span class="pre">loo</span></code>, <code class="docutils literal notranslate"><span class="pre">parallel</span></code>) — see
+each section’s own docstring for its fields. A given command only reads and
 validates the sections it actually uses.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1117,6 +1140,11 @@ validates the sections it actually uses.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="hybrax.train.run_config.RunConfig.output">
 <span class="sig-name descname"><span class="pre">output</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="#hybrax.train.run_config.OutputConfig" title="hybrax.train.run_config.OutputConfig"><span class="pre">OutputConfig</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#hybrax.train.run_config.RunConfig.output" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="hybrax.train.run_config.RunConfig.parallel">
+<span class="sig-name descname"><span class="pre">parallel</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="#hybrax.train.run_config.ParallelConfig" title="hybrax.train.run_config.ParallelConfig"><span class="pre">ParallelConfig</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#hybrax.train.run_config.RunConfig.parallel" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute">
@@ -1187,7 +1215,7 @@ regardless of this flag.</p>
 <dt class="sig sig-object py" id="hybrax.train.run_config.TrainConfig">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">hybrax.train.run_config.</span></span><span class="sig-name descname"><span class="pre">TrainConfig</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">/</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">**data</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/run_config.html#TrainConfig"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.run_config.TrainConfig" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <a class="reference internal" href="#hybrax.train.run_config.ConfigBase" title="hybrax.train.run_config.ConfigBase"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ConfigBase</span></code></a></p>
-<p>Optimizer, batching, and worker settings for one training run.</p>
+<p>Optimizer and batching settings for one training run.</p>
 <p><code class="docutils literal notranslate"><span class="pre">epochs</span></code> (default 5) is how many passes over the selected process set
 to run; <code class="docutils literal notranslate"><span class="pre">--epochs</span></code> on the CLI overrides this, since it is the one knob
 meant to change constantly while iterating. <code class="docutils literal notranslate"><span class="pre">seed</span></code> is the base random
@@ -1203,14 +1231,11 @@ value once scales are right. <code class="docutils literal notranslate"><span cl
 many processes contribute to one optimizer update; <code class="docutils literal notranslate"><span class="pre">None</span></code> means full-batch.
 <code class="docutils literal notranslate"><span class="pre">microbatch_size</span></code> optionally limits how many process solves execute
 together, while preserving that batch mean and one optimizer update. It
-requires <code class="docutils literal notranslate"><span class="pre">workers=1</span></code>. A width at least as
+requires <code class="docutils literal notranslate"><span class="pre">parallel.workers_per_run=1</span></code>. A width at least as
 large as the batch uses unsplit execution. <code class="docutils literal notranslate"><span class="pre">shuffle</span></code>
 (default <code class="docutils literal notranslate"><span class="pre">True</span></code>) reshuffles the process order every epoch;
 <code class="docutils literal notranslate"><span class="pre">batch_seed</span></code> (optional) seeds that shuffling independently of <code class="docutils literal notranslate"><span class="pre">seed</span></code>.
-<code class="docutils literal notranslate"><span class="pre">workers</span></code> (default 1) counts worker processes computing gradients for one
-update. One solves the whole batch in the training computer process. More
-workers trade memory for speed: each holds its own compiled solve. They are
-CPU-only and capped at the batch size. <code class="docutils literal notranslate"><span class="pre">allow_stateful_models</span></code>
+<code class="docutils literal notranslate"><span class="pre">allow_stateful_models</span></code>
 (default <code class="docutils literal notranslate"><span class="pre">False</span></code>) is the required opt-in
 for reaction modules with a nonzero latent state: training raises before
 it starts without it, because a latent state changes what the model
@@ -1293,11 +1318,23 @@ times the process volume scale. Both are independent of solver tolerances.</p>
 <span class="sig-name descname"><span class="pre">shuffle</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">bool</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">True</span></span><a class="headerlink" href="#hybrax.train.run_config.TrainConfig.shuffle" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
-<dl class="py attribute">
-<dt class="sig sig-object py" id="hybrax.train.run_config.TrainConfig.workers">
-<span class="sig-name descname"><span class="pre">workers</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#hybrax.train.run_config.TrainConfig.workers" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
+</dd></dl>
 
+<dl class="py function">
+<dt class="sig sig-object py" id="hybrax.train.run_config.apply_xla_threads">
+<span class="sig-prename descclassname"><span class="pre">hybrax.train.run_config.</span></span><span class="sig-name descname"><span class="pre">apply_xla_threads</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">parallel</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/run_config.html#apply_xla_threads"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.run_config.apply_xla_threads" title="Link to this definition">¶</a></dt>
+<dd><p>Set <code class="docutils literal notranslate"><span class="pre">PJRT_NPROC</span></code> from <code class="docutils literal notranslate"><span class="pre">parallel.xla_threads</span></code> unless already set.</p>
+<p>XLA reads the variable once, when the JAX backend starts, so this only
+affects the current process if JAX has not run a computation yet. Child
+processes (LOO folds, gradient workers) inherit it either way.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>parallel</strong> (<a class="reference internal" href="#hybrax.train.run_config.ParallelConfig" title="hybrax.train.run_config.ParallelConfig"><em>ParallelConfig</em></a>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>None</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
@@ -1353,7 +1390,10 @@ optional <code class="docutils literal notranslate"><span class="pre">data.prepa
 it against <a class="reference internal" href="#hybrax.train.run_config.RunConfig" title="hybrax.train.run_config.RunConfig"><code class="xref py py-class docutils literal notranslate"><span class="pre">RunConfig</span></code></a>, resolves every path (<code class="docutils literal notranslate"><span class="pre">custom_py</span></code>,
 <code class="docutils literal notranslate"><span class="pre">data.prepared</span></code>, <code class="docutils literal notranslate"><span class="pre">prepare.raw_input</span></code>, <code class="docutils literal notranslate"><span class="pre">output.dir</span></code>) relative to the
 config file’s directory, loads <code class="docutils literal notranslate"><span class="pre">custom_py</span></code> if set, and resolves the
-<code class="docutils literal notranslate"><span class="pre">custom</span></code> section through its hook (or <a class="reference internal" href="#hybrax.train.run_config.DefaultCustomConfig" title="hybrax.train.run_config.DefaultCustomConfig"><code class="xref py py-class docutils literal notranslate"><span class="pre">DefaultCustomConfig</span></code></a>).</p>
+<code class="docutils literal notranslate"><span class="pre">custom</span></code> section through its hook (or <a class="reference internal" href="#hybrax.train.run_config.DefaultCustomConfig" title="hybrax.train.run_config.DefaultCustomConfig"><code class="xref py py-class docutils literal notranslate"><span class="pre">DefaultCustomConfig</span></code></a>).
+For <code class="docutils literal notranslate"><span class="pre">train</span></code> and <code class="docutils literal notranslate"><span class="pre">loo</span></code> it first applies <code class="docutils literal notranslate"><span class="pre">parallel.xla_threads</span></code> to the
+environment (see <a class="reference internal" href="#hybrax.train.run_config.apply_xla_threads" title="hybrax.train.run_config.apply_xla_threads"><code class="xref py py-func docutils literal notranslate"><span class="pre">apply_xla_threads()</span></code></a>), before <code class="docutils literal notranslate"><span class="pre">custom_py</span></code> can
+start JAX.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1576,10 +1616,7 @@ run. No-op if <code class="docutils literal notranslate"><span class="pre">custo
 </ul>
 </li>
 <li><a class="reference internal" href="#hybrax.train.run_config.LooConfig"><code class="docutils literal notranslate"><span class="pre">LooConfig</span></code></a><ul>
-<li><a class="reference internal" href="#hybrax.train.run_config.LooConfig.cpus_per_fold"><code class="docutils literal notranslate"><span class="pre">LooConfig.cpus_per_fold</span></code></a></li>
-<li><a class="reference internal" href="#hybrax.train.run_config.LooConfig.parallel_folds"><code class="docutils literal notranslate"><span class="pre">LooConfig.parallel_folds</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.run_config.LooConfig.per_fold_holdout_sets"><code class="docutils literal notranslate"><span class="pre">LooConfig.per_fold_holdout_sets</span></code></a></li>
-<li><a class="reference internal" href="#hybrax.train.run_config.LooConfig.workers_per_fold"><code class="docutils literal notranslate"><span class="pre">LooConfig.workers_per_fold</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#hybrax.train.run_config.ModelRef"><code class="docutils literal notranslate"><span class="pre">ModelRef</span></code></a><ul>
@@ -1590,6 +1627,12 @@ run. No-op if <code class="docutils literal notranslate"><span class="pre">custo
 <li><a class="reference internal" href="#hybrax.train.run_config.OutputConfig"><code class="docutils literal notranslate"><span class="pre">OutputConfig</span></code></a><ul>
 <li><a class="reference internal" href="#hybrax.train.run_config.OutputConfig.dir"><code class="docutils literal notranslate"><span class="pre">OutputConfig.dir</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.run_config.OutputConfig.predictions"><code class="docutils literal notranslate"><span class="pre">OutputConfig.predictions</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#hybrax.train.run_config.ParallelConfig"><code class="docutils literal notranslate"><span class="pre">ParallelConfig</span></code></a><ul>
+<li><a class="reference internal" href="#hybrax.train.run_config.ParallelConfig.runs"><code class="docutils literal notranslate"><span class="pre">ParallelConfig.runs</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.run_config.ParallelConfig.workers_per_run"><code class="docutils literal notranslate"><span class="pre">ParallelConfig.workers_per_run</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.run_config.ParallelConfig.xla_threads"><code class="docutils literal notranslate"><span class="pre">ParallelConfig.xla_threads</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#hybrax.train.run_config.PrepareConfig"><code class="docutils literal notranslate"><span class="pre">PrepareConfig</span></code></a><ul>
@@ -1610,6 +1653,7 @@ run. No-op if <code class="docutils literal notranslate"><span class="pre">custo
 <li><a class="reference internal" href="#hybrax.train.run_config.RunConfig.logging"><code class="docutils literal notranslate"><span class="pre">RunConfig.logging</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.run_config.RunConfig.loo"><code class="docutils literal notranslate"><span class="pre">RunConfig.loo</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.run_config.RunConfig.output"><code class="docutils literal notranslate"><span class="pre">RunConfig.output</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.run_config.RunConfig.parallel"><code class="docutils literal notranslate"><span class="pre">RunConfig.parallel</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.run_config.RunConfig.prepare"><code class="docutils literal notranslate"><span class="pre">RunConfig.prepare</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.run_config.RunConfig.solver"><code class="docutils literal notranslate"><span class="pre">RunConfig.solver</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.run_config.RunConfig.train"><code class="docutils literal notranslate"><span class="pre">RunConfig.train</span></code></a></li>
@@ -1636,9 +1680,9 @@ run. No-op if <code class="docutils literal notranslate"><span class="pre">custo
 <li><a class="reference internal" href="#hybrax.train.run_config.TrainConfig.optimizer"><code class="docutils literal notranslate"><span class="pre">TrainConfig.optimizer</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.run_config.TrainConfig.seed"><code class="docutils literal notranslate"><span class="pre">TrainConfig.seed</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.run_config.TrainConfig.shuffle"><code class="docutils literal notranslate"><span class="pre">TrainConfig.shuffle</span></code></a></li>
-<li><a class="reference internal" href="#hybrax.train.run_config.TrainConfig.workers"><code class="docutils literal notranslate"><span class="pre">TrainConfig.workers</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#hybrax.train.run_config.apply_xla_threads"><code class="docutils literal notranslate"><span class="pre">apply_xla_threads()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.run_config.load_forward_config"><code class="docutils literal notranslate"><span class="pre">load_forward_config()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.run_config.load_loo_config"><code class="docutils literal notranslate"><span class="pre">load_loo_config()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.run_config.load_prepare_config"><code class="docutils literal notranslate"><span class="pre">load_prepare_config()</span></code></a></li>

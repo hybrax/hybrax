@@ -324,7 +324,6 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/constants/index.html">hybrax.train.constants</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/controls/index.html">hybrax.train.controls</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/controls_store/index.html">hybrax.train.controls_store</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/cpu_affinity/index.html">hybrax.train.cpu_affinity</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/defaults/index.html">hybrax.train.defaults</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/dense/index.html">hybrax.train.dense</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/diffrax_callbacks/index.html">hybrax.train.diffrax_callbacks</a></li>
@@ -577,10 +576,10 @@ overview of what Hybrax can do, see the
 <span class="sd">        t: Sample times, finite and strictly increasing, at least two.</span>
 <span class="sd">        y: Finite sample values, same length as `t`.</span>
 <span class="sd">        s: Total SSR budget in units of `y**2`, `&gt;= 0`, met up to a relative</span>
-<span class="sd">            allowance of 1e-6. `s = 0` puts a knot at every sample and requests</span>
-<span class="sd">            interpolation (up to the roundoff floor `1e-12 * n * ptp(y)**2` on</span>
-<span class="sd">            `s`, or `1e-12 * n` for traces with `ptp(y) &lt;= 1e-12 * max|y|`),</span>
-<span class="sd">            which monotone constraints can make impossible.</span>
+<span class="sd">            allowance of 1e-6 and a roundoff floor of `1e-12 * n * ptp(y)**2`</span>
+<span class="sd">            (`1e-12 * n` for traces with `ptp(y) &lt;= 1e-12 * max|y|`). `s = 0`</span>
+<span class="sd">            puts a knot at every sample and requests interpolation, which</span>
+<span class="sd">            monotone constraints can make impossible.</span>
 <span class="sd">        jump_times: Sorted, unique jump times strictly inside `(t[0], t[-1])`.</span>
 <span class="sd">        degree: Spline degree, 1, 2 or 3.</span>
 <span class="sd">        monotone: `None` for an unconstrained fit, `"increasing"` or</span>

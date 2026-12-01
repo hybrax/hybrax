@@ -582,7 +582,7 @@ if not REUSE_RUN:
 
 The importer generates `train-config.json`. This includes the training and
 validation culture selections, training settings, checkpoint retention settings,
-and the path to `custom.py`. `train.workers: 5` gives each of the five training
+and the path to `custom.py`. `parallel.workers_per_run: 5` gives each of the five training
 cultures its own
 [worker process](../train/train.md#running-on-more-than-one-core). Its `custom` block also
 contains the means and sample standard deviations of the 27 network inputs (25

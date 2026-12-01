@@ -324,7 +324,6 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/constants/index.html">hybrax.train.constants</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/controls/index.html">hybrax.train.controls</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/controls_store/index.html">hybrax.train.controls_store</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/cpu_affinity/index.html">hybrax.train.cpu_affinity</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/defaults/index.html">hybrax.train.defaults</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/dense/index.html">hybrax.train.dense</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/diffrax_callbacks/index.html">hybrax.train.diffrax_callbacks</a></li>
@@ -439,8 +438,12 @@ overview of what Hybrax can do, see the
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_as_jax_array</span><span class="p">(</span><span class="n">values</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">dtype</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Convert JSON-loaded values into a JAX array."""</span>
-    <span class="k">return</span> <span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">))</span>
+<span class="w">    </span><span class="sd">"""Convert JSON-loaded values into a JAX array.</span>
+
+<span class="sd">    ``device_put`` transfers the finished host array without the per-shape</span>
+<span class="sd">    conversion compile that ``jnp.asarray`` can trigger.</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="n">jax</span><span class="o">.</span><span class="n">device_put</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">))</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_offline_measurement_times</span><span class="p">(</span><span class="n">process</span><span class="p">:</span> <span class="n">BioProcess</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
@@ -485,6 +488,7 @@ overview of what Hybrax can do, see the
     <span class="n">process_order</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">modeled_rmc_names_by_process</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">event_metadata_by_process</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Collection-wide constants that size the solver's per-segment output window.</span>
 
@@ -525,12 +529,15 @@ overview of what Hybrax can do, see the
         <span class="k">if</span> <span class="n">measured</span><span class="o">.</span><span class="n">size</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
             <span class="k">continue</span>
         <span class="n">t0</span><span class="p">,</span> <span class="n">t1</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">measured</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="nb">float</span><span class="p">(</span><span class="n">measured</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
-        <span class="n">species_names</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="nb">tuple</span><span class="p">(</span><span class="n">get_process_ordering</span><span class="p">(</span><span class="n">process</span><span class="p">)</span><span class="o">.</span><span class="n">name_modeled_RMCs</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">modeled_rmc_names_by_process</span> <span class="ow">is</span> <span class="kc">None</span>
-            <span class="k">else</span> <span class="n">modeled_rmc_names_by_process</span><span class="p">[</span><span class="n">process_name</span><span class="p">]</span>
-        <span class="p">)</span>
-        <span class="n">event_md</span> <span class="o">=</span> <span class="n">collect_discrete_event_metadata</span><span class="p">(</span><span class="n">process</span><span class="p">,</span> <span class="n">species_names</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">event_metadata_by_process</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">species_names</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="nb">tuple</span><span class="p">(</span><span class="n">get_process_ordering</span><span class="p">(</span><span class="n">process</span><span class="p">)</span><span class="o">.</span><span class="n">name_modeled_RMCs</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">modeled_rmc_names_by_process</span> <span class="ow">is</span> <span class="kc">None</span>
+                <span class="k">else</span> <span class="n">modeled_rmc_names_by_process</span><span class="p">[</span><span class="n">process_name</span><span class="p">]</span>
+            <span class="p">)</span>
+            <span class="n">event_md</span> <span class="o">=</span> <span class="n">collect_discrete_event_metadata</span><span class="p">(</span><span class="n">process</span><span class="p">,</span> <span class="n">species_names</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">event_md</span> <span class="o">=</span> <span class="n">event_metadata_by_process</span><span class="p">[</span><span class="n">process_name</span><span class="p">]</span>
         <span class="n">events</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
             <span class="nb">list</span><span class="p">(</span><span class="n">event_md</span><span class="p">[</span><span class="s2">"sample_times"</span><span class="p">])</span> <span class="o">+</span> <span class="nb">list</span><span class="p">(</span><span class="n">event_md</span><span class="p">[</span><span class="s2">"bolus_times"</span><span class="p">]),</span>
             <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span>
@@ -1435,22 +1442,25 @@ overview of what Hybrax can do, see the
     <span class="k">def</span><span class="w"> </span><span class="nf">_pad_spline_payload</span><span class="p">(</span>
         <span class="n">payload</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
         <span class="n">max_breaks</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">float</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">float</span><span class="p">]]]]:</span>
-        <span class="n">breaks</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">payload</span><span class="p">[</span><span class="s2">"breaks"</span><span class="p">])</span>
-        <span class="n">coeffs</span> <span class="o">=</span> <span class="p">[</span><span class="nb">list</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="n">row</span><span class="p">))</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">payload</span><span class="p">[</span><span class="s2">"coeffs"</span><span class="p">]]</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">breaks</span><span class="p">:</span>
-            <span class="k">return</span> <span class="p">[],</span> <span class="p">[]</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Pad a spline payload to ``max_breaks`` breaks.</span>
 
+<span class="sd">        Padded breaks are ``+inf``. Padded coefficient rows repeat the final</span>
+<span class="sd">        piece rebased to the last break, so evaluation past the end continues</span>
+<span class="sd">        the final polynomial.</span>
+<span class="sd">        """</span>
+        <span class="n">breaks</span><span class="p">,</span> <span class="n">coeffs</span> <span class="o">=</span> <span class="n">payload</span><span class="p">[</span><span class="s2">"breaks"</span><span class="p">],</span> <span class="n">payload</span><span class="p">[</span><span class="s2">"coeffs"</span><span class="p">]</span>
         <span class="n">padding</span> <span class="o">=</span> <span class="n">max_breaks</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">breaks</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">padding</span><span class="p">:</span>
-            <span class="n">endpoint</span> <span class="o">=</span> <span class="n">breaks</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
-            <span class="n">shift</span> <span class="o">=</span> <span class="n">endpoint</span> <span class="o">-</span> <span class="n">breaks</span><span class="p">[</span><span class="o">-</span><span class="mi">2</span><span class="p">]</span>
-            <span class="n">final_row</span> <span class="o">=</span> <span class="p">[</span>
-                <span class="n">rebase_piece</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">source_coeffs</span><span class="p">),</span> <span class="n">shift</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
-                <span class="k">for</span> <span class="n">source_coeffs</span> <span class="ow">in</span> <span class="n">coeffs</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
-            <span class="p">]</span>
-            <span class="n">coeffs</span><span class="o">.</span><span class="n">extend</span><span class="p">([</span><span class="n">final_row</span><span class="p">]</span> <span class="o">*</span> <span class="n">padding</span><span class="p">)</span>
-            <span class="n">breaks</span><span class="o">.</span><span class="n">extend</span><span class="p">([</span><span class="nb">float</span><span class="p">(</span><span class="s2">"inf"</span><span class="p">)]</span> <span class="o">*</span> <span class="n">padding</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">breaks</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">padding</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">breaks</span><span class="p">,</span> <span class="n">coeffs</span>
+        <span class="n">shift</span> <span class="o">=</span> <span class="n">breaks</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">breaks</span><span class="p">[</span><span class="o">-</span><span class="mi">2</span><span class="p">]</span>
+        <span class="n">final_row</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">stack</span><span class="p">(</span>
+            <span class="p">[</span><span class="n">rebase_piece</span><span class="p">(</span><span class="n">source_coeffs</span><span class="p">,</span> <span class="n">shift</span><span class="p">)</span> <span class="k">for</span> <span class="n">source_coeffs</span> <span class="ow">in</span> <span class="n">coeffs</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]]</span>
+        <span class="p">)</span>
+        <span class="n">breaks</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">breaks</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">padding</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">)])</span>
+        <span class="n">coeffs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span>
+            <span class="p">[</span><span class="n">coeffs</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">broadcast_to</span><span class="p">(</span><span class="n">final_row</span><span class="p">,</span> <span class="p">(</span><span class="n">padding</span><span class="p">,</span> <span class="o">*</span><span class="n">final_row</span><span class="o">.</span><span class="n">shape</span><span class="p">))]</span>
+        <span class="p">)</span>
         <span class="k">return</span> <span class="n">breaks</span><span class="p">,</span> <span class="n">coeffs</span>
 
 <div class="viewcode-block" id="ControlsStore.from_collection">
@@ -1499,7 +1509,12 @@ overview of what Hybrax can do, see the
         <span class="n">linear_names</span> <span class="o">=</span> <span class="p">[</span><span class="n">canonical_names</span><span class="p">[</span><span class="n">index</span><span class="p">]</span> <span class="k">for</span> <span class="n">index</span> <span class="ow">in</span> <span class="n">linear_indices</span><span class="p">]</span>
 
         <span class="n">reference_species</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="n">modeled_rmc_names_by_process</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="c1"># Built once here and reused to fill the arrays and size save windows. The</span>
+        <span class="c1"># fill loop pops each payload so unpadded copies are freed row by row.</span>
+        <span class="n">event_metadata_by_process</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="n">linear_payloads</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="n">spline_payloads</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="n">jump_ts_by_process</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="n">max_grid_length</span> <span class="o">=</span> <span class="mi">0</span>
         <span class="n">max_spline_breaks</span> <span class="o">=</span> <span class="mi">0</span>
         <span class="n">max_jump_ts_length</span> <span class="o">=</span> <span class="mi">0</span>
@@ -1509,7 +1524,6 @@ overview of what Hybrax can do, see the
             <span class="n">process</span> <span class="o">=</span> <span class="n">collection</span><span class="o">.</span><span class="n">processes</span><span class="p">[</span><span class="n">process_name</span><span class="p">]</span>
             <span class="n">bundle</span> <span class="o">=</span> <span class="n">process_bundles</span><span class="p">[</span><span class="n">process_name</span><span class="p">]</span>
             <span class="n">species_names</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">get_process_ordering</span><span class="p">(</span><span class="n">process</span><span class="p">)</span><span class="o">.</span><span class="n">name_modeled_RMCs</span><span class="p">)</span>
-            <span class="n">modeled_rmc_names_by_process</span><span class="p">[</span><span class="n">process_name</span><span class="p">]</span> <span class="o">=</span> <span class="n">species_names</span>
             <span class="k">if</span> <span class="n">reference_species</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">reference_species</span> <span class="o">=</span> <span class="n">species_names</span>
             <span class="k">elif</span> <span class="n">species_names</span> <span class="o">!=</span> <span class="n">reference_species</span><span class="p">:</span>
@@ -1526,11 +1540,14 @@ overview of what Hybrax can do, see the
             <span class="n">spline_payload</span> <span class="o">=</span> <span class="n">build_spline_payload</span><span class="p">(</span>
                 <span class="p">[</span><span class="n">bundle</span><span class="o">.</span><span class="n">sources_by_name</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">spline_names</span><span class="p">]</span>
             <span class="p">)</span>
+            <span class="n">jump_ts</span> <span class="o">=</span> <span class="n">_discrete_event_jump_ts</span><span class="p">(</span><span class="n">process</span><span class="p">)</span>
+            <span class="n">event_metadata_by_process</span><span class="p">[</span><span class="n">process_name</span><span class="p">]</span> <span class="o">=</span> <span class="n">event_md</span>
+            <span class="n">linear_payloads</span><span class="p">[</span><span class="n">process_name</span><span class="p">]</span> <span class="o">=</span> <span class="n">payload</span>
+            <span class="n">spline_payloads</span><span class="p">[</span><span class="n">process_name</span><span class="p">]</span> <span class="o">=</span> <span class="n">spline_payload</span>
+            <span class="n">jump_ts_by_process</span><span class="p">[</span><span class="n">process_name</span><span class="p">]</span> <span class="o">=</span> <span class="n">jump_ts</span>
             <span class="n">max_grid_length</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">max_grid_length</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">payload</span><span class="p">[</span><span class="s2">"grid"</span><span class="p">]))</span>
             <span class="n">max_spline_breaks</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">max_spline_breaks</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">spline_payload</span><span class="p">[</span><span class="s2">"breaks"</span><span class="p">]))</span>
-            <span class="n">max_jump_ts_length</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span>
-                <span class="n">max_jump_ts_length</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">_discrete_event_jump_ts</span><span class="p">(</span><span class="n">process</span><span class="p">))</span>
-            <span class="p">)</span>
+            <span class="n">max_jump_ts_length</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">max_jump_ts_length</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">jump_ts</span><span class="p">))</span>
             <span class="n">max_sample_events</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">max_sample_events</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">event_md</span><span class="p">[</span><span class="s2">"sample_times"</span><span class="p">]))</span>
             <span class="n">max_bolus_events</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">max_bolus_events</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">event_md</span><span class="p">[</span><span class="s2">"bolus_times"</span><span class="p">]))</span>
 
@@ -1570,22 +1587,16 @@ overview of what Hybrax can do, see the
         <span class="k">for</span> <span class="n">process_index</span><span class="p">,</span> <span class="n">process_name</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">process_order</span><span class="p">):</span>
             <span class="n">process</span> <span class="o">=</span> <span class="n">collection</span><span class="o">.</span><span class="n">processes</span><span class="p">[</span><span class="n">process_name</span><span class="p">]</span>
             <span class="n">bundle</span> <span class="o">=</span> <span class="n">process_bundles</span><span class="p">[</span><span class="n">process_name</span><span class="p">]</span>
-            <span class="n">payload</span> <span class="o">=</span> <span class="n">build_linear_payload</span><span class="p">(</span>
-                <span class="n">process</span><span class="o">=</span><span class="n">process</span><span class="p">,</span>
-                <span class="n">sources</span><span class="o">=</span><span class="p">[</span><span class="n">bundle</span><span class="o">.</span><span class="n">sources_by_name</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">linear_names</span><span class="p">],</span>
-            <span class="p">)</span>
-            <span class="n">jump_ts</span> <span class="o">=</span> <span class="n">_discrete_event_jump_ts</span><span class="p">(</span><span class="n">process</span><span class="p">)</span>
+            <span class="n">payload</span> <span class="o">=</span> <span class="n">linear_payloads</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">process_name</span><span class="p">)</span>
+            <span class="n">jump_ts</span> <span class="o">=</span> <span class="n">jump_ts_by_process</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">process_name</span><span class="p">)</span>
             <span class="n">spline_breaks</span><span class="p">,</span> <span class="n">spline_coeffs</span> <span class="o">=</span> <span class="bp">cls</span><span class="o">.</span><span class="n">_pad_spline_payload</span><span class="p">(</span>
-                <span class="n">build_spline_payload</span><span class="p">(</span>
-                    <span class="p">[</span><span class="n">bundle</span><span class="o">.</span><span class="n">sources_by_name</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">spline_names</span><span class="p">]</span>
-                <span class="p">),</span>
-                <span class="n">max_spline_breaks</span><span class="p">,</span>
+                <span class="n">spline_payloads</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">process_name</span><span class="p">),</span> <span class="n">max_spline_breaks</span>
             <span class="p">)</span>
             <span class="n">grid_length</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">payload</span><span class="p">[</span><span class="s2">"grid"</span><span class="p">])</span>
             <span class="n">jump_ts_length</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">jump_ts</span><span class="p">)</span>
-            <span class="n">grid</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">payload</span><span class="p">[</span><span class="s2">"grid"</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
-            <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">payload</span><span class="p">[</span><span class="s2">"values"</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
-            <span class="n">derivatives</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">payload</span><span class="p">[</span><span class="s2">"derivatives"</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+            <span class="n">grid</span> <span class="o">=</span> <span class="n">payload</span><span class="p">[</span><span class="s2">"grid"</span><span class="p">]</span>
+            <span class="n">values</span> <span class="o">=</span> <span class="n">payload</span><span class="p">[</span><span class="s2">"values"</span><span class="p">]</span>
+            <span class="n">derivatives</span> <span class="o">=</span> <span class="n">payload</span><span class="p">[</span><span class="s2">"derivatives"</span><span class="p">]</span>
 
             <span class="k">if</span> <span class="n">n_splines</span><span class="p">:</span>
                 <span class="n">spline_break_rows</span><span class="p">[</span><span class="n">process_index</span><span class="p">]</span> <span class="o">=</span> <span class="n">spline_breaks</span>
@@ -1601,7 +1612,7 @@ overview of what Hybrax can do, see the
             <span class="n">jump_ts_lengths</span><span class="p">[</span><span class="n">process_index</span><span class="p">]</span> <span class="o">=</span> <span class="n">jump_ts_length</span>
             <span class="n">min_V_rows</span><span class="p">[</span><span class="n">process_index</span><span class="p">]</span> <span class="o">=</span> <span class="n">process</span><span class="o">.</span><span class="n">volume</span><span class="o">.</span><span class="n">initial_volume</span> <span class="o">*</span> <span class="mf">1e-3</span>
 
-            <span class="n">event_md</span> <span class="o">=</span> <span class="n">collect_discrete_event_metadata</span><span class="p">(</span><span class="n">process</span><span class="p">,</span> <span class="n">reference_species</span><span class="p">)</span>
+            <span class="n">event_md</span> <span class="o">=</span> <span class="n">event_metadata_by_process</span><span class="p">[</span><span class="n">process_name</span><span class="p">]</span>
             <span class="n">n_samples</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">event_md</span><span class="p">[</span><span class="s2">"sample_times"</span><span class="p">])</span>
             <span class="n">n_bolus</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">event_md</span><span class="p">[</span><span class="s2">"bolus_times"</span><span class="p">])</span>
             <span class="n">sample_event_time_rows</span><span class="p">[</span><span class="n">process_index</span><span class="p">,</span> <span class="p">:</span><span class="n">n_samples</span><span class="p">]</span> <span class="o">=</span> <span class="n">event_md</span><span class="p">[</span><span class="s2">"sample_times"</span><span class="p">]</span>
@@ -1632,7 +1643,7 @@ overview of what Hybrax can do, see the
         <span class="n">gap_fraction</span><span class="p">,</span> <span class="n">measurements_per_gap</span> <span class="o">=</span> <span class="n">_output_window_bounds</span><span class="p">(</span>
             <span class="n">collection</span><span class="p">,</span>
             <span class="n">process_order</span><span class="p">,</span>
-            <span class="n">modeled_rmc_names_by_process</span><span class="o">=</span><span class="n">modeled_rmc_names_by_process</span><span class="p">,</span>
+            <span class="n">event_metadata_by_process</span><span class="o">=</span><span class="n">event_metadata_by_process</span><span class="p">,</span>
         <span class="p">)</span>
 
         <span class="n">shape_metadata</span> <span class="o">=</span> <span class="p">{</span>

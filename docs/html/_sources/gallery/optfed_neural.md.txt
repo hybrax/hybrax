@@ -335,7 +335,7 @@ hybrax forward --config forward-config.json --output-dir run/forward
 The bundled forward configuration loads `run`, which points to its latest
 checkpoint. After a refit, that is the final epoch. To simulate a specific
 checkpoint, set `models` to its directory, for example
-`["run/checkpoints/step_00500"]`.
+`["run/checkpoints/step_00470"]`.
 
 The optional `run.py` script prepares, trains, selects the checkpoint with the
 lowest concentration NRMSE, and runs that checkpoint:

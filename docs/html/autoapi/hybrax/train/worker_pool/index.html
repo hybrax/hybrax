@@ -325,7 +325,6 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../constants/index.html">hybrax.train.constants</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../controls/index.html">hybrax.train.controls</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../controls_store/index.html">hybrax.train.controls_store</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../cpu_affinity/index.html">hybrax.train.cpu_affinity</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../defaults/index.html">hybrax.train.defaults</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../dense/index.html">hybrax.train.dense</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../diffrax_callbacks/index.html">hybrax.train.diffrax_callbacks</a></li>
@@ -393,7 +392,7 @@ overview of what Hybrax can do, see the
           <section id="module-hybrax.train.worker_pool">
 <span id="hybrax-train-worker-pool"></span><h1>hybrax.train.worker_pool<a class="headerlink" href="#module-hybrax.train.worker_pool" title="Link to this heading">¶</a></h1>
 <p>CPU worker processes that compute per-process gradients for one training run.</p>
-<p><code class="docutils literal notranslate"><span class="pre">train.workers</span> <span class="pre">&gt;</span> <span class="pre">1</span></code> spreads the ODE solves of one optimizer update over
+<p><code class="docutils literal notranslate"><span class="pre">parallel.workers_per_run</span> <span class="pre">&gt;</span> <span class="pre">1</span></code> spreads the ODE solves of one optimizer update over
 spawned computer processes. The parent keeps the optimizer, checkpoints, and
 holdout evaluation. Per update it sends every worker the same parameters,
 collects one loss and gradient per batch process, averages them in batch

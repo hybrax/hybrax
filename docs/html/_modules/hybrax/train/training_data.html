@@ -324,7 +324,6 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/constants/index.html">hybrax.train.constants</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/controls/index.html">hybrax.train.controls</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/controls_store/index.html">hybrax.train.controls_store</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/cpu_affinity/index.html">hybrax.train.cpu_affinity</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/defaults/index.html">hybrax.train.defaults</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/dense/index.html">hybrax.train.dense</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/diffrax_callbacks/index.html">hybrax.train.diffrax_callbacks</a></li>
@@ -842,6 +841,15 @@ overview of what Hybrax can do, see the
 
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_stack_on_host</span><span class="p">(</span><span class="n">arrays</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">jax</span><span class="o">.</span><span class="n">Array</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Stack per-process arrays in NumPy and transfer the result once.</span>
+
+<span class="sd">    ``jnp.stack`` over thousands of small arrays compiles a concatenation whose</span>
+<span class="sd">    size grows with the process count.</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="n">jax</span><span class="o">.</span><span class="n">device_put</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">stack</span><span class="p">([</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">array</span><span class="p">)</span> <span class="k">for</span> <span class="n">array</span> <span class="ow">in</span> <span class="n">arrays</span><span class="p">]))</span>
+
+
 <div class="viewcode-block" id="TrainingDataStore">
 <a class="viewcode-back" href="../../../autoapi/hybrax/train/training_data/index.html#hybrax.train.training_data.TrainingDataStore">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">TrainingDataStore</span><span class="p">(</span><span class="n">eqx</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
@@ -1181,16 +1189,16 @@ overview of what Hybrax can do, see the
             <span class="n">name_modeled_Outflows</span><span class="o">=</span><span class="n">name_modeled_Outflows</span><span class="p">,</span>
             <span class="n">controls_store</span><span class="o">=</span><span class="n">controls_store</span><span class="p">,</span>
             <span class="n">rhs_ode</span><span class="o">=</span><span class="n">ref_rhs_ode</span><span class="p">,</span>
-            <span class="n">Cin_controlled_Inflows</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">stack</span><span class="p">(</span>
+            <span class="n">Cin_controlled_Inflows</span><span class="o">=</span><span class="n">_stack_on_host</span><span class="p">(</span>
                 <span class="p">[</span><span class="n">rhs_ode</span><span class="o">.</span><span class="n">Cin_controlled_Inflows</span> <span class="k">for</span> <span class="n">rhs_ode</span> <span class="ow">in</span> <span class="n">rhs_odes</span><span class="p">]</span>
             <span class="p">),</span>
-            <span class="n">Cin_modeled_Inflows</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">stack</span><span class="p">(</span>
+            <span class="n">Cin_modeled_Inflows</span><span class="o">=</span><span class="n">_stack_on_host</span><span class="p">(</span>
                 <span class="p">[</span><span class="n">rhs_ode</span><span class="o">.</span><span class="n">Cin_modeled_Inflows</span> <span class="k">for</span> <span class="n">rhs_ode</span> <span class="ow">in</span> <span class="n">rhs_odes</span><span class="p">]</span>
             <span class="p">),</span>
-            <span class="n">retention_controlled_Outflows</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">stack</span><span class="p">(</span>
+            <span class="n">retention_controlled_Outflows</span><span class="o">=</span><span class="n">_stack_on_host</span><span class="p">(</span>
                 <span class="p">[</span><span class="n">rhs_ode</span><span class="o">.</span><span class="n">retention_controlled_Outflows</span> <span class="k">for</span> <span class="n">rhs_ode</span> <span class="ow">in</span> <span class="n">rhs_odes</span><span class="p">]</span>
             <span class="p">),</span>
-            <span class="n">retention_modeled_Outflows</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">stack</span><span class="p">(</span>
+            <span class="n">retention_modeled_Outflows</span><span class="o">=</span><span class="n">_stack_on_host</span><span class="p">(</span>
                 <span class="p">[</span><span class="n">rhs_ode</span><span class="o">.</span><span class="n">retention_modeled_Outflows</span> <span class="k">for</span> <span class="n">rhs_ode</span> <span class="ow">in</span> <span class="n">rhs_odes</span><span class="p">]</span>
             <span class="p">),</span>
             <span class="n">t_measured</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">t_measured</span><span class="p">),</span>

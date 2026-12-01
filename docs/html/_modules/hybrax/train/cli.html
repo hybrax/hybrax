@@ -324,7 +324,6 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/constants/index.html">hybrax.train.constants</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/controls/index.html">hybrax.train.controls</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/controls_store/index.html">hybrax.train.controls_store</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/cpu_affinity/index.html">hybrax.train.cpu_affinity</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/defaults/index.html">hybrax.train.defaults</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/dense/index.html">hybrax.train.dense</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/diffrax_callbacks/index.html">hybrax.train.diffrax_callbacks</a></li>
@@ -404,7 +403,6 @@ overview of what Hybrax can do, see the
 <span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.serialization</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_process_collection</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">.checkpointing</span><span class="w"> </span><span class="kn">import</span> <span class="n">CheckpointWriter</span><span class="p">,</span> <span class="n">_bundle_prepared_gz</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.cpu_affinity</span><span class="w"> </span><span class="kn">import</span> <span class="n">check_cpu_budget</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.forward_plotting</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_forward_predictions</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.harness</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">ForwardConfig</span><span class="p">,</span>
@@ -437,7 +435,6 @@ overview of what Hybrax can do, see the
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.prepare</span><span class="w"> </span><span class="kn">import</span> <span class="n">prepare_artifact</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.run_config</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">LooConfig</span><span class="p">,</span>
     <span class="n">ModelRef</span><span class="p">,</span>
     <span class="n">PredictionScope</span><span class="p">,</span>
     <span class="n">RunConfig</span><span class="p">,</span>
@@ -627,7 +624,7 @@ overview of what Hybrax can do, see the
         <span class="n">help</span><span class="o">=</span><span class="p">(</span>
             <span class="s2">"Path to the run config JSON (same schema as `train` with "</span>
             <span class="s2">"`train.holdout_processes` unset, plus an optional `loo` section: "</span>
-            <span class="s2">"per_fold_holdout_sets, parallel_folds, workers_per_fold). "</span>
+            <span class="s2">"per_fold_holdout_sets). "</span>
             <span class="s2">"Required unless --resume."</span>
         <span class="p">),</span>
     <span class="p">)</span>
@@ -1602,8 +1599,8 @@ overview of what Hybrax can do, see the
             <span class="n">status</span><span class="o">=</span><span class="s2">"complete"</span><span class="p">,</span>
             <span class="n">finished_at</span><span class="o">=</span><span class="n">_now_iso</span><span class="p">(),</span>
             <span class="n">n_folds</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">fold_dirs</span><span class="p">),</span>
-            <span class="n">parallel_folds</span><span class="o">=</span><span class="n">result</span><span class="o">.</span><span class="n">parallel_folds</span><span class="p">,</span>
-            <span class="n">workers_per_fold</span><span class="o">=</span><span class="n">result</span><span class="o">.</span><span class="n">workers_per_fold</span><span class="p">,</span>
+            <span class="n">runs</span><span class="o">=</span><span class="n">result</span><span class="o">.</span><span class="n">runs</span><span class="p">,</span>
+            <span class="n">workers_per_run</span><span class="o">=</span><span class="n">result</span><span class="o">.</span><span class="n">workers_per_run</span><span class="p">,</span>
             <span class="n">aggregate</span><span class="o">=</span><span class="n">result</span><span class="o">.</span><span class="n">aggregate</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
@@ -1621,17 +1618,6 @@ overview of what Hybrax can do, see the
     <span class="n">cfg</span> <span class="o">=</span> <span class="n">_apply_train_cli_overrides</span><span class="p">(</span><span class="n">loaded</span><span class="o">.</span><span class="n">config</span><span class="p">,</span> <span class="n">args</span><span class="p">,</span> <span class="n">resolve_output_symlinks</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">cfg</span><span class="o">.</span><span class="n">data</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"loo command requires a data config section"</span><span class="p">)</span>
-    <span class="n">loo_cfg</span> <span class="o">=</span> <span class="n">cfg</span><span class="o">.</span><span class="n">loo</span> <span class="ow">or</span> <span class="n">LooConfig</span><span class="p">()</span>
-    <span class="k">if</span> <span class="n">loo_cfg</span><span class="o">.</span><span class="n">cpus_per_fold</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="c1"># Fail before the producer. Classic LOO's fold count needs the data, so</span>
-        <span class="c1"># assume parallel_folds folds there.</span>
-        <span class="n">holdout_sets</span> <span class="o">=</span> <span class="n">loo_cfg</span><span class="o">.</span><span class="n">per_fold_holdout_sets</span>
-        <span class="n">check_cpu_budget</span><span class="p">(</span>
-            <span class="n">loo_cfg</span><span class="o">.</span><span class="n">cpus_per_fold</span><span class="p">,</span>
-            <span class="nb">min</span><span class="p">(</span><span class="n">loo_cfg</span><span class="o">.</span><span class="n">parallel_folds</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">holdout_sets</span><span class="p">))</span>
-            <span class="k">if</span> <span class="n">holdout_sets</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-            <span class="k">else</span> <span class="n">loo_cfg</span><span class="o">.</span><span class="n">parallel_folds</span><span class="p">,</span>
-        <span class="p">)</span>
     <span class="n">output_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">output</span><span class="o">.</span><span class="n">dir</span><span class="p">)</span>
 
     <span class="n">config_json</span> <span class="o">=</span> <span class="n">output_dir</span> <span class="o">/</span> <span class="s2">"config.json"</span>
@@ -1716,15 +1702,15 @@ overview of what Hybrax can do, see the
         <span class="n">status</span><span class="o">=</span><span class="s2">"complete"</span><span class="p">,</span>
         <span class="n">finished_at</span><span class="o">=</span><span class="n">_now_iso</span><span class="p">(),</span>
         <span class="n">n_folds</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">fold_dirs</span><span class="p">),</span>
-        <span class="n">parallel_folds</span><span class="o">=</span><span class="n">result</span><span class="o">.</span><span class="n">parallel_folds</span><span class="p">,</span>
-        <span class="n">workers_per_fold</span><span class="o">=</span><span class="n">result</span><span class="o">.</span><span class="n">workers_per_fold</span><span class="p">,</span>
+        <span class="n">runs</span><span class="o">=</span><span class="n">result</span><span class="o">.</span><span class="n">runs</span><span class="p">,</span>
+        <span class="n">workers_per_run</span><span class="o">=</span><span class="n">result</span><span class="o">.</span><span class="n">workers_per_run</span><span class="p">,</span>
         <span class="n">aggregate</span><span class="o">=</span><span class="n">result</span><span class="o">.</span><span class="n">aggregate</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
         <span class="s2">"LOO complete: </span><span class="si">%d</span><span class="s2"> fold(s) (</span><span class="si">%d</span><span class="s2"> parallel x </span><span class="si">%d</span><span class="s2"> worker(s) each); aggregate=</span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span>
         <span class="nb">len</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">fold_dirs</span><span class="p">),</span>
-        <span class="n">result</span><span class="o">.</span><span class="n">parallel_folds</span><span class="p">,</span>
-        <span class="n">result</span><span class="o">.</span><span class="n">workers_per_fold</span><span class="p">,</span>
+        <span class="n">result</span><span class="o">.</span><span class="n">runs</span><span class="p">,</span>
+        <span class="n">result</span><span class="o">.</span><span class="n">workers_per_run</span><span class="p">,</span>
         <span class="n">result</span><span class="o">.</span><span class="n">aggregate</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="k">return</span> <span class="mi">0</span>

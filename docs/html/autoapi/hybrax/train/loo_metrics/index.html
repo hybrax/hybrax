@@ -325,7 +325,6 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../constants/index.html">hybrax.train.constants</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../controls/index.html">hybrax.train.controls</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../controls_store/index.html">hybrax.train.controls_store</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../cpu_affinity/index.html">hybrax.train.cpu_affinity</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../defaults/index.html">hybrax.train.defaults</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../dense/index.html">hybrax.train.dense</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../diffrax_callbacks/index.html">hybrax.train.diffrax_callbacks</a></li>
@@ -405,7 +404,8 @@ identifying which processes formed the holdout group for that fold.</p></li>
 <li><p><code class="code docutils literal notranslate"><span class="pre">prepared.json</span></code>: source of truth for measurement timestamps and
 measured values per target.</p></li>
 </ul>
-<p><code class="code docutils literal notranslate"><span class="pre">&lt;slug&gt;</span></code> is the parent name in classic leave-one-out; otherwise it is the
+<p><code class="code docutils literal notranslate"><span class="pre">&lt;slug&gt;</span></code> is the parent name, with characters other than letters, digits and
+<code class="code docutils literal notranslate"><span class="pre">+-_.</span></code> replaced by <code class="code docutils literal notranslate"><span class="pre">_</span></code>, in classic leave-one-out; otherwise it is the
 sanitized fold name or <code class="code docutils literal notranslate"><span class="pre">+</span></code>-joined test set, with <code class="code docutils literal notranslate"><span class="pre">fold_NNN</span></code> as a fallback.</p>
 <p>Each measurement time must match a prediction-grid node (within <code class="code docutils literal notranslate"><span class="pre">np.isclose</span></code>
 tolerance); predictions are then read with <code class="code docutils literal notranslate"><span class="pre">np.interp</span></code>. Non-finite or

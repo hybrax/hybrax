@@ -134,7 +134,7 @@ Module Contents
       :type:  tuple[pathlib.Path, ...]
 
 
-   .. py:attribute:: parallel_folds
+   .. py:attribute:: runs
       :type:  int
 
 
@@ -142,7 +142,7 @@ Module Contents
       :type:  pathlib.Path
 
 
-   .. py:attribute:: workers_per_fold
+   .. py:attribute:: workers_per_run
       :type:  int
 
 
@@ -224,13 +224,12 @@ Module Contents
       :type:  hybrax.train.harness.TrainHarnessResult
 
 
-.. py:function:: compute_parallel_folds(n_folds, n_cpu, parallel_folds, workers_per_fold)
+.. py:function:: compute_parallel_folds(n_folds, n_cpu, runs, workers_per_run)
 
    Return how many folds train at once.
 
-   That is the requested ``parallel_folds``, capped at the fold count and
-   reduced until ``parallel_folds * workers_per_fold <= n_cpu`` (but never
-   below one fold).
+   That is the requested ``runs``, capped at the fold count and reduced until
+   ``runs * workers_per_run <= n_cpu`` (but never below one fold).
 
 
 .. py:function:: execute_trained_fold(trained)

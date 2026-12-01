@@ -325,7 +325,6 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/constants/index.html">hybrax.train.constants</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/controls/index.html">hybrax.train.controls</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/controls_store/index.html">hybrax.train.controls_store</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/cpu_affinity/index.html">hybrax.train.cpu_affinity</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/defaults/index.html">hybrax.train.defaults</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/dense/index.html">hybrax.train.dense</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/diffrax_callbacks/index.html">hybrax.train.diffrax_callbacks</a></li>
@@ -572,9 +571,9 @@ an axis four orders of magnitude away from the others. See <a class="reference i
 </section>
 <section id="something-was-oom-killed">
 <h3>Something was OOM-killed<a class="headerlink" href="#something-was-oom-killed" title="Link to this heading">¶</a></h3>
-<p><strong>Why.</strong> Several JAX processes each claiming cores. <code class="docutils literal notranslate"><span class="pre">parallel_folds</span></code> in LOO already runs
+<p><strong>Why.</strong> Several JAX processes each claiming cores. <code class="docutils literal notranslate"><span class="pre">parallel.runs</span></code> in LOO already runs
 multiple processes.</p>
-<p><strong>Fix.</strong> Run one training at a time; use <code class="docutils literal notranslate"><span class="pre">train.workers</span></code> within one run. Do not
+<p><strong>Fix.</strong> Run one training at a time; use <code class="docutils literal notranslate"><span class="pre">parallel.workers_per_run</span></code> within one run. Do not
 launch parallel <code class="docutils literal notranslate"><span class="pre">hybrax</span></code> commands from a shell loop.</p>
 </section>
 </section>

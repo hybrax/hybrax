@@ -7,7 +7,7 @@ hybrax.train.worker_pool
 
    CPU worker processes that compute per-process gradients for one training run.
 
-   ``train.workers > 1`` spreads the ODE solves of one optimizer update over
+   ``parallel.workers_per_run > 1`` spreads the ODE solves of one optimizer update over
    spawned computer processes. The parent keeps the optimizer, checkpoints, and
    holdout evaluation. Per update it sends every worker the same parameters,
    collects one loss and gradient per batch process, averages them in batch

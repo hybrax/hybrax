@@ -324,7 +324,6 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/constants/index.html">hybrax.train.constants</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/controls/index.html">hybrax.train.controls</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/controls_store/index.html">hybrax.train.controls_store</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/cpu_affinity/index.html">hybrax.train.cpu_affinity</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/defaults/index.html">hybrax.train.defaults</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/dense/index.html">hybrax.train.dense</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/diffrax_callbacks/index.html">hybrax.train.diffrax_callbacks</a></li>
@@ -946,7 +945,6 @@ overview of what Hybrax can do, see the
     <span class="k">return</span> <span class="p">{</span>
         <span class="s2">"name"</span><span class="p">:</span> <span class="n">comp</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
         <span class="s2">"unit"</span><span class="p">:</span> <span class="n">comp</span><span class="o">.</span><span class="n">unit</span><span class="p">,</span>
-        <span class="s2">"is_controlled"</span><span class="p">:</span> <span class="n">comp</span><span class="o">.</span><span class="n">is_controlled</span><span class="p">,</span>
         <span class="s2">"concentration"</span><span class="p">:</span> <span class="n">_timeseries_or_static_to_dict</span><span class="p">(</span><span class="n">comp</span><span class="o">.</span><span class="n">concentration</span><span class="p">),</span>
     <span class="p">}</span>
 
@@ -1320,7 +1318,6 @@ overview of what Hybrax can do, see the
     <span class="k">return</span> <span class="n">FeedMediumComponent</span><span class="p">(</span>
         <span class="n">name</span><span class="o">=</span><span class="n">comp_data</span><span class="p">[</span><span class="s2">"name"</span><span class="p">],</span>
         <span class="n">unit</span><span class="o">=</span><span class="n">comp_data</span><span class="p">[</span><span class="s2">"unit"</span><span class="p">],</span>
-        <span class="n">is_controlled</span><span class="o">=</span><span class="n">comp_data</span><span class="p">[</span><span class="s2">"is_controlled"</span><span class="p">],</span>
         <span class="n">concentration</span><span class="o">=</span><span class="n">_dict_to_timeseries_or_static</span><span class="p">(</span><span class="n">comp_data</span><span class="p">[</span><span class="s2">"concentration"</span><span class="p">]),</span>
     <span class="p">)</span>
 
@@ -1380,6 +1377,26 @@ overview of what Hybrax can do, see the
     <span class="k">return</span> <span class="n">value</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_tolist_is_finite</span><span class="p">(</span><span class="n">array</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether ``array.tolist()`` cannot contain a non-finite float.</span>
+
+<span class="sd">    A whole-array check that lets large arrays skip the per-element</span>
+<span class="sd">    ``_normalize_nonfinite`` walk. Only plain bool/int arrays and finite float</span>
+<span class="sd">    arrays of at most 64 bits qualify; ndarray subclasses, structured and</span>
+<span class="sd">    extended-precision dtypes keep the per-element path.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">array</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">type</span><span class="p">(</span><span class="n">array</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="n">kind</span> <span class="o">=</span> <span class="n">array</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">kind</span>
+    <span class="k">if</span> <span class="n">kind</span> <span class="ow">in</span> <span class="s2">"biu"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">True</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="n">kind</span> <span class="o">==</span> <span class="s2">"f"</span>
+        <span class="ow">and</span> <span class="n">array</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">itemsize</span> <span class="o">&lt;=</span> <span class="mi">8</span>
+        <span class="ow">and</span> <span class="nb">bool</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">array</span><span class="p">))</span><span class="o">.</span><span class="n">all</span><span class="p">())</span>
+    <span class="p">)</span>
+
+
 <div class="viewcode-block" id="NumpyEncoder">
 <a class="viewcode-back" href="../../../autoapi/hybrax/format/serialization/index.html#hybrax.format.serialization.NumpyEncoder">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">NumpyEncoder</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">JSONEncoder</span><span class="p">):</span>
@@ -1392,10 +1409,10 @@ overview of what Hybrax can do, see the
             <span class="c1"># String and object arrays would save, but JAX cannot load them back.</span>
             <span class="k">if</span> <span class="n">obj</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">kind</span> <span class="ow">in</span> <span class="s2">"UO"</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Array of dtype </span><span class="si">{</span><span class="n">obj</span><span class="o">.</span><span class="n">dtype</span><span class="si">}</span><span class="s2"> is not JSON serializable"</span><span class="p">)</span>
-            <span class="k">return</span> <span class="p">{</span>
-                <span class="s2">"__ndarray__"</span><span class="p">:</span> <span class="n">_normalize_nonfinite</span><span class="p">(</span><span class="n">obj</span><span class="o">.</span><span class="n">tolist</span><span class="p">()),</span>
-                <span class="s2">"dtype"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">obj</span><span class="o">.</span><span class="n">dtype</span><span class="p">),</span>
-            <span class="p">}</span>
+            <span class="n">values</span> <span class="o">=</span> <span class="n">obj</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">_tolist_is_finite</span><span class="p">(</span><span class="n">obj</span><span class="p">):</span>
+                <span class="n">values</span> <span class="o">=</span> <span class="n">_normalize_nonfinite</span><span class="p">(</span><span class="n">values</span><span class="p">)</span>
+            <span class="k">return</span> <span class="p">{</span><span class="s2">"__ndarray__"</span><span class="p">:</span> <span class="n">values</span><span class="p">,</span> <span class="s2">"dtype"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">obj</span><span class="o">.</span><span class="n">dtype</span><span class="p">)}</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">floating</span><span class="p">):</span>
             <span class="k">return</span> <span class="n">_normalize_nonfinite</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span>
         <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">default</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span></div>

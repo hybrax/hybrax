@@ -16,6 +16,7 @@ Functions
 
    hybrax.train.validate.ensure_prepared_training_semantics
    hybrax.train.validate.ensure_required_controls
+   hybrax.train.validate.ensure_valid_process_file_names
    hybrax.train.validate.summarize_process_semantics
    hybrax.train.validate.validate_for_training
 
@@ -52,6 +53,16 @@ Module Contents
 
    :raises ValueError: If any name in ``required_control_names`` is not in
        ``available_control_names``.
+
+
+.. py:function:: ensure_valid_process_file_names(collection)
+
+   Raise if any process name cannot be used as a single file name.
+
+   Plots are written as ``plots/<process name>.png``, so every name must be a
+   valid single path component. NUL also truncates the name when LOO loss and
+   prediction CSVs are read back. Run this on prepared names: raw names can
+   still be fixed by ``prepare.process_rename_map``.
 
 
 .. py:function:: summarize_process_semantics(process)

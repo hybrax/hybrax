@@ -43,6 +43,7 @@ Classes
    hybrax.train.run_config.LooConfig
    hybrax.train.run_config.ModelRef
    hybrax.train.run_config.OutputConfig
+   hybrax.train.run_config.ParallelConfig
    hybrax.train.run_config.PrepareConfig
    hybrax.train.run_config.RunConfig
    hybrax.train.run_config.SolverConfig
@@ -54,6 +55,7 @@ Functions
 
 .. autoapisummary::
 
+   hybrax.train.run_config.apply_xla_threads
    hybrax.train.run_config.load_forward_config
    hybrax.train.run_config.load_loo_config
    hybrax.train.run_config.load_prepare_config
@@ -466,39 +468,12 @@ Module Contents
    Leave-one/some-process-out cross-validation settings.
 
    ``per_fold_holdout_sets=None`` runs classic leave-one-out: one fold per
-   parent process group. ``parallel_folds`` is how many folds train at once
-   (each fold is its own subprocess). ``workers_per_fold`` (default 1) counts
-   worker processes for each fold's training, capped at the fold's batch size
-   and limited to ``cpus_per_fold`` when that is set. Without ``cpus_per_fold``
-   the orchestrator reduces concurrent folds to keep
-   ``parallel_folds * workers_per_fold <= n_cpu``; with it, LOO stops before
-   training if ``parallel_folds`` leases do not fit the allowed CPUs.
-   `cpus_per_fold` optionally leases disjoint allowed CPUs before worker
-   imports; its default leaves affinity unrestricted.
-   Set these from what your RAM can hold — there is deliberately no automatic
-   RAM sizing.
-
-
-   .. py:attribute:: cpus_per_fold
-      :type:  int | None
-      :value: None
-
-
-
-   .. py:attribute:: parallel_folds
-      :type:  int
-      :value: None
-
+   parent process group. Each fold trains in its own subprocess; the
+   ``parallel`` section sets how many folds train at once.
 
 
    .. py:attribute:: per_fold_holdout_sets
       :type:  tuple[HoldoutSet, ...] | None
-      :value: None
-
-
-
-   .. py:attribute:: workers_per_fold
-      :type:  int
       :value: None
 
 
@@ -545,6 +520,50 @@ Module Contents
    .. py:attribute:: predictions
       :type:  PredictionScope
       :value: 'none'
+
+
+
+.. py:class:: ParallelConfig(/, **data)
+
+   Bases: :py:obj:`ConfigBase`
+
+
+   How a ``train`` or ``loo`` command spreads its work over computer processes.
+
+   ``runs`` (default 1) is how many training runs execute at once, each in its
+   own subprocess. Today only LOO uses it: every fold is one run. It is
+   capped at the fold count and reduced until ``runs * workers_per_run``
+   fits the CPU count. Set it from what your RAM holds: there is no
+   automatic RAM sizing.
+
+   ``workers_per_run`` (default 1) counts worker processes computing the
+   gradients of one update. One worker solves the whole batch in the training
+   process itself. More workers trade memory for speed: each holds its own
+   compiled solve. They are CPU-only and capped at the batch size.
+
+   ``xla_threads`` (default 1) sets ``PJRT_NPROC`` for every computer process
+   of the command. XLA otherwise sizes its CPU thread pools from all CPUs of
+   the machine, and hundreds of threads per process slow training down.
+   ``None`` keeps the JAX default. A ``PJRT_NPROC`` already set in the
+   environment wins. XLA still starts a code-generation pool of up to 32
+   threads, so this is not a hard thread limit.
+
+
+   .. py:attribute:: runs
+      :type:  int
+      :value: None
+
+
+
+   .. py:attribute:: workers_per_run
+      :type:  int
+      :value: None
+
+
+
+   .. py:attribute:: xla_threads
+      :type:  int | None
+      :value: None
 
 
 
@@ -622,8 +641,8 @@ Module Contents
 
    Top-level config object: assembles every ``prepare``/``train``/``loo``
    section (``data``, ``custom_py``, ``train``, ``solver``, ``checkpoint``,
-   ``output``, ``logging``, ``prepare``, ``custom``, ``loo``) — see each
-   section's own docstring for its fields. A given command only reads and
+   ``output``, ``logging``, ``prepare``, ``custom``, ``loo``, ``parallel``) — see
+   each section's own docstring for its fields. A given command only reads and
    validates the sections it actually uses.
 
 
@@ -665,6 +684,12 @@ Module Contents
 
    .. py:attribute:: output
       :type:  OutputConfig
+      :value: None
+
+
+
+   .. py:attribute:: parallel
+      :type:  ParallelConfig
       :value: None
 
 
@@ -741,7 +766,7 @@ Module Contents
    Bases: :py:obj:`ConfigBase`
 
 
-   Optimizer, batching, and worker settings for one training run.
+   Optimizer and batching settings for one training run.
 
    ``epochs`` (default 5) is how many passes over the selected process set
    to run; ``--epochs`` on the CLI overrides this, since it is the one knob
@@ -758,14 +783,11 @@ Module Contents
    many processes contribute to one optimizer update; ``None`` means full-batch.
    ``microbatch_size`` optionally limits how many process solves execute
    together, while preserving that batch mean and one optimizer update. It
-   requires ``workers=1``. A width at least as
+   requires ``parallel.workers_per_run=1``. A width at least as
    large as the batch uses unsplit execution. ``shuffle``
    (default ``True``) reshuffles the process order every epoch;
    ``batch_seed`` (optional) seeds that shuffling independently of ``seed``.
-   ``workers`` (default 1) counts worker processes computing gradients for one
-   update. One solves the whole batch in the training computer process. More
-   workers trade memory for speed: each holds its own compiled solve. They are
-   CPU-only and capped at the batch size. ``allow_stateful_models``
+   ``allow_stateful_models``
    (default ``False``) is the required opt-in
    for reaction modules with a nonzero latent state: training raises before
    it starts without it, because a latent state changes what the model
@@ -860,10 +882,13 @@ Module Contents
 
 
 
-   .. py:attribute:: workers
-      :type:  int
-      :value: None
+.. py:function:: apply_xla_threads(parallel)
 
+   Set ``PJRT_NPROC`` from ``parallel.xla_threads`` unless already set.
+
+   XLA reads the variable once, when the JAX backend starts, so this only
+   affects the current process if JAX has not run a computation yet. Child
+   processes (LOO folds, gradient workers) inherit it either way.
 
 
 .. py:function:: load_forward_config(config_path)
@@ -893,6 +918,9 @@ Module Contents
    ``data.prepared``, ``prepare.raw_input``, ``output.dir``) relative to the
    config file's directory, loads ``custom_py`` if set, and resolves the
    ``custom`` section through its hook (or :class:`DefaultCustomConfig`).
+   For ``train`` and ``loo`` it first applies ``parallel.xla_threads`` to the
+   environment (see :func:`apply_xla_threads`), before ``custom_py`` can
+   start JAX.
 
    :param config_path: Path to the run config JSON file.
    :param command: Which command is loading the config; determines which

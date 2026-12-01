@@ -324,7 +324,6 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/constants/index.html">hybrax.train.constants</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/controls/index.html">hybrax.train.controls</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/controls_store/index.html">hybrax.train.controls_store</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/cpu_affinity/index.html">hybrax.train.cpu_affinity</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/defaults/index.html">hybrax.train.defaults</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/dense/index.html">hybrax.train.dense</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/diffrax_callbacks/index.html">hybrax.train.diffrax_callbacks</a></li>
@@ -393,6 +392,7 @@ overview of what Hybrax can do, see the
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format</span><span class="w"> </span><span class="kn">import</span> <span class="n">BioProcess</span><span class="p">,</span> <span class="n">BioProcessCollection</span><span class="p">,</span> <span class="n">Inflow</span><span class="p">,</span> <span class="n">Outflow</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">.controls</span><span class="w"> </span><span class="kn">import</span> <span class="n">_eval_ppoly_numpy</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.postprocessing</span><span class="w"> </span><span class="kn">import</span> <span class="n">DenseProcessExport</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.wrapper</span><span class="w"> </span><span class="kn">import</span> <span class="n">HybridOdeWrapper</span>
 
@@ -689,7 +689,7 @@ overview of what Hybrax can do, see the
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_continuous_volume_values</span><span class="p">(</span><span class="n">change</span><span class="p">,</span> <span class="n">t</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
     <span class="k">if</span> <span class="n">change</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">breaks</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">change</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">evaluate_many</span><span class="p">(</span><span class="n">t</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">_spline_values</span><span class="p">(</span><span class="n">change</span><span class="o">.</span><span class="n">values</span><span class="p">,</span> <span class="n">t</span><span class="p">)</span>
     <span class="n">times</span><span class="p">,</span> <span class="n">values</span> <span class="o">=</span> <span class="n">_time_series_samples</span><span class="p">(</span><span class="n">change</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">interp</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">times</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="n">left</span><span class="o">=</span><span class="n">values</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">right</span><span class="o">=</span><span class="n">values</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
 
@@ -698,7 +698,22 @@ overview of what Hybrax can do, see the
     <span class="k">if</span> <span class="n">change</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">times</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">change</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">times</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">change</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">values</span><span class="p">)</span>
     <span class="n">times</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">change</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">breaks</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">times</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">change</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">evaluate_many</span><span class="p">(</span><span class="n">times</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">times</span><span class="p">,</span> <span class="n">_spline_values</span><span class="p">(</span><span class="n">change</span><span class="o">.</span><span class="n">values</span><span class="p">,</span> <span class="n">times</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_spline_values</span><span class="p">(</span><span class="n">series</span><span class="p">,</span> <span class="n">t</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Evaluate a spline TimeSeries on the host, like ``evaluate_many``.</span>
+
+<span class="sd">    Eager JAX evaluation compiles for every new grid shape, which adds up over</span>
+<span class="sd">    the processes of a plotted collection.</span>
+<span class="sd">    """</span>
+    <span class="n">breaks</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">series</span><span class="o">.</span><span class="n">breaks</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_eval_ppoly_numpy</span><span class="p">(</span>
+        <span class="n">breaks</span><span class="p">,</span>
+        <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">series</span><span class="o">.</span><span class="n">coeffs</span><span class="p">),</span>
+        <span class="n">series</span><span class="o">.</span><span class="n">continuity_side</span><span class="p">,</span>
+        <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">breaks</span><span class="o">.</span><span class="n">dtype</span><span class="p">),</span>
+    <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_plot_volume_changes</span><span class="p">(</span><span class="n">axis</span><span class="p">,</span> <span class="n">process</span><span class="p">:</span> <span class="n">BioProcess</span><span class="p">,</span> <span class="n">t</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>

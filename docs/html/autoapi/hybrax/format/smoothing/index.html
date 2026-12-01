@@ -325,7 +325,6 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../train/constants/index.html">hybrax.train.constants</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/controls/index.html">hybrax.train.controls</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/controls_store/index.html">hybrax.train.controls_store</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../../train/cpu_affinity/index.html">hybrax.train.cpu_affinity</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/defaults/index.html">hybrax.train.defaults</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/dense/index.html">hybrax.train.dense</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/diffrax_callbacks/index.html">hybrax.train.diffrax_callbacks</a></li>
@@ -576,10 +575,10 @@ deviation <code class="code docutils literal notranslate"><span class="pre">sigm
 <li><p><strong>t</strong> – Sample times, finite and strictly increasing, at least two.</p></li>
 <li><p><strong>y</strong> – Finite sample values, same length as <code class="code docutils literal notranslate"><span class="pre">t</span></code>.</p></li>
 <li><p><strong>s</strong> (<em>float</em>) – Total SSR budget in units of <code class="code docutils literal notranslate"><span class="pre">y**2</span></code>, <code class="code docutils literal notranslate"><span class="pre">&gt;=</span> <span class="pre">0</span></code>, met up to a relative
-allowance of 1e-6. <code class="code docutils literal notranslate"><span class="pre">s</span> <span class="pre">=</span> <span class="pre">0</span></code> puts a knot at every sample and requests
-interpolation (up to the roundoff floor <code class="code docutils literal notranslate"><span class="pre">1e-12</span> <span class="pre">*</span> <span class="pre">n</span> <span class="pre">*</span> <span class="pre">ptp(y)**2</span></code> on
-<code class="code docutils literal notranslate"><span class="pre">s</span></code>, or <code class="code docutils literal notranslate"><span class="pre">1e-12</span> <span class="pre">*</span> <span class="pre">n</span></code> for traces with <code class="code docutils literal notranslate"><span class="pre">ptp(y)</span> <span class="pre">&lt;=</span> <span class="pre">1e-12</span> <span class="pre">*</span> <span class="pre">max|y|</span></code>),
-which monotone constraints can make impossible.</p></li>
+allowance of 1e-6 and a roundoff floor of <code class="code docutils literal notranslate"><span class="pre">1e-12</span> <span class="pre">*</span> <span class="pre">n</span> <span class="pre">*</span> <span class="pre">ptp(y)**2</span></code>
+(<code class="code docutils literal notranslate"><span class="pre">1e-12</span> <span class="pre">*</span> <span class="pre">n</span></code> for traces with <code class="code docutils literal notranslate"><span class="pre">ptp(y)</span> <span class="pre">&lt;=</span> <span class="pre">1e-12</span> <span class="pre">*</span> <span class="pre">max|y|</span></code>). <code class="code docutils literal notranslate"><span class="pre">s</span> <span class="pre">=</span> <span class="pre">0</span></code>
+puts a knot at every sample and requests interpolation, which
+monotone constraints can make impossible.</p></li>
 <li><p><strong>jump_times</strong> – Sorted, unique jump times strictly inside <code class="code docutils literal notranslate"><span class="pre">(t[0],</span> <span class="pre">t[-1])</span></code>.</p></li>
 <li><p><strong>degree</strong> (<em>int</em>) – Spline degree, 1, 2 or 3.</p></li>
 <li><p><strong>monotone</strong> (<a class="reference internal" href="#hybrax.format.smoothing.Monotone" title="hybrax.format.smoothing.Monotone"><em>Monotone</em></a><em> | </em><em>collections.abc.Sequence</em><em>[</em><a class="reference internal" href="#hybrax.format.smoothing.Monotone" title="hybrax.format.smoothing.Monotone"><em>Monotone</em></a><em> | </em><em>None</em><em>] </em><em>| </em><em>None</em>) – <code class="code docutils literal notranslate"><span class="pre">None</span></code> for an unconstrained fit, <code class="code docutils literal notranslate"><span class="pre">&quot;increasing&quot;</span></code> or

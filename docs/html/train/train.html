@@ -325,7 +325,6 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/constants/index.html">hybrax.train.constants</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/controls/index.html">hybrax.train.controls</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/controls_store/index.html">hybrax.train.controls_store</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/cpu_affinity/index.html">hybrax.train.cpu_affinity</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/defaults/index.html">hybrax.train.defaults</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/dense/index.html">hybrax.train.dense</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/diffrax_callbacks/index.html">hybrax.train.diffrax_callbacks</a></li>
@@ -482,8 +481,7 @@ interpolant evaluations, not extra solver steps.</p>
 <span class="w">    </span><span class="nt">"batch_size"</span><span class="p">:</span><span class="w"> </span><span class="mi">8</span><span class="p">,</span>
 <span class="w">    </span><span class="nt">"shuffle"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
 <span class="w">    </span><span class="nt">"seed"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
-<span class="w">    </span><span class="nt">"optimizer"</span><span class="p">:</span><span class="w"> </span><span class="s2">"adam"</span><span class="p">,</span>
-<span class="w">    </span><span class="nt">"workers"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span>
+<span class="w">    </span><span class="nt">"optimizer"</span><span class="p">:</span><span class="w"> </span><span class="s2">"adam"</span>
 <span class="w">  </span><span class="p">},</span>
 <span class="w">  </span><span class="nt">"solver"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"max_steps"</span><span class="p">:</span><span class="w"> </span><span class="mi">4096</span><span class="p">,</span><span class="w"> </span><span class="nt">"rtol"</span><span class="p">:</span><span class="w"> </span><span class="mf">1e-5</span><span class="p">,</span><span class="w"> </span><span class="nt">"atol"</span><span class="p">:</span><span class="w"> </span><span class="mf">1e-7</span><span class="w"> </span><span class="p">}</span>
 <span class="p">}</span>
@@ -502,14 +500,14 @@ usually stiffness caused by bad scaling, not the solver.</p>
 you get a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">microbatch_size</span></code></strong> optionally limits how many process solves execute together.
 It preserves the logical batch, its process mean, and one optimizer update:</p>
-<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="w"> </span><span class="nt">"train"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"batch_size"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span><span class="w"> </span><span class="nt">"microbatch_size"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="nt">"workers"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="w"> </span><span class="nt">"train"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"batch_size"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span><span class="w"> </span><span class="nt">"microbatch_size"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
 </pre></div>
 </div>
 <p>For twelve processes, this evaluates twelve one-process groups at unchanged
 parameters, then applies one update. Setting <code class="docutils literal notranslate"><span class="pre">batch_size=1</span></code> instead applies twelve
 updates per epoch. Omit <code class="docutils literal notranslate"><span class="pre">microbatch_size</span></code> to keep full-width execution. A width at
 least as large as the logical batch also uses full width.</p>
-<p>Microbatching requires <code class="docutils literal notranslate"><span class="pre">train.workers=1</span></code>.
+<p>Microbatching requires <code class="docutils literal notranslate"><span class="pre">parallel.workers_per_run=1</span></code>.
 Smaller groups can improve throughput, but can also lose parallelism.
 Numerical results can change with execution width. Compare losses, gradients, and
 short training trajectories on your workload before choosing a width.</p>
@@ -583,10 +581,11 @@ optimizer yourself, wire the schedule in yourself too.</p>
 </section>
 <section id="running-on-more-than-one-core">
 <h2>Running on more than one core<a class="headerlink" href="#running-on-more-than-one-core" title="Link to this heading">¶</a></h2>
-<p>By default one computer process solves the whole batch. <code class="docutils literal notranslate"><span class="pre">train.workers</span></code> spreads
-the per-process solves of each update over that many worker processes, while the
-training process keeps the optimizer, checkpoints and holdout evaluation:</p>
-<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="w"> </span><span class="nt">"train"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"workers"</span><span class="p">:</span><span class="w"> </span><span class="mi">4</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
+<p>By default one computer process solves the whole batch.
+<a class="reference internal" href="config.html#parallel-execution"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">parallel.workers_per_run</span></code></span></a> spreads the per-process
+solves of each update over that many worker processes, while the training process
+keeps the optimizer, checkpoints and holdout evaluation:</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="w"> </span><span class="nt">"parallel"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"workers_per_run"</span><span class="p">:</span><span class="w"> </span><span class="mi">4</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
 </pre></div>
 </div>
 <p>Workers trade memory and start-up time for faster updates. Each worker compiles
@@ -599,8 +598,8 @@ committing to a long run.</p>
 <p>Things to know:</p>
 <ul class="simple">
 <li><p>Workers are CPU-only, and the count is capped at the batch size.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">microbatch_size</span></code> requires <code class="docutils literal notranslate"><span class="pre">workers:</span> <span class="pre">1</span></code>.</p></li>
-<li><p>Results differ slightly from <code class="docutils literal notranslate"><span class="pre">workers:</span> <span class="pre">1</span></code> (and from <code class="docutils literal notranslate"><span class="pre">microbatch_size</span></code>), while
+<li><p><code class="docutils literal notranslate"><span class="pre">microbatch_size</span></code> requires <code class="docutils literal notranslate"><span class="pre">workers_per_run:</span> <span class="pre">1</span></code>.</p></li>
+<li><p>Results differ slightly from <code class="docutils literal notranslate"><span class="pre">workers_per_run:</span> <span class="pre">1</span></code> (and from <code class="docutils literal notranslate"><span class="pre">microbatch_size</span></code>), while
 each setting on its own reproduces exactly. With an explicit solver such as
 <code class="docutils literal notranslate"><span class="pre">Tsit5</span></code>, one update differs only by rounding, but training amplifies such
 differences: on the <a class="reference internal" href="../gallery/hek293_lstm.html"><span class="std std-doc">HEK293 example</span></a>, parameters
