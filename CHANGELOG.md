@@ -27,6 +27,12 @@ public API; such entries are marked **Breaking**.
   table at startup.
 - `print_trainable_structure` ends with the total number of trainable and frozen
   array elements.
+- `parallel.xla_threads` (default 1) sets `PJRT_NPROC` for every computer process of
+  `train` and `loo`, before `custom.py` is imported. XLA otherwise sizes its CPU
+  thread pools from all CPUs of the machine. On a 128-CPU machine this made
+  single-worker training 1.04 to 1.8 times faster and LOO 1.3 to 1.6 times faster,
+  and it also helped on 8 and 16 CPUs. Results are unchanged. `null` keeps the JAX
+  default, and an exported `PJRT_NPROC` wins.
 
 ### Changed
 
@@ -96,6 +102,7 @@ public API; such entries are marked **Breaking**.
 ### Removed
 
 - **Breaking:** `loo.cpus_per_fold` and the CPU pinning of LOO folds.
+  `parallel.xla_threads` gives a similar or larger speedup without reserving CPUs.
 - **Breaking:** `hybrax.format.splines.fit_monotone_timeseries_spline` and the
   `hybrax.format.monotone_spline` module. Use `fit_smoothing_spline` with
   `monotone="increasing"` or `"decreasing"` and `pin_endpoints=True` on a

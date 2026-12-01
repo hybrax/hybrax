@@ -69,7 +69,7 @@ pipeline if you want to.
 | `custom_py` | all | path to your hooks file |
 | `custom` | all | free-form, handed to your hooks |
 | `loo` | loo | `per_fold_holdout_sets` |
-| `parallel` | train, loo | `runs`, `workers_per_run` |
+| `parallel` | train, loo | `runs`, `workers_per_run`, `xla_threads` |
 | `models` | forward | list of run or checkpoint directories |
 
 The [`build_solver`](train.md#hook-build_solver) hook selects the solver instance;
@@ -207,10 +207,10 @@ for defaults you do not want to repeat in every config file.
 ## Parallel execution
 
 The `parallel` section sets how a `train` or `loo` command uses computer
-processes:
+processes and threads:
 
 ```json
-{ "parallel": { "runs": 4, "workers_per_run": 2 } }
+{ "parallel": { "runs": 4, "workers_per_run": 2, "xla_threads": 1 } }
 ```
 
 - `runs` (default 1) is how many training runs execute at once, each in its own
@@ -222,6 +222,13 @@ processes:
   update over that many worker processes, capped at the batch size. One worker
   solves the batch in the training process itself. Multiple workers are CPU-only
   and require `train.microbatch_size` to be unset.
+- `xla_threads` (default 1) sets the `PJRT_NPROC` environment variable for every
+  computer process of the command, before `custom.py` is imported. Without it, XLA
+  sizes its CPU thread pools from all CPUs of the machine. On a many-core machine
+  each process then starts hundreds of threads, and their synchronization slows
+  training. `null` keeps the JAX default. A `PJRT_NPROC` value already set in the
+  environment wins. XLA still starts up to 32 code-generation threads per process,
+  so this is not a hard thread limit.
 
 ## See also
 

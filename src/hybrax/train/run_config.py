@@ -451,12 +451,19 @@ class ParallelConfig(ConfigBase):
     process itself. More workers trade memory for speed: each holds its own
     compiled solve. They are CPU-only and capped at the batch size.
 
+    ``xla_threads`` (default 1) sets ``PJRT_NPROC`` for every computer process
+    of the command. XLA otherwise sizes its CPU thread pools from all CPUs of
+    the machine, and hundreds of threads per process slow training down.
+    ``None`` keeps the JAX default. A ``PJRT_NPROC`` already set in the
+    environment wins. XLA still starts a code-generation pool of up to 32
+    threads, so this is not a hard thread limit.
     """
 
     runs: int = Field(1, gt=0)
     workers_per_run: int = Field(1, gt=0)
+    xla_threads: int | None = Field(1, gt=0)
 
-    @field_validator("runs", "workers_per_run", mode="before")
+    @field_validator("runs", "workers_per_run", "xla_threads", mode="before")
     @classmethod
     def _reject_bool(cls, value: Any) -> Any:
         if isinstance(value, bool):
@@ -658,6 +665,9 @@ def load_run_config(config_path: str | Path, *, command: _Command) -> LoadedRunC
     ``data.prepared``, ``prepare.raw_input``, ``output.dir``) relative to the
     config file's directory, loads ``custom_py`` if set, and resolves the
     ``custom`` section through its hook (or :class:`DefaultCustomConfig`).
+    For ``train`` and ``loo`` it first applies ``parallel.xla_threads`` to the
+    environment (see :func:`apply_xla_threads`), before ``custom_py`` can
+    start JAX.
 
     Args:
         config_path: Path to the run config JSON file.
@@ -689,6 +699,8 @@ def load_run_config(config_path: str | Path, *, command: _Command) -> LoadedRunC
             "train.holdout_processes is train-only; LOO folds define holdouts"
         )
     _validate_required_sections(config, command=command)
+    if command != "prepare":
+        apply_xla_threads(config.parallel)
     config = _resolve_config_paths(
         config,
         base_dir=base_dir,
@@ -703,6 +715,17 @@ def load_run_config(config_path: str | Path, *, command: _Command) -> LoadedRunC
         custom_module=custom_module,
         custom_py_sha256=custom_py_sha256,
     )
+
+
+def apply_xla_threads(parallel: ParallelConfig) -> None:
+    """Set ``PJRT_NPROC`` from ``parallel.xla_threads`` unless already set.
+
+    XLA reads the variable once, when the JAX backend starts, so this only
+    affects the current process if JAX has not run a computation yet. Child
+    processes (LOO folds, gradient workers) inherit it either way.
+    """
+    if parallel.xla_threads is not None:
+        os.environ.setdefault("PJRT_NPROC", str(parallel.xla_threads))
 
 
 def _read_raw_config(path: Path) -> dict[str, Any]:

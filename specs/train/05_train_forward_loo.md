@@ -190,7 +190,8 @@ optional [`loo`](../../src/hybrax/train/run_config.py) section. The CLI is
   training never starts more workers than that. Each fold uses
   `parallel.workers_per_run` worker processes (default `1`), capped at its batch
   size. Multiple workers are CPU-only; `microbatch_size` requires
-  `workers_per_run: 1`. There is deliberately **no automatic RAM sizing**.
+  `workers_per_run: 1`. Fold processes inherit the orchestrator's `PJRT_NPROC`
+  (`parallel.xla_threads`). There is deliberately **no automatic RAM sizing**.
 - **Holdout evaluation:** each fold uses its `test` set as a diagnostic holdout,
   evaluated at every periodic checkpoint and at the mandatory final checkpoint.
   It never drives the optimizer.

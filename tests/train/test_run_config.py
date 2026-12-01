@@ -258,6 +258,45 @@ def test_relative_typed_paths_resolve_relative_to_config_parent(
     assert prepare_loaded.config.prepare.raw_input == config_dir / "raw" / "input.json"
 
 
+@pytest.mark.parametrize(
+    ("command", "parallel", "exported", "seen"),
+    [
+        ("train", {}, None, "1"),
+        ("loo", {"xla_threads": 3}, None, "3"),
+        ("train", {"xla_threads": None}, None, None),
+        ("train", {"xla_threads": 3}, "8", "8"),
+        ("prepare", {}, None, None),
+    ],
+)
+def test_xla_threads_reach_custom_py(
+    tmp_path: Path, monkeypatch, command, parallel, exported, seen
+) -> None:
+    # custom.py may start JAX at import, so the limit must be set before it loads.
+    # setenv first, so teardown also removes a value the loader sets.
+    monkeypatch.setenv("PJRT_NPROC", exported or "")
+    if exported is None:
+        monkeypatch.delenv("PJRT_NPROC")
+    (tmp_path / "custom.py").write_text(
+        "import os\nSEEN = os.environ.get('PJRT_NPROC')\n"
+    )
+    config_path = _write_json(
+        tmp_path / "config.json",
+        {
+            "data": {"prepared": "prepared.json"},
+            "prepare": {"raw_input": "raw.json"},
+            "custom_py": "custom.py",
+            "parallel": parallel,
+        },
+    )
+    loader = {
+        "train": load_train_config,
+        "loo": load_loo_config,
+        "prepare": load_prepare_config,
+    }[command]
+
+    assert loader(config_path).custom_module.SEEN == seen
+
+
 def test_saved_run_config_drops_pre_parallel_keys(tmp_path: Path) -> None:
     path = _write_json(
         tmp_path / "config.json",
