@@ -605,6 +605,24 @@ def test_loo_seed_sweep_runs_each_seed_as_a_loo_run(tmp_path: Path):
             assert doc["config"]["train"]["seed"] == seed
             hybrax.train.model_load(fold_dir)
 
+    # forward expands the sweep into its 2 seeds x 2 folds and averages them.
+    forward_config = tmp_path / "forward.json"
+    forward_config.write_text(
+        json.dumps(
+            {
+                "models": [{"path": str(sweep), "checkpoint": "latest"}],
+                "data": {"prepared": str(prepared)},
+                "output": {"predictions": "parents"},
+            }
+        )
+    )
+    assert main(["forward", "--config", str(forward_config)]) == 0
+    members = sorted(p.name for p in (sweep / "forward" / "models").iterdir())
+    assert members == [
+        f"sweep_seed_{seed}_{fold}" for seed in (3, 5) for fold in ("p1", "p2")
+    ]
+    assert (sweep / "forward" / "predictions_std.csv").is_file()
+
 
 def test_train_sweep_checks_init_from_before_overwriting(tmp_path: Path, monkeypatch):
     source = tmp_path / "source"

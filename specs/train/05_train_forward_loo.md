@@ -279,6 +279,10 @@ process. Use `"all"` instead of `"parents"` when augmented processes are also
 wanted. This recreates fold-specific predictions without treating the fold
 models as an ensemble.
 
+To use all fold models as one ensemble (e.g. on a separate validation set), a
+single entry `{"path": "output_loo", "checkpoint": "latest"}` (or `"best"`)
+expands to every fold; a seed sweep directory expands to every seed (and fold).
+
 With `output.plots` enabled, forward plots measured values and dense predictions
 for every modeled reactor-medium component and process variable, plus every
 inferred rate and `V_real`. Raw feed, bolus, and sampling events are separate

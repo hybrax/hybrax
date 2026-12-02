@@ -15,6 +15,10 @@ public API; such entries are marked **Breaking**.
   training run per seed; a LOO sweep runs a complete cross-validation per seed and
   shares one runtime artifact and one pool of fold jobs between the seeds.
   `hybrax train --resume <sweep dir>` reruns the seeds that did not complete.
+- A `forward` `models` entry can point at a LOO run or seed sweep directory. It expands
+  into one model per fold and seed, which forward averages like any ensemble. The entry
+  must set `checkpoint: "latest" | "best"` to pick each run's last or best retained
+  checkpoint.
 
 ### Changed
 
@@ -26,6 +30,9 @@ public API; such entries are marked **Breaking**.
   `FoldResult.fold_seed` are removed.
 - A config with a negative `train.seed` now fails when it is loaded instead of when
   training builds its batch order. Saved runs with a negative seed still load.
+- **Breaking:** `forward` with more than one model writes no top-level `losses.csv`. It
+  used to hold the first model's losses only. Each model's losses stay in
+  `models/<name>/losses.csv`.
 - **Breaking:** `hxt.compute_parallel_folds` is now `hxt.compute_parallel_runs`.
   `LOOResult` replaces `summary_csv_path`, `aggregate_json_path` and `aggregate` with
   `run_dirs`, `seeds`, `n_folds` and `aggregates` (one entry per seed of a seed

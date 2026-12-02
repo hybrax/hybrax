@@ -589,25 +589,33 @@ class ForwardDataConfig(ConfigBase):
 
 class ModelRef(ConfigBase):
     """One ``models`` entry: a self-contained run/checkpoint dir. ``name`` defaults
-    to the basename of the bundle's ``config.output.dir`` (resolved later)."""
+    to the basename of the bundle's ``config.output.dir`` (resolved later).
+
+    ``path`` may also be a LOO run directory or a seed sweep directory, which
+    expands to one model per fold (and seed); see
+    :func:`~hybrax.train.serialization.expand_model_dir`. Such an entry must set
+    ``checkpoint``, and only such an entry may: ``"latest"`` (each run's last
+    checkpoint) or ``"best"`` (each run's best retained checkpoint).
+    """
 
     name: str | None = None
     path: Path
+    checkpoint: Literal["latest", "best"] | None = None
 
 
 class ForwardOutputConfig(ConfigBase):
     """Output settings for ``forward``.
 
     ``dir`` (optional) is the directory forward writes directly into —
-    ``losses.csv``, ``models/``, and optionally ``predictions.csv`` /
-    ``plots/`` all land there, with no intermediate subdirectory; defaults to
-    ``<first model>/forward``. ``predictions`` (default ``"none"``) mirrors
-    ``OutputConfig.predictions`` and controls whether ``predictions.csv`` is
-    written. ``plots`` (default ``False``) additionally renders one figure
-    per process into ``plots/<process>.png``, best-effort (a rendering
-    failure is logged, not raised); it requires ``predictions`` to be
-    ``"parents"`` or ``"all"`` — a validator rejects ``plots=True`` with
-    ``predictions="none"``.
+    ``models/``, ``losses.csv`` (single model only), and optionally
+    ``predictions.csv`` / ``plots/`` all land there, with no intermediate
+    subdirectory; defaults to ``<first model>/forward``. ``predictions``
+    (default ``"none"``) mirrors ``OutputConfig.predictions`` and controls
+    whether ``predictions.csv`` is written. ``plots`` (default ``False``)
+    additionally renders one figure per process into ``plots/<process>.png``,
+    best-effort (a rendering failure is logged, not raised); it requires
+    ``predictions`` to be ``"parents"`` or ``"all"`` — a validator rejects
+    ``plots=True`` with ``predictions="none"``.
     """
 
     dir: Path | None = None

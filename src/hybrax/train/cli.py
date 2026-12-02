@@ -69,6 +69,7 @@ from .runtime_context import original_parent_processes
 from .serialization import (
     PreparedInputCache,
     content_hash,
+    expand_model_dir,
     file_hash,
     raw_hash,
     read_initial_checkpoint,
@@ -753,8 +754,8 @@ def _train_sweep_member(
     cfg = cfg.model_copy(
         update={"output": cfg.output.model_copy(update={"dir": run_dir})}
     )
-
     return sweep_member(cfg, seed, custom_module)
+
 
 _SWEEP_INIT_DIR = "init-checkpoint"
 
@@ -903,9 +904,9 @@ def _resume_train_sweep(args: argparse.Namespace) -> int:
             root,
         )
         return 1
-    pending = []
     cfg = load_train_config(bundle).config
     seeds = run_seeds(cfg)
+    pending = []
     for seed in seeds:
         run_dir = seed_dir(root, seed)
         run_json = run_dir / "config.json"
@@ -1136,6 +1137,23 @@ def _resolve_model_names(models: tuple[ModelRef, ...]) -> list[str]:
     return out
 
 
+def _expand_model_refs(models: tuple[ModelRef, ...]) -> tuple[ModelRef, ...]:
+    """Replace each LOO run or seed sweep entry by one entry per fold (x seed).
+
+    Expanded members are named ``<entry name or directory name>_<suffix>``; see
+    :func:`~hybrax.train.serialization.expand_model_dir`.
+    """
+    expanded = []
+    for ref in models:
+        for suffix, path in expand_model_dir(ref.path, ref.checkpoint):
+            if suffix is None:
+                expanded.append(ModelRef(name=ref.name, path=path))
+            else:
+                base = ref.name or Path(os.path.abspath(ref.path)).name
+                expanded.append(ModelRef(name=f"{base}_{suffix}", path=path))
+    return tuple(expanded)
+
+
 def _handle_forward(args: argparse.Namespace) -> int:
     _configure_logging(args.log_level)
     log = logging.getLogger(__name__)
@@ -1143,7 +1161,11 @@ def _handle_forward(args: argparse.Namespace) -> int:
     # --- Build the forward config (models + data + output all from the file) ---
     fcfg = load_forward_config(args.config)
 
-    models = fcfg.models
+    try:
+        models = _expand_model_refs(fcfg.models)
+    except (OSError, ValueError) as exc:
+        log.error("forward: %s", exc)
+        return 1
     shared_prepared = fcfg.data.prepared if fcfg.data is not None else None
     config_processes = fcfg.data.processes if fcfg.data is not None else None
 
@@ -1188,10 +1210,15 @@ def _handle_forward(args: argparse.Namespace) -> int:
         output_dir = Path(args.output_dir)
     elif fcfg.output.dir is not None:
         output_dir = Path(fcfg.output.dir)
+    elif fcfg.models[0].checkpoint is not None:
+        # A LOO run or seed sweep: write next to its members, not inside the
+        # first member's checkpoint directory.
+        output_dir = Path(fcfg.models[0].path) / "forward"
     else:
         output_dir = bundles[0][1] / "forward"
-    losses_path = output_dir / "losses.csv"
-    if losses_path.is_file() and not args.overwrite:
+    # An ensemble writes no top-level losses.csv, but every forward writes models/.
+    existing = (output_dir / "losses.csv").is_file() or (output_dir / "models").is_dir()
+    if existing and not args.overwrite:
         log.error(
             "forward results already exist at %s; pass --overwrite to replace them",
             output_dir,
@@ -1366,6 +1393,11 @@ def _write_forward_results(
             except Exception:
                 log.exception("failed to create forward prediction plots")
 
+    if len(per_model) > 1:
+        # No one loss table describes an ensemble (each member has its own
+        # train/holdout split); the members' tables are under models/.
+        log.info("ensemble of %d models: losses in models/<name>/", len(per_model))
+        return
     table_str, csv_rows = _format_loss_table(per_model[0][1])
     log.info("\n%s", table_str)
     _write_loss_csv(csv_rows, output_dir / "losses.csv")

@@ -119,8 +119,19 @@ The `forward-config.json`:
 }
 ```
 
-An ensemble (`len(models) > 1`) **requires** `data.prepared`, so every model
-predicts on the same collection and the per-model outputs can be aligned.
+An ensemble (more than one model after expansion) **requires** `data.prepared`, so
+every model predicts on the same collection and the per-model outputs can be aligned.
+
+An entry pointing at a LOO run dir (`loo-config.json`), a seed sweep dir (list
+`train.seed` in its `config.json`) or one `seed_<s>/` of a LOO sweep **must** set
+`checkpoint`, and only such an entry may: `"latest"` (`checkpoints/latest/params.eqx`)
+or `"best"` (first `best` entry of `checkpoints/retention.json`; error if none or its
+weights are missing). The folds are those listed in each run's `loo_summary.csv`. The
+entry expands
+([`expand_model_dir`](../../src/hybrax/train/serialization.py)) into one member per
+fold, per seed, or per seed and fold, named `<name or dir name>_[seed_<s>_][<fold>]`,
+and requires the LOO run/sweep to be `complete`. Every member predicts every selected
+process. The default output dir of such an entry is `<path>/forward`.
 
 Outputs written directly under `--output-dir`:
 
@@ -128,12 +139,13 @@ Outputs written directly under `--output-dir`:
 predictions.csv          # selected-process mean; omitted for "none"
 predictions_std.csv      # ensemble std; omitted for "none" or one model
 plots/<process>.png      # optional aggregate prediction figures
-losses.csv               # loss table of the first model
+losses.csv               # loss table; single model only
 models/<name>/           # per model: losses.csv + optional predictions.csv
 ```
 
-The command rejects an existing `losses.csv` in `--output-dir` unless
-`--overwrite` is passed. `--overwrite` deletes everything already in
+An ensemble (more than one model) writes no top-level `losses.csv`: no single
+train/holdout split describes it. The command rejects an existing `losses.csv` or
+`models/` in `--output-dir` unless `--overwrite` is passed. `--overwrite` deletes everything already in
 `--output-dir`, regardless of what put it there, before writing fresh output.
 
 ### `hybrax loo`

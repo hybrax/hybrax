@@ -24,6 +24,7 @@ Mirrors ``hybrax.format/serialization.py``. This module owns:
 
 from __future__ import annotations
 
+import csv
 import hashlib
 import json
 import logging
@@ -55,7 +56,7 @@ from hybrax.format.serialization import (
 
 from .constants import METADATA_NAMESPACE
 from .model_api import RateModule, UserLossModule, partition_trainable
-from .run_config import RunConfig, reresolve_custom
+from .run_config import RunConfig, reresolve_custom, seed_dir
 from .training_data import TARGET_SOURCE_AUTO, TrainingDataStore
 from .utils import load_custom_module
 from .wrapper import HybridOdeWrapper
@@ -701,6 +702,94 @@ def _resolve_model_reference(
             "or a self-contained checkpoint dir."
         )
     return run_dir, params_path
+
+
+def _run_checkpoint(run_dir: Path, checkpoint: str) -> Path:
+    """Return the weights of ``run_dir``'s ``latest`` or best retained checkpoint."""
+    checkpoints = run_dir / "checkpoints"
+    if checkpoint == "latest":
+        params = checkpoints / "latest" / "params.eqx"
+    else:
+        retention = checkpoints / "retention.json"
+        best = read_json(retention)["best"] if retention.is_file() else []
+        if not best:
+            raise FileNotFoundError(
+                f'{run_dir} has no best checkpoint: checkpoint "best" needs '
+                "checkpoint.keep_best and a finite selection score"
+            )
+        params = checkpoints / best[0]["dir"] / "params.eqx"
+    if not params.is_file():
+        raise FileNotFoundError(f"missing checkpoint weights {params}")
+    return params
+
+
+def _loo_fold_slugs(run_dir: Path) -> list[str]:
+    """The folds a finished LOO run recorded in its ``loo_summary.csv``."""
+    with (run_dir / "loo_summary.csv").open(newline="") as file:
+        rows = csv.DictReader(file)
+        return [row["fold_slug"] for row in rows if row["fold_idx"] != "mean"]
+
+
+def expand_model_dir(
+    path: str | Path, checkpoint: str | None
+) -> tuple[tuple[str | None, Path], ...]:
+    """Expand one ``forward`` model reference into ``(name suffix, path)`` members.
+
+    A LOO run directory (it holds ``loo-config.json``) expands to one member per
+    fold, a seed sweep directory (its ``config.json`` holds a list ``train.seed``)
+    to one member per seed, a LOO seed sweep to one per seed and fold, and one
+    seed's directory of a LOO seed sweep to one per fold of that seed. The run or
+    sweep must be complete; its folds are the ones its ``loo_summary.csv``
+    records. ``checkpoint`` (``"latest"`` or ``"best"``) is required and picks
+    each run's checkpoint weights. The suffixes (``seed_<s>``, the fold slug, or
+    both joined by ``_``) name the members. Any other path is one member,
+    ``(None, path)``, and takes no ``checkpoint``.
+    """
+    path = Path(path)
+    root = path
+    if (
+        (path / "folds").is_dir()
+        and not (path / "loo-config.json").is_file()
+        and (path.parent / "loo-config.json").is_file()
+    ):
+        # One seed of a LOO seed sweep. A LOO run dir holds its own bundle,
+        # even when a user's loo-config.json sits next to it.
+        root = path.parent
+    document = (
+        read_json(root / "config.json") if (root / "config.json").is_file() else {}
+    )
+    seeds = document.get("config", {}).get("train", {}).get("seed")
+    is_loo = (root / "loo-config.json").is_file()
+    if not is_loo and not isinstance(seeds, list):
+        if checkpoint is not None:
+            raise ValueError(
+                f'"checkpoint" applies only to LOO run and seed sweep directories; '
+                f"point the entry at a checkpoint directory of {path} instead"
+            )
+        return ((None, path),)
+    if checkpoint is None:
+        raise ValueError(
+            f'{path} is a LOO or seed sweep directory; set "checkpoint" to "latest" '
+            'or "best" to choose each run\'s model'
+        )
+    if document.get("status") != "complete":
+        raise ValueError(f"{root} is not complete; it cannot be expanded")
+    if root != path:
+        runs = [(None, path)]
+    elif isinstance(seeds, list):
+        runs = [(f"seed_{seed}", seed_dir(path, seed)) for seed in seeds]
+    else:
+        runs = [(None, path)]
+    members = []
+    for seed_name, run_dir in runs:
+        if not is_loo:
+            members.append((seed_name, _run_checkpoint(run_dir, checkpoint)))
+            continue
+        for slug in _loo_fold_slugs(run_dir):
+            name = slug if seed_name is None else f"{seed_name}_{slug}"
+            fold_dir = run_dir / "folds" / slug
+            members.append((name, _run_checkpoint(fold_dir, checkpoint)))
+    return tuple(members)
 
 
 def resolve_forward_model_path(path: str | Path) -> tuple[Path, Path]:

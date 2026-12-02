@@ -25,19 +25,20 @@ To also get dense trajectories and one figure per process:
 process), or `"all"`. `plots` requires `predictions` to be `"parents"` or `"all"`, and
 is best-effort: a rendering failure is logged, not raised.
 
-Output defaults to `<first model>/forward`. Everything the command writes lands
-directly in that directory, and `--overwrite` deletes everything already there
-before writing fresh output.
+Output defaults to `<first model>/forward` (for a
+[LOO run or seed sweep entry](#loo-runs-and-seed-sweeps), `<its path>/forward`).
+Everything the command writes lands directly in that directory, and `--overwrite`
+deletes everything already there before writing fresh output.
 
 ## What it produces
 
 | File | Contents |
 |---|---|
-| `losses.csv` | Per-process, per-target loss, with the train/holdout split. Always written. |
+| `losses.csv` | Per-process, per-target loss, with the train/holdout split. Single model only. |
 | `predictions.csv` | Dense trajectory per process: `t`, `prediction_valid`, `c_<species>`, `q_<rate>`, `V_real`. Needs `output.predictions`. |
 | `plots/<process>.png` | Fit, inferred rates, `V_real` and volume events, per process. Needs `output.plots`. |
 | `predictions_std.csv` | Ensembles only: spread across models. |
-| `models/<name>/` | Ensembles only: each member's own predictions and losses. |
+| `models/<name>/` | Each model's own predictions and `losses.csv`. |
 
 `prediction_valid` is false when the solver did not reach that row. The row stays
 on the requested time grid, but its model-output cells are blank. For an ensemble,
@@ -64,34 +65,67 @@ self-contained, so both work:
 
 Useful when the final model overfitted and an earlier one is the one you want.
 
-## Ensembles
+## LOO runs and seed sweeps
 
-:::{admonition} TODO: not yet a worked example
-:class: warning
-The `len(models) > 1` path below has no test coverage anywhere in `hybrax.train` today.
-This section stays reference-only (no executed `{code-cell}`) until that is hardened
-and a real worked example can be verified rather than just described.
-:::
-
-More than one entry turns it into an ensemble:
+An entry can point at a whole [LOO run](loo.md) or
+[seed sweep](train.md#repeat-a-run-with-several-seeds), or at one seed's directory of a
+LOO seed sweep. It then expands into one model per fold, per seed, or per seed and fold,
+and forward averages all of them like any other [ensemble](#ensembles):
 
 ```json
 {
-  "models": ["run_seed0", "run_seed1", "run_seed2"],
-  "data": { "prepared": "prepared" }
+  "models": [{ "path": "loo_sweep", "checkpoint": "latest" }],
+  "data": { "prepared": "prepared_newcampaign" },
+  "output": { "predictions": "parents" }
+}
+```
+
+Such an entry must set `checkpoint`, which picks each run's model: `"latest"` is its
+last checkpoint (`checkpoints/latest`), `"best"` the best one kept by
+[checkpoint retention](train.md#checkpoints-and-retention) (the first entry of the
+`best` list in `checkpoints/retention.json`), and fails if a run kept none. The LOO
+run or sweep must be complete; the folds are the ones its `loo_summary.csv` lists.
+The members are named after the entry (its `name`, or its directory name) plus
+`seed_<s>` and the fold, for example `loo_sweep_seed_0_run_3`, and the output
+defaults to `loo_sweep/forward`. Every member
+predicts every selected process, so a LOO fold model also predicts the processes it
+trained on; to score held-out predictions, use each fold's own results
+(`loo_summary.csv`).
+
+:::{admonition} `"best"` and LOO scores
+:class: warning
+With `checkpoint.select_by: "holdout_loss"`, a fold's best checkpoint is the one that
+predicted that fold's held-out process best. Scores on those held-out processes are then
+optimistic. On data none of the folds held out, such as a separate validation campaign,
+`"best"` is fine.
+:::
+
+## Ensembles
+
+More than one model turns it into an ensemble, whether from several entries or from
+one [seed sweep](train.md#repeat-a-run-with-several-seeds):
+
+```json
+{
+  "models": [{ "path": "sweep", "checkpoint": "latest" }],
+  "data": { "prepared": "prepared" },
+  "output": { "predictions": "parents" }
 }
 ```
 
 `predictions.csv` holds the mean and `predictions_std.csv` the standard deviation across
-members. Training the same configuration under several seeds and reading the spread is
-the cheapest uncertainty estimate available here, and it is genuinely informative,
+members. There is no top-level `losses.csv`: each member's losses, with its own
+train/holdout split, are in `models/<name>/losses.csv`. Training the same
+configuration under several seeds and reading the spread is the cheapest uncertainty
+estimate available here, and it is genuinely informative,
 because neural ODE fits on sparse bioprocess data are often seed-sensitive in the rates
 even when the concentrations agree.
 
 :::{admonition} More than one model requires an explicit `data.prepared`
 :class: warning
 With a single model, the prepared data bundled inside its directory is used. With
-several, there is no longer one obvious source, so you must name it. If the members were
+several, including the models of one LOO run or seed sweep, there is no longer one
+obvious source, so you must name it. If the members were
 trained on different prepared artifacts, averaging them is not meaningful anyway.
 :::
 
@@ -143,7 +177,8 @@ export.t, export.c_species, export.q_rates, export.v_real
   output.
 - **`--config` is mandatory** for `forward`: unlike `train`, there is no implicit default.
 - **`losses.csv` labels each process `train` or `holdout`.** On a plain forward over the
-  training data everything says `train`; that is not a bug.
+  training data everything says `train`; that is not a bug. An ensemble writes it only
+  per member, under `models/<name>/`.
 - **`grid_n` only affects the export**, not the solve accuracy.
 
 ## See also

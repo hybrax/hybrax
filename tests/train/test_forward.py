@@ -1163,8 +1163,10 @@ def test_ensemble_forward_applies_prediction_scope(
     assert cli.main(["forward", "--config", str(config)]) == 0
     assert forwarded == [expected_processes, expected_processes]
     assert exported == ([expected_processes] * 4 if expected_processes else [])
-    assert (output_dir / "losses.csv").is_file()
+    assert not (output_dir / "losses.csv").exists()  # no ensemble loss table
     assert len(list((output_dir / "models").glob("*/losses.csv"))) == 2
+    # models/ marks existing ensemble results for the re-run guard.
+    assert cli.main(["forward", "--config", str(config)]) == 1
     if not expected_processes:
         assert not (output_dir / "predictions.csv").exists()
         assert not (output_dir / "predictions_std.csv").exists()
@@ -2086,3 +2088,136 @@ def test_export_predictions_csv_rejects_mismatched_auxiliary_columns(tmp_path: P
             _mismatched_aux_exports(),
             tmp_path / "predictions.csv",
         )
+
+
+# ---------------------------------------------------------------------------
+# LOO run and seed sweep entries
+# ---------------------------------------------------------------------------
+
+
+def _fake_run(run_dir: Path, *, seed=0, best: str | None = "step_2") -> Path:
+    """A run dir with config.json, latest and best checkpoint weights."""
+    for step in ("latest", "step_2"):
+        (run_dir / "checkpoints" / step).mkdir(parents=True)
+        (run_dir / "checkpoints" / step / "params.eqx").write_bytes(b"")
+    (run_dir / "config.json").write_text(
+        json.dumps({"status": "complete", "config": {"train": {"seed": seed}}})
+    )
+    if best is not None:
+        (run_dir / "checkpoints" / "retention.json").write_text(
+            json.dumps({"best": [{"step": 2, "dir": best, "score": 0.1}]})
+        )
+    return run_dir
+
+
+def _fake_loo_run(run_dir: Path, slugs, *, seed=0, best="step_2") -> None:
+    """Fold runs plus the loo_summary.csv that records them (mean row last)."""
+    for slug in slugs:
+        _fake_run(run_dir / "folds" / slug, seed=seed, best=best)
+    rows = [{"fold_idx": i, "fold_slug": slug} for i, slug in enumerate(slugs)]
+    rows.append({"fold_idx": "mean", "fold_slug": "mean"})
+    pd.DataFrame(rows).to_csv(run_dir / "loo_summary.csv", index=False)
+
+
+def _fake_root(root: Path, seed, *, loo: bool, status: str = "complete") -> Path:
+    root.mkdir(parents=True)
+    (root / "config.json").write_text(
+        json.dumps({"status": status, "config": {"train": {"seed": seed}}})
+    )
+    if loo:
+        (root / "loo-config.json").write_text("{}")
+    return root
+
+
+def _params(run_dir: Path, step: str) -> Path:
+    return run_dir / "checkpoints" / step / "params.eqx"
+
+
+def test_expand_loo_run_to_its_recorded_folds(tmp_path):
+    root = _fake_root(tmp_path / "loo", 0, loo=True)
+    _fake_loo_run(root, ["p2", "p1"])
+    (root / "folds" / ".DS_Store").write_text("")  # not a fold
+
+    assert train_serialization.expand_model_dir(root, "best") == (
+        ("p2", _params(root / "folds" / "p2", "step_2")),
+        ("p1", _params(root / "folds" / "p1", "step_2")),
+    )
+
+
+def test_expand_loo_run_next_to_the_users_loo_config(tmp_path):
+    (tmp_path / "loo-config.json").write_text("{}")  # the user's own config
+    root = _fake_root(tmp_path / "loo_run", 0, loo=True)
+    _fake_loo_run(root, ["p1"])
+
+    assert train_serialization.expand_model_dir(root, "latest") == (
+        ("p1", _params(root / "folds" / "p1", "latest")),
+    )
+
+
+def test_expand_loo_seed_sweep_to_seeds_times_folds(tmp_path):
+    root = _fake_root(tmp_path / "sweep", [5, 3], loo=True)
+    for seed in (5, 3):
+        _fake_loo_run(root / f"seed_{seed}", ["p1", "p2"], seed=seed)
+
+    members = train_serialization.expand_model_dir(root, "latest")
+
+    assert [name for name, _path in members] == [
+        "seed_5_p1",
+        "seed_5_p2",
+        "seed_3_p1",
+        "seed_3_p2",
+    ]
+    assert members[2][1] == _params(root / "seed_3" / "folds" / "p1", "latest")
+    # One seed of the sweep expands to that seed's folds.
+    assert train_serialization.expand_model_dir(root / "seed_3", "latest") == (
+        ("p1", _params(root / "seed_3" / "folds" / "p1", "latest")),
+        ("p2", _params(root / "seed_3" / "folds" / "p2", "latest")),
+    )
+
+
+def test_expand_train_seed_sweep_to_one_member_per_seed(tmp_path):
+    root = _fake_root(tmp_path / "sweep", [1, 2], loo=False)
+    for seed in (1, 2):
+        _fake_run(root / f"seed_{seed}", seed=seed)
+
+    assert train_serialization.expand_model_dir(root, "best") == (
+        ("seed_1", _params(root / "seed_1", "step_2")),
+        ("seed_2", _params(root / "seed_2", "step_2")),
+    )
+
+
+def test_expand_passes_plain_entries_through(tmp_path):
+    run = _fake_run(tmp_path / "run")
+
+    assert train_serialization.expand_model_dir(run, None) == ((None, run),)
+    with pytest.raises(ValueError, match="only to LOO run and seed sweep"):
+        train_serialization.expand_model_dir(run, "latest")
+
+
+def test_expand_requires_a_checkpoint_a_complete_run_and_its_weights(tmp_path):
+    root = _fake_root(tmp_path / "loo", 0, loo=True)
+    _fake_loo_run(root, ["p1"], best=None)
+    with pytest.raises(ValueError, match='set "checkpoint"'):
+        train_serialization.expand_model_dir(root, None)
+    with pytest.raises(FileNotFoundError, match="no best checkpoint"):
+        train_serialization.expand_model_dir(root, "best")
+    (_params(root / "folds" / "p1", "latest")).unlink()
+    with pytest.raises(FileNotFoundError, match="missing checkpoint weights"):
+        train_serialization.expand_model_dir(root, "latest")
+    running = _fake_root(tmp_path / "running", [1], loo=False, status="running")
+    with pytest.raises(ValueError, match="not complete"):
+        train_serialization.expand_model_dir(running, "latest")
+
+
+def test_forward_names_expanded_members_after_their_entry(tmp_path):
+    root = _fake_root(tmp_path / "loo", [3], loo=True)
+    _fake_loo_run(root / "seed_3", ["p1"], seed=3)
+
+    models = cli._expand_model_refs(
+        (
+            cli.ModelRef(path=root, checkpoint="latest"),
+            cli.ModelRef(name="cv", path=root, checkpoint="latest"),
+        )
+    )
+
+    assert [ref.name for ref in models] == ["loo_seed_3_p1", "cv_seed_3_p1"]

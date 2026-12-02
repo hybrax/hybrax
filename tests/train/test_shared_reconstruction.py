@@ -890,7 +890,7 @@ def test_ensemble_forward_rebuilds_each_model_from_its_own_input(tmp_path: Path)
     )
     assert main(["forward", "--config", str(forward_config)]) == 0
     output_dir = tmp_path / "fwd"
-    assert (output_dir / "losses.csv").is_file()
+    assert not (output_dir / "losses.csv").exists()
     assert len(list((output_dir / "models").glob("*/losses.csv"))) == 2
 
 
