@@ -220,7 +220,6 @@ def test_train_harness_config_from_run_config_maps_sections():
                 "grad_clip_norm": 3.0,
                 "batch_size": 4,
                 "shuffle": False,
-                "batch_seed": 99,
             },
             "solver": {
                 "max_steps": 250000,
@@ -241,7 +240,6 @@ def test_train_harness_config_from_run_config_maps_sections():
     assert h.target_source == "reactor_components"
     assert h.epochs == 7
     assert h.batch_size == 4
-    assert h.batch_seed == 99
     assert h.shuffle_batches is False
     assert h.optimizer_name == "sgd"
     assert h.learning_rate == 0.02

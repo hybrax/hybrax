@@ -245,9 +245,7 @@ def test_train_overwrite_rejects_inputs_inside_output_dir(tmp_path: Path):
     assert config.is_file()
 
 
-def test_train_cli_has_epochs_override_but_no_individual_resume():
-    with pytest.raises(SystemExit):
-        main(["train", "--resume", "run"])
+def test_train_cli_has_no_steps_override():
     with pytest.raises(SystemExit):
         main(["train", "--config", "config.json", "--steps", "2"])
 
@@ -386,3 +384,321 @@ def test_train_holdout_split_survives_loading_and_appears_in_results(tmp_path):
     rows = pd.read_csv(run / "losses.csv")
     assert rows.set_index("process").loc["p2", "split"] == "holdout"
     assert rows.set_index("process").loc["p1", "split"] == "train"
+
+
+# ---------------------------------------------------------------------------
+# Seed sweeps
+# ---------------------------------------------------------------------------
+
+
+def _write_sweep_config(tmp_path: Path, seeds, **kwargs) -> Path:
+    prepared = _write_prepared(tmp_path / "prepared.json")
+    config = _write_config(
+        tmp_path / "config.json",
+        prepared=prepared,
+        run_dir=tmp_path / "sweep",
+        **kwargs,
+    )
+    raw = json.loads(config.read_text())
+    raw["train"]["seed"] = seeds
+    raw["parallel"] = {"runs": 2}
+    config.write_text(json.dumps(raw), encoding="utf-8")
+    return config
+
+
+def test_train_seed_sweep_trains_one_normal_run_per_seed(tmp_path: Path):
+    config = _write_sweep_config(tmp_path, [3, 5], epochs=2, predictions="none")
+    sweep = tmp_path / "sweep"
+
+    assert main(["train", "--config", str(config), "--epochs", "1"]) == 0
+
+    record = json.loads((sweep / "config.json").read_text())
+    assert record["status"] == "complete"
+    assert record["config"]["train"]["seed"] == [3, 5]
+    bundle = json.loads((sweep / "train-config.json").read_text())
+    assert bundle["train"]["seed"] == [3, 5]
+    assert bundle["train"]["epochs"] == 1
+    assert bundle["output"]["dir"] == "."
+    # Every seed trains on the sweep's own copy of the prepared data.
+    assert bundle["data"]["prepared"] == "prepared.json.gz"
+    assert sorted(p.name for p in sweep.iterdir()) == [
+        "config.json",
+        "prepared.json.gz",
+        "seed_3",
+        "seed_5",
+        "train-config.json",
+    ]
+    params = []
+    for seed in (3, 5):
+        run_dir = sweep / f"seed_{seed}"
+        doc = json.loads((run_dir / "config.json").read_text())
+        assert doc["status"] == "complete"
+        assert doc["updates_completed"] == 1
+        assert doc["config"]["train"]["seed"] == seed
+        assert doc["config"]["output"]["dir"] == str(run_dir.resolve())
+        assert doc["inputs"]["prepared_input"]["path"] == str(
+            (sweep / "prepared.json.gz").resolve()
+        )
+        _wrapper, run_config = hybrax.train.model_load(run_dir)
+        assert run_config.train.seed == seed
+        params.append((run_dir / "model" / "params.eqx").read_bytes())
+    assert params[0] != params[1]
+
+
+def _fake_seed_runs(monkeypatch, *, complete, fail=False):
+    """Stub the job pool: mark `complete` seeds done, leave a partial dir else."""
+    calls = []
+
+    def run_pool(jobs, parallel):
+        calls.append(jobs)
+        for job in jobs:
+            run_dir = Path(job.cmd[job.cmd.index("--config") + 1]).parent / job.label
+            run_dir.mkdir()
+            status = "complete" if job.label in complete else "running"
+            (run_dir / "config.json").write_text(json.dumps({"status": status}))
+        if fail:
+            raise RuntimeError("job(s) failed")
+
+    monkeypatch.setattr(cli_module, "run_job_pool", run_pool)
+    return calls
+
+
+def test_train_sweep_resume_reruns_only_incomplete_seeds(tmp_path: Path, monkeypatch):
+    source = tmp_path / "source"
+    source_config = _write_config(
+        tmp_path / "source.json",
+        prepared=_write_prepared(tmp_path / "source-prepared.json"),
+        run_dir=source,
+        epochs=1,
+        predictions="none",
+    )
+    assert main(["train", "--config", str(source_config)]) == 0
+    config = _write_sweep_config(tmp_path, [3, 5, 8])
+    sweep = tmp_path / "sweep"
+    calls = _fake_seed_runs(monkeypatch, complete={"seed_3"}, fail=True)
+
+    with pytest.raises(RuntimeError, match="failed"):
+        main(["train", "--config", str(config), "--init-from", str(source)])
+
+    record = json.loads((sweep / "config.json").read_text())
+    assert record["status"] == "failed"
+    init = str((source / "model" / "params.eqx").resolve())
+    assert record["inputs"]["init_checkpoint"]["path"] == init
+    # Every seed starts from the sweep's own copy of the checkpoint.
+    bundled_init = sweep / "init-checkpoint"
+    params = source / "model" / "params.eqx"
+    assert (bundled_init / "params.eqx").read_bytes() == params.read_bytes()
+    first = calls[0]
+    assert [job.label for job in first] == ["seed_3", "seed_5", "seed_8"]
+    assert first[1].cmd[-6:] == [
+        "--seed",
+        "5",
+        "--log-level",
+        "INFO",
+        "--init-from",
+        str(bundled_init),
+    ]
+    (sweep / "seed_5" / "partial").write_text("stale")
+
+    calls = _fake_seed_runs(monkeypatch, complete={"seed_5", "seed_8"})
+    params.unlink()  # the original no longer matters
+    for name in ("init-checkpoint/params.eqx", "prepared.json.gz"):
+        bundled = sweep / name
+        original = bundled.read_bytes()
+        bundled.write_bytes(original + b"changed")
+        assert main(["train", "--resume", str(sweep)]) == 1  # bundle changed
+        assert calls == []
+        bundled.write_bytes(original)
+    assert main(["train", "--resume", str(sweep)]) == 0
+
+    assert [job.label for job in calls[0]] == ["seed_5", "seed_8"]
+    assert calls[0][0].cmd[-6:] == [
+        "--seed",
+        "5",
+        "--log-level",
+        "INFO",
+        "--init-from",
+        str(bundled_init),
+    ]
+    record = json.loads((sweep / "config.json").read_text())
+    assert record["status"] == "complete"
+    assert not (sweep / "seed_5" / "partial").exists()
+
+
+def test_train_sweep_claims_a_new_output_dir(tmp_path: Path, monkeypatch):
+    config = _write_sweep_config(tmp_path, [3])
+    (tmp_path / "sweep").mkdir()
+    _fake_seed_runs(monkeypatch, complete={"seed_3"})
+
+    assert main(["train", "--config", str(config)]) == 1  # even an empty one
+    (tmp_path / "sweep" / "old").write_text("x")
+    assert main(["train", "--config", str(config), "--overwrite"]) == 0
+    assert not (tmp_path / "sweep" / "old").exists()
+
+
+@pytest.mark.parametrize(
+    "extra", [["--epochs", "2"], ["--overwrite"], ["--config", "x.json"]]
+)
+def test_train_resume_takes_no_other_options(tmp_path: Path, extra):
+    assert main(["train", "--resume", str(tmp_path), *extra]) == 1
+
+
+def test_train_resume_only_continues_seed_sweeps(tmp_path: Path):
+    prepared = _write_prepared(tmp_path / "prepared.json")
+    run_dir = tmp_path / "run"
+    config = _write_config(
+        tmp_path / "config.json", prepared=prepared, run_dir=run_dir, epochs=1
+    )
+    assert main(["train", "--config", str(config)]) == 0
+    assert main(["train", "--resume", str(run_dir)]) == 1
+    # A single-seed config named like a sweep bundle is no sweep either.
+    raw = json.loads(config.read_text())
+    raw["output"]["dir"] = "."
+    (run_dir / "train-config.json").write_text(json.dumps(raw))
+    assert main(["train", "--resume", str(run_dir)]) == 1
+
+
+def test_train_seed_flag_needs_a_seed_sweep(tmp_path: Path):
+    prepared = _write_prepared(tmp_path / "prepared.json")
+    config = _write_config(
+        tmp_path / "config.json", prepared=prepared, run_dir=tmp_path / "run"
+    )
+
+    assert main(["train", "--config", str(config), "--seed", "4"]) == 1
+    assert not (tmp_path / "run").exists()
+
+
+def test_train_epochs_override_must_be_positive():
+    with pytest.raises(SystemExit):
+        main(["train", "--config", "config.json", "--epochs", "0"])
+
+
+def test_loo_seed_sweep_runs_each_seed_as_a_loo_run(tmp_path: Path):
+    prepared = tmp_path / "prepared.json"
+    save_process_collection(_collection(n_processes=2), prepared)
+    config = _write_config(
+        tmp_path / "config.json",
+        prepared=prepared,
+        run_dir=tmp_path / "sweep",
+        epochs=1,
+        predictions="none",
+    )
+    raw = json.loads(config.read_text())
+    raw["train"]["seed"] = [3, 5]
+    raw["parallel"] = {"runs": 4}
+    config.write_text(json.dumps(raw), encoding="utf-8")
+    sweep = tmp_path / "sweep"
+
+    assert main(["loo", "--config", str(config)]) == 0
+
+    record = json.loads((sweep / "config.json").read_text())
+    assert record["status"] == "complete"
+    assert record["n_folds"] == 2
+    assert set(record["aggregates"]) == {"seed_3", "seed_5"}
+    assert (sweep / "runtime-artifact").is_dir()
+    for seed in (3, 5):
+        run_dir = sweep / f"seed_{seed}"
+        assert json.loads((run_dir / "loo_aggregate.json").read_text())["seed"] == seed
+        for fold_dir in (run_dir / "folds").iterdir():
+            doc = json.loads((fold_dir / "config.json").read_text())
+            assert doc["status"] == "complete"
+            assert doc["config"]["train"]["seed"] == seed
+            hybrax.train.model_load(fold_dir)
+
+
+def test_train_sweep_checks_init_from_before_overwriting(tmp_path: Path, monkeypatch):
+    source = tmp_path / "source"
+    source_config = _write_config(
+        tmp_path / "source.json",
+        prepared=_write_prepared(tmp_path / "source-prepared.json"),
+        run_dir=source,
+        epochs=1,
+        predictions="none",
+    )
+    assert main(["train", "--config", str(source_config)]) == 0
+    config = _write_sweep_config(tmp_path, [3])
+    (tmp_path / "sweep").mkdir()
+    (tmp_path / "sweep" / "old").write_text("keep")
+
+    def reject(*_args):
+        raise ValueError("incompatible checkpoint")
+
+    monkeypatch.setattr(cli_module, "validate_initial_checkpoint", reject)
+    with pytest.raises(ValueError, match="incompatible"):
+        main(
+            [
+                "train",
+                "--config",
+                str(config),
+                "--overwrite",
+                "--init-from",
+                str(source),
+            ]
+        )
+    assert (tmp_path / "sweep" / "old").read_text() == "keep"
+
+
+def test_train_sweep_starts_every_seed_from_a_step_checkpoint(tmp_path: Path):
+    source = tmp_path / "source"
+    source_config = _write_config(
+        tmp_path / "source.json",
+        prepared=_write_prepared(tmp_path / "source-prepared.json"),
+        run_dir=source,
+        epochs=2,
+        every=1.0,
+        predictions="none",
+    )
+    assert main(["train", "--config", str(source_config)]) == 0
+    step = next(source.glob("checkpoints/step_*"))
+    config = _write_sweep_config(tmp_path, [3, 5], epochs=1, predictions="none")
+
+    assert main(["train", "--config", str(config), "--init-from", str(step)]) == 0
+
+    state = json.loads((step / "train_state.json").read_text())
+    for seed in (3, 5):
+        doc = json.loads(
+            (tmp_path / "sweep" / f"seed_{seed}" / "config.json").read_text()
+        )
+        assert doc["status"] == "complete"
+        assert doc["inputs"]["init_checkpoint"]["step"] == state["step"]
+
+
+@pytest.mark.parametrize("broken", ["custom", "prepared"])
+def test_train_sweep_checks_its_inputs_before_overwriting(
+    tmp_path: Path, monkeypatch, broken
+):
+    config = _write_sweep_config(tmp_path, [3, 5])
+    raw = json.loads(config.read_text())
+    if broken == "custom":
+        (tmp_path / "custom.py").write_text(
+            "def get_custom_config(raw, config):\n"
+            "    if config.train.seed == 5:\n"
+            "        raise TypeError('bad custom for seed 5')\n"
+            "    return raw\n"
+        )
+        raw["custom_py"] = "custom.py"
+    else:
+        raw["data"]["prepared"] = str(tmp_path / "missing.json")
+    config.write_text(json.dumps(raw))
+    (tmp_path / "sweep").mkdir()
+    (tmp_path / "sweep" / "old").write_text("keep")
+
+    with pytest.raises((TypeError, FileNotFoundError)):
+        main(["train", "--config", str(config), "--overwrite"])
+    assert (tmp_path / "sweep" / "old").read_text() == "keep"
+
+
+def test_train_resume_checks_the_bundle_before_importing_it(
+    tmp_path: Path, monkeypatch
+):
+    config = _write_sweep_config(tmp_path, [3])
+    raw = json.loads(config.read_text())
+    (tmp_path / "custom.py").write_text("VALUE = 1\n")
+    raw["custom_py"] = "custom.py"
+    config.write_text(json.dumps(raw))
+    _fake_seed_runs(monkeypatch, complete=set())
+    assert main(["train", "--config", str(config)]) == 0
+    bundled = tmp_path / "sweep" / "custom.py"
+    bundled.write_text("raise RuntimeError('must not be imported')\n")
+
+    assert main(["train", "--resume", str(tmp_path / "sweep")]) == 1

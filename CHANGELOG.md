@@ -7,6 +7,36 @@ public API; such entries are marked **Breaking**.
 
 ## [Unreleased]
 
+### Added
+
+- Seed sweeps: a list `train.seed` (for example `[0, 1, 2]`) makes `hybrax train`
+  and `hybrax loo` run the config once per seed, each run into
+  `<output.dir>/seed_<s>/`, `parallel.runs` at once. A train sweep runs one ordinary
+  training run per seed; a LOO sweep runs a complete cross-validation per seed and
+  shares one runtime artifact and one pool of fold jobs between the seeds.
+  `hybrax train --resume <sweep dir>` reruns the seeds that did not complete.
+
+### Changed
+
+- **Breaking:** every LOO fold now trains with `train.seed`. Folds used to train with
+  `train.seed + fold index`, so the seeds of two LOO runs with neighbouring base seeds
+  overlapped. `loo_summary.csv` drops the `fold_seed` column, `loo_aggregate.json`
+  renames `base_seed` to `seed`, and LOO runs started before this change cannot be
+  resumed. `hxt.resolve_folds` drops its `base_seed` argument, and `Fold.seed` and
+  `FoldResult.fold_seed` are removed.
+- A config with a negative `train.seed` now fails when it is loaded instead of when
+  training builds its batch order. Saved runs with a negative seed still load.
+- **Breaking:** `hxt.compute_parallel_folds` is now `hxt.compute_parallel_runs`.
+  `LOOResult` replaces `summary_csv_path`, `aggregate_json_path` and `aggregate` with
+  `run_dirs`, `seeds`, `n_folds` and `aggregates` (one entry per seed of a seed
+  sweep); `fold_dirs` lists the folds of every seed.
+
+### Removed
+
+- **Breaking:** `train.batch_seed` and `TrainHarnessConfig.batch_seed`. `train.seed` now
+  seeds both parameter initialization and the batch order. Saved runs that record
+  `batch_seed` still load.
+
 ## [0.4.0] - 2026-12-01
 
 ### Added

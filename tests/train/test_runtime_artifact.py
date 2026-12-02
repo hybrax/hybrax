@@ -314,7 +314,6 @@ def test_round_trip_parent_collection_is_filtered(
         (process_order[-1],),
         (child, other_parent),
         "selected-parents",
-        0,
     )
     expected_parents = ("DoE1_R1", "DoE1_R2")
     assert (
@@ -375,7 +374,7 @@ def test_artifact_fold_parents_are_accepted_by_the_harness(
         ),
     )
     fold = RuntimeArtifactFold(
-        0, ("DoE3_R4",), ("DoE1_R1__aug_000", "DoE1_R2"), "junction", 0
+        0, ("DoE3_R4",), ("DoE1_R1__aug_000", "DoE1_R2"), "junction"
     )
     artifact = tmp_path / "artifact"
     write_runtime_artifact(
@@ -427,8 +426,8 @@ def test_round_trip_affine_scales_and_selected_fold(
         if not np.array_equal(canonical_cin[0], canonical_cin[index])
     )
     folds = (
-        RuntimeArtifactFold(3, (process_order[other],), (process_order[0],), "a", 11),
-        RuntimeArtifactFold(4, (process_order[0],), (process_order[other],), "b", 12),
+        RuntimeArtifactFold(3, (process_order[other],), (process_order[0],), "a"),
+        RuntimeArtifactFold(4, (process_order[0],), (process_order[other],), "b"),
     )
     artifact = tmp_path / "artifact"
 
@@ -477,8 +476,8 @@ def test_metadata_inspection_never_parses_parent_collection_or_reads_arrays(
     artifact = tmp_path / "artifact"
     process_order = tuple(producer_data.training_data.process_order)
     folds = (
-        RuntimeArtifactFold(1, (process_order[0],), (process_order[1],), "one", 1),
-        RuntimeArtifactFold(2, (process_order[1],), (process_order[0],), "two", 2),
+        RuntimeArtifactFold(1, (process_order[0],), (process_order[1],), "one"),
+        RuntimeArtifactFold(2, (process_order[1],), (process_order[0],), "two"),
     )
     identity = write_runtime_artifact(
         artifact,
@@ -518,7 +517,6 @@ def test_parent_collection_checksum_is_checked_before_parsing(
         (producer_data.process_order[0],),
         (producer_data.process_order[1],),
         "fold",
-        0,
     )
     write_runtime_artifact(
         artifact,
@@ -551,7 +549,6 @@ def test_missing_parent_collection_is_rejected(
         (producer_data.process_order[0],),
         (producer_data.process_order[1],),
         "fold",
-        0,
     )
     write_runtime_artifact(
         artifact,
@@ -574,7 +571,6 @@ def test_parent_collection_symlink_is_rejected(
         (producer_data.process_order[0],),
         (producer_data.process_order[1],),
         "fold",
-        0,
     )
     write_runtime_artifact(
         artifact,
@@ -600,7 +596,6 @@ def test_parent_collection_is_parsed_once(
         (producer_data.process_order[0],),
         (producer_data.process_order[1],),
         "fold",
-        0,
     )
     write_runtime_artifact(
         artifact,
@@ -636,7 +631,6 @@ def test_writer_requires_all_original_parents(
         (producer_data.process_order[0],),
         (producer_data.process_order[1],),
         "fold",
-        0,
     )
 
     with pytest.raises(ValueError, match="exactly all original parents"):
@@ -655,7 +649,7 @@ def test_loader_rejects_parent_collection_key_mismatch(
 ):
     artifact = tmp_path / "artifact"
     process_order = tuple(producer_data.training_data.process_order)
-    fold = RuntimeArtifactFold(1, (process_order[0],), (process_order[1],), "one", 1)
+    fold = RuntimeArtifactFold(1, (process_order[0],), (process_order[1],), "one")
     write_runtime_artifact(
         artifact,
         producer_data=producer_data,
@@ -695,7 +689,7 @@ def test_loader_rejects_invalid_parent_collection_identity(
     process_order = producer_data.process_order
     augmentation_parents = producer_data.augmentation_parents
     parent_names = original_parent_processes(process_order, augmentation_parents)
-    fold = RuntimeArtifactFold(0, (parent_names[0],), (parent_names[1],), "one", 1)
+    fold = RuntimeArtifactFold(0, (parent_names[0],), (parent_names[1],), "one")
     write_runtime_artifact(
         artifact,
         producer_data=producer_data,
@@ -748,7 +742,6 @@ def test_parent_collection_changes_artifact_identity(
         (producer_data.process_order[0],),
         (producer_data.process_order[1],),
         "fold",
-        0,
     )
 
     first_identity = write_runtime_artifact(
@@ -779,7 +772,6 @@ def test_rejects_extra_artifact_files(
         (producer_data.process_order[0],),
         (producer_data.process_order[1],),
         "fold",
-        0,
     )
     write_runtime_artifact(
         artifact,
@@ -801,9 +793,7 @@ def test_identity_is_deterministic_and_publication_never_overwrites(
     tmp_path, producer_data, scales, rhs_names
 ):
     process_order = tuple(producer_data.training_data.process_order)
-    folds = (
-        RuntimeArtifactFold(1, (process_order[0],), (process_order[1],), "one", 1),
-    )
+    folds = (RuntimeArtifactFold(1, (process_order[0],), (process_order[1],), "one"),)
     first = tmp_path / "first"
     second = tmp_path / "second"
 
@@ -836,7 +826,7 @@ def test_publication_race_preserves_destination(
 ):
     artifact = tmp_path / "artifact"
     process_order = tuple(producer_data.training_data.process_order)
-    fold = RuntimeArtifactFold(1, (process_order[0],), (process_order[1],), "one", 1)
+    fold = RuntimeArtifactFold(1, (process_order[0],), (process_order[1],), "one")
     publish = runtime_artifact._publish_directory
 
     def create_destination_before_publish(source, destination):
@@ -863,8 +853,8 @@ def test_selected_fold_checksum_isolated(tmp_path, producer_data, scales, rhs_na
     artifact = tmp_path / "artifact"
     process_order = tuple(producer_data.training_data.process_order)
     folds = (
-        RuntimeArtifactFold(1, (process_order[0],), (process_order[1],), "one", 1),
-        RuntimeArtifactFold(2, (process_order[1],), (process_order[0],), "two", 2),
+        RuntimeArtifactFold(1, (process_order[0],), (process_order[1],), "one"),
+        RuntimeArtifactFold(2, (process_order[1],), (process_order[0],), "two"),
     )
     write_runtime_artifact(
         artifact,
@@ -895,7 +885,7 @@ def test_rejects_checksum_consistent_semantic_corruption(
 ):
     artifact = tmp_path / "artifact"
     process_order = tuple(producer_data.training_data.process_order)
-    fold = RuntimeArtifactFold(1, (process_order[0],), (process_order[1],), "one", 1)
+    fold = RuntimeArtifactFold(1, (process_order[0],), (process_order[1],), "one")
     write_runtime_artifact(
         artifact,
         producer_data=producer_data,
@@ -914,7 +904,7 @@ def test_rejects_checksum_consistent_semantic_corruption(
 def test_rejects_invalid_measurement_counts(tmp_path, producer_data, scales, rhs_names):
     artifact = tmp_path / "artifact"
     process_order = tuple(producer_data.training_data.process_order)
-    fold = RuntimeArtifactFold(1, (process_order[0],), (process_order[1],), "one", 1)
+    fold = RuntimeArtifactFold(1, (process_order[0],), (process_order[1],), "one")
     write_runtime_artifact(
         artifact,
         producer_data=producer_data,
@@ -937,7 +927,7 @@ def test_rejects_invalid_loaded_scaler_values(
 ):
     artifact = tmp_path / "artifact"
     process_order = tuple(producer_data.training_data.process_order)
-    fold = RuntimeArtifactFold(1, (process_order[0],), (process_order[1],), "one", 1)
+    fold = RuntimeArtifactFold(1, (process_order[0],), (process_order[1],), "one")
     scales = replace(
         scales,
         SCALE_modeled_RMCs=AffineScaler(jnp.ones(3), jnp.zeros(3)),
@@ -969,7 +959,7 @@ def test_rejects_invalid_loaded_scaler_values(
 
 def test_rejects_invalid_in_memory_scalers(producer_data, scales, rhs_names, tmp_path):
     process_order = tuple(producer_data.training_data.process_order)
-    fold = RuntimeArtifactFold(1, (process_order[0],), (process_order[1],), "one", 1)
+    fold = RuntimeArtifactFold(1, (process_order[0],), (process_order[1],), "one")
     invalid_scalers = (
         AffineScaler(jnp.array([-1.0, 1.0, 1.0]), jnp.zeros(3)),
         AffineScaler(jnp.array([0.0, 1.0, 1.0]), jnp.zeros(3)),
@@ -995,7 +985,6 @@ def test_rejects_invalid_fold_membership(tmp_path, producer_data, scales, rhs_na
         (process_order[0],),
         (process_order[0],),
         "one",
-        1,
     )
 
     with pytest.raises(ValueError, match="invalid fold metadata"):
@@ -1010,7 +999,7 @@ def test_rejects_invalid_fold_membership(tmp_path, producer_data, scales, rhs_na
 def test_rejects_active_nonfinite_values(tmp_path, producer_data, scales, rhs_names):
     artifact = tmp_path / "artifact"
     process_order = tuple(producer_data.training_data.process_order)
-    fold = RuntimeArtifactFold(1, (process_order[0],), (process_order[1],), "one", 1)
+    fold = RuntimeArtifactFold(1, (process_order[0],), (process_order[1],), "one")
     write_runtime_artifact(
         artifact,
         producer_data=producer_data,
@@ -1042,7 +1031,7 @@ def test_rejects_invalid_control_lengths_and_masks(
 ):
     artifact = tmp_path / "artifact"
     process_order = tuple(producer_data.training_data.process_order)
-    fold = RuntimeArtifactFold(1, (process_order[0],), (process_order[1],), "one", 1)
+    fold = RuntimeArtifactFold(1, (process_order[0],), (process_order[1],), "one")
     write_runtime_artifact(
         artifact,
         producer_data=producer_data,
@@ -1088,7 +1077,7 @@ def test_rejects_invalid_solver_window_bounds(
     tmp_path, producer_data, scales, rhs_names
 ):
     process_order = tuple(producer_data.training_data.process_order)
-    fold = RuntimeArtifactFold(1, (process_order[0],), (process_order[1],), "one", 1)
+    fold = RuntimeArtifactFold(1, (process_order[0],), (process_order[1],), "one")
     for index, (name, value) in enumerate(
         (
             ("max_event_gap_fraction", -0.1),
@@ -1113,7 +1102,7 @@ def test_rejects_invalid_solver_window_bounds(
 def test_loaded_metadata_is_immutable(tmp_path, producer_data, scales, rhs_names):
     artifact = tmp_path / "artifact"
     process_order = tuple(producer_data.training_data.process_order)
-    fold = RuntimeArtifactFold(1, (process_order[0],), (process_order[1],), "one", 1)
+    fold = RuntimeArtifactFold(1, (process_order[0],), (process_order[1],), "one")
     write_runtime_artifact(
         artifact,
         producer_data=producer_data,
@@ -1142,7 +1131,7 @@ def test_loaded_metadata_is_immutable(tmp_path, producer_data, scales, rhs_names
 def test_rejects_invalid_ordered_time_axes(tmp_path, producer_data, scales, rhs_names):
     artifact = tmp_path / "artifact"
     process_order = tuple(producer_data.training_data.process_order)
-    fold = RuntimeArtifactFold(1, (process_order[0],), (process_order[1],), "one", 1)
+    fold = RuntimeArtifactFold(1, (process_order[0],), (process_order[1],), "one")
     write_runtime_artifact(
         artifact,
         producer_data=producer_data,
@@ -1172,7 +1161,7 @@ def test_rejects_invalid_ordered_time_axes(tmp_path, producer_data, scales, rhs_
 
 def test_rejects_invalid_runtime_metadata(tmp_path, producer_data, scales, rhs_names):
     process_order = tuple(producer_data.training_data.process_order)
-    fold = RuntimeArtifactFold(1, (process_order[0],), (process_order[1],), "one", 1)
+    fold = RuntimeArtifactFold(1, (process_order[0],), (process_order[1],), "one")
 
     missing_metadata = tmp_path / "missing-metadata"
     write_runtime_artifact(
@@ -1209,7 +1198,7 @@ def test_rejects_invalid_active_sample_events(
 ):
     artifact = tmp_path / "artifact"
     process_order = tuple(producer_data.training_data.process_order)
-    fold = RuntimeArtifactFold(1, (process_order[0],), (process_order[1],), "one", 1)
+    fold = RuntimeArtifactFold(1, (process_order[0],), (process_order[1],), "one")
     write_runtime_artifact(
         artifact,
         producer_data=producer_data,
@@ -1260,7 +1249,7 @@ def test_rejects_invalid_parent_collection_record(
 ):
     artifact = tmp_path / "artifact"
     process_order = tuple(producer_data.training_data.process_order)
-    fold = RuntimeArtifactFold(1, (process_order[0],), (process_order[1],), "one", 1)
+    fold = RuntimeArtifactFold(1, (process_order[0],), (process_order[1],), "one")
     write_runtime_artifact(
         artifact,
         producer_data=producer_data,
@@ -1290,7 +1279,6 @@ def test_rejects_unsupported_artifact_format(
         (process_order[0],),
         (process_order[1],),
         "one",
-        1,
     )
     write_runtime_artifact(
         artifact,
@@ -1317,7 +1305,6 @@ def test_rejects_manifest_schema_changes(tmp_path, producer_data, scales, rhs_na
         (process_order[0],),
         (process_order[1],),
         "one",
-        1,
     )
     write_runtime_artifact(
         artifact,
@@ -1377,7 +1364,7 @@ def _artifact_from_collection(
             original_parent_processes(process_order, producer.augmentation_parents),
         ),
         augmentation_parents=producer.augmentation_parents,
-        folds=((RuntimeArtifactFold(0, holdout, train, "fold", 0), scales),),
+        folds=((RuntimeArtifactFold(0, holdout, train, "fold"), scales),),
         rhs_names=RhsNames.from_rhs_ode(store.rhs_ode),
     )
     return store
@@ -1715,7 +1702,7 @@ def test_writer_rejects_sign_invalid_controlled_flows(
         training_data=dataclasses.replace(store, controls_store=controls),
     )
     process_order = store.process_order
-    fold = RuntimeArtifactFold(0, (process_order[0],), (process_order[1],), "fold", 0)
+    fold = RuntimeArtifactFold(0, (process_order[0],), (process_order[1],), "fold")
     artifact = tmp_path / "artifact"
     with pytest.raises(ValueError, match="sign-invalid flows"):
         write_runtime_artifact(
@@ -1833,7 +1820,7 @@ def test_exact_inventory_carries_no_expression_or_trace_payload(
     process_order = tuple(producer_data.training_data.process_order)
     folds = tuple(
         RuntimeArtifactFold(
-            idx, (process_order[idx],), (process_order[idx - 1],), f"f{idx}", idx
+            idx, (process_order[idx],), (process_order[idx - 1],), f"f{idx}"
         )
         for idx in (1, 2)
     )
@@ -1900,7 +1887,7 @@ def test_loader_rejects_parent_derived_control_partition_mismatch(
     which is exactly why nothing else catches them.
     """
     process_order = tuple(producer_data.training_data.process_order)
-    fold = RuntimeArtifactFold(1, (process_order[0],), (process_order[1],), "one", 1)
+    fold = RuntimeArtifactFold(1, (process_order[0],), (process_order[1],), "one")
 
     def permute_spline_columns(controls):
         """Reorder the spline columns; every array shape stays valid."""

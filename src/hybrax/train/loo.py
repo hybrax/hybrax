@@ -2,12 +2,14 @@
 
 Config-driven, mirroring ``train``: a ``loo`` section in the run config defines
 the folds (:class:`~hybrax.train.run_config.HoldoutSet` entries in
-``per_fold_holdout_sets``, or classic leave-one-out when omitted) and the
-fold-level parallelism.
+``per_fold_holdout_sets``, or classic leave-one-out when omitted); the
+``parallel`` section sets how many folds train at once.
 
-Each fold trains in its own subprocess for isolation and CPU leasing.
-The orchestrator limits the concurrent folds to the CPU budget,
-then aggregates on-disk losses into ``loo_summary.csv`` / ``loo_aggregate.json``.
+Each fold trains in its own subprocess for isolation. The orchestrator limits
+the concurrent folds to the CPU budget, then aggregates on-disk losses into
+``loo_summary.csv`` / ``loo_aggregate.json``. Every fold trains with
+``train.seed``. A seed list (a seed sweep) repeats the whole LOO run once per
+seed in ``seed_<seed>/``; all seeds share one runtime artifact and one job pool.
 ``run_loo_cv(resume=True)`` skips identity-matched complete folds.
 
 This module stays a thin orchestrator on top of the harness preparation,
@@ -27,7 +29,6 @@ import shutil
 import statistics
 import subprocess
 import sys
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -52,7 +53,14 @@ from .harness import (
     train_harness_config_from_run_config,
 )
 from .postprocessing import plot_cross_fold_loss_curves, save_model_metadata
-from .run_config import LooConfig, PredictionScope, RunConfig
+from .run_config import (
+    LooConfig,
+    PredictionScope,
+    RunConfig,
+    run_seeds,
+    seed_dir,
+    sweep_member,
+)
 from .runtime_artifact import (
     FORMAT_VERSION,
     RhsNames,
@@ -77,6 +85,7 @@ from .serialization import (
     update_json,
     write_json,
 )
+from .sweep import Job, compute_parallel_runs, run_job_pool
 from .training_data import TrainingDataStore
 from .validate import (
     ensure_prepared_training_semantics,
@@ -107,7 +116,6 @@ class Fold:
     test: tuple[str, ...]
     train: tuple[str, ...]
     slug: str
-    seed: int
 
 
 @dataclass(frozen=True)
@@ -115,7 +123,6 @@ class FoldResult:
     """Outputs of a single executed fold (returned by :func:`run_single_fold`)."""
 
     fold: Fold
-    fold_seed: int
     train_result: TrainHarnessResult
     forward_result: ForwardResult
     fold_dir: Path
@@ -123,14 +130,23 @@ class FoldResult:
 
 @dataclass(frozen=True)
 class LOOResult:
-    """Outputs of a full LOO sweep (returned by :func:`run_loo_cv`)."""
+    """Outputs of a full LOO run (returned by :func:`run_loo_cv`).
 
+    ``run_dirs`` holds one LOO run directory, or one ``seed_<seed>/`` directory
+    per seed of a seed sweep (``seeds``, ``None`` for a plain run). Each holds
+    ``folds/<slug>/``, ``loo_summary.csv`` and ``loo_aggregate.json``;
+    ``aggregates`` are those aggregates, in the same order. ``fold_dirs`` lists
+    every fold directory, seed by seed. ``runs`` is how many
+    folds trained at once, each with ``workers_per_run`` gradient workers.
+    """
+
+    run_dirs: tuple[Path, ...]
+    seeds: tuple[int, ...] | None
     fold_dirs: tuple[Path, ...]
+    n_folds: int
     runs: int
     workers_per_run: int
-    summary_csv_path: Path
-    aggregate_json_path: Path
-    aggregate: dict[str, Any]
+    aggregates: tuple[dict[str, Any], ...]
 
 
 def _fold_record(fold: Fold) -> RuntimeArtifactFold:
@@ -139,7 +155,6 @@ def _fold_record(fold: Fold) -> RuntimeArtifactFold:
         test=fold.test,
         train=fold.train,
         slug=fold.slug,
-        seed=fold.seed,
     )
 
 
@@ -382,7 +397,6 @@ def _require_known(
 def resolve_folds(
     collection: BioProcessCollection,
     loo_cfg: LooConfig | None,
-    base_seed: int,
     *,
     data_processes: tuple[str, ...] | None = None,
 ) -> tuple[Fold, ...]:
@@ -460,7 +474,6 @@ def resolve_folds(
                     # No length cap, unlike _fold_slug: names that were
                     # already safe keep their directory, so resume still works.
                     slug=_safe_slug_chars(parent),
-                    seed=base_seed + idx,
                 )
             )
         _check_unique_slugs(folds)
@@ -489,33 +502,9 @@ def resolve_folds(
                 f"loo fold {idx} (test={list(test)}) has no train processes"
             )
         slug = _slug_from_name(hs.name, idx) if hs.name else _fold_slug(test, idx)
-        folds.append(
-            Fold(
-                idx=idx,
-                test=test,
-                train=train,
-                slug=slug,
-                seed=base_seed + idx,
-            )
-        )
+        folds.append(Fold(idx=idx, test=test, train=train, slug=slug))
     _check_unique_slugs(folds)
     return tuple(folds)
-
-
-# ---------------------------------------------------------------------------
-# Parallelism sizing
-# ---------------------------------------------------------------------------
-
-
-def compute_parallel_folds(
-    n_folds: int, n_cpu: int, runs: int, workers_per_run: int
-) -> int:
-    """Return how many folds train at once.
-
-    That is the requested ``runs``, capped at the fold count and reduced until
-    ``runs * workers_per_run <= n_cpu`` (but never below one fold).
-    """
-    return max(1, min(runs, n_folds, n_cpu // workers_per_run))
 
 
 # ---------------------------------------------------------------------------
@@ -538,9 +527,13 @@ def _producer_cmd(config_path: Path, output_dir: Path) -> list[str]:
 
 
 def _worker_cmd(
-    config_path: Path, output_dir: Path, artifact_path: Path, fold_idx: int
+    config_path: Path,
+    output_dir: Path,
+    artifact_path: Path,
+    fold_idx: int,
+    seed: int | None,
 ) -> list[str]:
-    return [
+    cmd = [
         sys.executable,
         "-m",
         "hybrax.train.cli",
@@ -554,12 +547,7 @@ def _worker_cmd(
         "--fold",
         str(fold_idx),
     ]
-
-
-def _worker_env() -> dict[str, str]:
-    env = dict(os.environ)
-    env.setdefault("JAX_PLATFORMS", "cpu")
-    return env
+    return cmd if seed is None else [*cmd, "--seed", str(seed)]
 
 
 def _dispatch_producer(config_path: Path, output_dir: Path) -> int:
@@ -567,46 +555,6 @@ def _dispatch_producer(config_path: Path, output_dir: Path) -> int:
     return subprocess.run(
         _producer_cmd(config_path, output_dir), check=False
     ).returncode
-
-
-def _dispatch_worker(
-    config_path: Path,
-    output_dir: Path,
-    artifact_path: Path,
-    fold_idx: int,
-) -> int:
-    """Run one fold subprocess. Returns its exit code."""
-    proc = subprocess.Popen(
-        _worker_cmd(config_path, output_dir, artifact_path, fold_idx),
-        env=_worker_env(),
-    )
-    return proc.wait()
-
-
-def _dispatch_pool(
-    config_path: Path,
-    output_dir: Path,
-    artifact_path: Path,
-    folds: list[Fold],
-    parallel: int,
-) -> None:
-    """Run ``folds`` in a pool of ``parallel`` worker subprocesses."""
-    failures: list[tuple[str, str]] = []
-
-    def _run(fold: Fold) -> None:
-        try:
-            rc = _dispatch_worker(config_path, output_dir, artifact_path, fold.idx)
-            if rc != 0:
-                failures.append((fold.slug, f"exit {rc}"))
-        except Exception as exc:  # noqa: BLE001 - record, don't abort other folds
-            failures.append((fold.slug, f"{type(exc).__name__}: {exc}"))
-
-    with ThreadPoolExecutor(max_workers=parallel) as pool:
-        list(pool.map(_run, folds))
-
-    if failures:
-        detail = ", ".join(f"{slug} ({why})" for slug, why in failures)
-        raise RuntimeError(f"LOO fold(s) failed: {detail}")
 
 
 # ---------------------------------------------------------------------------
@@ -619,7 +567,6 @@ class PreparedFold:
     """Collection-free inputs for one fold's training."""
 
     fold: Fold
-    fold_seed: int
     fold_dir: Path
     fold_custom: Path | None
     config_json: Path
@@ -632,7 +579,6 @@ class TrainedFold:
     """Lean inputs retained for one fold's final evaluation."""
 
     fold: Fold
-    fold_seed: int
     fold_dir: Path
     config_json: Path
     config: TrainHarnessConfig
@@ -656,7 +602,6 @@ def _effective_fold_config(
     effective_cfg = cfg.model_copy(
         update={
             "data": cfg.data.model_copy(update={"processes": fold.train}),
-            "train": cfg.train.model_copy(update={"seed": fold.seed}),
             "output": cfg.output.model_copy(update={"dir": fold_dir.resolve()}),
             "custom_py": fold_custom,
         }
@@ -667,9 +612,17 @@ def _effective_fold_config(
 def produce_runtime_artifact(
     *, cfg: RunConfig, custom_module: Any, output_dir: Path, bundle_path: Path
 ) -> str:
-    """Collection-owning, short-lived producer for all fold runtime inputs."""
+    """Collection-owning, short-lived producer for all fold runtime inputs.
+
+    A seed sweep writes one artifact for all of its seeds. Its scales come from
+    the first seed's config, so ``estimate_all_scales`` must not depend on
+    ``train.seed``.
+    """
     if cfg.data is None:
         raise ValueError("LOO requires data")
+    seeds = run_seeds(cfg)
+    if seeds is not None:
+        cfg = sweep_member(cfg, seeds[0], custom_module)
     from hybrax.format.serialization import load_process_collection
 
     collection = load_process_collection(cfg.data.prepared)
@@ -683,12 +636,7 @@ def produce_runtime_artifact(
         )
     # prepared.json may not come from `prepare`, so check every name again.
     ensure_valid_process_file_names(collection)
-    folds = resolve_folds(
-        collection,
-        cfg.loo,
-        int(cfg.train.seed),
-        data_processes=cfg.data.processes,
-    )
+    folds = resolve_folds(collection, cfg.loo, data_processes=cfg.data.processes)
     store = TrainingDataStore.from_collection(
         collection,
         target_variable_order=cfg.data.targets,
@@ -732,8 +680,24 @@ def produce_runtime_artifact(
     )
 
 
+def _seed_run(
+    cfg: RunConfig, output_dir: Path, seed: int | None, custom_module: Any | None
+) -> tuple[RunConfig, Path]:
+    """Return the single-seed config and run directory of one LOO job.
+
+    A plain LOO run is its own run directory. A seed sweep runs each seed as a
+    LOO run in ``seed_<seed>/`` under ``output_dir``.
+    """
+    seeds = run_seeds(cfg)
+    if seeds is None and seed is None:
+        return cfg, output_dir
+    if seeds is None or seed not in seeds:
+        raise ValueError(f"LOO fold seed {seed} does not match train.seed {seeds}")
+    return sweep_member(cfg, seed, custom_module), seed_dir(output_dir, seed)
+
+
 def _fold_from_record(fold: RuntimeArtifactFold) -> Fold:
-    return Fold(fold.idx, fold.test, fold.train, fold.slug, fold.seed)
+    return Fold(fold.idx, fold.test, fold.train, fold.slug)
 
 
 def _fold_harness_config(effective_cfg: RunConfig, fold: Fold, fold_dir: Path):
@@ -799,8 +763,14 @@ def prepare_single_fold_from_runtime_artifact(
     bundle_path: Path,
     artifact_path: Path,
     fold_idx: int,
+    seed: int | None = None,
 ) -> PreparedFold:
-    """Prepare one fold solely from its validated runtime artifact."""
+    """Prepare one fold solely from its validated runtime artifact.
+
+    In a seed sweep, ``seed`` selects the sweep member: the fold trains with that
+    seed into ``seed_<seed>/folds/<slug>`` under ``output_dir``.
+    """
+    cfg, run_dir = _seed_run(cfg, output_dir, seed, custom_module)
     expected_path, metadata = _runtime_metadata(
         output_dir, bundle_path=bundle_path, custom_path=cfg.custom_py
     )
@@ -815,7 +785,7 @@ def prepare_single_fold_from_runtime_artifact(
         raise ValueError("runtime artifact selected fold does not match manifest")
     fold = _fold_from_record(record)
     effective_cfg, fold_dir, fold_custom = _effective_fold_config(
-        cfg, fold, output_dir, cfg.custom_py
+        cfg, fold, run_dir, cfg.custom_py
     )
     fold_dir.mkdir(parents=True, exist_ok=True)
     if fold_custom is not None:
@@ -836,7 +806,6 @@ def prepare_single_fold_from_runtime_artifact(
     )
     return PreparedFold(
         fold=fold,
-        fold_seed=record.seed,
         fold_dir=fold_dir,
         fold_custom=fold_custom,
         config_json=config_json,
@@ -860,18 +829,12 @@ def prepare_single_fold(
     custom_py: str | Path | None = None,
 ) -> PreparedFold:
     """Resolve and prepare one fold without starting its training."""
-    folds = resolve_folds(
-        collection,
-        cfg.loo,
-        int(cfg.train.seed),
-        data_processes=cfg.data.processes,
-    )
+    folds = resolve_folds(collection, cfg.loo, data_processes=cfg.data.processes)
     if not 0 <= fold_idx < len(folds):
         raise ValueError(
             f"--fold {fold_idx} out of range; {len(folds)} fold(s) resolved"
         )
     fold = folds[fold_idx]
-    fold_seed = fold.seed
     effective_cfg, fold_dir, fold_custom = _effective_fold_config(
         cfg, fold, Path(output_dir), Path(custom_py) if custom_py is not None else None
     )
@@ -894,7 +857,7 @@ def prepare_single_fold(
         fold.slug,
         list(fold.test),
         len(fold.train),
-        fold_seed,
+        effective_cfg.train.seed,
     )
     training = prepare_training(
         collection,
@@ -904,7 +867,6 @@ def prepare_single_fold(
     )
     return PreparedFold(
         fold=fold,
-        fold_seed=fold_seed,
         fold_dir=fold_dir,
         fold_custom=fold_custom,
         config_json=config_json,
@@ -916,7 +878,6 @@ def prepare_single_fold(
 def train_prepared_fold(prepared: PreparedFold) -> TrainedFold:
     """Train one prepared fold and retain only final-evaluation inputs."""
     fold = prepared.fold
-    fold_seed = prepared.fold_seed
     fold_dir = prepared.fold_dir
     harness_cfg = prepared.training.config
     store = prepared.training.store
@@ -944,7 +905,6 @@ def train_prepared_fold(prepared: PreparedFold) -> TrainedFold:
         "test": list(fold.test),
         "train": list(fold.train),
         "fold_idx": fold.idx,
-        "fold_seed": fold_seed,
         "targets": (
             list(harness_cfg.target_variable_order)
             if harness_cfg.target_variable_order is not None
@@ -962,14 +922,13 @@ def train_prepared_fold(prepared: PreparedFold) -> TrainedFold:
         "training": {
             "epochs": int(harness_cfg.epochs),
             "batch_size": harness_cfg.batch_size,
-            "seed": fold_seed,
+            "seed": harness_cfg.seed,
             "final_mean_loss": last_loss,
         },
     }
     save_model_metadata(fold_dir / "trained_wrapper.meta.json", meta)
     return TrainedFold(
         fold=fold,
-        fold_seed=fold_seed,
         fold_dir=fold_dir,
         config_json=prepared.config_json,
         config=harness_cfg,
@@ -1027,7 +986,6 @@ def execute_trained_fold(trained: TrainedFold) -> FoldResult:
     )
     return FoldResult(
         fold=fold,
-        fold_seed=trained.fold_seed,
         train_result=trained.train_result,
         forward_result=forward_result,
         fold_dir=trained.fold_dir,
@@ -1069,7 +1027,7 @@ def run_single_fold(
 
 
 def _fold_complete(
-    fold_dir: Path, artifact_identity: str, fold: RuntimeArtifactFold
+    fold_dir: Path, artifact_identity: str, fold: RuntimeArtifactFold, seed: int
 ) -> bool:
     config_path = fold_dir / "config.json"
     if not config_path.exists():
@@ -1094,6 +1052,8 @@ def _fold_complete(
         or runtime != expected
     ):
         raise ValueError(f"fold runtime identity does not match manifest: {fold.slug}")
+    if document["config"]["train"]["seed"] != seed:
+        raise ValueError(f"fold {fold_dir} was not trained with seed {seed}")
     return document.get("status") == "complete" and (fold_dir / "losses.csv").is_file()
 
 
@@ -1104,14 +1064,25 @@ def run_loo_cv(
     output_dir: str | Path,
     resume: bool = False,
 ) -> LOOResult:
-    """Dispatch artifact-backed workers and aggregate their fold outputs."""
+    """Dispatch artifact-backed workers and aggregate their fold outputs.
+
+    A seed sweep runs every (seed, fold) pair as one job of the same pool and
+    aggregates each seed's folds into its own ``seed_<seed>/`` LOO run.
+    """
     output_dir = Path(output_dir)
     config_path = Path(config_path).resolve()
     artifact_path, metadata = _runtime_metadata(
         output_dir, bundle_path=config_path, custom_path=cfg.custom_py
     )
     folds = tuple(_fold_from_record(fold) for fold in metadata.folds)
-    n_folds = len(folds)
+    records = dict(zip(folds, metadata.folds, strict=True))
+    seeds = run_seeds(cfg)
+    runs = (
+        ((None, output_dir),)
+        if seeds is None
+        else tuple((seed, seed_dir(output_dir, seed)) for seed in seeds)
+    )
+    jobs = [(seed, run_dir, fold) for seed, run_dir in runs for fold in folds]
     n_cpu = os.cpu_count() or 1
     # Training starts at most one worker per batch process, so reserve CPUs for
     # no more than that.
@@ -1119,66 +1090,77 @@ def run_loo_cv(
         cfg.parallel.workers_per_run,
         max(cfg.train.batch_size or len(fold.train) for fold in folds),
     )
-    parallel = compute_parallel_folds(n_folds, n_cpu, cfg.parallel.runs, workers)
-    if cfg.parallel.runs > n_folds:
+    parallel = compute_parallel_runs(len(jobs), n_cpu, cfg.parallel.runs, workers)
+    if cfg.parallel.runs > len(jobs):
         logger.info(
-            "LOO: parallel.runs=%d exceeds the %d resolved fold(s); clamped to %d.",
+            "LOO: parallel.runs=%d exceeds the %d fold run(s); clamped to %d.",
             cfg.parallel.runs,
-            n_folds,
+            len(jobs),
             parallel,
         )
     if resume:
         complete = tuple(
-            _fold_complete(output_dir / "folds" / fold.slug, metadata.identity, record)
-            for fold, record in zip(folds, metadata.folds, strict=True)
+            _fold_complete(
+                run_dir / "folds" / fold.slug,
+                metadata.identity,
+                records[fold],
+                cfg.train.seed if seed is None else seed,
+            )
+            for seed, run_dir, fold in jobs
         )
-        pending = [fold for fold, done in zip(folds, complete, strict=True) if not done]
-        for fold in pending:
-            fold_dir = output_dir / "folds" / fold.slug
+        pending = [job for job, done in zip(jobs, complete, strict=True) if not done]
+        for _seed, run_dir, fold in pending:
+            fold_dir = run_dir / "folds" / fold.slug
             if fold_dir.exists():
                 shutil.rmtree(fold_dir)
         logger.info(
-            "LOO resume: %d/%d fold(s) already complete, running %d remaining",
-            n_folds - len(pending),
-            n_folds,
+            "LOO resume: %d/%d fold run(s) already complete, running %d remaining",
+            len(jobs) - len(pending),
+            len(jobs),
             len(pending),
         )
     else:
-        pending = list(folds)
+        pending = jobs
 
     logger.info(
-        "LOO: %d fold(s), %d cpu(s) -> %d parallel fold(s) x %d worker(s) each",
-        n_folds,
+        "LOO: %d fold run(s), %d cpu(s) -> %d parallel run(s) x %d worker(s) each",
+        len(jobs),
         n_cpu,
         parallel,
         workers,
     )
     if pending:
-        _dispatch_pool(
-            config_path,
-            output_dir,
-            artifact_path,
-            pending,
+        run_job_pool(
+            [
+                Job(
+                    str((run_dir / "folds" / fold.slug).relative_to(output_dir)),
+                    _worker_cmd(config_path, output_dir, artifact_path, fold.idx, seed),
+                )
+                for seed, run_dir, fold in pending
+            ],
             parallel,
         )
 
-    summary_csv_path = output_dir / "loo_summary.csv"
-    aggregate_json_path = output_dir / "loo_aggregate.json"
-    aggregate = _write_summary_and_aggregate(
-        folds=folds,
-        output_dir=output_dir,
-        summary_csv_path=summary_csv_path,
-        aggregate_json_path=aggregate_json_path,
-        base_seed=int(cfg.train.seed),
-    )
-    _plot_cross_fold_losses(folds=folds, output_dir=output_dir)
+    aggregates = []
+    for seed, run_dir in runs:
+        aggregates.append(
+            _write_summary_and_aggregate(
+                folds=folds,
+                output_dir=run_dir,
+                summary_csv_path=run_dir / "loo_summary.csv",
+                aggregate_json_path=run_dir / "loo_aggregate.json",
+                seed=cfg.train.seed if seed is None else seed,
+            )
+        )
+        _plot_cross_fold_losses(folds=folds, output_dir=run_dir)
     return LOOResult(
-        fold_dirs=tuple(output_dir / "folds" / fold.slug for fold in folds),
+        run_dirs=tuple(run_dir for _seed, run_dir in runs),
+        seeds=seeds,
+        fold_dirs=tuple(run_dir / "folds" / fold.slug for _s, run_dir, fold in jobs),
+        n_folds=len(folds),
         runs=parallel,
         workers_per_run=workers,
-        summary_csv_path=summary_csv_path,
-        aggregate_json_path=aggregate_json_path,
-        aggregate=aggregate,
+        aggregates=tuple(aggregates),
     )
 
 
@@ -1289,7 +1271,7 @@ def _write_summary_and_aggregate(
     output_dir: Path,
     summary_csv_path: Path,
     aggregate_json_path: Path,
-    base_seed: int,
+    seed: int,
 ) -> dict[str, Any]:
     """Write ``loo_summary.csv`` + ``loo_aggregate.json`` from on-disk fold losses.
 
@@ -1328,7 +1310,6 @@ def _write_summary_and_aggregate(
             "fold_idx": fold.idx,
             "fold_slug": fold.slug,
             "test": ";".join(fold.test),
-            "fold_seed": fold.seed,
             "holdout_total": holdout_total,
         }
         for tname in target_names:
@@ -1350,7 +1331,7 @@ def _write_summary_and_aggregate(
             nan_folds,
         )
     aggregate: dict[str, Any] = {
-        "base_seed": base_seed,
+        "seed": seed,
         "n_folds": len(folds),
         "holdout_total_mean": _mean(holdout_totals),
         "holdout_total_std": _std(holdout_totals),
@@ -1366,7 +1347,6 @@ def _write_summary_and_aggregate(
         "fold_idx": "mean",
         "fold_slug": "mean",
         "test": "",
-        "fold_seed": "",
         "holdout_total": aggregate["holdout_total_mean"],
     }
     for tname in target_names:

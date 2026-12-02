@@ -6,6 +6,7 @@
 ```bash
 hybrax train --config train-config.json [--overwrite] [--epochs N] [--init-from PATH]
 hybrax train --config train-config.json --dry-run
+hybrax train --resume SWEEP_DIR
 ```
 
 ## Setup, in order
@@ -241,6 +242,58 @@ Things to know:
 - Models are sent to the workers once, at start-up. Their classes must come
   from `custom.py` or another importable module: classes defined in a script
   run as `__main__`, in a notebook or inside a function raise an error.
+
+## Repeat a run with several seeds
+
+`train.seed` seeds both the initial parameters (it is handed to
+`build_reaction_module` and `build_loss_module`) and the batch order. Neural ODE fits on
+sparse bioprocess data often depend on it, so it pays to train the same config under a
+few seeds and compare. Give `train.seed` a list to do that in one command:
+
+```json
+{ "train": { "seed": [0, 1, 2, 3] }, "parallel": { "runs": 4 } }
+```
+
+This is a **seed sweep**: `hybrax train` trains one ordinary run per seed, each into
+its own directory, `parallel.runs` of them at once:
+
+```
+sweep/                   output.dir
+├── config.json          sweep status and provenance
+├── train-config.json    bundled config (seed list included): what --resume reads
+├── custom.py            copies of the inputs, which every seed trains on
+├── prepared.json.gz
+├── init-checkpoint/     copy of the --init-from checkpoint, if given
+├── seed_0/              a complete training run, trained with train.seed = 0
+├── seed_1/
+└── …
+```
+
+Each `seed_<s>/` is a normal run directory, so `forward`, `model_load` and plotting work
+on it as on any other run. A one-element list is a sweep as well; a plain number is a
+single run. The flags apply to every seed: `--epochs` sets the epochs of each run,
+`--init-from` starts every run from the same trainable weights (so the seeds then
+differ only in the batch order and in anything else your hooks derive from the seed),
+`--output-dir` names the sweep directory, and `--dry-run` builds and prints the first
+seed's model. A sweep needs a new output directory; `--overwrite` replaces an existing
+one.
+
+Every seed trains in its own computer process. These processes use the CPU unless the
+`JAX_PLATFORMS` environment variable says otherwise, because several of them on one
+accelerator would compete for its memory. `parallel.runs` is lowered until
+`runs * workers_per_run` fits the CPU count.
+
+If a sweep is interrupted, continue it with
+
+```bash
+hybrax train --resume sweep
+```
+
+This reloads `train-config.json` and the bundled inputs verbatim (**no overrides**, and
+edits to your original `custom.py`, prepared data or checkpoint have no effect) and
+trains every seed whose run did not complete again, from the start. It refuses to run
+if the bundled copies in the sweep directory changed. `--resume` works only on seed
+sweeps and takes no other options except `--log-level`.
 
 ## Checkpoints and retention
 

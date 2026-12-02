@@ -183,9 +183,10 @@ optional [`loo`](../../src/hybrax/train/run_config.py) section. The CLI is
   [`run_single_fold`](../../src/hybrax/train/loo.py)): each fold trains as **its own
   subprocess**. Set `parallel.runs` (default `1`, sequential) from what your
   RAM and CPU budget can hold. The orchestrator
-  ([`compute_parallel_folds`](../../src/hybrax/train/loo.py)) takes
-  `(n_folds, n_cpu, runs, workers_per_run)` and returns the
+  ([`compute_parallel_runs`](../../src/hybrax/train/sweep.py)) takes
+  `(n_jobs, n_cpu, runs, workers_per_run)` and returns the
   concurrent fold count, reduced so that `runs * workers_per_run <= n_cpu`.
+  A seed sweep pools the folds of all seeds.
   `run_loo_cv` first caps `workers_per_run` at the largest fold batch, since
   training never starts more workers than that. Each fold uses
   `parallel.workers_per_run` worker processes (default `1`), capped at its batch
@@ -229,6 +230,11 @@ optional [`loo`](../../src/hybrax/train/run_config.py) section. The CLI is
   each fold's `test` set; a single-fold run reports `NaN` for the cross-fold
   std). Post-hoc metrics honor the stored prediction scope and do not score
   augmented holdout children omitted by `parents`.
+- **Seeds:** every fold trains with `train.seed`. A list `train.seed` (seed sweep)
+  repeats the LOO run per seed into `<output_dir>/seed_<s>/` (folds, summary,
+  aggregate, loss curves), with one shared producer run and runtime artifact and
+  one pool of (seed, fold) jobs. `LOOResult` holds one entry in `run_dirs` and
+  `aggregates` per seed (one for a plain run), and every fold dir in `fold_dirs`.
 
 ## Recreating predictions after training
 

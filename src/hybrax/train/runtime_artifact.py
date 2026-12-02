@@ -39,7 +39,7 @@ from .runtime_context import (
 )
 from .training_data import TrainingDataStore
 
-FORMAT_VERSION = 5
+FORMAT_VERSION = 6
 _FLOW_SIGN_VALIDATION_VERSION = 1
 _CONTROL_ARRAYS = (
     "spline_breaks",
@@ -105,13 +105,12 @@ class RhsNames:
 
 @dataclass(frozen=True)
 class RuntimeArtifactFold:
-    """One LOO fold's identity: its index, test/train process sets, slug, and seed."""
+    """One LOO fold's identity: its index, test/train process sets, and slug."""
 
     idx: int
     test: tuple[str, ...]
     train: tuple[str, ...]
     slug: str
-    seed: int
 
 
 @dataclass(frozen=True)
@@ -314,7 +313,6 @@ def _validate_fold(
     if (
         type(fold.idx) is not int
         or fold.idx < 0
-        or type(fold.seed) is not int
         or not isinstance(fold.slug, str)
         or not fold.slug
         or fold.slug in {".", ".."}
@@ -920,7 +918,6 @@ def _fold_from_manifest(
             "test",
             "train",
             "slug",
-            "seed",
         }:
             raise ValueError
         if not isinstance(raw["test"], list) or not isinstance(raw["train"], list):
@@ -930,7 +927,6 @@ def _fold_from_manifest(
             tuple(raw["test"]),
             tuple(raw["train"]),
             raw["slug"],
-            raw["seed"],
         )
         _validate_fold(fold, process_order, augmentation_parents)
         return fold

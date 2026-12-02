@@ -84,7 +84,13 @@ from .postprocessing import (
     dense_exports_from_save_outputs,
 )
 from .preflight import check_continuous_flow_integration
-from .run_config import CheckpointConfig, RunConfig, load_train_config
+from .run_config import (
+    CheckpointConfig,
+    RunConfig,
+    load_train_config,
+    run_seeds,
+    sweep_member,
+)
 from .runtime_artifact import RuntimeArtifact
 from .runtime_context import (
     ProducerCollectionData,
@@ -407,7 +413,6 @@ class TrainHarnessConfig:
     # Worker processes computing per-process gradients; 1 trains in-process.
     workers: int = 1
     shuffle_batches: bool = True
-    batch_seed: int | None = None
     optimizer_name: str = "adam"
     learning_rate: float | optax.Schedule = 1e-3
     grad_clip_norm: float = 1000.0
@@ -646,7 +651,6 @@ def _build_batch_index_stream(
     epochs: int,
     batch_size: int,
     shuffle_batches: bool,
-    batch_seed: int | None,
     seed: int,
 ) -> np.ndarray:
     selected_indices = np.asarray(selected_process_indices, dtype=np.int32)
@@ -658,7 +662,7 @@ def _build_batch_index_stream(
         raise ValueError("batch_size cannot exceed the selected process count")
     batches_per_epoch = selected_indices.size // batch_size
     used = batches_per_epoch * batch_size
-    rng = np.random.default_rng(int(seed) if batch_seed is None else int(batch_seed))
+    rng = np.random.default_rng(int(seed))
     epochs_indices = []
     for _ in range(epochs):
         indices = (
@@ -1524,7 +1528,6 @@ def train_collection(
         epochs=int(cfg.epochs),
         batch_size=effective_batch_size,
         shuffle_batches=bool(cfg.shuffle_batches),
-        batch_seed=cfg.batch_seed,
         seed=cfg.seed,
     )
     if cfg.solver_max_steps <= 0:
@@ -2317,6 +2320,11 @@ def train_harness_config_from_run_config(
     and the data/train/solver/checkpoint/logging sections. Shared by the CLI train and
     LOO paths.
     """
+    if run_seeds(cfg) is not None:
+        raise ValueError(
+            "train.seed is a list (a seed sweep); train each seed as its own run, "
+            "e.g. with `hybrax train` or `hybrax loo`"
+        )
     data = cfg.data
     return TrainHarnessConfig(
         process_names=data.processes if data is not None else None,
@@ -2327,7 +2335,6 @@ def train_harness_config_from_run_config(
         microbatch_size=cfg.train.microbatch_size,
         workers=cfg.parallel.workers_per_run,
         shuffle_batches=cfg.train.shuffle,
-        batch_seed=cfg.train.batch_seed,
         optimizer_name=cfg.train.optimizer,
         learning_rate=cfg.train.learning_rate,
         grad_clip_norm=cfg.train.grad_clip_norm,
@@ -2373,9 +2380,15 @@ def prepare_training_for_run(
 
 
 def untrained_wrapper_for_run(cfg: RunConfig, custom_module: Any) -> HybridOdeWrapper:
-    """Load ``cfg``'s prepared data and build the wrapper training starts from."""
+    """Load ``cfg``'s prepared data and build the wrapper training starts from.
+
+    For a seed sweep this is the wrapper of its first seed.
+    """
     if cfg.data is None:
         raise ValueError("train command requires a data config section")
+    seeds = run_seeds(cfg)
+    if seeds is not None:
+        cfg = sweep_member(cfg, seeds[0], custom_module)
     collection = load_process_collection(cfg.data.prepared)
     prepared = prepare_training_for_run(collection, cfg, custom_module)
     return _build_template_wrapper(
@@ -2390,7 +2403,8 @@ def build_untrained_wrapper(config: str | Path) -> HybridOdeWrapper:
     """Build the untrained wrapper ``hybrax train --config config`` starts from.
 
     Runs the full training setup (all ``custom.py`` hooks, scale estimation,
-    process selection) but trains nothing and writes nothing. Use it to check
+    process selection) but trains nothing and writes nothing; for a seed sweep it
+    builds the first seed's wrapper. Use it to check
     a model before a long run, e.g. with :func:`print_trainable_structure`,
     :func:`print_reaction_schema` and :func:`print_scale_values`;
     ``hybrax train --dry-run`` prints all of them.

@@ -100,3 +100,24 @@ def test_build_untrained_wrapper_uses_custom_hooks(tmp_path: Path):
 
     assert type(wrapper.reaction_module).__name__ == "CustomReaction"
     assert not (tmp_path / "run").exists()
+
+
+def test_dry_run_of_a_seed_sweep_builds_its_first_seed(tmp_path: Path, monkeypatch):
+    prepared = _write_prepared(tmp_path / "prepared.json")
+    run_dir = tmp_path / "sweep"
+    config = _write_config(tmp_path / "config.json", prepared=prepared, run_dir=run_dir)
+    raw = json.loads(config.read_text())
+    raw["train"]["seed"] = [4, 2]
+    config.write_text(json.dumps(raw))
+    seeds = []
+    build = hxt.harness.prepare_training_for_run
+    monkeypatch.setattr(
+        "hybrax.train.harness.prepare_training_for_run",
+        lambda collection, cfg, module: (
+            seeds.append(cfg.train.seed) or build(collection, cfg, module)
+        ),
+    )
+
+    assert main(["train", "--config", str(config), "--dry-run"]) == 0
+    assert seeds == [4]
+    assert not run_dir.exists()

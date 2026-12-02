@@ -13,9 +13,12 @@ from hybrax.train.run_config import (
     ForwardRunConfig,
     ParallelConfig,
     RunConfig,
+    TrainConfig,
     load_loo_config,
     load_prepare_config,
     load_train_config,
+    run_seeds,
+    sweep_member,
 )
 from hybrax.train.serialization import read_run_config_json
 
@@ -297,12 +300,12 @@ def test_xla_threads_reach_custom_py(
     assert loader(config_path).custom_module.SEEN == seen
 
 
-def test_saved_run_config_drops_pre_parallel_keys(tmp_path: Path) -> None:
+def test_saved_run_config_drops_legacy_keys(tmp_path: Path) -> None:
     path = _write_json(
         tmp_path / "config.json",
         {
             "config": {
-                "train": {"workers": 4, "epochs": 3},
+                "train": {"workers": 4, "batch_seed": 7, "epochs": 3},
                 "loo": {"parallel_folds": 2, "workers_per_fold": 2, "cpus_per_fold": 2},
             }
         },
@@ -355,7 +358,6 @@ def test_train_typed_fields_resolve_from_config(tmp_path: Path) -> None:
                 "batch_size": 4,
                 "microbatch_size": 2,
                 "shuffle": False,
-                "batch_seed": 99,
                 "allow_stateful_models": True,
             },
             "solver": {
@@ -386,7 +388,6 @@ def test_train_typed_fields_resolve_from_config(tmp_path: Path) -> None:
     assert harness.microbatch_size == 2
     assert RunConfig.model_validate_json(config.model_dump_json()).train == config.train
     assert config.train.shuffle is False
-    assert config.train.batch_seed == 99
     assert config.train.allow_stateful_models is True
     assert config.solver.max_steps == 250000
     assert config.solver.rtol == 1e-4
@@ -574,3 +575,94 @@ def test_train_config_drops_legacy_devices(devices):
 def test_loo_config_drops_legacy_devices_per_fold():
     loo = RunConfig.model_validate({"loo": {"devices_per_fold": None}}).loo
     assert "devices_per_fold" not in loo.model_dump()
+
+
+@pytest.mark.parametrize(
+    ("seed", "seeds"), [(3, None), ([3], (3,)), ([5, 0, 2], (5, 0, 2))]
+)
+def test_a_seed_list_makes_a_sweep(seed, seeds):
+    assert run_seeds(RunConfig(train=TrainConfig(seed=seed))) == seeds
+
+
+@pytest.mark.parametrize("seed", [[], [1, 1], [0, -2], [1.5]])
+def test_a_seed_list_must_be_nonempty_unique_and_nonnegative(seed):
+    with pytest.raises(ValidationError):
+        TrainConfig(seed=seed)
+
+
+def test_harness_config_refuses_a_seed_sweep(tmp_path: Path):
+    with pytest.raises(ValueError, match="seed sweep"):
+        train_harness_config_from_run_config(
+            RunConfig(train=TrainConfig(seed=[1, 2])), run_dir=tmp_path
+        )
+
+
+def test_a_fresh_config_rejects_a_negative_seed(tmp_path: Path):
+    path = _write_json(
+        tmp_path / "config.json",
+        {"data": {"prepared": "prepared.json"}, "train": {"seed": -1}},
+    )
+    with pytest.raises(ValueError, match="zero or positive"):
+        load_train_config(path)
+
+
+def test_sweep_members_resolve_custom_config_with_their_own_seed(tmp_path: Path):
+    (tmp_path / "custom.py").write_text(
+        "def get_custom_config(raw, config):\n"
+        "    return {**raw, 'seed': config.train.seed}\n"
+    )
+    path = _write_json(
+        tmp_path / "config.json",
+        {
+            "data": {"prepared": "prepared.json"},
+            "custom_py": "custom.py",
+            "custom": {"gain": 2},
+            "train": {"seed": [3, 5]},
+        },
+    )
+    loaded = load_train_config(path)
+
+    assert loaded.config.custom == {"gain": 2}  # resolved per member, not here
+    member = sweep_member(loaded.config, 5, loaded.custom_module)
+    assert member.train.seed == 5
+    assert member.custom == {"gain": 2, "seed": 5}
+
+
+def test_loading_a_sweep_checks_custom_config_for_every_seed(tmp_path: Path):
+    (tmp_path / "custom.py").write_text(
+        "def get_custom_config(raw, config):\n"
+        "    if config.train.seed == 5:\n"
+        "        raise TypeError('bad custom for seed 5')\n"
+        "    return raw\n"
+    )
+    path = _write_json(
+        tmp_path / "config.json",
+        {
+            "data": {"prepared": "prepared.json"},
+            "custom_py": "custom.py",
+            "train": {"seed": [3, 5]},
+        },
+    )
+    with pytest.raises(TypeError, match="seed 5"):
+        load_loo_config(path)
+
+
+def test_sweep_members_get_their_own_raw_custom_section(tmp_path: Path):
+    (tmp_path / "custom.py").write_text(
+        "def get_custom_config(raw, config):\n"
+        "    return {'gain': raw.pop('gain', 1.0)}\n"  # edits raw in place
+    )
+    path = _write_json(
+        tmp_path / "config.json",
+        {
+            "data": {"prepared": "prepared.json"},
+            "custom_py": "custom.py",
+            "custom": {"gain": 4.0},
+            "train": {"seed": [3, 5]},
+        },
+    )
+    loaded = load_train_config(path)
+
+    for seed in (3, 5):
+        member = sweep_member(loaded.config, seed, loaded.custom_module)
+        assert member.custom == {"gain": 4.0}

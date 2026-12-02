@@ -36,7 +36,6 @@ from hybrax.train.loo import (
     _build_fold_groups,
     _read_final_train_loss,
     _write_summary_and_aggregate,
-    compute_parallel_folds,
     resolve_folds,
     run_loo_cv,
     run_single_fold,
@@ -49,6 +48,7 @@ from hybrax.train.run_config import (
     RunConfig,
     TrainConfig,
 )
+from hybrax.train.sweep import compute_parallel_runs
 
 # ---------------------------------------------------------------------------
 # Helpers / fixtures
@@ -168,11 +168,10 @@ def test_build_fold_groups_rejects_orphan_augmented_child():
 
 
 def test_resolve_folds_auto_one_per_parent():
-    folds = resolve_folds(_three_parent_collection(), None, 10)
+    folds = resolve_folds(_three_parent_collection(), None)
     assert [f.slug for f in folds] == ["p1", "p2", "p3"]
     assert folds[0].test == ("p1",)
     assert folds[0].train == ("p2", "p3")
-    assert [fold.seed for fold in folds] == [10, 11, 12]
     assert all(set(f.test).isdisjoint(f.train) for f in folds)
 
 
@@ -185,7 +184,7 @@ def test_resolve_folds_auto_slug_replaces_unsafe_characters():
         },
         metadata={},
     )
-    folds = resolve_folds(collection, None, 10)
+    folds = resolve_folds(collection, None)
     assert [f.slug for f in folds] == ["Run_1", long_name]
     assert folds[0].test == ("Run 1",)
 
@@ -199,7 +198,7 @@ def test_resolve_folds_auto_slug_collision_raises():
         metadata={},
     )
     with pytest.raises(ValueError, match="same output directory slug 'Run_1'"):
-        resolve_folds(collection, None, 10)
+        resolve_folds(collection, None)
 
 
 def test_read_fold_losses_keeps_literal_names_and_real_rows(tmp_path):
@@ -221,7 +220,7 @@ def test_read_fold_losses_keeps_literal_names_and_real_rows(tmp_path):
 
 
 def test_resolve_folds_auto_groups_augmented_with_parent():
-    folds = resolve_folds(_augmented_collection(), None, 10)
+    folds = resolve_folds(_augmented_collection(), None)
     assert [f.slug for f in folds] == ["P0", "P1"]
     # Holding out P0 also holds out its augmented child; train is only P1.
     assert folds[0].test == ("P0", "P0_aug")
@@ -234,7 +233,7 @@ def test_resolve_folds_auto_groups_augmented_with_parent():
 def test_resolve_folds_auto_requires_two_parents():
     collection = BioProcessCollection(processes={"only": _make_process("only")})
     with pytest.raises(ValueError, match="requires >= 2 parent processes"):
-        resolve_folds(collection, None, 10)
+        resolve_folds(collection, None)
 
 
 # ---------------------------------------------------------------------------
@@ -246,7 +245,7 @@ def test_resolve_folds_explicit_default_train():
     loo_cfg = LooConfig(
         per_fold_holdout_sets=(HoldoutSet(test=("p1",)), HoldoutSet(test=("p2", "p3")))
     )
-    folds = resolve_folds(_three_parent_collection(), loo_cfg, 10)
+    folds = resolve_folds(_three_parent_collection(), loo_cfg)
     assert folds[0].test == ("p1",)
     assert folds[0].train == ("p2", "p3")
     assert folds[1].test == ("p2", "p3")
@@ -258,7 +257,7 @@ def test_resolve_folds_explicit_pinned_train():
     loo_cfg = LooConfig(
         per_fold_holdout_sets=(HoldoutSet(test=("p2", "p3"), train=("p1",)),)
     )
-    folds = resolve_folds(_three_parent_collection(), loo_cfg, 10)
+    folds = resolve_folds(_three_parent_collection(), loo_cfg)
     assert folds[0].train == ("p1",)
 
 
@@ -266,7 +265,7 @@ def test_resolve_folds_explicit_default_train_excludes_augmented_child():
     # test=[P0]; default train = everything not in test, but P0_aug must drop out
     # because its parent P0 is held out (no leak).
     loo_cfg = LooConfig(per_fold_holdout_sets=(HoldoutSet(test=("P0",)),))
-    folds = resolve_folds(_augmented_collection(), loo_cfg, 10)
+    folds = resolve_folds(_augmented_collection(), loo_cfg)
     assert folds[0].train == ("P1",)
 
 
@@ -276,7 +275,7 @@ def test_resolve_folds_explicit_train_leak_raises():
         per_fold_holdout_sets=(HoldoutSet(test=("P0",), train=("P1", "P0_aug")),)
     )
     with pytest.raises(ValueError, match="leaks augmentation-group"):
-        resolve_folds(_augmented_collection(), loo_cfg, 10)
+        resolve_folds(_augmented_collection(), loo_cfg)
 
 
 def _two_child_collection() -> BioProcessCollection:
@@ -295,7 +294,7 @@ def test_resolve_folds_child_held_out_alone_excludes_whole_group():
     # Holding out only the augmented child must exclude its parent AND siblings
     # from train (the held-out child is a synthetic variant of P0).
     loo_cfg = LooConfig(per_fold_holdout_sets=(HoldoutSet(test=("C1",)),))
-    folds = resolve_folds(_two_child_collection(), loo_cfg, 10)
+    folds = resolve_folds(_two_child_collection(), loo_cfg)
     assert folds[0].train == ("P1",)  # P0 and C2 excluded, not just C1
 
 
@@ -305,7 +304,7 @@ def test_resolve_folds_explicit_train_parent_of_held_out_child_raises():
         per_fold_holdout_sets=(HoldoutSet(test=("C1",), train=("P0", "P1")),)
     )
     with pytest.raises(ValueError, match="leaks augmentation-group"):
-        resolve_folds(_two_child_collection(), loo_cfg, 10)
+        resolve_folds(_two_child_collection(), loo_cfg)
 
 
 def test_resolve_folds_named_fold_slug():
@@ -315,7 +314,7 @@ def test_resolve_folds_named_fold_slug():
             HoldoutSet(name="1003 47µLS@5h", test=("p3",)),
         )
     )
-    folds = resolve_folds(_three_parent_collection(), loo_cfg, 10)
+    folds = resolve_folds(_three_parent_collection(), loo_cfg)
     assert folds[0].slug == "control_high_S"
     assert folds[1].slug == "1003_47µLS_5h"
 
@@ -328,13 +327,13 @@ def test_resolve_folds_duplicate_slug_raises():
         )
     )
     with pytest.raises(ValueError, match="same output directory slug"):
-        resolve_folds(_three_parent_collection(), loo_cfg, 10)
+        resolve_folds(_three_parent_collection(), loo_cfg)
 
 
 def test_resolve_folds_explicit_unknown_test_raises():
     loo_cfg = LooConfig(per_fold_holdout_sets=(HoldoutSet(test=("ghost",)),))
     with pytest.raises(ValueError, match="unknown process name"):
-        resolve_folds(_three_parent_collection(), loo_cfg, 10)
+        resolve_folds(_three_parent_collection(), loo_cfg)
 
 
 def test_resolve_folds_explicit_overlap_raises():
@@ -342,7 +341,7 @@ def test_resolve_folds_explicit_overlap_raises():
         per_fold_holdout_sets=(HoldoutSet(test=("p1",), train=("p1", "p2")),)
     )
     with pytest.raises(ValueError, match="both test and train"):
-        resolve_folds(_three_parent_collection(), loo_cfg, 10)
+        resolve_folds(_three_parent_collection(), loo_cfg)
 
 
 # ---------------------------------------------------------------------------
@@ -351,27 +350,23 @@ def test_resolve_folds_explicit_overlap_raises():
 
 
 def test_resolve_folds_classic_respects_data_processes():
-    folds = resolve_folds(
-        _three_parent_collection(), None, 0, data_processes=("p1", "p2")
-    )
+    folds = resolve_folds(_three_parent_collection(), None, data_processes=("p1", "p2"))
     assert [f.slug for f in folds] == ["p1", "p2"]
     assert all("p3" not in (*f.test, *f.train) for f in folds)
 
 
 def test_resolve_folds_classic_data_processes_default_train_excludes_restricted():
-    folds = resolve_folds(
-        _three_parent_collection(), None, 0, data_processes=("p1", "p2")
-    )
+    folds = resolve_folds(_three_parent_collection(), None, data_processes=("p1", "p2"))
     assert folds[0].train == ("p2",)
 
 
 def test_resolve_folds_data_processes_child_without_parent_raises():
     with pytest.raises(ValueError, match="excludes its parent process 'P0'"):
-        resolve_folds(_augmented_collection(), None, 0, data_processes=("P0_aug", "P1"))
+        resolve_folds(_augmented_collection(), None, data_processes=("P0_aug", "P1"))
 
 
 def test_resolve_folds_data_processes_parent_without_child_is_allowed():
-    folds = resolve_folds(_augmented_collection(), None, 0, data_processes=("P0", "P1"))
+    folds = resolve_folds(_augmented_collection(), None, data_processes=("P0", "P1"))
     assert [f.slug for f in folds] == ["P0", "P1"]
     assert folds[0].test == ("P0",)
     assert folds[0].train == ("P1",)
@@ -379,17 +374,13 @@ def test_resolve_folds_data_processes_parent_without_child_is_allowed():
 
 def test_resolve_folds_data_processes_unknown_name_raises():
     with pytest.raises(ValueError, match="data.processes.*unknown process name"):
-        resolve_folds(
-            _three_parent_collection(), None, 0, data_processes=("p1", "ghost")
-        )
+        resolve_folds(_three_parent_collection(), None, data_processes=("p1", "ghost"))
 
 
 def test_resolve_folds_per_fold_test_outside_data_processes_raises():
     loo_cfg = LooConfig(per_fold_holdout_sets=(HoldoutSet(test=("p3",)),))
     with pytest.raises(ValueError, match="excluded by data.processes"):
-        resolve_folds(
-            _three_parent_collection(), loo_cfg, 0, data_processes=("p1", "p2")
-        )
+        resolve_folds(_three_parent_collection(), loo_cfg, data_processes=("p1", "p2"))
 
 
 def test_resolve_folds_per_fold_train_outside_data_processes_raises():
@@ -397,28 +388,26 @@ def test_resolve_folds_per_fold_train_outside_data_processes_raises():
         per_fold_holdout_sets=(HoldoutSet(test=("p1",), train=("p3",)),)
     )
     with pytest.raises(ValueError, match="excluded by data.processes"):
-        resolve_folds(
-            _three_parent_collection(), loo_cfg, 0, data_processes=("p1", "p2")
-        )
+        resolve_folds(_three_parent_collection(), loo_cfg, data_processes=("p1", "p2"))
 
 
 def test_resolve_folds_per_fold_default_train_restricted_by_data_processes():
     loo_cfg = LooConfig(per_fold_holdout_sets=(HoldoutSet(test=("p1",)),))
     folds = resolve_folds(
-        _three_parent_collection(), loo_cfg, 0, data_processes=("p1", "p2")
+        _three_parent_collection(), loo_cfg, data_processes=("p1", "p2")
     )
     assert folds[0].train == ("p2",)
 
 
 def test_resolve_folds_data_processes_none_matches_unrestricted():
     collection = _three_parent_collection()
-    assert resolve_folds(collection, None, 0, data_processes=None) == resolve_folds(
-        collection, None, 0
+    assert resolve_folds(collection, None, data_processes=None) == resolve_folds(
+        collection, None
     )
 
 
 # ---------------------------------------------------------------------------
-# compute_parallel_folds
+# compute_parallel_runs
 # ---------------------------------------------------------------------------
 
 
@@ -435,7 +424,7 @@ def test_resolve_folds_data_processes_none_matches_unrestricted():
 def test_parallel_folds_fit_fold_count_and_cpu_budget(
     n_folds, n_cpu, requested, workers, expected
 ):
-    assert compute_parallel_folds(n_folds, n_cpu, requested, workers) == expected
+    assert compute_parallel_runs(n_folds, n_cpu, requested, workers) == expected
 
 
 # ---------------------------------------------------------------------------
@@ -458,7 +447,7 @@ def _write_stub_fold(output_dir: Path, fold: Fold, *, target: str = "biomass") -
 
 
 def test_summary_and_aggregate_from_disk(tmp_path):
-    folds = resolve_folds(_three_parent_collection(), None, 10)
+    folds = resolve_folds(_three_parent_collection(), None)
     for fold in folds:
         _write_stub_fold(tmp_path, fold)
 
@@ -467,7 +456,7 @@ def test_summary_and_aggregate_from_disk(tmp_path):
         output_dir=tmp_path,
         summary_csv_path=tmp_path / "loo_summary.csv",
         aggregate_json_path=tmp_path / "loo_aggregate.json",
-        base_seed=10,
+        seed=10,
     )
 
     df = pd.read_csv(tmp_path / "loo_summary.csv")
@@ -476,7 +465,6 @@ def test_summary_and_aggregate_from_disk(tmp_path):
         "fold_idx",
         "fold_slug",
         "test",
-        "fold_seed",
         "holdout_total",
         "holdout_biomass",
         "train_mean_total",
@@ -489,7 +477,7 @@ def test_summary_and_aggregate_from_disk(tmp_path):
     assert df.iloc[-1]["fold_slug"] == "mean"
 
     assert aggregate["n_folds"] == 3
-    assert aggregate["base_seed"] == 10
+    assert aggregate["seed"] == 10
     assert aggregate["holdout_total_mean"] == pytest.approx(0.5)
 
 
@@ -601,11 +589,10 @@ def test_run_single_fold_trains_excluding_holdout(monkeypatch, tmp_path):
     assert captured["evaluation_wrapper"] is captured["reloaded_wrapper"]
     assert result.train_result.trained_wrapper is captured["reloaded_wrapper"]
     assert captured["reload_template"] is not result.train_result.trained_wrapper
-    assert result.fold_seed == 10 + 1  # base seed + fold idx
     assert result.fold_dir == tmp_path / "folds" / "p2"
     effective = captured["run_config"]
     assert effective.data.processes == ("p1", "p3")
-    assert effective.train.seed == 11
+    assert effective.train.seed == 10  # every fold trains with train.seed
     assert effective.output.dir == result.fold_dir.resolve()
     document = json.loads((result.fold_dir / "config.json").read_text())
     assert document["status"] == "complete"
@@ -620,7 +607,7 @@ def test_run_single_fold_trains_excluding_holdout(monkeypatch, tmp_path):
     assert document["final_mean_loss"] == 0.5
     bundled = document["config"]
     assert bundled["data"]["processes"] == ["p1", "p3"]
-    assert bundled["train"]["seed"] == 11
+    assert bundled["train"]["seed"] == 10
     assert bundled["custom_py"] == str(result.fold_dir / "custom.py")
     assert (result.fold_dir / "custom.py").read_text() == "VALUE = 1\n"
 
@@ -768,8 +755,11 @@ def test_produce_runtime_artifact_respects_data_processes(monkeypatch, tmp_path)
         "from_collection",
         lambda *_args: producer_data,
     )
+    scale_seeds = []
     monkeypatch.setattr(
-        loo_mod, "_resolve_estimated_scales", lambda **_kwargs: object()
+        loo_mod,
+        "_resolve_estimated_scales",
+        lambda **kwargs: scale_seeds.append(kwargs["custom_cfg"].train.seed),
     )
     monkeypatch.setattr(
         loo_mod.RhsNames, "from_rhs_ode", classmethod(lambda _cls, _rhs: object())
@@ -784,7 +774,8 @@ def test_produce_runtime_artifact_respects_data_processes(monkeypatch, tmp_path)
     monkeypatch.setattr(loo_mod, "write_runtime_artifact", fake_write)
     bundle = tmp_path / "loo-config.json"
     bundle.write_text("{}", encoding="utf-8")
-    cfg = _run_config(seed=37)
+    # A seed sweep shares one artifact, with scales from its first seed.
+    cfg = _run_config(seed=(37, 5))
     cfg = cfg.model_copy(
         update={
             "data": cfg.data.model_copy(update={"processes": ("p1", "p2")}),
@@ -819,11 +810,12 @@ def test_produce_runtime_artifact_respects_data_processes(monkeypatch, tmp_path)
     assert validated_parent_collection is not collection
     assert tuple(validated_parent_collection.processes) == ("p1", "p2", "p3")
     folds = tuple(record for record, _scales in captured["folds"])
-    assert [(fold.test, fold.train, fold.seed) for fold in folds] == [
-        (("p1",), ("p2",), 37),
-        (("p2",), ("p1",), 38),
+    assert [(fold.test, fold.train) for fold in folds] == [
+        (("p1",), ("p2",)),
+        (("p2",), ("p1",)),
     ]
     assert selected_scale_processes == [("p2",), ("p1",)]
+    assert scale_seeds == [37, 37]
     assert tuple(captured["parent_collection"].processes) == ("p1", "p2", "p3")
 
     cfg = cfg.model_copy(
@@ -881,8 +873,8 @@ def test_produce_runtime_artifact_rejects_invalid_augmented_name(monkeypatch, tm
         )
 
 
-def _runtime_metadata(collection, seed: int = 10):
-    folds = resolve_folds(collection, None, seed)
+def _runtime_metadata(collection):
+    folds = resolve_folds(collection, None)
     records = tuple(loo_mod._fold_record(fold) for fold in folds)
     return loo_mod.RuntimeArtifactMetadata(
         identity="sha256:artifact",
@@ -1075,13 +1067,19 @@ def test_fold_complete_rejects_malformed_binding_without_deleting(tmp_path, runt
     fold_dir = tmp_path / record.slug
     fold_dir.mkdir()
     (fold_dir / "config.json").write_text(
-        json.dumps({"status": "complete", "loo_runtime": runtime}),
+        json.dumps(
+            {
+                "status": "complete",
+                "loo_runtime": runtime,
+                "config": {"train": {"seed": 10}},
+            }
+        ),
         encoding="utf-8",
     )
     (fold_dir / "losses.csv").write_text("loss", encoding="utf-8")
 
     with pytest.raises(ValueError, match="does not match manifest"):
-        loo_mod._fold_complete(fold_dir, metadata.identity, record)
+        loo_mod._fold_complete(fold_dir, metadata.identity, record, 10)
 
     assert fold_dir.is_dir()
     assert (fold_dir / "config.json").is_file()
@@ -1100,14 +1098,32 @@ def test_fold_complete_reruns_interrupted_records(tmp_path, status, runtime, los
     record = metadata.folds[0]
     fold_dir = tmp_path / record.slug
     fold_dir.mkdir()
-    document = {"status": status}
+    document = {"status": status, "config": {"train": {"seed": 10}}}
     if runtime == "valid":
         document.update(loo_mod._fold_runtime_metadata(metadata.identity, record.idx))
     (fold_dir / "config.json").write_text(json.dumps(document), encoding="utf-8")
     if losses:
         (fold_dir / "losses.csv").write_text("loss", encoding="utf-8")
 
-    assert not loo_mod._fold_complete(fold_dir, metadata.identity, record)
+    assert not loo_mod._fold_complete(fold_dir, metadata.identity, record, 10)
+
+
+def test_fold_complete_rejects_a_fold_of_another_seed(tmp_path):
+    metadata = _runtime_metadata(_three_parent_collection())
+    record = metadata.folds[0]
+    fold_dir = tmp_path / record.slug
+    fold_dir.mkdir()
+    document = {
+        "status": "complete",
+        "config": {"train": {"seed": 3}},
+        **loo_mod._fold_runtime_metadata(metadata.identity, record.idx),
+    }
+    (fold_dir / "config.json").write_text(json.dumps(document), encoding="utf-8")
+    (fold_dir / "losses.csv").write_text("loss", encoding="utf-8")
+
+    assert loo_mod._fold_complete(fold_dir, metadata.identity, record, 3)
+    with pytest.raises(ValueError, match="not trained with seed 5"):
+        loo_mod._fold_complete(fold_dir, metadata.identity, record, 5)
 
 
 def test_run_loo_cv_resume_validates_all_folds_before_deleting(monkeypatch, tmp_path):
@@ -1132,7 +1148,7 @@ def test_run_loo_cv_resume_validates_all_folds_before_deleting(monkeypatch, tmp_
     (second_dir / "losses.csv").write_text("loss", encoding="utf-8")
     monkeypatch.setattr(
         loo_mod,
-        "_dispatch_pool",
+        "run_job_pool",
         lambda *_args: pytest.fail("workers dispatched after invalid completion"),
     )
     cfg = RunConfig(
@@ -1151,25 +1167,38 @@ def test_run_loo_cv_resume_validates_all_folds_before_deleting(monkeypatch, tmp_
     assert sentinel.read_text(encoding="utf-8") == "keep"
 
 
-def _patch_dispatch(monkeypatch) -> dict[str, Any]:
-    """Replace the subprocess pool with a stub-fold writer (no real training)."""
+def _patch_dispatch(monkeypatch, output_dir: Path) -> dict[str, Any]:
+    """Replace the subprocess pool with a stub-fold writer (no real training).
+
+    Records each job's label (its fold dir under ``output_dir``) and the worker
+    command's artifact path and seed.
+    """
     seen: dict[str, Any] = {}
+    folds = {
+        fold.slug: fold for fold in resolve_folds(_three_parent_collection(), None)
+    }
 
-    def fake_pool(config_path, output_dir, artifact_path, folds, parallel):
-        seen["pool_folds"] = [f.slug for f in folds]
-        seen["artifact_path"] = Path(artifact_path)
+    def fake_pool(jobs, parallel):
+        seen["pool_folds"] = [job.label for job in jobs]
+        cmd = jobs[0].cmd
+        seen["artifact_path"] = Path(cmd[cmd.index("--runtime-artifact") + 1])
+        seen["seeds"] = [
+            int(job.cmd[job.cmd.index("--seed") + 1]) if "--seed" in job.cmd else None
+            for job in jobs
+        ]
         seen["parallel"] = parallel
-        for fold in folds:
-            _write_stub_fold(Path(output_dir), fold)
+        for job in jobs:
+            fold_dir = output_dir / job.label
+            _write_stub_fold(fold_dir.parent.parent, folds[fold_dir.name])
 
-    monkeypatch.setattr(loo_mod, "_dispatch_pool", fake_pool)
+    monkeypatch.setattr(loo_mod, "run_job_pool", fake_pool)
     return seen
 
 
 def test_run_loo_cv_dispatches_only_manifest_folds(monkeypatch, tmp_path):
     metadata = _runtime_metadata(_three_parent_collection())
     artifact_path = _patch_runtime_metadata(monkeypatch, tmp_path, metadata)
-    seen = _patch_dispatch(monkeypatch)
+    seen = _patch_dispatch(monkeypatch, tmp_path)
     cfg = RunConfig(
         data=DataConfig(prepared=Path("prepared.json")),
         train=TrainConfig(epochs=2, seed=10),
@@ -1181,11 +1210,12 @@ def test_run_loo_cv_dispatches_only_manifest_folds(monkeypatch, tmp_path):
     )
 
     assert isinstance(result, LOOResult)
-    assert seen["pool_folds"] == ["p1", "p2", "p3"]
+    assert seen["pool_folds"] == ["folds/p1", "folds/p2", "folds/p3"]
     assert seen["artifact_path"] == artifact_path
+    assert seen["seeds"] == [None, None, None]
     assert seen["parallel"] == 2
     assert result.runs == 2
-    assert result.aggregate["n_folds"] == 3
+    assert result.aggregates[0]["n_folds"] == 3
 
 
 @pytest.mark.parametrize(
@@ -1205,7 +1235,7 @@ def test_run_loo_cv_reserves_the_workers_folds_start(
     monkeypatch.setattr(loo_mod.os, "cpu_count", lambda: n_cpu)
     metadata = _runtime_metadata(_three_parent_collection())
     _patch_runtime_metadata(monkeypatch, tmp_path, metadata)
-    seen = _patch_dispatch(monkeypatch)
+    seen = _patch_dispatch(monkeypatch, tmp_path)
     cfg = RunConfig(
         data=DataConfig(prepared=Path("prepared.json")),
         train=TrainConfig(epochs=2, seed=10, batch_size=batch_size),
@@ -1225,7 +1255,7 @@ def test_run_loo_cv_reserves_the_workers_folds_start(
 def test_run_loo_cv_resume_requires_identity_bound_completion(monkeypatch, tmp_path):
     metadata = _runtime_metadata(_three_parent_collection())
     _patch_runtime_metadata(monkeypatch, tmp_path, metadata)
-    seen = _patch_dispatch(monkeypatch)
+    seen = _patch_dispatch(monkeypatch, tmp_path)
     first = loo_mod._fold_from_record(metadata.folds[0])
     _write_stub_fold(tmp_path, first)
     # losses.csv alone is incomplete: it must be cleared and rerun.
@@ -1241,19 +1271,20 @@ def test_run_loo_cv_resume_requires_identity_bound_completion(monkeypatch, tmp_p
         resume=True,
     )
 
-    assert seen["pool_folds"] == ["p1", "p2", "p3"]
+    assert seen["pool_folds"] == ["folds/p1", "folds/p2", "folds/p3"]
 
 
 def test_run_loo_cv_resume_skips_matching_completed_fold(monkeypatch, tmp_path):
     metadata = _runtime_metadata(_three_parent_collection())
     _patch_runtime_metadata(monkeypatch, tmp_path, metadata)
-    seen = _patch_dispatch(monkeypatch)
+    seen = _patch_dispatch(monkeypatch, tmp_path)
     fold = loo_mod._fold_from_record(metadata.folds[0])
     _write_stub_fold(tmp_path, fold)
     (tmp_path / "folds" / fold.slug / "config.json").write_text(
         json.dumps(
             {
                 "status": "complete",
+                "config": {"train": {"seed": 10}},
                 **loo_mod._fold_runtime_metadata(metadata.identity, fold.idx),
             }
         )
@@ -1270,18 +1301,12 @@ def test_run_loo_cv_resume_skips_matching_completed_fold(monkeypatch, tmp_path):
         resume=True,
     )
 
-    assert seen["pool_folds"] == ["p2", "p3"]
+    assert seen["pool_folds"] == ["folds/p2", "folds/p3"]
 
 
-def test_manifest_seed_reaches_effective_config_and_provenance(monkeypatch, tmp_path):
+def test_run_seed_reaches_fold_config_and_provenance(monkeypatch, tmp_path):
     metadata = _runtime_metadata(_three_parent_collection())
-    record = loo_mod.RuntimeArtifactFold(
-        idx=metadata.folds[0].idx,
-        test=metadata.folds[0].test,
-        train=metadata.folds[0].train,
-        slug=metadata.folds[0].slug,
-        seed=901,
-    )
+    record = metadata.folds[1]
     metadata = loo_mod.RuntimeArtifactMetadata(
         metadata.identity,
         metadata.identity_inputs,
@@ -1315,7 +1340,7 @@ def test_manifest_seed_reaches_effective_config_and_provenance(monkeypatch, tmp_
 
     monkeypatch.setattr(loo_mod, "prepare_training_from_runtime_artifact", fake_prepare)
     prepared = loo_mod.prepare_single_fold_from_runtime_artifact(
-        cfg=_run_config(seed=10),
+        cfg=_run_config(seed=901),
         custom_module=None,
         output_dir=tmp_path,
         bundle_path=tmp_path / "loo-config.json",
@@ -1323,8 +1348,7 @@ def test_manifest_seed_reaches_effective_config_and_provenance(monkeypatch, tmp_
         fold_idx=record.idx,
     )
 
-    assert prepared.fold.seed == 901
-    assert prepared.fold_seed == 901
+    # Every fold trains with train.seed, whatever its index.
     assert prepared.effective_cfg.train.seed == 901
     assert captured["harness_seed"] == 901
     fold_document = json.loads(prepared.config_json.read_text())
@@ -1350,10 +1374,9 @@ def test_manifest_seed_reaches_effective_config_and_provenance(monkeypatch, tmp_
         "save_model_metadata",
         lambda _path, value: captured.update(model_metadata=value),
     )
-    trained = loo_mod.train_prepared_fold(prepared)
+    loo_mod.train_prepared_fold(prepared)
 
-    assert trained.fold_seed == 901
-    assert captured["model_metadata"]["fold_seed"] == 901
+    assert "fold_seed" not in captured["model_metadata"]
     assert captured["model_metadata"]["training"]["seed"] == 901
 
     _write_stub_fold(tmp_path, prepared.fold)
@@ -1362,14 +1385,14 @@ def test_manifest_seed_reaches_effective_config_and_provenance(monkeypatch, tmp_
         output_dir=tmp_path,
         summary_csv_path=tmp_path / "loo_summary.csv",
         aggregate_json_path=tmp_path / "loo_aggregate.json",
-        base_seed=10,
+        seed=901,
     )
-    summary = pd.read_csv(tmp_path / "loo_summary.csv")
-    assert summary.iloc[0]["fold_seed"] == 901
+    aggregate = json.loads((tmp_path / "loo_aggregate.json").read_text())
+    assert aggregate["seed"] == 901
 
 
 def test_loo_survives_cross_fold_loss_plot_failure(monkeypatch, tmp_path, caplog):
-    fold = Fold(idx=0, test=("p1",), train=("p2",), slug="p1", seed=1)
+    fold = Fold(idx=0, test=("p1",), train=("p2",), slug="p1")
     fold_dir = tmp_path / "folds" / fold.slug
     fold_dir.mkdir(parents=True)
     pd.DataFrame({"step": [1], "mean_loss": [0.5]}).to_csv(
@@ -1493,12 +1516,13 @@ def test_loo_cli_orchestrator_produces_before_dispatch(monkeypatch, tmp_path):
             "identity": metadata.identity,
         }
         return LOOResult(
-            fold_dirs=(out_dir / "folds" / "p1",),
+            run_dirs=(),
+            seeds=None,
+            fold_dirs=(),
+            n_folds=1,
             runs=1,
             workers_per_run=1,
-            summary_csv_path=out_dir / "loo_summary.csv",
-            aggregate_json_path=out_dir / "loo_aggregate.json",
-            aggregate={"n_folds": 1},
+            aggregates=({"n_folds": 1},),
         )
 
     monkeypatch.setattr(cli, "run_loo_cv", fake_run)
@@ -1530,12 +1554,13 @@ def test_loo_cli_orchestrator_produces_before_dispatch(monkeypatch, tmp_path):
 
 def _stub_loo_result(output_dir: Path) -> LOOResult:
     return LOOResult(
+        run_dirs=(),
+        seeds=None,
         fold_dirs=(),
+        n_folds=1,
         runs=1,
         workers_per_run=1,
-        summary_csv_path=output_dir / "loo_summary.csv",
-        aggregate_json_path=output_dir / "loo_aggregate.json",
-        aggregate={"n_folds": 0},
+        aggregates=({"n_folds": 0},),
     )
 
 
@@ -1791,12 +1816,13 @@ def test_loo_cli_resume_does_not_load_collection(monkeypatch, tmp_path):
         cli,
         "run_loo_cv",
         lambda **kwargs: LOOResult(
+            run_dirs=(),
+            seeds=None,
             fold_dirs=(),
+            n_folds=1,
             runs=1,
             workers_per_run=1,
-            summary_csv_path=run_dir / "loo_summary.csv",
-            aggregate_json_path=run_dir / "loo_aggregate.json",
-            aggregate={"n_folds": 2},
+            aggregates=({"n_folds": 2},),
         ),
     )
 
@@ -1821,30 +1847,13 @@ def test_loo_cli_rejects_config_and_resume_together(tmp_path):
     assert cli.main(["loo", "--config", "x.json", "--resume", str(tmp_path)]) == 1
 
 
-def test_dispatch_pool_runs_every_fold_and_reports_failures(monkeypatch, tmp_path):
-    calls = []
-
-    def dispatch(_config, _output, _artifact, idx):
-        calls.append(idx)
-        if idx == 0:
-            raise OSError("launch failed")
-        return 2 if idx == 2 else 0
-
-    monkeypatch.setattr(loo_mod, "_dispatch_worker", dispatch)
-    folds = [loo_mod.Fold(i, (f"p{i}",), ("train",), f"p{i}", i) for i in range(3)]
-    with pytest.raises(
-        RuntimeError, match=r"p0 \(OSError: launch failed\).*p2 \(exit 2\)"
-    ):
-        loo_mod._dispatch_pool(tmp_path, tmp_path, tmp_path, folds, 1)
-    assert calls == [0, 1, 2]
-
-
-def test_fold_harness_config_gets_fold_seed_and_workers(tmp_path):
+def test_fold_harness_config_gets_run_seed_and_workers(tmp_path):
     cfg = RunConfig(
         data=DataConfig(prepared=Path("data.json")),
+        train=TrainConfig(seed=42),
         parallel=ParallelConfig(workers_per_run=2),
     )
-    fold = loo_mod.Fold(0, ("test",), ("train",), "fold-0", 42)
+    fold = loo_mod.Fold(3, ("test",), ("train",), "fold-3")
     effective, fold_dir, _ = loo_mod._effective_fold_config(cfg, fold, tmp_path, None)
     harness_cfg = loo_mod._fold_harness_config(effective, fold, fold_dir)
     assert harness_cfg.seed == 42
@@ -1854,7 +1863,7 @@ def test_fold_harness_config_gets_fold_seed_and_workers(tmp_path):
 def test_fold_configs_do_not_share_mutable_custom_state(tmp_path):
     """The producer runs every fold's scale hook in one process: no shared config."""
     cfg = _run_config().model_copy(update={"custom": {"weights": {"biomass": 1.0}}})
-    folds = resolve_folds(_three_parent_collection(), cfg.loo, 0)
+    folds = resolve_folds(_three_parent_collection(), cfg.loo)
     first, _dir, _custom = loo_mod._effective_fold_config(cfg, folds[0], tmp_path, None)
     second, _dir, _custom = loo_mod._effective_fold_config(
         cfg, folds[1], tmp_path, None
@@ -1878,3 +1887,143 @@ def test_fold_records_the_hash_of_its_custom_py(tmp_path):
         "bundled": "custom.py",
         "file_hash": serialization.file_hash(custom_py),
     }
+
+
+# ---------------------------------------------------------------------------
+# Seed sweeps
+# ---------------------------------------------------------------------------
+
+
+def test_run_loo_cv_sweep_runs_every_seed_and_fold_in_one_pool(monkeypatch, tmp_path):
+    metadata = _runtime_metadata(_three_parent_collection())
+    _patch_runtime_metadata(monkeypatch, tmp_path, metadata)
+    seen = _patch_dispatch(monkeypatch, tmp_path)
+    cfg = RunConfig(
+        data=DataConfig(prepared=Path("prepared.json")),
+        train=TrainConfig(epochs=2, seed=(4, 7)),
+        parallel=ParallelConfig(runs=8),
+    )
+
+    result = run_loo_cv(
+        cfg=cfg, config_path=tmp_path / "loo-config.json", output_dir=tmp_path
+    )
+
+    assert seen["pool_folds"] == [
+        f"seed_{seed}/folds/{slug}" for seed in (4, 7) for slug in ("p1", "p2", "p3")
+    ]
+    assert seen["seeds"] == [4, 4, 4, 7, 7, 7]
+    assert seen["parallel"] == 6  # capped at the 2 x 3 fold runs
+    assert result.seeds == (4, 7)
+    assert result.run_dirs == (tmp_path / "seed_4", tmp_path / "seed_7")
+    assert result.fold_dirs == tuple(
+        tmp_path / f"seed_{seed}" / "folds" / slug
+        for seed in (4, 7)
+        for slug in ("p1", "p2", "p3")
+    )
+    assert [aggregate["seed"] for aggregate in result.aggregates] == [4, 7]
+    for seed in (4, 7):
+        aggregate = json.loads(
+            (tmp_path / f"seed_{seed}/loo_aggregate.json").read_text()
+        )
+        assert aggregate["seed"] == seed
+        assert aggregate["n_folds"] == 3
+        assert (tmp_path / f"seed_{seed}" / "loo_summary.csv").is_file()
+    assert not (tmp_path / "loo_aggregate.json").exists()
+
+
+def test_run_loo_cv_sweep_resume_reruns_only_incomplete_fold_runs(
+    monkeypatch, tmp_path
+):
+    metadata = _runtime_metadata(_three_parent_collection())
+    _patch_runtime_metadata(monkeypatch, tmp_path, metadata)
+    seen = _patch_dispatch(monkeypatch, tmp_path)
+    fold = loo_mod._fold_from_record(metadata.folds[0])
+    for seed in (4, 7):
+        _write_stub_fold(tmp_path / f"seed_{seed}", fold)
+    # seed 7's p1 has losses but no completion record, so it reruns.
+    (tmp_path / "seed_4" / "folds" / fold.slug / "config.json").write_text(
+        json.dumps(
+            {
+                "status": "complete",
+                "config": {"train": {"seed": 4}},
+                **loo_mod._fold_runtime_metadata(metadata.identity, fold.idx),
+            }
+        )
+    )
+    cfg = RunConfig(
+        data=DataConfig(prepared=Path("prepared.json")),
+        train=TrainConfig(epochs=2, seed=(4, 7)),
+    )
+
+    run_loo_cv(
+        cfg=cfg,
+        config_path=tmp_path / "loo-config.json",
+        output_dir=tmp_path,
+        resume=True,
+    )
+
+    assert seen["pool_folds"] == [
+        "seed_4/folds/p2",
+        "seed_4/folds/p3",
+        "seed_7/folds/p1",
+        "seed_7/folds/p2",
+        "seed_7/folds/p3",
+    ]
+
+
+def test_sweep_fold_trains_with_its_seed_in_its_seed_dir(monkeypatch, tmp_path):
+    metadata = _runtime_metadata(_three_parent_collection())
+    record = metadata.folds[1]
+    artifact_path = _patch_runtime_metadata(monkeypatch, tmp_path, metadata)
+    monkeypatch.setattr(
+        loo_mod,
+        "load_runtime_artifact",
+        lambda *_args, **_kwargs: SimpleNamespace(
+            identity=metadata.identity, fold=record
+        ),
+    )
+    monkeypatch.setattr(
+        loo_mod,
+        "prepare_training_from_runtime_artifact",
+        lambda _artifact, *, config, **_kwargs: config,
+    )
+
+    prepared = loo_mod.prepare_single_fold_from_runtime_artifact(
+        cfg=_run_config(seed=(4, 7)),
+        custom_module=None,
+        output_dir=tmp_path,
+        bundle_path=tmp_path / "loo-config.json",
+        artifact_path=artifact_path,
+        fold_idx=record.idx,
+        seed=7,
+    )
+
+    assert prepared.fold_dir == tmp_path / "seed_7" / "folds" / record.slug
+    assert prepared.effective_cfg.train.seed == 7
+    assert prepared.training.seed == 7
+    document = json.loads(prepared.config_json.read_text())
+    assert document["config"]["train"]["seed"] == 7
+
+
+@pytest.mark.parametrize(("train_seed", "seed"), [((4, 7), 5), ((4, 7), None), (4, 4)])
+def test_loo_job_seed_must_be_a_sweep_member(tmp_path, train_seed, seed):
+    with pytest.raises(ValueError, match="does not match train.seed"):
+        loo_mod._seed_run(_run_config(seed=train_seed), tmp_path, seed, None)
+
+
+def test_loo_cli_records_each_seed_aggregate_of_a_sweep(tmp_path):
+    result = LOOResult(
+        run_dirs=(tmp_path / "seed_4", tmp_path / "seed_7"),
+        seeds=(4, 7),
+        fold_dirs=(),
+        n_folds=3,
+        runs=2,
+        workers_per_run=1,
+        aggregates=({"seed": 4}, {"seed": 7}),
+    )
+
+    fields = cli._loo_completion(result)
+
+    assert fields["n_folds"] == 3
+    assert fields["aggregates"] == {"seed_4": {"seed": 4}, "seed_7": {"seed": 7}}
+    assert "aggregate" not in fields

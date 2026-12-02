@@ -63,6 +63,11 @@ With `train.holdout_processes`, held-out parents and their augmentation groups
 are excluded before scale estimation. Holdout evaluation uses these same
 training scales. See [ordinary training holdouts](train.md#hold-out-processes-in-ordinary-training).
 
+The scales must not depend on `train.seed` (`config.train.seed`). A
+[LOO seed sweep](loo.md#repeat-the-cross-validation-with-several-seeds) estimates the
+scales of each fold once, with the first seed, and every seed trains with them, while
+loading a trained model estimates them again with that model's own seed.
+
 :::{admonition} No hook means every scale is 1.0
 :class: danger
 

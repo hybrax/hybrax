@@ -52,6 +52,8 @@ test process names. `train` (optional) pins the exact training set; omitted, it 
 every process not in `test`. See [Cross-validation, worked](../gallery/loo.md) for a
 full run of this.
 
+Every fold trains with `train.seed`, so the folds differ only in their data.
+
 Do not set `train.holdout_processes` in a LOO config: the folds define their own
 holdouts. [Checkpoint retention](train.md#checkpoints-and-retention) applies
 independently to each fold. Selecting a best checkpoint by `holdout_loss` uses
@@ -113,14 +115,50 @@ Microbatching preserves each fold's logical batch and optimizer update count.
 Larger execution widths are capped by that fold's batch size. A
 `workers_per_run` above one is a config validation error.
 
+## Repeat the cross-validation with several seeds
+
+A fold's result depends on its seed as well as on its data. To see how much, give
+`train.seed` a list:
+
+```json
+{ "train": { "seed": [0, 1, 2] }, "parallel": { "runs": 6 } }
+```
+
+This **seed sweep** runs the whole cross-validation once per seed. Every fold of seed
+`s` trains with `s`, and each seed gets a complete LOO run of its own:
+
+```
+loo_sweep/
+├── config.json          sweep status and provenance; each seed's aggregate
+├── loo-config.json      bundled verbatim (seed list included): what --resume reads
+├── custom.py
+├── prepared.json.gz
+├── runtime-artifact/    shared by all seeds
+├── seed_0/
+│   ├── folds/<slug>/    one run directory per fold, as above
+│   ├── loo_summary.csv
+│   └── loo_aggregate.json
+└── seed_1/ …
+```
+
+All folds of all seeds share one pool of `parallel.runs` computer processes, so three
+seeds of four folds with `"runs": 6` keep six folds training until all twelve are
+done. A one-element list is a sweep as well. Hybrax writes no statistics across seeds:
+compare the `loo_aggregate.json` files of the seeds, or average the fold models of every
+seed with [`forward`](forward.md).
+
+The scales are estimated once per fold and shared by all seeds, so
+[`estimate_all_scales`](scaling.md#the-hook) must not depend on `train.seed`.
+
 ## Resuming
 
 ```bash
 hybrax loo --resume loo_run
 ```
 
-Reloads the bundled `loo-config.json` verbatim (**no overrides**) and re-runs only the
-folds that have no `losses.csv`. That is what the self-contained run directory buys you:
+Reloads the bundled `loo-config.json` verbatim (**no overrides**) and re-runs every
+fold that did not complete, from the start; for a seed sweep, every unfinished fold of
+every seed. That is what the self-contained run directory buys you:
 an interrupted twelve-hour cross-validation picks up where it stopped. A run whose
 bundled config still sets a removed key (`loo.parallel_folds`, `loo.workers_per_fold`,
 `loo.cpus_per_fold` or `train.workers`) fails validation and cannot be resumed.
@@ -149,7 +187,8 @@ the CLI labels each process `train` or `holdout`.
 
 - **N folds means N trainings.** Get a single run converging first; LOO multiplies
   everything, including your mistakes.
-- **The hidden `--fold` flag is internal** worker dispatch. Do not use it.
+- **The hidden `--fold` and `--seed` flags are internal** worker dispatch. Do not use
+  them.
 - **Fold directories are named by slug**, derived from the held-out process names.
 - **`--resume` ignores config changes.** If you edited the config, you want a fresh run,
   not a resume.

@@ -63,7 +63,7 @@ _EXPORTS = {
     "FoldResult": "loo",
     "LOOResult": "loo",
     "resolve_folds": "loo",
-    "compute_parallel_folds": "loo",
+    "compute_parallel_runs": "sweep",
     "run_loo_cv": "loo",
     "run_single_fold": "loo",
     "DEFAULT_METRICS": "loo_metrics",

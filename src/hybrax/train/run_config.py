@@ -9,6 +9,7 @@ its fields.
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import math
 import os
@@ -17,7 +18,14 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    NonNegativeInt,
+    field_validator,
+    model_validator,
+)
 
 from hybrax.format.json_io import load_json
 from hybrax.train.utils import load_custom_module
@@ -121,13 +129,17 @@ class TrainConfig(ConfigBase):
 
     ``epochs`` (default 5) is how many passes over the selected process set
     to run; ``--epochs`` on the CLI overrides this, since it is the one knob
-    meant to change constantly while iterating. ``seed`` is the base random
-    seed, handed to the ``build_reaction_module``/``build_loss_module`` hooks
-    for parameter initialization and, unless ``batch_seed`` is set, to the
-    batch-shuffling RNG too. ``optimizer`` selects the optax base transform
-    (``"adam"`` or ``"sgd"``); ``learning_rate`` is its base rate (a custom
-    ``build_learning_rate`` hook can turn it into a schedule instead of a
-    constant). ``grad_clip_norm`` (default 1000, effectively off) clips the
+    meant to change constantly while iterating. ``seed`` (default 0) is the
+    random seed, handed to the ``build_reaction_module``/
+    ``build_loss_module`` hooks for parameter initialization and to the
+    batch-shuffling RNG. A list of unique seeds ``>= 0`` (e.g. ``[0, 1, 2]``)
+    makes the run a
+    seed sweep: ``train`` and ``loo`` run the same config once per seed, each
+    into ``<output.dir>/seed_<s>/`` (see :func:`run_seeds`). The list type
+    decides, so a one-element list is a sweep too. ``optimizer`` selects the
+    optax base transform (``"adam"`` or ``"sgd"``); ``learning_rate`` is its
+    base rate (a custom ``build_learning_rate`` hook can turn it into a schedule
+    instead of a constant). ``grad_clip_norm`` (default 1000, effectively off) clips the
     raw, pre-optimizer gradient by global norm before every update — check
     ``grad_norm_curve.png``, which plots the pre-clip norm, to pick a real
     value once scales are right. ``batch_size`` (default ``None``) is how
@@ -136,8 +148,7 @@ class TrainConfig(ConfigBase):
     together, while preserving that batch mean and one optimizer update. It
     requires ``parallel.workers_per_run=1``. A width at least as
     large as the batch uses unsplit execution. ``shuffle``
-    (default ``True``) reshuffles the process order every epoch;
-    ``batch_seed`` (optional) seeds that shuffling independently of ``seed``.
+    (default ``True``) reshuffles the process order every epoch.
     ``allow_stateful_models``
     (default ``False``) is the required opt-in
     for reaction modules with a nonzero latent state: training raises before
@@ -156,14 +167,13 @@ class TrainConfig(ConfigBase):
     """
 
     epochs: int = Field(5, gt=0)
-    seed: int = 0
+    seed: int | tuple[NonNegativeInt, ...] = 0
     optimizer: Literal["adam", "sgd"] = "adam"
     learning_rate: float = Field(1e-3, gt=0)
     grad_clip_norm: float = Field(1000.0, ge=0)
     batch_size: int | None = Field(None, gt=0)
     microbatch_size: int | None = Field(None, gt=0)
     shuffle: bool = True
-    batch_seed: int | None = None
     allow_stateful_models: bool = False
     flow_integral_relative_tolerance: float = Field(
         DEFAULT_FLOW_INTEGRAL_RELATIVE_TOLERANCE, gt=0, allow_inf_nan=False
@@ -180,6 +190,13 @@ class TrainConfig(ConfigBase):
         # Old saved configs carry devices; it affected execution, not the model.
         if isinstance(value, dict):
             value = {key: item for key, item in value.items() if key != "devices"}
+        return value
+
+    @field_validator("seed")
+    @classmethod
+    def _valid_seed_list(cls, value: int | tuple[int, ...]):
+        if isinstance(value, tuple) and (not value or len(set(value)) != len(value)):
+            raise ValueError("a train.seed list must be non-empty and unique")
         return value
 
     @field_validator("holdout_processes")
@@ -441,8 +458,9 @@ class ParallelConfig(ConfigBase):
     """How a ``train`` or ``loo`` command spreads its work over computer processes.
 
     ``runs`` (default 1) is how many training runs execute at once, each in its
-    own subprocess. Today only LOO uses it: every fold is one run. It is
-    capped at the fold count and reduced until ``runs * workers_per_run``
+    own subprocess: every LOO fold is one run, and so is every seed of a seed
+    sweep (times its folds for a LOO sweep); a plain ``train`` run ignores it.
+    It is capped at the number of runs and reduced until ``runs * workers_per_run``
     fits the CPU count. Set it from what your RAM holds: there is no
     automatic RAM sizing.
 
@@ -499,6 +517,40 @@ class RunConfig(ConfigBase):
         ):
             raise ValueError("microbatching requires parallel.workers_per_run=1")
         return self
+
+
+def run_seeds(cfg: RunConfig) -> tuple[int, ...] | None:
+    """Return the seeds of a seed sweep, or ``None`` for a single-seed run.
+
+    A list ``train.seed`` makes ``train`` and ``loo`` run the config once per
+    seed, each run into :func:`seed_dir` under ``output.dir``.
+    """
+    seed = cfg.train.seed
+    return seed if isinstance(seed, tuple) else None
+
+
+def sweep_member(
+    cfg: RunConfig, seed: int, custom_module: ModuleType | None
+) -> RunConfig:
+    """Return the single-seed config of one member of the seed sweep ``cfg``.
+
+    ``load_run_config`` leaves a sweep's ``custom`` section raw; this resolves it
+    against the member's config, as for a plain run with that seed.
+    """
+    if seed not in run_seeds(cfg):
+        raise ValueError(f"seed {seed} is not one of train.seed {run_seeds(cfg)}")
+    member = cfg.model_copy(
+        update={"train": cfg.train.model_copy(update={"seed": seed})}
+    )
+    # Each member gets its own copy: get_custom_config may edit the raw section
+    # in place, and a single run hands it a section no one else sees either.
+    custom = _resolve_custom(copy.deepcopy(cfg.custom), member, custom_module)
+    return member.model_copy(update={"custom": custom})
+
+
+def seed_dir(root: Path, seed: int) -> Path:
+    """The directory of one seed's run inside a seed sweep's output directory."""
+    return Path(root) / f"seed_{seed}"
 
 
 class DefaultCustomConfig(BaseModel):
@@ -707,9 +759,23 @@ def load_run_config(config_path: str | Path, *, command: _Command) -> LoadedRunC
         resolve_output_symlinks=command != "loo",
     )
 
+    # Saved runs may hold a negative seed (it worked with the removed
+    # `batch_seed`), so only fresh configs reject one.
+    seed = config.train.seed
+    if command != "prepare" and isinstance(seed, int) and seed < 0:
+        raise ValueError("train.seed must be zero or positive")
     custom_module, custom_py_sha256 = _load_custom_module_and_hash(config.custom_py)
-    resolved_custom = _resolve_custom(raw_custom, config, custom_module)
-    config = config.model_copy(update={"custom": resolved_custom})
+    if run_seeds(config) is None:
+        resolved_custom = _resolve_custom(raw_custom, config, custom_module)
+        config = config.model_copy(update={"custom": resolved_custom})
+    else:
+        # A sweep's `custom` stays raw: sweep_member resolves it for each seed,
+        # so get_custom_config sees the seed the member trains with. Resolve it
+        # for every seed here too, so a bad section fails before any output is
+        # written or overwritten, as it does for a single run.
+        config = config.model_copy(update={"custom": raw_custom})
+        for seed in run_seeds(config):
+            sweep_member(config, seed, custom_module)
     return LoadedRunConfig(
         config=config,
         custom_module=custom_module,

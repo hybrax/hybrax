@@ -53,14 +53,33 @@ Train one or more processes from a prepared artifact into a FAIR run directory.
 
 | Flag | Default | Meaning |
 |---|---|---|
-| `--config` | — | Train run config JSON (required). |
+| `--config` | — | Train run config JSON (required unless `--resume`). |
 | `--output-dir` | config's `output.dir` | Override the run directory. |
 | `--overwrite` | off | Allow re-running into a completed run dir. |
 | `--epochs` | config's `train.epochs` | Override the epoch count. |
+| `--init-from` | — | Start from checkpoint weights with a fresh optimizer state. |
+| `--dry-run` | off | Build the model, print its tables, train and write nothing. |
+| `--resume` | — | Continue an interrupted seed sweep from its directory (no other options except `--log-level`). |
 | `--log-level` | `INFO` | `DEBUG`/`INFO`/`WARNING`/`ERROR`. |
 
 Console numeric formatting is config-only. `metrics.csv` records every optimizer
 update.
+
+**Seed sweep.** A list `train.seed` trains one ordinary run per seed into
+`<output.dir>/seed_<s>/`, each in its own `hybrax train --seed <s>` subprocess
+(hidden flag), `parallel.runs` at once. The sweep directory holds its record
+`config.json` and, as a LOO run directory does, a bundled `train-config.json`
+with copies of `custom.py`, the prepared data and the `--init-from` checkpoint
+(`init-checkpoint/`: `params.eqx`, source `config.json` and `train_state.json`); paths are relative,
+`output.dir: "."`. Input edits mid-sweep or before `--resume` do not reach later
+seeds. A fresh sweep claims a new directory (`--overwrite` replaces an existing
+one). `--epochs` is written into `train-config.json`; `--init-from` is validated
+and loaded against the first seed before anything is deleted; `--dry-run` builds
+the first seed. The record holds `inputs.bundle_hashes`; `--resume` refuses to
+run when they changed, reloads `train-config.json`, and reruns every seed whose
+`config.json` is not `complete`, from scratch. `custom` is resolved
+(`get_custom_config`) separately for each seed, with that seed in
+`config.train.seed`.
 
 ### `hybrax forward`
 
@@ -129,7 +148,7 @@ load only that artifact, never the prepared collection.
 | Flag | Meaning |
 |---|---|
 | `--config` | Run config JSON (train schema + a `loo` section). Required unless `--resume`. |
-| `--resume` | Continue an interrupted run from its output dir; reloads the bundled `loo-config.json` verbatim and re-runs only folds without a matching completed-fold record. Mutually exclusive with `--config`. |
+| `--resume` | Continue an interrupted run from its output dir; reloads the bundled `loo-config.json` verbatim and re-runs only folds (of every seed, for a seed sweep) without a matching completed-fold record. Mutually exclusive with `--config`. |
 | `--output-dir` | Override `output.dir` (the LOO run directory). |
 | `--overwrite` | Replace an existing LOO output directory. |
 
@@ -147,10 +166,21 @@ Each fold's holdout loss is evaluated at every checkpoint boundary, including th
 A fresh LOO run requires the exact output directory not to exist. Use
 `--overwrite` to replace an existing directory or `--resume` to continue it.
 
+Every fold trains with `train.seed`.
+
 Outputs: the self-contained run dir (`loo-config.json`, `custom.py`, prepared
 artifact, `config.json`), strict `runtime-artifact/`, per-fold
 `folds/<slug>/`, and top-level `loo_summary.csv`, `loo_aggregate.json`, and
 `loo_loss_curves.png`.
+
+**Seed sweep.** A list `train.seed` repeats the LOO run once per seed. The
+bundle, prepared copy, `custom.py`, producer run and `runtime-artifact/` exist
+once, at the top level; the producer estimates scales with the first seed, so
+`estimate_all_scales` must not depend on `train.seed`. Each seed gets
+`seed_<s>/` with `folds/<slug>/`, `loo_summary.csv`, `loo_aggregate.json` and
+`loo_loss_curves.png`. All (seed, fold) pairs run in one pool; workers get the
+hidden `--seed` flag. The top-level `config.json` records each seed's aggregate
+under `aggregates.seed_<s>` instead of `aggregate`.
 Top-level `config.json` anchors the expected artifact identity; the artifact
 manifest is authoritative for runtime inputs and folds. Per-fold completion
 records bind to that identity and fold ID. Missing or incomplete records are
@@ -296,6 +326,9 @@ reaction module. No default hook — when absent, every axis is a unit
 `LinearScaler` (no
 scaling). See [03_data_preparation.md](03_data_preparation.md#scale-estimation).
 
+The result must not depend on `train.seed`: a LOO seed sweep estimates each
+fold's scales once, with its first seed, for every seed.
+
 `runtime_data` is a collection-free
 [`RuntimeDataContext`](../../src/hybrax/train/runtime_context.py). Its `training_data`,
 `controls_store`, `rhs_ode`, `process_order`, and typed trace accessors expose
@@ -368,13 +401,12 @@ directory.
 | Field | Default | Meaning |
 |---|---|---|
 | `epochs` | 5 (>0) | Full shuffled traversals of selected processes, dropping each epoch's incomplete final batch. |
-| `seed` | 0 | Init seed. |
+| `seed` | 0 (≥0) | Seed for parameter init (build hooks) and batch shuffling. A non-empty list of unique seeds ≥0 makes a seed sweep (see `hybrax train`/`hybrax loo`). Saved runs with a negative seed still load. |
 | `optimizer` | `adam` | `adam`/`sgd`. |
 | `learning_rate` | 1e-3 (>0) | Base LR. |
 | `grad_clip_norm` | 1000.0 (≥0) | `clip_by_global_norm` threshold. |
 | `batch_size` | null | Processes per update; null = all. Values larger than the selected process count are invalid. |
 | `shuffle` | true | Independently shuffle each epoch. |
-| `batch_seed` | null | Batch-index seed. |
 | `allow_stateful_models` | false | Allow reaction modules with latent state (`n_latent > 0`); otherwise they fail fast. |
 
 **`solver`** — [`SolverConfig`](../../src/hybrax/train/run_config.py)
@@ -441,13 +473,13 @@ remain invalid. The stdlib parser and generated files retain its
 
 | Key | Default | Meaning |
 |---|---|---|
-| `runs` | 1 | Training runs executing at once, one subprocess each. Only LOO uses it (one run per fold). Capped at the fold count and reduced until `runs * workers_per_run <= n_cpu`. No automatic RAM sizing. |
+| `runs` | 1 | Training runs executing at once, one subprocess each: LOO folds (times seeds) and the seeds of a train seed sweep. Capped at the run count and reduced until `runs * workers_per_run <= n_cpu` ([`compute_parallel_runs`](../../src/hybrax/train/sweep.py)). A plain train run ignores it. No automatic RAM sizing. Run subprocesses default `JAX_PLATFORMS` to `cpu`. |
 | `workers_per_run` | 1 | Worker processes for each update's per-process ODE solves. CPU-only with multiple workers; capped at batch size. Trades memory and a few seconds of startup for faster updates. `train.microbatch_size` requires `workers_per_run: 1`. See [01_design_rationale.md](01_design_rationale.md#9-opt-in-worker-processes). |
 | `xla_threads` | 1 | `PJRT_NPROC` for every computer process of the command, set when the config loads, before `custom.py` is imported. Sizes the XLA CPU client thread pools, which otherwise follow the machine's CPU count. `null` keeps the JAX default; an exported `PJRT_NPROC` wins. Not a hard thread cap: XLA's code-generation pool (up to 32 threads) is unaffected. |
 
 Run directories saved before this section existed record `train.workers` and
 `loo.parallel_folds`/`workers_per_fold`/`cpus_per_fold`; loading their
-`config.json` ignores those keys.
+`config.json` ignores those keys, and the removed `train.batch_seed`.
 
 ## Example: `train-config.json`
 

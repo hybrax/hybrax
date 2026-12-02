@@ -93,7 +93,7 @@ def _runtime_artifact(
         "sha256:" + "0" * 64,
         store,
         EstimatedScales(**_DEFAULT_LINEAR_SCALES),
-        RuntimeArtifactFold(0, ("holdout",), tuple(store.process_order), "fold-0", 0),
+        RuntimeArtifactFold(0, ("holdout",), tuple(store.process_order), "fold-0"),
         select_parent_collection(collection, parent_names),
         augmentation_parents
         if augmentation_parents is not None
@@ -1073,7 +1073,6 @@ def test_harness_batch_stream_preserves_order_and_drops_each_epoch_tail():
         epochs=2,
         batch_size=2,
         shuffle_batches=False,
-        batch_seed=None,
         seed=123,
     )
     assert tuple(stream.shape) == (4, 2)
@@ -1087,28 +1086,13 @@ def test_harness_batch_stream_shuffle_is_deterministic_and_seeded():
         "batch_size": 2,
         "shuffle_batches": True,
     }
-    s1 = _build_batch_index_stream(batch_seed=999, seed=123, **kwargs)
-    s2 = _build_batch_index_stream(batch_seed=999, seed=777, **kwargs)
-    s3 = _build_batch_index_stream(batch_seed=1000, seed=123, **kwargs)
+    s1 = _build_batch_index_stream(seed=999, **kwargs)
+    s2 = _build_batch_index_stream(seed=999, **kwargs)
+    s3 = _build_batch_index_stream(seed=1000, **kwargs)
     assert s1.tolist() == s2.tolist()
     assert s1.tolist() != s3.tolist()
     for epoch in np.asarray(s1).reshape(4, -1):
         assert len(set(epoch.tolist())) == 2
-
-
-def test_harness_batch_stream_falls_back_to_seed_when_batch_seed_none():
-    kwargs = {
-        "selected_process_indices": jnp.asarray([0, 1, 2], dtype=jnp.int32),
-        "epochs": 3,
-        "batch_size": 3,
-        "shuffle_batches": True,
-        "batch_seed": None,
-    }
-    s1 = _build_batch_index_stream(seed=42, **kwargs)
-    s2 = _build_batch_index_stream(seed=42, **kwargs)
-    s3 = _build_batch_index_stream(seed=43, **kwargs)
-    assert s1.tolist() == s2.tolist()
-    assert s1.tolist() != s3.tolist()
 
 
 def test_harness_batch_stream_pins_seeded_order():
@@ -1118,8 +1102,7 @@ def test_harness_batch_stream_pins_seeded_order():
         epochs=3,
         batch_size=2,
         shuffle_batches=True,
-        batch_seed=41,
-        seed=0,
+        seed=41,
     )
     assert isinstance(stream, np.ndarray)
     assert stream.dtype == np.int32

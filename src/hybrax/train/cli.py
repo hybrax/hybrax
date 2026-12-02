@@ -33,6 +33,7 @@ from .harness import (
     with_initial_parameters,
 )
 from .loo import (
+    LOOResult,
     _dispatch_producer,
     _runtime_metadata,
     _validated_runtime_metadata,
@@ -50,6 +51,7 @@ from .postprocessing import (
 )
 from .prepare import prepare_artifact
 from .run_config import (
+    LoadedRunConfig,
     ModelRef,
     PredictionScope,
     RunConfig,
@@ -58,6 +60,9 @@ from .run_config import (
     load_prepare_config,
     load_train_config,
     resolve_prepared_path,
+    run_seeds,
+    seed_dir,
+    sweep_member,
 )
 from .runtime_artifact import FORMAT_VERSION
 from .runtime_context import original_parent_processes
@@ -79,12 +84,20 @@ from .serialization import (
 from .serialization import (
     environment_versions as _environment_versions,
 )
+from .sweep import Job, compute_parallel_runs, run_job_pool
 from .training_data import TARGET_SOURCE_AUTO
 from .utils import load_custom_module
 
 
 def _now_iso() -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%S%z", time.localtime())
+
+
+def _positive_int(value: str) -> int:
+    number = int(value)
+    if number <= 0:
+        raise argparse.ArgumentTypeError(f"must be a positive integer, got {value}")
+    return number
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -134,8 +147,21 @@ def _build_parser() -> argparse.ArgumentParser:
     train_parser.add_argument(
         "--config",
         default=None,
-        help="Path to train run config JSON.",
+        help=(
+            "Path to train run config JSON. A list `train.seed` trains one run per "
+            "seed into <output.dir>/seed_<seed>/ (a seed sweep)."
+        ),
     )
+    train_parser.add_argument(
+        "--resume",
+        default=None,
+        help=(
+            "Resume an interrupted seed sweep from its output directory: reload its "
+            "bundled train-config.json and rerun every seed whose run did not "
+            "complete, from the start. Takes no other options except --log-level."
+        ),
+    )
+    train_parser.add_argument("--seed", type=int, default=None, help=argparse.SUPPRESS)
     train_parser.add_argument(
         "--output-dir",
         default=None,
@@ -165,7 +191,7 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     train_parser.add_argument(
         "--epochs",
-        type=int,
+        type=_positive_int,
         default=None,
         help="Override train.epochs.",
     )
@@ -274,6 +300,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--runtime-artifact", default=None, help=argparse.SUPPRESS
     )
     loo_parser.add_argument("--fold", type=int, default=None, help=argparse.SUPPRESS)
+    loo_parser.add_argument("--seed", type=int, default=None, help=argparse.SUPPRESS)
     loo_parser.add_argument(
         "--log-level",
         default="INFO",
@@ -501,20 +528,35 @@ def _handle_train(args: argparse.Namespace) -> int:
     _configure_logging(args.log_level)
     log = logging.getLogger(__name__)
 
+    if args.resume is not None:
+        return _resume_train_sweep(args)
+
     # ---- Fresh run ----
     if args.config is None:
-        log.error("train requires --config")
+        log.error("train requires --config (or --resume <sweep_dir> to continue)")
         return 1
     loaded = load_train_config(args.config)
     cfg = _apply_train_cli_overrides(loaded.config, args)
     if cfg.data is None:
         raise ValueError("train command requires a data config section")
+    if args.seed is not None:
+        if args.seed not in (run_seeds(cfg) or ()):
+            log.error(
+                "--seed is internal to seed sweeps; set the seed in train.seed "
+                "(a list of seeds makes a seed sweep)"
+            )
+            return 1
+        cfg = _train_sweep_member(cfg, args.seed, loaded.custom_module)
+    elif run_seeds(cfg) is not None and not args.dry_run:
+        return _start_train_sweep(args, loaded, cfg)
     if args.dry_run:
         # Before the re-run guard: checking an edited custom.py against a
         # finished run's config is the common case.
         if args.init_from is not None or args.overwrite:
             log.error("--dry-run cannot be combined with --init-from or --overwrite")
             return 1
+        if run_seeds(cfg) is not None:
+            log.info("seed sweep: showing the model of seed %d", run_seeds(cfg)[0])
         print_model_tables(untrained_wrapper_for_run(cfg, loaded.custom_module))
         return 0
     run_dir = Path(cfg.output.dir)
@@ -696,6 +738,250 @@ def _handle_train(args: argparse.Namespace) -> int:
     )
     _finalize_run_dir(run_dir, result, config_json)
     log.info("run directory: %s", run_dir)
+    return 0
+
+
+def _train_sweep_member(
+    cfg: RunConfig, seed: int, custom_module: Any | None
+) -> RunConfig:
+    """Return the config of one seed's run in a train seed sweep.
+
+    The output dir is set first, so ``get_custom_config`` sees the config the
+    run records and reloads with.
+    """
+    run_dir = seed_dir(cfg.output.dir, seed)
+    cfg = cfg.model_copy(
+        update={"output": cfg.output.model_copy(update={"dir": run_dir})}
+    )
+
+    return sweep_member(cfg, seed, custom_module)
+
+_SWEEP_INIT_DIR = "init-checkpoint"
+
+
+def _start_train_sweep(
+    args: argparse.Namespace, loaded: LoadedRunConfig, cfg: RunConfig
+) -> int:
+    """Start a train seed sweep: bundle its inputs, record it, run every seed.
+
+    The sweep directory holds its run record ``config.json``, the bundled
+    ``train-config.json`` with copies of ``custom.py``, the prepared data and an
+    ``--init-from`` checkpoint (as a LOO run directory bundles its inputs), and
+    one ordinary train run per seed in ``seed_<seed>/``. Each seed trains in its
+    own ``hybrax train`` subprocess, ``parallel.runs`` at a time, from the
+    bundled copies, so later edits to the originals cannot reach any seed.
+    """
+    log = logging.getLogger(__name__)
+    root = Path(cfg.output.dir)
+    seeds = run_seeds(cfg)
+    # Load the prepared data before --overwrite can delete anything, as a single
+    # run does (loading the config already resolved every seed's `custom`).
+    collection = load_process_collection(cfg.data.prepared)
+    if args.init_from is not None:
+        # Every seed's run validates the bundled copy again.
+        params_path, source_config, source_document = read_initial_checkpoint(
+            args.init_from, output_dir=root
+        )
+        prepared = prepare_training_for_run(
+            collection,
+            _train_sweep_member(cfg, seeds[0], loaded.custom_module),
+            loaded.custom_module,
+        )
+        validate_initial_checkpoint(
+            prepared, source_config, source_document, content_hash(collection)
+        )
+        with_initial_parameters(prepared, params_path)
+        del prepared
+    del collection
+    if args.overwrite:
+        _clear_output_dir_for_overwrite(
+            root, input_paths=(args.config, cfg.data.prepared, cfg.custom_py)
+        )
+        if root.exists():
+            root.rmdir()
+    try:
+        root.mkdir(parents=True, exist_ok=False)
+    except FileExistsError:
+        log.error(
+            "seed sweep output dir %s already exists; pass --overwrite to replace "
+            "it or --resume to continue it",
+            root,
+        )
+        return 1
+
+    bundle = _bundle_run_dir(
+        raw_config_path=args.config,
+        cfg=cfg,
+        output_dir=root,
+        bundle_name="train-config.json",
+        epochs=cfg.train.epochs,
+    )
+    inputs: dict[str, Any] = {
+        "prepared_input": {"path": str(cfg.data.prepared)},
+        "custom_py": {
+            "bundled": "custom.py" if cfg.custom_py is not None else None,
+            "file_hash": (
+                f"sha256:{loaded.custom_py_sha256}" if loaded.custom_py_sha256 else None
+            ),
+        },
+    }
+    if args.init_from is not None:
+        init_dir = root / _SWEEP_INIT_DIR
+        init_dir.mkdir()
+        shutil.copyfile(params_path, init_dir / "params.eqx")
+        write_json(init_dir / "config.json", source_document)
+        # A step checkpoint records its step here, not in its config.json.
+        if (params_path.parent / "train_state.json").is_file():
+            shutil.copyfile(
+                params_path.parent / "train_state.json", init_dir / "train_state.json"
+            )
+        inputs["init_checkpoint"] = {
+            "path": str(params_path),
+            "params_hash": file_hash(init_dir / "params.eqx"),
+            "bundled": _SWEEP_INIT_DIR,
+        }
+    inputs["bundle_hashes"] = _sweep_bundle_hashes(root)
+    write_json(
+        root / "config.json",
+        {
+            "status": "running",
+            "started_at": _now_iso(),
+            "cli_argv": list(sys.argv),
+            "config": run_config_to_jsonable(cfg),
+            "inputs": inputs,
+            "environment": _environment_versions(),
+        },
+    )
+    return _run_train_sweep(root, bundle, cfg, seeds, args.log_level)
+
+
+def _sweep_bundle_hashes(root: Path) -> dict[str, str]:
+    """Hash every bundled input of a train seed sweep, keyed by relative path."""
+    files = ["train-config.json", "prepared.json.gz", "custom.py"]
+    files += [
+        f"{_SWEEP_INIT_DIR}/{name}"
+        for name in ("params.eqx", "config.json", "train_state.json")
+    ]
+    return {name: file_hash(root / name) for name in files if (root / name).is_file()}
+
+
+def _resume_train_sweep(args: argparse.Namespace) -> int:
+    """Rerun every seed of a train seed sweep whose run did not complete."""
+    log = logging.getLogger(__name__)
+    if (
+        args.config is not None
+        or args.output_dir is not None
+        or args.epochs is not None
+        or args.init_from is not None
+        or args.seed is not None
+        or args.overwrite
+        or args.dry_run
+    ):
+        log.error("train --resume takes no other options than --log-level")
+        return 1
+    root = Path(args.resume).resolve()
+    bundle = root / "train-config.json"
+    config_json = root / "config.json"
+    hashes = (
+        read_json(config_json).get("inputs", {}).get("bundle_hashes")
+        if bundle.is_file() and config_json.is_file()
+        else None
+    )
+    if hashes is None:
+        log.error(
+            "train --resume: %s is not a seed sweep (it needs a train-config.json "
+            "and a config.json with bundled inputs); only seed sweeps can be "
+            "resumed",
+            root,
+        )
+        return 1
+    # Before loading the bundle, which imports its custom.py and runs hooks.
+    if _sweep_bundle_hashes(root) != hashes:
+        log.error(
+            "train --resume: the bundled inputs in %s changed since the sweep "
+            "started; start a fresh sweep instead",
+            root,
+        )
+        return 1
+    pending = []
+    cfg = load_train_config(bundle).config
+    seeds = run_seeds(cfg)
+    for seed in seeds:
+        run_dir = seed_dir(root, seed)
+        run_json = run_dir / "config.json"
+        if run_json.is_file() and read_json(run_json).get("status") == "complete":
+            continue
+        if run_dir.exists():
+            shutil.rmtree(run_dir)
+        pending.append(seed)
+    log.info(
+        "train resume: %d/%d seed(s) already complete, running %d remaining",
+        len(seeds) - len(pending),
+        len(seeds),
+        len(pending),
+    )
+    update_json(config_json, status="running", resumed_at=_now_iso(), error=None)
+    return _run_train_sweep(root, bundle, cfg, tuple(pending), args.log_level)
+
+
+def _run_train_sweep(
+    root: Path,
+    bundle: Path,
+    cfg: RunConfig,
+    seeds: tuple[int, ...],
+    log_level: str,
+) -> int:
+    """Train ``seeds`` of a sweep in a job pool and record the outcome."""
+    log = logging.getLogger(__name__)
+    # Training starts at most one worker per batch process.
+    workers = min(cfg.parallel.workers_per_run, cfg.train.batch_size or sys.maxsize)
+    n_cpu = os.cpu_count() or 1
+    parallel = compute_parallel_runs(len(seeds), n_cpu, cfg.parallel.runs, workers)
+    log.info(
+        "seed sweep: %d seed run(s), %d cpu(s) -> %d parallel run(s) x %d "
+        "worker(s) each",
+        len(seeds),
+        n_cpu,
+        parallel,
+        workers,
+    )
+    jobs = []
+    for seed in seeds:
+        cmd = [
+            sys.executable,
+            "-m",
+            "hybrax.train.cli",
+            "train",
+            "--config",
+            str(bundle),
+            "--seed",
+            str(seed),
+            "--log-level",
+            log_level,
+        ]
+        if (root / _SWEEP_INIT_DIR).is_dir():
+            cmd += ["--init-from", str(root / _SWEEP_INIT_DIR)]
+        jobs.append(Job(seed_dir(root, seed).name, cmd))
+    config_json = root / "config.json"
+    try:
+        if jobs:
+            run_job_pool(jobs, parallel)
+    except Exception as exc:  # record failure, then re-raise
+        update_json(
+            config_json,
+            status="failed",
+            error={"type": type(exc).__name__, "message": str(exc)},
+            finished_at=_now_iso(),
+        )
+        raise
+    update_json(
+        config_json,
+        status="complete",
+        finished_at=_now_iso(),
+        runs=parallel,
+        workers_per_run=workers,
+    )
+    log.info("seed sweep complete: %s", root)
     return 0
 
 
@@ -1139,8 +1425,8 @@ def _handle_loo(args: argparse.Namespace) -> int:
             raise ValueError("LOO command requires a data config section")
         output_dir = Path(cfg.output.dir)
         if args.produce_runtime:
-            if args.fold is not None:
-                log.error("--produce-runtime cannot select a fold")
+            if args.fold is not None or args.seed is not None:
+                log.error("--produce-runtime cannot select a fold or seed")
                 return 1
             produce_runtime_artifact(
                 cfg=cfg,
@@ -1159,6 +1445,7 @@ def _handle_loo(args: argparse.Namespace) -> int:
             bundle_path=Path(args.config),
             artifact_path=Path(args.runtime_artifact),
             fold_idx=args.fold,
+            seed=args.seed,
         )
         trained_fold = train_prepared_fold(prepared_fold)
         del prepared_fold
@@ -1209,20 +1496,8 @@ def _handle_loo(args: argparse.Namespace) -> int:
                 finished_at=_now_iso(),
             )
             raise
-        update_json(
-            config_json,
-            status="complete",
-            finished_at=_now_iso(),
-            n_folds=len(result.fold_dirs),
-            runs=result.runs,
-            workers_per_run=result.workers_per_run,
-            aggregate=result.aggregate,
-        )
-        log.info(
-            "LOO resume complete: %d fold(s); aggregate=%s",
-            len(result.fold_dirs),
-            result.aggregate,
-        )
+        update_json(config_json, **_loo_completion(result))
+        log.info("LOO resume complete: %s", _loo_summary_line(result))
         return 0
 
     if args.config is None:
@@ -1253,7 +1528,7 @@ def _handle_loo(args: argparse.Namespace) -> int:
         )
         return 1
 
-    bundle_path = _bundle_loo_run_dir(
+    bundle_path = _bundle_run_dir(
         raw_config_path=args.config, cfg=cfg, output_dir=output_dir
     )
     # Reload the bundle so every child and the parent use the same relative,
@@ -1312,23 +1587,48 @@ def _handle_loo(args: argparse.Namespace) -> int:
         )
         raise
 
-    update_json(
-        config_json,
-        status="complete",
-        finished_at=_now_iso(),
-        n_folds=len(result.fold_dirs),
-        runs=result.runs,
-        workers_per_run=result.workers_per_run,
-        aggregate=result.aggregate,
-    )
+    update_json(config_json, **_loo_completion(result))
     log.info(
-        "LOO complete: %d fold(s) (%d parallel x %d worker(s) each); aggregate=%s",
-        len(result.fold_dirs),
+        "LOO complete: %s (%d parallel x %d worker(s) each)",
+        _loo_summary_line(result),
         result.runs,
         result.workers_per_run,
-        result.aggregate,
     )
     return 0
+
+
+def _loo_completion(result: LOOResult) -> dict[str, Any]:
+    """Fields a finished LOO run adds to its ``config.json`` record.
+
+    A plain run records its aggregate; a seed sweep records each seed's aggregate
+    under its ``seed_<seed>`` directory name.
+    """
+    fields: dict[str, Any] = {
+        "status": "complete",
+        "finished_at": _now_iso(),
+        "n_folds": result.n_folds,
+        "runs": result.runs,
+        "workers_per_run": result.workers_per_run,
+    }
+    if result.seeds is None:
+        fields["aggregate"] = result.aggregates[0]
+    else:
+        fields["aggregates"] = {
+            run_dir.name: aggregate
+            for run_dir, aggregate in zip(
+                result.run_dirs, result.aggregates, strict=True
+            )
+        }
+    return fields
+
+
+def _loo_summary_line(result: LOOResult) -> str:
+    if result.seeds is None:
+        return f"{result.n_folds} fold(s); aggregate={result.aggregates[0]}"
+    return (
+        f"{len(result.seeds)} seed(s) x {result.n_folds} fold(s); per-seed "
+        "aggregates in seed_<seed>/loo_aggregate.json"
+    )
 
 
 def _handle_plot(args: argparse.Namespace) -> int:
@@ -1345,17 +1645,24 @@ def _handle_plot(args: argparse.Namespace) -> int:
     return 0
 
 
-def _bundle_loo_run_dir(
-    *, raw_config_path: str, cfg: RunConfig, output_dir: Path
+def _bundle_run_dir(
+    *,
+    raw_config_path: str,
+    cfg: RunConfig,
+    output_dir: Path,
+    bundle_name: str = "loo-config.json",
+    epochs: int | None = None,
 ) -> Path:
-    """Materialise a self-contained LOO run dir.
+    """Materialise a self-contained LOO run or seed sweep dir.
 
     Copies ``custom.py`` and compressed prepared data into ``output_dir`` and
-    writes a loadable ``loo-config.json`` whose ``custom_py``, ``data.prepared``
+    writes a loadable ``bundle_name`` whose ``custom_py``, ``data.prepared``
     and ``output.dir`` are RELATIVE to the run dir (so it stays valid even if the
     whole dir is moved). Folds inherit ``data.prepared``, so their checkpoints
-    copy this file instead of compressing it again. Returns the bundled config
-    path.
+    copy this file instead of compressing it again. Every job of the run reads
+    these copies, so editing the original inputs mid-run or before ``--resume``
+    cannot change what later jobs train on. ``epochs`` (``--epochs``) overrides
+    ``train.epochs``. Returns the bundled config path.
     """
     assert cfg.data is not None
     prepared_name = "prepared.json.gz"
@@ -1373,8 +1680,10 @@ def _bundle_loo_run_dir(
     else:
         raw.pop("custom_py", None)
     raw.setdefault("output", {})["dir"] = "."
+    if epochs is not None:
+        raw.setdefault("train", {})["epochs"] = epochs
 
-    bundle_path = output_dir / "loo-config.json"
+    bundle_path = output_dir / bundle_name
     write_json(bundle_path, raw)
     return bundle_path
 
