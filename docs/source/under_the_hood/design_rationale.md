@@ -236,7 +236,8 @@ evaluated inside the RHS at each `t`.
 (controls store, `RhsOde`, indices, `SCALE_*`) is **always rebuilt** from `prepared.json`
 + `custom.py` at load time. This avoids shape mismatches on the controls store, keeps
 checkpoints small, and is forward-compatible with future trainable controls. Every
-checkpoint directory is self-contained (it bundles `prepared.json.gz` and `custom.py`).
+checkpoint directory is self-contained (by default it bundles `prepared.json.gz`, and
+`custom.py` when one is configured).
 See [The Python API](../train/save_load_predict.md).
 
 ### 9. Worker processes

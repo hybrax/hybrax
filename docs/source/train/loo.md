@@ -63,24 +63,62 @@ the fold's test data; reported LOO results still use the final model.
 
 ```
 loo_run/
-├── config.json          run status and provenance, updated as folds complete
-├── loo-config.json      bundled verbatim: this is what --resume reads
-├── custom.py
+├── config.json              run status and provenance, updated when the run ends
+├── loo-config.json          bundled config with relative paths: what --resume reads
+├── custom.py                if custom_py is configured
 ├── prepared.json.gz
-├── runtime-artifact/    shared runtime state every fold worker reads
+├── runtime-artifact/        shared runtime state every fold worker reads
 ├── folds/
-│   └── <slug>/          a complete run directory per fold
-│       ├── model/ metrics.csv losses.csv predictions.csv (if output.predictions is set) …
-├── loo_summary.csv      one row per fold
-└── loo_aggregate.json   metrics across folds
+│   └── <slug>/              one per fold
+│       ├── config.json
+│       ├── custom.py        if custom_py is configured
+│       ├── trained_wrapper.eqx
+│       ├── trained_wrapper.meta.json
+│       ├── metrics.csv
+│       ├── losses.csv
+│       ├── predictions.csv  if output.predictions selects any
+│       ├── loss_curve.png
+│       ├── grad_norm_curve.png
+│       └── checkpoints/
+├── loo_summary.csv          one row per fold, plus a mean row
+├── loo_aggregate.json       mean, std and median of the held-out losses
+└── loo_loss_curves.png      every fold's loss curves in one figure
 ```
 
-Each fold is a full run directory, so anything you can do to a training run (`forward`,
-`model_load`, plotting) you can do to a fold.
+`<slug>` names the fold. In every case below, characters other than letters, digits,
+`+`, `-`, `_` and `.` become `_`, and `NNN` is the fold's zero-based index:
 
-Aggregate metrics include R², NMAE, MAE and RMSE on the held-out processes. Read the
-**spread across folds**, not just the mean: one fold much worse than the others usually
-means that run is different in a way your model does not capture, which is more
+- **Classic leave-one-out:** the held-out parent process's name. Its augmented
+  children are held out in the same fold.
+- **`per_fold_holdout_sets` with a `name`:** that name, with runs of `_` collapsed and
+  leading or trailing `_` removed. A name left empty falls back to `fold_NNN`.
+- **`per_fold_holdout_sets` without a `name`:** the `test` process names joined with
+  `+`, or `fold_NNN` if that is longer than 80 characters.
+
+A fold is a training run without `model/` and without its own copy of the prepared
+data. Its final weights are `trained_wrapper.eqx`, and its last checkpoint holds the
+same weights. `forward`, `model_load` and `hybrax plot` take a fold directory like any
+run directory; `forward` and `model_load` load the weights of `checkpoints/latest`.
+`forward` also takes `trained_wrapper.eqx` itself, `model_load` does not.
+
+A fold's `config.json` records the absolute path of the LOO root's `prepared.json.gz`
+(also for a seed sweep), so the fold directory loads only while that file stays where it
+was. To take one fold's model
+elsewhere, copy one of its numbered checkpoints, `checkpoints/step_NNNNN/`: with the
+default `checkpoint.bundle_prepared`, it holds its own copy of the prepared data.
+
+`loo_aggregate.json` holds the mean, standard deviation and median of the held-out loss
+across folds, in total and per target. For R², NMAE, MAE and RMSE on the held-out
+processes, call `hybrax.train.loo_metrics.compute_loo_metrics(loo_run, prepared)`, where
+`prepared` is the path of the prepared data or the loaded collection. It scores each
+fold's `predictions.csv` against the measurements, so the run needs
+`output.predictions` set to `"parents"` (scores the original held-out processes) or
+`"all"` (also scores augmented ones). It writes `loo_metrics.csv` and
+`loo_metrics_aggregate.json` into `loo_run/`. For a seed sweep, call it once per
+`seed_<s>/` directory.
+
+Read the **spread across folds**, not just the mean: one fold much worse than the others
+usually means that run is different in a way your model does not capture, which is more
 informative than the average.
 
 ## Parallelism
@@ -125,20 +163,22 @@ A fold's result depends on its seed as well as on its data. To see how much, giv
 ```
 
 This **seed sweep** runs the whole cross-validation once per seed. Every fold of seed
-`s` trains with `s`, and each seed gets a complete LOO run of its own:
+`s` trains with `s`, and each seed gets its own fold results and summary:
 
 ```
 loo_sweep/
 ├── config.json          sweep status and provenance; each seed's aggregate
-├── loo-config.json      bundled verbatim (seed list included): what --resume reads
-├── custom.py
+├── loo-config.json      bundled config (seed list included): what --resume reads
+├── custom.py            if custom_py is configured
 ├── prepared.json.gz
 ├── runtime-artifact/    shared by all seeds
 ├── seed_0/
-│   ├── folds/<slug>/    one run directory per fold, as above
+│   ├── folds/<slug>/    one directory per fold, as above
 │   ├── loo_summary.csv
-│   └── loo_aggregate.json
-└── seed_1/ …
+│   ├── loo_aggregate.json
+│   └── loo_loss_curves.png
+├── seed_1/
+└── …
 ```
 
 All folds of all seeds share one pool of `parallel.runs` computer processes, so three
@@ -189,7 +229,8 @@ the CLI labels each process `train` or `holdout`.
   everything, including your mistakes.
 - **The hidden `--fold` and `--seed` flags are internal** worker dispatch. Do not use
   them.
-- **Fold directories are named by slug**, derived from the held-out process names.
+- **Fold directories are named by slug.** See [What it produces](#what-it-produces)
+  for the rules.
 - **`--resume` ignores config changes.** If you edited the config, you want a fresh run,
   not a resume.
 - **`--overwrite` is required** to reuse an output directory, and deletes everything

@@ -172,8 +172,10 @@ for path in sorted((WORK / "loo_run").iterdir()):
     print(("  " if path.is_file() else "  ") + path.name + ("/" if path.is_dir() else ""))
 ```
 
-Each `folds/<name>/` is a complete, ordinary run directory: `forward`, `model_load`,
-plotting all work on it exactly like any other trained run.
+Each `folds/<slug>/` is a training run without `model/` and without its own prepared
+data. `forward`, `model_load` and `hybrax plot` take it like any other run directory;
+`forward` and `model_load` load the weights of its last checkpoint. See
+[What it produces](../train/loo.md#what-it-produces) for the full layout.
 
 ## Gotchas
 

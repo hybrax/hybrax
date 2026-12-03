@@ -261,9 +261,9 @@ its own directory, `parallel.runs` of them at once:
 sweep/                   output.dir
 ├── config.json          sweep status and provenance
 ├── train-config.json    bundled config (seed list included): what --resume reads
-├── custom.py            copies of the inputs, which every seed trains on
-├── prepared.json.gz
-├── init-checkpoint/     copy of the --init-from checkpoint, if given
+├── custom.py            copy of your hooks, if custom_py is configured
+├── prepared.json.gz     copy of the data; every seed trains on these copies
+├── init-checkpoint/     starting weights and source config from --init-from, if given
 ├── seed_0/              a complete training run, trained with train.seed = 0
 ├── seed_1/
 └── …
@@ -314,8 +314,8 @@ and at most 20 checkpoints. Use `0` to disable periodic writes. The final step
 always writes a checkpoint, even when it is also a periodic boundary.
 
 Each checkpoint directory is self-contained: parameters, optimizer state,
-config, `custom.py`, and prepared data. Set `bundle_prepared: false` to omit
-prepared data from checkpoints. Checkpoints also contain measurement-grid
+config, `custom.py` (if configured), and prepared data. Set `bundle_prepared: false`
+to omit prepared data from checkpoints. Checkpoints also contain measurement-grid
 holdout predictions when original holdout processes are available. Use `forward`
 for additional predictions or plots.
 
@@ -461,9 +461,10 @@ hybrax plot run/ --kind loss     # only loss_curve.png; also: grad-norm
 
 This writes the same files next to `metrics.csv` and does not interrupt training.
 
-Trajectories, rates and per-process figures are not part of `train`'s own output:
-point [`forward`](forward.md) at the run directory (`output.predictions` and
-`output.plots`) to get those. **Judge the fit by the rates**, not only the
+With `output.predictions` selecting any processes, `train` writes their dense
+trajectories and rates to the run's `predictions.csv`. For per-process figures, or to
+evaluate on other data, point [`forward`](forward.md) at the run directory
+(`output.predictions` and `output.plots`). **Judge the fit by the rates**, not only the
 trajectories, once you have them: a model can match concentrations beautifully with
 rates that are physically impossible: growth and death both far too high, or uptake
 compensating for a transport error. Compensating errors are invisible in the
