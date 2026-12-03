@@ -28,13 +28,14 @@ Key ideas:
   `z = (y - min y) / ptp(y)`.
 - Knots: with fewer than `min_samples_for_adaptive_knots` samples, or with
   `s = 0`, every interior sample is a knot (except at jumps and kinks, which
-  already are), which gives the exact smoothing spline (or the interpolating
-  spline). Otherwise knots are added where the squared residuals of the
-  least-squares fit concentrate, at locations suggested by an unconstrained
-  pilot per piece between jumps and kinks, until the least-squares SSR meets `s`
-  or the knot cap is reached. New knots keep away from jumps and kinks, which
-  bound the intervals they split. The last inserted batch is then bisected to
-  the shortest prefix (in score order) that still meets `s`.
+  already are, or a few ulps off them), which gives the exact smoothing spline
+  (or the interpolating spline). Otherwise knots are added where the squared
+  residuals of the least-squares fit concentrate, at locations suggested by an
+  unconstrained pilot per piece between jumps and kinks, until the
+  least-squares SSR meets `s` or the knot cap is reached. New knots keep away
+  from jumps and kinks, which bound the intervals they split. The last
+  inserted batch is then bisected to the shortest prefix (in score order) that
+  still meets `s`.
 - Smoothing (unconstrained): solve the banded system `(B'B + lam G) c = B'z`
   (bandwidth at most 3) and root-find `log lam` so that the SSR hits the budget
   (Reinsch). Every solve is O(n).
@@ -85,6 +86,10 @@ _BATCH_FRACTION = 0.1
 # New knots keep this fraction of their interval away from either end.
 _SPLIT_GUARD = 0.25
 _MIN_KNOT_GAP = 1e-7
+# Sample knots this close to a jump or kink (normalized time, a few ulps) are
+# dropped: they are the cut up to roundoff. Larger gaps would cost exactness
+# at s = 0 for samples just off a cut.
+_CUT_SNAP = 8 * np.finfo(float).eps
 # Null-space weight above which a hat function's value counts as undetermined.
 _NULL_WEIGHT = 1e-8
 # Use the midpoint without guide mass when at most two interior samples remain.
@@ -300,8 +305,19 @@ def fit_smoothing(
         # Knots at every interior sample: the exact smoothing spline among all
         # splines of this degree (per segment), so no refinement is needed.
         # Samples at jumps and kinks already sit on their knot; one more knot
-        # there would raise its multiplicity and turn a kink into a jump.
-        interior = np.setdiff1d(x[1:-1], cuts)
+        # there would raise its multiplicity and turn a kink into a jump. A
+        # sample a few ulps off a cut (e.g. 0.35 vs 0.35000000000000003) would
+        # give a second break there with an undeclared slope step, so it gets
+        # no knot either. The samples themselves stay in the fit.
+        interior = x[1:-1]
+        if len(cuts):
+            # Distance to the nearest cut, via the cuts on either side.
+            right = np.searchsorted(cuts, interior).clip(max=len(cuts) - 1)
+            left = (right - 1).clip(min=0)
+            gap = np.minimum(
+                np.abs(interior - cuts[left]), np.abs(interior - cuts[right])
+            )
+            interior = interior[gap > _CUT_SNAP]
         best = least_squares(interior)
         batches = []
     else:

@@ -29,6 +29,10 @@ public API; such entries are marked **Breaking**.
   their sources (control trace and jump or kink, or `other_discrete_events`).
   `hxf.format_solver_stops(process)` formats them, and `print_process_structure` shows
   them.
+- `hybrax.format.time_series.spline_ops.break_tolerances` and `classify_breaks` give
+  the value and slope tolerances of a spline's roundoff checks and flag the value and
+  slope steps at its breaks. `hybrax.format.mechanistic.SolverStopSource` holds one
+  source of solver stops.
 
 ### Changed
 
@@ -45,11 +49,11 @@ public API; such entries are marked **Breaking**.
   `models/<name>/losses.csv`.
 - **Breaking:** `validate_process` (and so `validate_for_publication` and `prepare`)
   checks every stored spline's breaks (new `validate_breaks`): a `jump_times` entry
-  must start a segment, a `kink_times` entry must be a break with a continuous value,
-  and every other break must be continuous in value and slope. Continuous Inflows and
-  Outflows must have no `jump_times`. Splines with undeclared steps or kinks that
-  used to validate now fail. `derived` series, raw-sample series and the
-  `pseudobatch_transform` fields are not checked.
+  must start a segment, a `kink_times` entry must be a break with a continuous value
+  that starts no segment, and every other break must be continuous in value and
+  slope. Continuous Inflows and Outflows must have no `jump_times`. Splines with
+  undeclared steps or kinks that used to validate now fail. `derived` series,
+  raw-sample series and the `pseudobatch_transform` fields are not checked.
 - **Breaking:** `validate_process` also checks that continuous Inflows never decrease
   and Outflows never increase (new `validate_cumulative_direction`), which only
   `prepare` checked before. A spline's wrong-sign rate is now tolerated up to
@@ -79,6 +83,10 @@ public API; such entries are marked **Breaking**.
   resumed.
 - `fit_smoothing` and `fit_smoothing_spline` with `degree=1` list every interior knot
   that is not a jump in `kink_times`.
+- `fit_smoothing` raises when, in normalized time `(t - t[0]) / (t[-1] - t[0])`, a
+  sample and a jump swap sides, or jumps collide or reach an end of the trace. The
+  error for too few samples between jumps now says that the samples do not determine
+  the fit and names the undetermined times.
 - `fit_timeseries_spline` with `boundaries` lists the interior boundaries, where its
   separately fitted segments meet, in the result's `jump_times`.
 - `TimeSeries.deriv()` reports the derivative's own jumps and kinks: the original's

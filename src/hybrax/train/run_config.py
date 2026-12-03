@@ -226,7 +226,9 @@ class SolverConfig(ConfigBase):
     :func:`hybrax.format.mechanistic.solver_stops`. A control stored as raw
     samples adds only its declared times, not its samples, although its linear
     interpolation steps the rate at every sample: fit it, or declare its
-    critical times. Turning ``jump_ts`` off makes the controller
+    critical times (``kink_times`` of a cumulative flow,
+    ``jump_times``/``kink_times`` of a process variable, or
+    ``other_discrete_events``). Turning ``jump_ts`` off makes the controller
     behave like a plain ``PIDController(rtol, atol)``. This is independent of
     bolus/sample state jumps, which are always applied through a separate
     event mechanism regardless of this flag.

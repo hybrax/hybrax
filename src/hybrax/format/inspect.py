@@ -14,7 +14,7 @@ from .dataclasses import (
 from .mechanistic import solver_stops
 from .splines import _has_spline_state
 from .time_series import TimeSeries
-from .validate import _format_times, _is_dynamic_series
+from .validate import _is_dynamic_series, format_times
 
 
 def _is_spline_only_series(value: object) -> bool:
@@ -210,9 +210,9 @@ def format_solver_stops(process: BioProcess) -> str:
 
     One header line with the number of stops, then one line per source: the
     control trace and whether the times are its jumps or kinks, or
-    `other_discrete_events`. See
-    :func:`hybrax.format.mechanistic.solver_stops`, which `hybrax.train` uses
-    as the solver's `jump_ts`.
+    `other_discrete_events`. Each line shows at most five of its times; for
+    all of them use :func:`hybrax.format.mechanistic.solver_stops`, which
+    `hybrax.train` uses as the solver's `jump_ts`.
 
     Example output::
 
@@ -224,7 +224,7 @@ def format_solver_stops(process: BioProcess) -> str:
     lines = [f"Solver stops (jump_ts): {times.size}"]
     lines.extend(
         f"  {source.name} ({source.kind}): {source.times.size} at "
-        f"{_format_times(source.times)}"
+        f"{format_times(source.times)}"
         for source in sources
     )
     return "\n".join(lines)

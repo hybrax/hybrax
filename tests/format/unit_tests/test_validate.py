@@ -957,6 +957,21 @@ class TestValidateBreaks:
         ok, msg = validate_breaks(_pv_process(series))
         assert ok, msg
 
+    @pytest.mark.parametrize("degree", [2, 3])
+    def test_sample_knots_next_to_a_kink_pass(self, degree):
+        # linspace gives the sample 0.35000000000000003, one ulp from the kink;
+        # a knot there would add a second break with an undeclared slope step.
+        times = np.linspace(0.0, 1.0, 21)
+        values = times + np.maximum(times - 0.35, 0.0)
+        series = fit_smoothing_spline(
+            TimeSeries(times=times, values=values, kink_times=[0.35]),
+            s=1e-8,
+            degree=degree,
+            monotone="increasing",
+        )
+        ok, msg = validate_breaks(_pv_process(series))
+        assert ok, msg
+
     @pytest.mark.parametrize(
         ("right_piece", "kw", "error"),
         [
@@ -971,6 +986,12 @@ class TestValidateBreaks:
                     "segment_start_piece_idx": (0, 1),
                 },
                 "kink_times that are also jump_times",
+            ),
+            # Kinks start no segment.
+            (
+                _SLOPE_STEP,
+                {"kink_times": [5.0], "segment_start_piece_idx": (0, 1)},
+                "kink_times at segment starts",
             ),
             (_VALUE_STEP, {"kink_times": [5.0]}, "value steps at kink_times"),
             (_VALUE_STEP, {}, "value steps not in jump_times"),

@@ -306,16 +306,22 @@ def break_tolerances(
     roundoff, which scales with `|v|`. `duration` is `breaks[-1] - breaks[0]`.
 
     Raises:
-        ValueError: If `breaks`, `values` or `coeffs` are not finite.
+        ValueError: If `breaks`, `values` or `coeffs`, or the pieces' values
+            and slopes at their right ends, are not finite. The piece ends can
+            overflow for finite coefficients; the break checks evaluate them.
     """
     breaks = np.asarray(breaks, dtype=np.float64)
     coeffs = np.asarray(coeffs, dtype=np.float64)
+    with np.errstate(over="ignore", invalid="ignore"):
+        right_value, right_slope = _piece_right_ends(breaks, coeffs)
     if values is None or np.size(values) == 0:
-        right_value, _ = _piece_right_ends(breaks, coeffs)
         values = np.concatenate([coeffs[:, 0], right_value])
     values = np.asarray(values, dtype=np.float64)
-    if not all(np.all(np.isfinite(a)) for a in (breaks, values, coeffs)):
-        raise ValueError("break_tolerances needs finite breaks, values and coeffs.")
+    arrays = (breaks, values, coeffs, right_value, right_slope)
+    if not all(np.all(np.isfinite(a)) for a in arrays):
+        raise ValueError(
+            "break_tolerances needs finite breaks, values, coeffs and piece ends."
+        )
     span = max(float(np.ptp(values)), BREAK_SPAN_FLOOR * float(np.max(np.abs(values))))
     span = span or 1.0
     duration = float(breaks[-1] - breaks[0])

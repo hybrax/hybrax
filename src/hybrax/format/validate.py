@@ -19,7 +19,6 @@ from .dataclasses import (
     _check_outflow_retention,
 )
 from .time_series.spline_ops import (
-    _piece_right_ends,
     break_tolerances,
     classify_breaks,
     piece_rate_candidates,
@@ -27,6 +26,7 @@ from .time_series.spline_ops import (
 
 _VOLUME_SIGN_EPS = 1e-12
 _MAX_LISTED_TIMES = 5
+_NONFINITE_SPLINE = "non-finite samples, coefficients or piece-end values"
 _TIMESTAMP_BOUNDS_RTOL = 1e-7
 
 
@@ -670,7 +670,7 @@ def validate_volume_change_sign(
         )
 
 
-def _format_times(times: np.ndarray) -> str:
+def format_times(times: np.ndarray) -> str:
     """List up to `_MAX_LISTED_TIMES` times for a check message."""
     shown = ", ".join(repr(float(t)) for t in times[:_MAX_LISTED_TIMES])
     if times.size > _MAX_LISTED_TIMES:
@@ -704,37 +704,24 @@ def _stored_series(process: BioProcess) -> list[tuple[str, TimeSeries]]:
     return [(label, ts) for label, ts in series if isinstance(ts, TimeSeries)]
 
 
-def _has_nonfinite_spline_data(ts: TimeSeries) -> bool:
-    """Return whether a spline series' breaks, coeffs or samples are non-finite.
-
-    Also checks each piece's value and slope at its right end, which the break
-    checks evaluate and which can overflow for finite coefficients.
-    """
-    arrays = [ts.breaks, ts.coeffs] + ([] if ts.values is None else [ts.values])
-    if not all(np.all(np.isfinite(np.asarray(a))) for a in arrays):
-        return True
-    with np.errstate(over="ignore", invalid="ignore"):
-        right_ends = _piece_right_ends(np.asarray(ts.breaks), np.asarray(ts.coeffs))
-    return not all(np.all(np.isfinite(a)) for a in right_ends)
-
-
 def _break_errors(ts: TimeSeries) -> list[str]:
     """Return why a spline's breaks disagree with its `jump_times`/`kink_times`.
 
     Listed jumps must start segments and listed kinks must be breaks with a
-    continuous value, not also listed as jumps. Every other interior break must
-    be continuous in value and slope. A listed jump or kink need not have a
-    step: fitted steps can be arbitrarily small.
+    continuous value that start no segment (so are not jumps either). Every
+    other interior break must be continuous in value and slope. A listed jump
+    or kink need not have a step: fitted steps can be arbitrarily small.
     """
-    if _has_nonfinite_spline_data(ts):
-        return ["non-finite samples, coefficients or piece-end values"]
     breaks = np.asarray(ts.breaks)
     coeffs = np.asarray(ts.coeffs)
+    try:
+        value_tol, slope_tol = break_tolerances(breaks, coeffs, ts.values)
+    except ValueError:
+        return [_NONFINITE_SPLINE]
     jumps = np.asarray(ts.jump_times)
     kinks = np.asarray(ts.kink_times)
     segment_starts = breaks[np.asarray(ts.segment_start_piece_idx)[1:]]
     interior = breaks[1:-1]
-    value_tol, slope_tol = break_tolerances(breaks, coeffs, ts.values)
     value_step, slope_step = classify_breaks(breaks, coeffs, value_tol, slope_tol)
     is_jump = np.isin(interior, jumps)
     is_kink = np.isin(interior, kinks)
@@ -744,11 +731,15 @@ def _break_errors(ts: TimeSeries) -> list[str]:
         ("jump_times not at segment starts", jumps[~np.isin(jumps, segment_starts)]),
         ("kink_times not at interior breaks", kinks[~np.isin(kinks, interior)]),
         ("kink_times that are also jump_times", kinks[np.isin(kinks, jumps)]),
+        (
+            "kink_times at segment starts",
+            kinks[np.isin(kinks, segment_starts) & ~np.isin(kinks, jumps)],
+        ),
         ("value steps at kink_times", interior[is_kink & value_step]),
         ("value steps not in jump_times", interior[undeclared & value_step]),
         ("slope steps not in kink_times", interior[undeclared & slope_step]),
     ]
-    return [f"{what}: {_format_times(times)}" for what, times in problems if times.size]
+    return [f"{what}: {format_times(times)}" for what, times in problems if times.size]
 
 
 def validate_breaks(process: BioProcess) -> tuple[bool, str]:
@@ -777,7 +768,7 @@ def validate_breaks(process: BioProcess) -> tuple[bool, str]:
         if change.is_continuous and jumps.size:
             errors.append(
                 f"continuous {type(change).__name__} {name!r} has jump_times at "
-                f"{_format_times(jumps)}; record added or removed volume as a "
+                f"{format_times(jumps)}; record added or removed volume as a "
                 "discrete volume change"
             )
     if errors:
@@ -812,15 +803,13 @@ def cumulative_direction_error(
         tolerance = 0.0
         what = "step"
     else:
-        if _has_nonfinite_spline_data(values):
-            return (
-                f"Continuous {type(flow).__name__} {name!r} has non-finite "
-                "samples, coefficients or piece-end values"
-            )
         breaks = np.asarray(values.breaks)
         coeffs = np.asarray(values.coeffs)
+        try:
+            _, tolerance = break_tolerances(breaks, coeffs, values.values)
+        except ValueError:
+            return f"Continuous {type(flow).__name__} {name!r} has {_NONFINITE_SPLINE}"
         changes = direction * piece_rate_candidates(breaks, coeffs, start, end)
-        _, tolerance = break_tolerances(breaks, coeffs, values.values)
         what = "rate"
     if not np.all(np.isfinite(changes)):
         return (
