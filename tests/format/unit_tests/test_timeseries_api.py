@@ -6,9 +6,11 @@ import dataclasses
 
 import numpy as np
 import pytest
+from scipy.interpolate import CubicSpline
 
 import hybrax.format
-from hybrax.format.time_series import TimeSeries
+from hybrax.format.splines import fit_smoothing_spline
+from hybrax.format.time_series import PPoly, TimeSeries
 
 
 def test_model_requires_representation_and_matching_discrete_fields() -> None:
@@ -136,6 +138,105 @@ def test_binary_op_unions_kinks_minus_jumps(op, spline) -> None:
     out = {"add": a + b, "sub": a - b, "mul": a * b, "div": a / b}[op]
     np.testing.assert_array_equal(np.asarray(out.jump_times), [1.0])
     np.testing.assert_array_equal(np.asarray(out.kink_times), [0.5, 3.0])
+
+
+def _fit(degree: int, jump_times=(), kink_times=()) -> TimeSeries:
+    """Smoothing fit on [0, 6] of a wiggly trace with a kink at 2, jump at 4."""
+    t = np.linspace(0.0, 6.0, 61)
+    y = np.sin(3.0 * t) + np.maximum(t - 2.0, 0.0) + 2.0 * (t >= 4.0)
+    ts = TimeSeries(times=t, values=y, jump_times=jump_times, kink_times=kink_times)
+    return fit_smoothing_spline(ts, s=1e-4, degree=degree)
+
+
+def _segment_start_times(ts: TimeSeries) -> np.ndarray:
+    return np.asarray(ts.breaks)[np.asarray(ts.segment_start_piece_idx)[1:]]
+
+
+def test_deriv_turns_kinks_into_jumps_and_keeps_values() -> None:
+    fit = _fit(3, jump_times=[4.0], kink_times=[2.0])
+    rate = fit.deriv()
+
+    np.testing.assert_array_equal(np.asarray(rate.jump_times), [2.0, 4.0])
+    np.testing.assert_array_equal(_segment_start_times(rate), [2.0, 4.0])
+    # The rate of a C2 cubic between its corners is C1: no kinks.
+    assert rate.kink_times.size == 0
+    breaks = np.asarray(fit.breaks)
+    grid = np.unique(np.concatenate([np.linspace(0.0, 6.0, 121), breaks]))
+    for side in (None, "left", "right"):
+        np.testing.assert_array_equal(
+            np.asarray(rate.evaluate_many(grid, side=side)),
+            np.asarray(fit.poly(grid, nu=1, side=side)),
+        )
+
+
+def test_deriv_of_c2_cubic_has_kinks_only_in_second_derivative() -> None:
+    fit = _fit(3)
+    interior = np.asarray(fit.breaks)[1:-1]
+    assert interior.size > 5
+
+    first, second = fit.deriv(), fit.deriv(2)
+    for derivative in (first, second):
+        assert derivative.jump_times.size == 0
+        np.testing.assert_array_equal(
+            np.asarray(derivative.segment_start_piece_idx), [0]
+        )
+    assert first.kink_times.size == 0
+    # The third derivative of a cubic spline steps at every knot.
+    np.testing.assert_array_equal(np.asarray(second.kink_times), interior)
+
+
+def test_deriv_of_degree_1_fit_jumps_at_every_knot() -> None:
+    fit = _fit(1, jump_times=[4.0])
+    interior = np.asarray(fit.breaks)[1:-1]
+
+    rate = fit.deriv()
+    np.testing.assert_array_equal(np.asarray(rate.jump_times), interior)
+    np.testing.assert_array_equal(_segment_start_times(rate), interior)
+    assert rate.kink_times.size == 0
+
+
+def test_deriv_order_2_matches_repeated_deriv() -> None:
+    fit = _fit(3, jump_times=[4.0], kink_times=[2.0])
+    direct, repeated = fit.deriv(2), fit.deriv().deriv()
+    for name in ("jump_times", "kink_times", "segment_start_piece_idx", "coeffs"):
+        np.testing.assert_array_equal(
+            np.asarray(getattr(direct, name)), np.asarray(getattr(repeated, name))
+        )
+    np.testing.assert_array_equal(np.asarray(direct.jump_times), [2.0, 4.0])
+
+
+def test_deriv_kinks_need_continuous_value_and_are_not_jumps() -> None:
+    # Hand-built derived series (no fit lists an exact zero step):
+    # - at 1, the listed kink has zero slope step, so the derivative's value is
+    #   continuous there while its slope steps. It is a jump, not a kink. The
+    #   kink already starts a segment, which must not be duplicated.
+    # - at 2, an unlisted corner steps the derivative's value and slope. With
+    #   a value step it is no kink.
+    ts = TimeSeries(
+        derived=True,
+        breaks=[0.0, 1.0, 2.0, 3.0],
+        coeffs=[[0.0, 0.0, 1.0, 0.0], [1.0, 2.0, -1.0, 0.0], [2.0, 1.0, 1.0, 0.0]],
+        segment_start_piece_idx=[0, 1],
+        kink_times=[1.0],
+    )
+    rate = ts.deriv()
+    np.testing.assert_array_equal(np.asarray(rate.jump_times), [1.0])
+    np.testing.assert_array_equal(np.asarray(rate.segment_start_piece_idx), [0, 1])
+    assert rate.kink_times.size == 0
+
+
+def test_deriv_of_many_knot_line_has_no_roundoff_kinks() -> None:
+    # The rate is constant up to roundoff. Tolerances from the rate's own
+    # (near-constant) values would flag that roundoff as kinks.
+    t = np.linspace(0.0, 10.0, 200)
+    poly = PPoly.from_scipy_ppoly(CubicSpline(t, 1e3 + 0.37 * t))
+    ts = TimeSeries(poly=poly, segment_start_piece_idx=[0])
+    assert ts.deriv().kink_times.size == 0
+
+
+def test_deriv_rejects_order_below_one() -> None:
+    with pytest.raises(ValueError, match="order must be >= 1"):
+        _const_piece_series().deriv(0)
 
 
 def test_exact_add_matches_pointwise_eval() -> None:

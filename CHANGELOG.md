@@ -81,6 +81,12 @@ public API; such entries are marked **Breaking**.
   that is not a jump in `kink_times`.
 - `fit_timeseries_spline` with `boundaries` lists the interior boundaries, where its
   separately fitted segments meet, in the result's `jump_times`.
+- `TimeSeries.deriv()` reports the derivative's own jumps and kinks: the original's
+  kinks become jumps (and segment starts) of the derivative, and its `kink_times` are
+  the breaks where the derivative is continuous but its slope steps. The derivative's
+  values do not change.
+- **Breaking:** `TimeSeries.deriv(order)` raises for `order < 1`; `deriv(0)` used to
+  return a `derived` copy of the series.
 - **Breaking:** `hxt.compute_parallel_folds` is now `hxt.compute_parallel_runs`.
   `LOOResult` replaces `summary_csv_path`, `aggregate_json_path` and `aggregate` with
   `run_dirs`, `seeds`, `n_folds` and `aggregates` (one entry per seed of a seed

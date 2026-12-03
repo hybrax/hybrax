@@ -319,22 +319,72 @@ class TimeSeries(eqx.Module):
 
     def deriv(self, order: int = 1):
         """Return a derived TimeSeries holding the spline derivative of the
-        given order.
+        given order (>= 1).
+
+        The result keeps the breaks, `continuity_side` and metadata, has no
+        samples, and describes its own discontinuities (see the class
+        docstring). One differentiation maps:
+
+        - `jump_times` to the original's jumps and kinks: a kink of a trace
+          (e.g. a cumulative feed) is a jump of its rate;
+        - `segment_start_piece_idx` to the original's segment starts plus the
+          former kinks. If the original's jumps start segments and its kinks
+          are breaks (as `validate_breaks` requires of stored series), every
+          jump of the result starts a segment;
+        - `kink_times` to the interior breaks where the derivative's value is
+          continuous but its slope steps, other than its jumps
+          (`spline_ops.classify_breaks`).
+
+        Higher orders repeat this step. The tolerances come from the original
+        (`spline_ops.break_tolerances`, on its samples if it has any): at order
+        `k` the value tolerance is `slope_tol / T**(k - 1)` and the slope
+        tolerance `slope_tol / T**k`, with `T` the spline's duration. So the
+        derivative's value step is checked with the same formula as the
+        original's slope step. From order 2 on, roundoff in the higher
+        derivatives can exceed the slope tolerance and list spurious kinks.
+
+        Host-side only: the classification needs concrete values, so do not
+        call this under `jax.jit` or `vmap`. Evaluate the result there instead.
         """
         order = int(order)
-        poly = self.poly
-        if poly is None:
+        if order < 1:
+            raise ValueError(f"order must be >= 1, got {order}")
+        if self.poly is None:
             raise ValueError("spline representation required for derivative")
-        new_poly = poly.derivative(order=order)
-        # TODO: the derivative's jumps and kinks are not yet reclassified; the
-        # original's are passed through unchanged.
+        _, slope_tol = spline_ops.break_tolerances(
+            self.breaks, self.coeffs, self.values
+        )
+        duration = float(self.breaks[-1] - self.breaks[0])
+        series = self
+        for _ in range(order):
+            series = series._first_derivative(slope_tol, slope_tol / duration)
+            slope_tol /= duration
+        return series
+
+    def _first_derivative(self, value_tol: float, slope_tol: float) -> TimeSeries:
+        """Differentiate once and reclassify breaks with the given tolerances
+        for the derivative's value and slope steps; see `deriv`.
+        """
+        new_poly = self.poly.derivative()
+        breaks = np.asarray(new_poly.breaks)
+        coeffs = np.asarray(new_poly.coeffs)
+        kinks = np.asarray(self.kink_times)
+        jumps = np.union1d(np.asarray(self.jump_times), kinks)
+        starts = np.union1d(
+            np.asarray(self.segment_start_piece_idx),
+            np.flatnonzero(np.isin(breaks[:-1], kinks)),
+        )
+        value_step, slope_step = spline_ops.classify_breaks(
+            breaks, coeffs, value_tol, slope_tol
+        )
+        new_kinks = np.setdiff1d(breaks[1:-1][~value_step & slope_step], jumps)
         return TimeSeries(
             derived=True,
-            jump_times=self.jump_times,
-            kink_times=self.kink_times,
+            jump_times=jumps,
+            kink_times=new_kinks,
             breaks=new_poly.breaks,
             coeffs=new_poly.coeffs,
-            segment_start_piece_idx=self.segment_start_piece_idx,
+            segment_start_piece_idx=starts,
             continuity_side=self.continuity_side,
             metadata=self.metadata,
         )
