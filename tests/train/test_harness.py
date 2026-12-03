@@ -67,6 +67,7 @@ from hybrax.train.model_api import (
     partition_trainable,
     trainable_field,
 )
+from hybrax.train.physical_solve import solve_physical_states
 from hybrax.train.runtime_artifact import RuntimeArtifact, RuntimeArtifactFold
 from hybrax.train.runtime_context import (
     ProducerCollectionData,
@@ -74,12 +75,11 @@ from hybrax.train.runtime_context import (
     select_parent_collection,
 )
 from hybrax.train.serialization import load_opt_state, load_trained_wrapper
-from hybrax.train.trainer import (
-    build_batched_loss_fn,
-    clamp_padded_time_rows,
-    simulate_measurement_states,
+from hybrax.train.trainer import build_batched_loss_fn, clamp_padded_time_rows
+from hybrax.train.training_data import (
+    TrainingDataStore,
+    replace_rhs_ode_process_matrices,
 )
-from hybrax.train.training_data import TrainingDataStore
 
 
 def _runtime_artifact(
@@ -886,7 +886,7 @@ def test_train_collection_with_different_flow_matrices_per_process():
     for process_name in ("p2", "p1"):
         process_data = store.get_process(process_name)
         direct_states = np.asarray(
-            simulate_measurement_states(result.trained_wrapper, process_data)
+            _direct_measurement_states(result.trained_wrapper, process_data)
         )
         dense = dense_exports[process_name]
         for time_index, time in enumerate(np.asarray(process_data.active_t_measured)):
@@ -897,6 +897,35 @@ def test_train_collection_with_different_flow_matrices_per_process():
             assert dense.v_real[dense_index] == pytest.approx(
                 direct_states[time_index, 1], rel=1e-5, abs=1e-7
             )
+
+
+def _direct_measurement_states(wrapper, process_data):
+    """Solve one process directly: an oracle independent of the batched path.
+
+    Substitutes the process's own controls and feed/retention matrices into the
+    template wrapper, as the batched path does per row.
+    """
+    rhs_ode = replace_rhs_ode_process_matrices(
+        wrapper.rhs_ode,
+        process_data.Cin_controlled_Inflows,
+        process_data.Cin_modeled_Inflows,
+        process_data.retention_controlled_Outflows,
+        process_data.retention_modeled_Outflows,
+    )
+    process_wrapper = eqx.tree_at(
+        lambda w: (w.controls, w.rhs_ode), wrapper, (process_data.controls, rhs_ode)
+    )
+    states, _ = solve_physical_states(
+        process_wrapper,
+        t_eval=process_data.active_t_measured,
+        n_measured=process_data.n_measured,
+        RAW_y0=process_data.y0_measured,
+        max_steps=100_000,
+        rtol=1e-5,
+        atol=1e-7,
+        n_linspace=0,
+    )
+    return states
 
 
 def test_train_collection_rejects_unknown_process_selection():

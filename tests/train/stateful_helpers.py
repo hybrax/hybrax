@@ -241,4 +241,4 @@ def solve(wrapper, t_eval, y0, *, rtol=1e-6, atol=1e-8, max_steps=10_000):
         max_steps=max_steps,
         rtol=rtol,
         atol=atol,
-    )
+    )[0]

@@ -43,6 +43,11 @@ public API; such entries are marked **Breaking**.
 - **Breaking:** `train.batch_seed` and `TrainHarnessConfig.batch_seed`. `train.seed` now
   seeds both parameter initialization and the batch order. Saved runs that record
   `batch_seed` still load.
+- **Breaking:** `hybrax.train.simulate_measurement_states`. Forward and export solve
+  through `compute_dense_exports`, which passes `jump_ts` and marks failed rows.
+- **Breaking:** the `return_fail_time` argument of
+  `hybrax.train.physical_solve.solve_physical_states`, which now always returns
+  `(states, fail_time)`.
 
 ## [0.4.0] - 2026-12-01
 

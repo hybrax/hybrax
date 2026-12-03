@@ -38,7 +38,6 @@ _EXPORTS = {
     "build_union_time_grid": "dense",
     "dense_point_mask_away_from_jumps": "dense",
     "dense_triple_mask_away_from_jumps": "dense",
-    "simulate_measurement_states": "trainer",
     "SingleSampleResult": "trainer",
     "evaluate_sample_with_loss_module": "trainer",
     "DefaultReactionModule": "defaults",

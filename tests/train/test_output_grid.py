@@ -143,7 +143,7 @@ def _solve(wrapper, t_eval, n_linspace=0):
         rtol=1e-8,
         atol=1e-10,
         n_linspace=n_linspace,
-    )
+    )[0]
 
 
 # --------------------------------------------------------------------------------

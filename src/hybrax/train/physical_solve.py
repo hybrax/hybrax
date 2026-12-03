@@ -75,7 +75,7 @@ def within_fail_time(t, fail_time):
     ``fail_time`` is ``inf``, i.e. no failure). Post-failure points are the complement,
     ``~within_fail_time``. Centralizes the ``fail_time + _FAIL_TIME_EPS`` boundary
     tolerance so the measurement mask, the dense mask, the loss-facing finiteness
-    fallback and the export sentinel all use one identical cutoff."""
+    fallback all use one identical cutoff."""
     return t <= fail_time + jnp.asarray(_FAIL_TIME_EPS, jnp.asarray(t).dtype)
 
 
@@ -125,9 +125,10 @@ def solve_physical_states(
     solver: diffrax.AbstractSolver = DEFAULT_SOLVER,
     jump_ts: jax.Array | None = None,
     n_linspace: int | None = None,
-    return_fail_time: bool = False,
 ):
-    """RAW physical states at each (padded) measurement time, ``[max_n_meas, n_state]``.
+    """RAW physical states at each (padded) measurement time and the failure time.
+
+    Returns ``(states, fail_time)`` with ``states`` of shape ``[max_n_meas, n_state]``.
 
     ``n_linspace`` is how many of ``t_eval``'s points come from evenly-spaced blocks
     spliced in by :func:`dense.build_union_time_grid` (``dense_grid_n`` +
@@ -139,12 +140,9 @@ def solve_physical_states(
 
     ``fail_time`` is the scalar time of the first segment failure on this solve (``inf``
     if none), i.e. the start of the failing segment == the last node it reached. Rows at
-    ``t > fail_time`` are overwritten either way:
-    - ``return_fail_time=True`` (loss path) returns ``(states, fail_time)`` with those
-      rows set to a finite ``y0`` placeholder, so the ``penalty(state) * mask`` idiom
-      stays safe; the caller must still mask them out via ``fail_time``.
-    - ``return_fail_time=False`` (forward/export) returns ``states`` with those rows set
-      to ``inf``, so a failed forward is detectable and never reads back a stale value.
+    ``t > fail_time`` are set to a finite ``y0`` placeholder, so the
+    ``penalty(state) * mask`` idiom stays safe; callers must mask them out via
+    ``fail_time`` (loss, and the dense export's validity mask).
 
     Reactor-volume depletion is a fatal error, not a solver failure represented by
     ``fail_time``. That guarantee requires Equinox runtime errors to remain enabled;
@@ -402,24 +400,16 @@ def solve_physical_states(
         jnp.any(depleted),
         "trajectory reached minimum reactor volume at a requested output.",
     )
-    if return_fail_time:
-        # LOSS-FACING path: replace post-failure rows with a finite ``y0`` placeholder
-        # so the ``penalty(state) * mask`` idiom stays safe (an inf left in makes
-        # ``0 * inf = nan`` poison the loss/gradient even for a masked row). The caller
-        # still EXCLUDES these rows via ``fail_time`` (measurement mask +
-        # ``dense_valid_time``); the placeholder only guarantees finiteness.
-        #
-        # The ``~isfinite`` arm is load-bearing, not defensive. ``within_fail_time``
-        # classifies rows up to ``fail_time + _FAIL_TIME_EPS`` as valid, while the solve
-        # writes ``inf`` for every slot it did not reach — so an output time inside that
-        # 1e-4 window is called valid AND is ``inf``. Time alone is therefore not a
-        # sufficient test for finiteness here.
-        states = jnp.where(
-            post_fail[:, None] | ~jnp.isfinite(states), y0[None, :], states
-        )
-        return states, fail_time
-    # FORWARD/EXPORT path (``simulate_measurement_states``, plotting): write an explicit
-    # non-finite sentinel so a failed forward is detectable and never reads back as a
-    # stale finite value silently presented as a real prediction.
-    states = jnp.where(post_fail[:, None], jnp.asarray(jnp.inf, states.dtype), states)
-    return states
+    # Replace post-failure rows with a finite ``y0`` placeholder so the
+    # ``penalty(state) * mask`` idiom stays safe (an inf left in makes
+    # ``0 * inf = nan`` poison the loss/gradient even for a masked row). The caller
+    # still EXCLUDES these rows via ``fail_time`` (measurement mask +
+    # ``dense_valid_time``); the placeholder only guarantees finiteness.
+    #
+    # The ``~isfinite`` arm is load-bearing, not defensive. ``within_fail_time``
+    # classifies rows up to ``fail_time + _FAIL_TIME_EPS`` as valid, while the solve
+    # writes ``inf`` for every slot it did not reach — so an output time inside that
+    # 1e-4 window is called valid AND is ``inf``. Time alone is therefore not a
+    # sufficient test for finiteness here.
+    states = jnp.where(post_fail[:, None] | ~jnp.isfinite(states), y0[None, :], states)
+    return states, fail_time

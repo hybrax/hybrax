@@ -55,7 +55,7 @@ def test_generous_budget_does_not_trigger():
 def test_exhausted_budget_terminates_the_lane_like_a_segment_bail():
     """Blowing the budget poisons the state and records a finite ``fail_time`` -- the
     same contract a ``max_steps``/``dt_min`` bail already has, so every downstream
-    consumer (loss masking, export sentinel) works unchanged."""
+    consumer (loss masking, ``prediction_valid`` on export) works unchanged."""
     generous = _solve(n_segments=8, max_steps=100_000)
     used = int(jnp.sum(generous.segment_num_steps))
     assert used > 4, "need a solve that takes real steps for this test to mean anything"

@@ -12,13 +12,9 @@ from hybrax.format.dataclasses import (
     BioProcess,
     BioProcessCollection,
     BioProcessMetadata,
-    FeedMedium,
-    FeedMediumComponent,
-    Inflow,
     Outflow,
     ReactorMedium,
     ReactorMediumComponent,
-    StaticVariable,
     TimeAxis,
     TimeSeries,
     Volume,
@@ -40,7 +36,6 @@ from hybrax.train.trainer import (
     build_batched_loss_fn,
     clamp_padded_time_rows,
     evaluate_sample_with_loss_module,
-    simulate_measurement_states,
 )
 from hybrax.train.training_data import TrainingDataStore
 from hybrax.train.wrapper import HybridOdeWrapper, SaveOutputs
@@ -404,7 +399,7 @@ def test_evaluate_sample_from_arrays_matches_manual_loss_and_state_solve():
         solver_rtol=1e-5,
         solver_atol=1e-7,
     )
-    states = solve_physical_states(
+    states, _ = solve_physical_states(
         wrapper,
         t_eval=process_data.t_measured,
         n_measured=process_data.n_measured,
@@ -458,7 +453,7 @@ def test_evaluate_sample_from_arrays_clamps_poisoned_padded_times():
         t_measured[None, :],
         jnp.asarray([process_data.n_measured], dtype=jnp.int32),
     )[0]
-    expected_states = solve_physical_states(
+    expected_states, _ = solve_physical_states(
         wrapper,
         t_eval=clamped,
         n_measured=process_data.n_measured,
@@ -481,7 +476,7 @@ def test_solve_physical_states_gradient_is_finite():
     n_meas = int(process_data.n_measured)
 
     def loss(w):
-        states = solve_physical_states(
+        states, _ = solve_physical_states(
             w,
             t_eval=process_data.t_measured,
             n_measured=process_data.n_measured,
@@ -1084,54 +1079,15 @@ def test_fail_time_prediction_export_marks_invalid_rows():
     assert bool(jnp.all(jnp.isfinite(result.prediction_save_outputs.SCL_states)))
 
 
-def test_simulate_measurement_states_validates_control_support(monkeypatch):
-    wrapper, pd = _build_wrapper_and_process()
-    checked = []
-
-    def validate_support(_controls, t0, t1):
-        checked.append((t0, t1))
-        raise ValueError("support sentinel")
-
-    monkeypatch.setattr(type(pd.controls), "validate_support", validate_support)
-
-    with pytest.raises(ValueError, match="support sentinel"):
-        simulate_measurement_states(wrapper, pd)
-
-    assert checked == [
-        (float(pd.active_t_measured[0]), float(pd.active_t_measured[-1]))
-    ]
-
-
-def test_simulate_measurement_states_preserves_failure_sentinel_on_bail():
-    """Forward/export callers (which do not request ``fail_time``) keep the diagnostic
-    non-finite sentinel on a failed solve, rather than silently reading back as ``y0``
-    (the finiteness fallback is gated to the loss path)."""
-    wrapper, pd = _build_wrapper_and_process()
-    states = simulate_measurement_states(wrapper, pd, max_steps=1)
-    assert bool(jnp.any(jnp.isinf(states))), (
-        "a failed forward solve must leave a detectable non-finite sentinel"
-    )
-
-
-def test_fail_time_export_marks_mid_trajectory_failure_nonfinite():
-    """A MID-trajectory bail (not a t0 bail) must leave a detectable non-finite marker
-    on the forward/export path. The raw argmin gather returns a STALE FINITE value for
-    post-failure nodes (it falls back to the last reached node), so the marker must be
-    written from ``fail_time`` — trusting the gather (as a first-segment-only test would
-    never catch) silently presents a stale value as a real prediction."""
+def test_fail_time_marks_mid_trajectory_failure():
+    """A MID-trajectory bail (not a t0 bail) reports the last reached node as
+    ``fail_time`` and replaces every later row with a finite ``y0`` placeholder, so
+    masked loss terms stay finite. Rows are finite either way, so callers must mask
+    by ``fail_time`` (``prediction_valid`` on export), never by finiteness."""
     wrapper, pd = _build_wrapper_and_process(_BlowUpReactionModule, process_name="p1")
     t = pd.active_t_measured  # nodes [0, 1, 2]; rate explodes for t>1 -> fail_time == 1
-    pre = t <= 1.0 + 1e-4
 
-    # Forward/export path: post-failure rows non-finite, pre-failure rows finite.
-    export_states = simulate_measurement_states(wrapper, pd, max_steps=512)
-    assert bool(jnp.all(jnp.isfinite(export_states[pre]))), "pre-failure rows finite"
-    assert bool(jnp.all(~jnp.isfinite(export_states[~pre]))), (
-        "post-failure export rows must be non-finite, not a stale finite value"
-    )
-
-    # Loss-facing path: fail_time is the last good node, and states stay finite (y0).
-    loss_states, fail_time = solve_physical_states(
+    states, fail_time = solve_physical_states(
         wrapper,
         t_eval=t,
         n_measured=pd.n_measured,
@@ -1139,12 +1095,12 @@ def test_fail_time_export_marks_mid_trajectory_failure_nonfinite():
         max_steps=512,
         rtol=1e-5,
         atol=1e-7,
-        return_fail_time=True,
     )
     assert float(fail_time) == pytest.approx(1.0, abs=1e-3), (
         "fail_time is the last successfully-reached node"
     )
-    assert bool(jnp.all(jnp.isfinite(loss_states))), "loss-facing states stay finite"
+    assert bool(jnp.all(jnp.isfinite(states))), "post-failure rows hold finite y0"
+    np.testing.assert_array_equal(states[2], pd.y0_measured)
 
 
 def test_affine_offset_preserves_moving_raw_trajectory_through_sample_event():
@@ -1171,7 +1127,7 @@ def test_affine_offset_preserves_moving_raw_trajectory_through_sample_event():
             rtol=1e-8,
             atol=1e-10,
             jump_ts=process_data.controls.active_jump_ts,
-        )
+        )[0]
 
     linear_states = solve(linear)
     affine_states = solve(affine)
@@ -1355,111 +1311,6 @@ def test_affine_offset_cancels_from_gradient_through_solve():
     )
 
 
-def _make_feed_cin_collection(*, cin_lo: float, cin_hi: float) -> BioProcessCollection:
-    """Two processes identical except for their controlled feed's composition."""
-
-    def _process(name: str, feed_biomass: float) -> BioProcess:
-        return BioProcess(
-            metadata=BioProcessMetadata(name=name, process_type="fed_batch"),
-            time_axis=TimeAxis(unit="h", start=0.0, end=2.0, time_reference="start"),
-            volume=Volume(
-                initial_volume=1.0,
-                unit="L",
-                volume_changes={
-                    "feed_A": Inflow(
-                        name="feed_A",
-                        unit="L",
-                        is_controlled=True,
-                        is_continuous=True,
-                        values=TimeSeries(
-                            times=jnp.asarray([0.0, 1.0, 2.0]),
-                            values=jnp.asarray([0.0, 0.2, 0.4]),
-                        ),
-                        feed_medium=FeedMedium(
-                            name="feed",
-                            density=1.0,
-                            density_unit="kg/L",
-                            components={
-                                "biomass": FeedMediumComponent(
-                                    name="biomass",
-                                    unit="g/L",
-                                    concentration=StaticVariable(feed_biomass),
-                                )
-                            },
-                        ),
-                    ),
-                },
-            ),
-            reactor_medium=ReactorMedium(
-                name="rm",
-                density=1.0,
-                density_unit="kg/L",
-                components={
-                    "biomass": ReactorMediumComponent(
-                        name="biomass",
-                        unit="g/L",
-                        concentration=TimeSeries(
-                            times=jnp.asarray([0.0, 1.0, 2.0]),
-                            values=jnp.asarray([1.0, 0.8, 0.64]),
-                        ),
-                    ),
-                },
-            ),
-            process_variables={},
-        )
-
-    return BioProcessCollection(
-        processes={"p_lo": _process("p_lo", cin_lo), "p_hi": _process("p_hi", cin_hi)},
-        metadata={},
-    )
-
-
-def test_simulate_measurement_states_uses_the_simulated_processs_own_Cin():
-    """The template's baked ``Cin`` belongs to its reference process, not to the
-    process being simulated. ``simulate_measurement_states`` must substitute the
-    per-process feed composition alongside the per-process controls, or it
-    silently solves ``p_hi`` with ``p_lo``'s feed."""
-    from hybrax.train.harness import _build_template_wrapper
-
-    collection = _make_feed_cin_collection(cin_lo=2.0, cin_hi=4.0)
-    store = TrainingDataStore.from_collection(
-        collection,
-        target_variable_order=["biomass"],
-        target_source="reactor_components",
-    )
-    # The two processes differ only in their feed concentration.
-    np.testing.assert_allclose(
-        np.asarray(store.Cin_controlled_Inflows), [[[2.0]], [[4.0]]]
-    )
-
-    def template(reference: str) -> HybridOdeWrapper:
-        rhs_ode = build_rhs_ode(collection.processes[reference])
-        controls = store.get_process(reference).controls
-        return _build_template_wrapper(
-            store,
-            reaction_module=_LinearReactionModule(
-                **_unit_scale_kwargs_for(rhs_ode, controls)
-            ),
-            selected_processes=(reference,),
-            loss_module=DefaultLossModule(target_names=["biomass"]),
-        )
-
-    p_hi = store.get_process("p_hi")
-    from_lo_template = np.asarray(simulate_measurement_states(template("p_lo"), p_hi))
-    from_hi_template = np.asarray(simulate_measurement_states(template("p_hi"), p_hi))
-
-    # Simulating p_hi must not depend on which process supplied the template.
-    np.testing.assert_allclose(from_lo_template, from_hi_template, rtol=1e-9, atol=1e-9)
-
-    # Teeth: with everything but Cin held equal, the feed composition really does
-    # move the biomass trajectory, so the equality above is not vacuous.
-    p_lo = store.get_process("p_lo")
-    lo_states = np.asarray(simulate_measurement_states(template("p_lo"), p_lo))
-    biomass_hi = from_hi_template[-1, 0]
-    biomass_lo = lo_states[-1, 0]
-    assert abs(biomass_hi - biomass_lo) / abs(biomass_lo) > 0.01
-
-
 class _StiffRelaxationModule(RateModule):
     """Relax rapidly to a trainable equilibrium concentration."""
 
@@ -1492,7 +1343,7 @@ def test_implicit_solver_preserves_stiff_equilibrium_gradient():
         candidate = eqx.tree_at(
             lambda w: w.reaction_module.equilibrium, wrapper, equilibrium
         )
-        states = solve_physical_states(
+        states, _ = solve_physical_states(
             candidate,
             t_eval=times,
             n_measured=process_data.n_measured,

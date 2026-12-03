@@ -1339,6 +1339,31 @@ def test_export_predictions_csv_header_only_for_empty_selection(
     assert rows.empty
 
 
+def test_dense_exports_validate_control_support_before_solving(monkeypatch):
+    class _Store:
+        process_order = ("p0", "p1")
+
+        @staticmethod
+        def validate_control_support(process_names):
+            assert process_names == ("p1",)
+            raise ValueError("support sentinel")
+
+    def fail_solve(*args, **kwargs):
+        raise AssertionError("solved before validating control support")
+
+    monkeypatch.setattr(harness_module, "_BATCHED_LOSS_FN_JIT", fail_solve)
+    with pytest.raises(ValueError, match="support sentinel"):
+        harness_module.compute_dense_exports(
+            object(),
+            _Store(),
+            ("p1",),
+            solver_max_steps=10,
+            solver_rtol=1e-4,
+            solver_atol=1e-6,
+            solver_use_jump_ts=False,
+        )
+
+
 @pytest.mark.parametrize("process_count", [3, 35])
 def test_dense_exports_batch_and_exclude_padded_tail(monkeypatch, process_count):
     process_names = tuple(f"p{i}" for i in range(process_count))

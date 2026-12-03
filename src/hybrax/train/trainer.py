@@ -17,7 +17,6 @@ from .model_api import LossInputs
 from .physical_solve import within_fail_time
 from .training_data import (
     BatchTrainingData,
-    PerProcessTrainingData,
     replace_rhs_ode_process_matrices,
 )
 from .wrapper import HybridOdeWrapper, SaveOutputs
@@ -113,69 +112,8 @@ def _solve_measurement_save_outputs_on_grid(
         solver=solver,
         jump_ts=jump_ts,
         n_linspace=n_linspace,
-        return_fail_time=True,
     )
     return jax.vmap(wrapper.physical_save_outputs)(t_eval, states), fail_time
-
-
-def simulate_measurement_states(
-    wrapper: HybridOdeWrapper,
-    process_data: PerProcessTrainingData,
-    *,
-    max_steps: int = 100_000,
-    rtol: float = 1e-5,
-    atol: float = 1e-7,
-    solver: diffrax.AbstractSolver = DEFAULT_SOLVER,
-) -> jax.Array:
-    """RAW physical state trajectories at the active measurement timestamps.
-
-    Convenience entry point for forward/export/plotting and tests: it points the
-    wrapper at ``process_data``'s per-process controls and integrates from
-    ``process_data.y0_measured`` with the discrete-jump callbacks solve
-    (:func:`physical_solve.solve_physical_states`). Returns RAW states
-    `[modeled_RMCs | modeled_PVs | V | modeled cumulative flows]` at the active
-    measurement times. Bolus and sample jumps are segment boundaries. This helper
-    passes no `jump_ts`, so `discrete_events` kinks are not given to the step-size
-    controller as they are in training.
-
-    For a stateful model the returned width is the full integrated ``n_state``
-    (physical columns followed by the trailing latent block); slice physical
-    columns by index rather than assuming the physical-only width.
-    """
-    from .physical_solve import solve_physical_states
-
-    ts = process_data.active_t_measured
-    if ts.size == 0:
-        raise ValueError("process has no active measurement timestamps")
-    process_data.controls.validate_support(float(ts[0]), float(ts[-1]))
-    # The wrapper's baked flow matrices belong to its template process, so all
-    # four process-specific matrices are substituted alongside controls.
-    rhs_ode = replace_rhs_ode_process_matrices(
-        wrapper.rhs_ode,
-        process_data.Cin_controlled_Inflows,
-        process_data.Cin_modeled_Inflows,
-        process_data.retention_controlled_Outflows,
-        process_data.retention_modeled_Outflows,
-    )
-    sample_wrapper = eqx.tree_at(
-        lambda w: (w.controls, w.rhs_ode),
-        wrapper,
-        (process_data.controls, rhs_ode),
-    )
-    return solve_physical_states(
-        sample_wrapper,
-        t_eval=ts,
-        n_measured=process_data.n_measured,
-        RAW_y0=process_data.y0_measured,
-        max_steps=max_steps,
-        rtol=rtol,
-        atol=atol,
-        solver=solver,
-        # Bare measurement grid — no linspace spliced in — so the output window needs
-        # only the per-gap measurement count. Saying so beats letting the solver bound
-        # it from the grid length, and per-segment save cost scales with the window.
-        n_linspace=0,
-    )
 
 
 class _BatchIndexedControls(eqx.Module):
