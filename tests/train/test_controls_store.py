@@ -29,6 +29,7 @@ from hybrax.format.dataclasses import (
 )
 from hybrax.format.serialization import save_process_collection
 from hybrax.format.splines import fit_smoothing_spline
+from hybrax.format.time_series.spline_ops import break_tolerances
 from hybrax.train.controls import select_control_sources
 from hybrax.train.controls_store import (
     BATCH_ROW_FIELDS,
@@ -458,6 +459,35 @@ def test_select_control_sources_rejects_spline_with_interior_rate_reversal(
 
 
 @pytest.mark.parametrize("flow_type, direction", [(Inflow, 1.0), (Outflow, -1.0)])
+@pytest.mark.parametrize(("tail_rate", "accepted"), [(-0.5, True), (-2.0, False)])
+def test_select_control_sources_allows_roundoff_wrong_sign_rate(
+    flow_type, direction, tail_rate, accepted
+):
+    # Rate 1 to t=0.5, then `tail_rate` slope tolerances of the wrong sign. The
+    # values span 0.5 over 1 h, so the slope tolerance is 5e-10.
+    slope_tol = 5e-10
+    rate = tail_rate * slope_tol
+    values = TimeSeries(
+        times=[0.0, 0.5, 1.0],
+        values=direction * np.array([0.0, 0.5, 0.5 + 0.5 * rate]),
+        breaks=[0.0, 0.5, 1.0],
+        coeffs=direction * np.array([[0.0, 1.0, 0.0, 0.0], [0.5, rate, 0.0, 0.0]]),
+        segment_start_piece_idx=[0],
+        kink_times=[0.5],
+    )
+    _, actual_tol = break_tolerances(values.breaks, values.coeffs, values.values)
+    assert actual_tol == pytest.approx(slope_tol)
+    process = _make_two_process_collection().processes["p1"]
+    process.volume.volume_changes["flow"] = _continuous_flow(flow_type, "flow", values)
+
+    if accepted:
+        select_control_sources(process)
+    else:
+        with pytest.raises(ValueError, match="cumulative derivatives"):
+            select_control_sources(process)
+
+
+@pytest.mark.parametrize("flow_type, direction", [(Inflow, 1.0), (Outflow, -1.0)])
 def test_monotone_spline_fit_is_accepted_as_cumulative_flow(flow_type, direction):
     # Pump-like data with flat stretches, a narrow ramp and steps. Flat stretches
     # leave roundoff-level wrong-sign rates in the power-basis pieces.
@@ -479,7 +509,8 @@ def test_monotone_spline_fit_is_accepted_as_cumulative_flow(flow_type, direction
     cumulative = np.array([source.evaluator(t)[0] for t in times])
     assert np.sqrt(np.mean((cumulative - raw) ** 2)) <= 5e-3
     rates = np.array([source.derivative(t)[0] for t in np.linspace(0.0, 1.0, 2001)])
-    assert np.all(direction * rates >= -1e-9 * np.max(np.abs(rates)))
+    _, slope_tol = break_tolerances(fitted.breaks, fitted.coeffs, fitted.values)
+    assert np.all(direction * rates >= -slope_tol)
     ControlsStore.from_collection(BioProcessCollection(processes={"p1": process}))
 
 

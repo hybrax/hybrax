@@ -127,13 +127,16 @@ class SmoothingFit:
         coeffs: Local ascending power coefficients, shape `(n_pieces, 4)`.
         segment_start_piece_idx: Piece index starting each segment.
         jump_times: Jump times as passed in.
-        kink_times: Kink times as passed in.
+        kink_times: Kink times as passed in. For degree 1 also every other
+            interior break that is not a jump: the slope is free at every knot
+            of a degree-1 spline, so each knot is a kink.
         degree: Spline degree of the fit.
         s: Requested SSR budget.
         ssr: Achieved sum of squared residuals at the samples, at most `s` (up
             to the relative allowance and roundoff floor of `s`).
-        interior_knots: Number of simple interior knots (jump and kink knots
-            excluded).
+        interior_knots: Number of simple interior knots (input jump and kink
+            knots excluded). Degree-1 simple knots are counted, although
+            `kink_times` lists them too.
     """
 
     breaks: np.ndarray
@@ -323,6 +326,8 @@ def fit_smoothing(
     breaks, coeffs, starts = _to_power_basis(
         solution, u, v, t, jumps, kinks, t0, span, y0, scale
     )
+    if degree == 1:
+        kinks = np.setdiff1d(breaks[1:-1], jumps)
     return SmoothingFit(
         breaks=breaks,
         coeffs=coeffs,

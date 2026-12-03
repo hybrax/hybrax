@@ -19,14 +19,8 @@ from hybrax.format.dataclasses import (
     TimeSeries,
 )
 from hybrax.format.mechanistic import extract_discrete_events, get_process_ordering
-from hybrax.format.time_series.spline_ops import (
-    piece_rate_candidates,
-    rebase_to_breaks,
-)
-
-# Cumulative-flow rates may have the wrong sign by this fraction of the largest
-# absolute rate.
-_RATE_ROUNDOFF_RTOL = 1e-9
+from hybrax.format.time_series.spline_ops import rebase_to_breaks
+from hybrax.format.validate import cumulative_direction_error
 
 
 @dataclass
@@ -243,44 +237,6 @@ def _serialize_feed_medium(feed_medium: FeedMedium) -> dict[str, Any]:
     }
 
 
-def _validate_cumulative_direction(
-    name: str,
-    volume_change: Inflow | Outflow,
-    process: BioProcess,
-) -> None:
-    """Validate the cumulative-flow derivative over the closed solve interval.
-
-    Samples need nonnegative (inflow) or nonpositive (outflow) steps, exactly.
-    Spline rates may have the wrong sign by `_RATE_ROUNDOFF_RTOL` of their
-    largest absolute rate: converting a fitted monotone spline with flat
-    stretches to local power coefficients leaves rates of about -1e-12 there.
-    """
-    values = volume_change.values
-    direction = 1.0 if isinstance(volume_change, Inflow) else -1.0
-    if values.breaks is None:
-        changes = direction * np.diff(_as_numpy(values.values))
-        tolerance = 0.0
-    else:
-        changes = direction * piece_rate_candidates(
-            _as_numpy(values.breaks),
-            _as_numpy(values.coeffs),
-            float(process.time_axis.start),
-            float(process.time_axis.end),
-        )
-        if not np.all(np.isfinite(changes)):
-            raise ValueError(
-                f"Continuous {type(volume_change).__name__} {name!r} has "
-                "nonfinite cumulative derivatives."
-            )
-        tolerance = _RATE_ROUNDOFF_RTOL * np.max(np.abs(changes), initial=0.0)
-    if np.any(changes < -tolerance):
-        expected = "nonnegative" if direction > 0.0 else "nonpositive"
-        raise ValueError(
-            f"Continuous {type(volume_change).__name__} {name!r} must have "
-            f"{expected} cumulative derivatives."
-        )
-
-
 def _make_source_from_volume_change(
     process: BioProcess,
     name: str,
@@ -402,9 +358,13 @@ def select_control_sources(process: BioProcess) -> ControlSourceBundle:
     """
     ordering = get_process_ordering(process)
     volume_changes = process.volume.volume_changes
+    start = float(process.time_axis.start)
+    end = float(process.time_axis.end)
     for name, volume_change in volume_changes.items():
         if volume_change.is_continuous:
-            _validate_cumulative_direction(name, volume_change, process)
+            error = cumulative_direction_error(name, volume_change, start, end)
+            if error is not None:
+                raise ValueError(error)
 
     controlled_inflows = {
         name: _make_source_from_volume_change(process, name, volume_changes[name])

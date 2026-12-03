@@ -8,7 +8,16 @@ import numpy as np
 import pytest
 from scipy.optimize import isotonic_regression
 
-from hybrax.format import TimeSeries, smoothing
+from hybrax.format import (
+    BioProcess,
+    ProcessVariable,
+    ReactorMedium,
+    TimeAxis,
+    TimeSeries,
+    Volume,
+    smoothing,
+    validate_breaks,
+)
 from hybrax.format.smoothing import _curvature_gram, _project, fit_smoothing
 from hybrax.format.splines import fit_smoothing_spline
 from hybrax.format.time_series import spline_ops
@@ -571,8 +580,9 @@ def test_kinks_keep_the_value_and_free_the_slope(degree):
     fit = fit_smoothing(t, y, s=s, kink_times=KINKS, degree=degree, max_knots=300)
 
     assert fit.ssr <= s
-    np.testing.assert_array_equal(fit.kink_times, KINKS)
     breaks, value_step, slope_step = _break_steps(fit, y)
+    # Every degree-1 knot is a kink.
+    np.testing.assert_array_equal(fit.kink_times, breaks if degree == 1 else KINKS)
     at_kink = np.isin(breaks, KINKS)
     assert at_kink.sum() == len(KINKS)
     assert not value_step.any()
@@ -581,6 +591,36 @@ def test_kinks_keep_the_value_and_free_the_slope(degree):
         assert not slope_step[~at_kink].any()
     steps = fit.evaluate(KINKS, 1) - fit.evaluate(KINKS, 1, side="left")
     np.testing.assert_allclose(steps, RATE_STEPS, atol=0.1 if degree == 1 else 0.05)
+
+
+@pytest.mark.parametrize("kink_times", [[], [2.5]])
+def test_degree_one_fit_lists_every_knot_as_a_kink(kink_times):
+    # Sample knots (s = 0), a jump at 3.5: every other interior knot is a
+    # corner, so the fit lists it as a kink and passes the break check.
+    times = np.arange(6.0)
+    series = TimeSeries(
+        times=times,
+        values=[0.0, 0.0, 1.0, 1.0, 2.0, 2.0],
+        jump_times=[3.5],
+        kink_times=kink_times,
+    )
+    fitted = fit_smoothing_spline(series, s=0.0, degree=1)
+    np.testing.assert_array_equal(
+        fitted.kink_times, np.union1d([1.0, 2.0, 3.0, 4.0], kink_times)
+    )
+    process = BioProcess(
+        metadata=None,
+        time_axis=TimeAxis(unit="h", start=0.0, end=5.0, time_reference="start"),
+        volume=Volume(initial_volume=1.0, unit="L"),
+        reactor_medium=ReactorMedium(name="m", density=1.0, density_unit="kg/L"),
+        process_variables={
+            "pH": ProcessVariable(
+                name="pH", unit="-", is_controlled=True, values=fitted
+            )
+        },
+    )
+    ok, msg = validate_breaks(process)
+    assert ok, msg
 
 
 @pytest.mark.parametrize("degree", [1, 2, 3])

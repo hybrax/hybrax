@@ -39,6 +39,27 @@ public API; such entries are marked **Breaking**.
 - **Breaking:** `forward` with more than one model writes no top-level `losses.csv`. It
   used to hold the first model's losses only. Each model's losses stay in
   `models/<name>/losses.csv`.
+- **Breaking:** `validate_process` (and so `validate_for_publication` and `prepare`)
+  checks every stored spline's breaks (new `validate_breaks`): a `jump_times` entry
+  must start a segment, a `kink_times` entry must be a break with a continuous value,
+  and every other break must be continuous in value and slope. Continuous Inflows and
+  Outflows must have no `jump_times`. Splines with undeclared steps or kinks that
+  used to validate now fail. `derived` series, raw-sample series and the
+  `pseudobatch_transform` fields are not checked.
+- **Breaking:** `validate_process` also checks that continuous Inflows never decrease
+  and Outflows never increase (new `validate_cumulative_direction`), which only
+  `prepare` checked before. A spline's wrong-sign rate is now tolerated up to
+  `1e-9 * span / duration` of its sampled values, instead of `1e-9` of its largest
+  rate.
+- **Breaking:** pseudobatch helper traces built by `build_pseudobatch_transform` are
+  marked `derived`, including the `volume.total_volume` it fills in when none is
+  measured. A collection saved with a pseudobatch transform before this release can
+  fail `validate_breaks` on that filled-in total volume: set a previously generated
+  `total_volume` (not a measured one) to `None`, then rebuild the transform.
+- `fit_smoothing` and `fit_smoothing_spline` with `degree=1` list every interior knot
+  that is not a jump in `kink_times`.
+- `fit_timeseries_spline` with `boundaries` lists the interior boundaries, where its
+  separately fitted segments meet, in the result's `jump_times`.
 - **Breaking:** `hxt.compute_parallel_folds` is now `hxt.compute_parallel_runs`.
   `LOOResult` replaces `summary_csv_path`, `aggregate_json_path` and `aggregate` with
   `run_dirs`, `seeds`, `n_folds` and `aggregates` (one entry per seed of a seed

@@ -30,6 +30,7 @@ from hybrax.format import (
     TimeAxis,
     TimeSeries,
     Volume,
+    validate_breaks,
 )
 from hybrax.format.serialization import (
     load_process_collection,
@@ -148,6 +149,16 @@ def _make_process_with_discrete():
         volume=vol,
         reactor_medium=rm,
     )
+
+
+def test_pseudobatch_transform_passes_break_validation():
+    # The total volume it fills in steps at the boluses without starting a
+    # segment. It is derived, so the break check skips it.
+    proc = _make_process_with_discrete()
+    _build_single_species_transform(proc, "biomass")
+    assert proc.volume.total_volume.derived
+    ok, msg = validate_breaks(proc)
+    assert ok, msg
 
 
 # ---------------------------------------------------------------------------
@@ -277,6 +288,21 @@ def test_fit_with_segmentation():
     assert rep.metadata["fit_strategies"] == ["cubic_interp", "cubic_interp"]
     np.testing.assert_allclose(rep.metadata["segment_boundaries"], boundaries)
     assert len(rep.segment_start_piece_idx) == 2
+
+
+def test_segmented_fit_lists_boundaries_as_jumps():
+    # The segments are fitted separately, so the value steps at t=3.
+    ts = _ts([0.0, 1.0, 2.0, 5.0, 6.0, 7.0], [0.0, 1.0, 2.0, 10.0, 11.0, 12.0])
+    rep = fit_timeseries_spline(ts, boundaries=np.array([0.0, 3.0, 7.0]))
+    np.testing.assert_array_equal(rep.jump_times, [3.0])
+    step = rep.evaluate(3.0, side="right") - rep.evaluate(3.0, side="left")
+    assert float(step) > 1.0
+    process = _make_process_with_discrete()
+    process.process_variables["pH"] = ProcessVariable(
+        name="pH", unit="-", is_controlled=True, values=rep
+    )
+    ok, msg = validate_breaks(process)
+    assert ok, msg
 
 
 def test_fit_single_point_segment():

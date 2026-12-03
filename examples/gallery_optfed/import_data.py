@@ -31,19 +31,25 @@ def temperature_series(frame, end):
         TimeSeries(times=frame.t, values=frame["T"]), smoothing_s=0
     )
     times = np.r_[0.0, frame.t[(frame.t > 0) & (frame.t < end)], end]
+    # Some first readings are float noise above 0; they start no hold piece.
+    hold_end = 1e-9 * end
     breaks = np.asarray(fitted.breaks)
-    breaks = np.r_[0.0, breaks[(breaks > 0) & (breaks < end)], end]
+    breaks = np.r_[0.0, breaks[(breaks > hold_end) & (breaks < end)], end]
     coeffs = np.array(rebase_to_breaks(fitted.breaks, fitted.coeffs, breaks))
     first_time = float(fitted.times[0])
-    if first_time > 0:
-        # OptFed holds the first temperature before the first logged reading.
+    kink_times = []
+    if first_time > hold_end:
+        # OptFed holds the first temperature before the first logged reading,
+        # so the slope steps there.
         coeffs[0] = [float(fitted.values[0]), 0.0, 0.0, 0.0]
+        kink_times = [first_time]
     return TimeSeries(
         times=times,
         values=fitted.evaluate_many(np.maximum(times, first_time)),
         breaks=breaks,
         coeffs=coeffs,
         segment_start_piece_idx=[0],
+        kink_times=kink_times,
         metadata=fitted.metadata | {"evaluation_interval": [0.0, end]},
     )
 

@@ -392,6 +392,10 @@ def fit_timeseries_spline(
     path. ``smoothing_s=0`` makes that path exact/interpolating. Shorter
     segments fall back to an interpolating natural CubicSpline because cubic
     smoothing B-splines require at least four samples.
+
+    Each segment is fitted on its own, so the value can step at the interior
+    ``boundaries``; the result lists them as ``jump_times``. The input's
+    ``jump_times`` and ``kink_times`` are not used.
     """
     t_arr = jnp.asarray(ts.times)
     v_arr = jnp.asarray(ts.values)
@@ -460,6 +464,7 @@ def fit_timeseries_spline(
     return TimeSeries(
         times=jnp.asarray(t_arr, dtype=float),
         values=jnp.asarray(v_arr, dtype=float),
+        jump_times=breaks[segment_start_piece_idx[1:]],
         breaks=breaks,
         coeffs=coeffs,
         segment_start_piece_idx=segment_start_piece_idx,
@@ -485,8 +490,11 @@ def fit_smoothing_spline(
     are `ts.times`/`ts.values`, the jumps are `ts.jump_times` (value and
     derivatives jump there) and the kinks are `ts.kink_times` (value continuous,
     slope steps there). To fit with other jumps or kinks, set them on the input
-    series. `s` is the total sum of squared residuals over all samples, about
-    `n * sigma**2` for noise standard deviation `sigma`.
+    series. A degree-1 fit lists every interior knot that is not a jump as a
+    kink too, so refitting its result keeps all those corners: to change the
+    budget, refit the original series (or clear `kink_times`). `s` is the
+    total sum of squared residuals over all samples, about `n * sigma**2` for
+    noise standard deviation `sigma`.
 
     Example::
 
@@ -494,11 +502,11 @@ def fit_smoothing_spline(
         rate = fitted.deriv()
 
     Returns:
-        A new TimeSeries with the same samples, jumps, kinks and `derived`
-        flag, the fitted spline (continuity side `"right"`, one segment per
-        jump) and the fit details under the `"smoothing_fit"` metadata key:
-        `s`, `ssr`, `interior_knots`, `degree`, `monotone` and
-        `pin_endpoints`. Input metadata is discarded.
+        A new TimeSeries with the same samples, jumps and `derived` flag, the
+        fit's kinks (`SmoothingFit.kink_times`), the fitted spline (continuity
+        side `"right"`, one segment per jump) and the fit details under the
+        `"smoothing_fit"` metadata key: `s`, `ssr`, `interior_knots`,
+        `degree`, `monotone` and `pin_endpoints`. Input metadata is discarded.
 
     Raises:
         ValueError: For invalid input, a monotone budget below the isotonic
@@ -527,7 +535,7 @@ def fit_smoothing_spline(
         values=ts.values,
         derived=ts.derived,
         jump_times=ts.jump_times,
-        kink_times=ts.kink_times,
+        kink_times=fit.kink_times,
         breaks=jnp.asarray(fit.breaks, dtype=jnp.float64),
         coeffs=jnp.asarray(fit.coeffs, dtype=jnp.float64),
         segment_start_piece_idx=jnp.asarray(
@@ -628,7 +636,12 @@ def _piecewise_polynomial_timeseries(
     jump_times: jnp.ndarray | None = None,
     metadata: dict | None = None,
 ) -> TimeSeries:
-    """Build a spline-backed TimeSeries with exact local polynomial coeffs."""
+    """Build a spline-backed TimeSeries with exact local polynomial coeffs.
+
+    The result is marked `derived`: these pseudobatch helper traces have one
+    segment and may step at their `jump_times` and elsewhere, so the format
+    validators' break check must skip them.
+    """
     breaks = jnp.asarray(breaks, dtype=float)
     coeffs = jnp.asarray(coeffs, dtype=float)
     if times is None:
@@ -643,6 +656,7 @@ def _piecewise_polynomial_timeseries(
         times=jnp.asarray(times, dtype=float),
         values=jnp.asarray(values, dtype=float),
         jump_times=jnp.asarray(jump_times, dtype=float),
+        derived=True,
         breaks=breaks,
         coeffs=coeffs,
         segment_start_piece_idx=jnp.asarray([0], dtype=jnp.int32),

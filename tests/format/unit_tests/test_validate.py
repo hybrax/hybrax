@@ -2,9 +2,11 @@
 Tests for hybrax.format.validate validation functions
 """
 
+import dataclasses
 from types import SimpleNamespace
 
 import jax.numpy as jnp
+import numpy as np
 import pytest
 
 from hybrax.format import (
@@ -18,6 +20,7 @@ from hybrax.format import (
     Inflow,
     Outflow,
     ProcessVariable,
+    PseudobatchTransform,
     ReactionOde,
     ReactorMedium,
     ReactorMediumComponent,
@@ -29,7 +32,9 @@ from hybrax.format import (
     validate_biomass_in_reactor_medium,
     validate_bounds,
     validate_bounds_against_data,
+    validate_breaks,
     validate_cross_process_consistency,
+    validate_cumulative_direction,
     validate_discrete_events,
     validate_for_publication,
     validate_initial_state_alignment,
@@ -45,6 +50,8 @@ from hybrax.format import (
     validate_volume_consistency,
     validate_volume_units,
 )
+from hybrax.format.splines import fit_smoothing_spline
+from hybrax.format.time_series.spline_ops import break_tolerances
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -855,6 +862,315 @@ class TestValidateInitialStateAlignment:
 
 
 # ---------------------------------------------------------------------------
+# validate_breaks
+# ---------------------------------------------------------------------------
+
+
+def _two_piece_spline(
+    right_piece, *, segment_start_piece_idx=(0,), times=None, values=None, **kw
+):
+    """Spline on breaks [0, 5, 10]: slope 1 from 0, then `right_piece` coeffs."""
+    return TimeSeries(
+        times=times,
+        values=values,
+        breaks=jnp.array([0.0, 5.0, 10.0]),
+        coeffs=jnp.array([[0.0, 1.0, 0.0, 0.0], right_piece]),
+        segment_start_piece_idx=jnp.array(segment_start_piece_idx),
+        **kw,
+    )
+
+
+def _pv_process(series):
+    return _make_process(
+        process_variables={
+            "pH": ProcessVariable(
+                name="pH", unit="-", is_controlled=True, values=series
+            )
+        }
+    )
+
+
+def _continuous_inflow(series):
+    return Inflow(
+        name="feed",
+        unit="L",
+        is_controlled=True,
+        is_continuous=True,
+        values=series,
+        feed_medium=FeedMedium(name="feed", density=1.0, density_unit="kg/L"),
+    )
+
+
+# Right pieces of `_two_piece_spline`; the left piece ends at value 5, slope 1.
+_SMOOTH = [5.0, 1.0, 0.0, 0.0]
+_VALUE_STEP = [6.0, 1.0, 0.0, 0.0]
+_SLOPE_STEP = [5.0, 2.0, 0.0, 0.0]
+
+
+def _store_reactor_concentration(process, series):
+    process.reactor_medium.components["biomass"] = ReactorMediumComponent(
+        name="biomass", unit="g/L", concentration=series
+    )
+
+
+def _store_pseudobatch_concentration(process, series):
+    process.reactor_medium.components["biomass"] = ReactorMediumComponent(
+        name="biomass",
+        unit="g/L",
+        concentration=_ts([0.0, 10.0], [1.0, 2.0]),
+        pseudobatch_concentration=series,
+    )
+
+
+def _store_process_variable(process, series):
+    process.process_variables["pH"] = ProcessVariable(
+        name="pH", unit="-", is_controlled=True, values=series
+    )
+
+
+def _store_volume_change(process, series):
+    process.volume.volume_changes["feed"] = _continuous_inflow(series)
+
+
+def _store_feed_component(process, series):
+    feed = _continuous_inflow(_ts([0.0, 10.0], [0.0, 1.0]))
+    feed.feed_medium.components["biomass"] = FeedMediumComponent(
+        name="biomass", unit="g/L", concentration=series
+    )
+    process.volume.volume_changes["feed"] = feed
+
+
+def _store_total_volume(process, series):
+    process.volume.total_volume = series
+
+
+class TestValidateBreaks:
+    def test_smoothing_fit_with_jumps_and_kinks_passes(self):
+        times = np.linspace(0.0, 10.0, 41)
+        values = np.where(times < 4.0, times, 10.0 - np.abs(times - 7.0))
+        series = fit_smoothing_spline(
+            TimeSeries(times=times, values=values, jump_times=[4.0], kink_times=[7.0]),
+            s=len(times) * 1e-3**2,
+        )
+        ok, msg = validate_breaks(_pv_process(series))
+        assert ok, msg
+
+    @pytest.mark.parametrize(
+        ("right_piece", "kw", "error"),
+        [
+            # A listed jump must start a segment.
+            (_VALUE_STEP, {"jump_times": [5.0]}, "jump_times not at segment starts"),
+            (_SMOOTH, {"kink_times": [3.0]}, "kink_times not at interior breaks"),
+            (
+                _SMOOTH,
+                {
+                    "jump_times": [5.0],
+                    "kink_times": [5.0],
+                    "segment_start_piece_idx": (0, 1),
+                },
+                "kink_times that are also jump_times",
+            ),
+            (_VALUE_STEP, {"kink_times": [5.0]}, "value steps at kink_times"),
+            (_VALUE_STEP, {}, "value steps not in jump_times"),
+            (_SLOPE_STEP, {}, "slope steps not in kink_times"),
+            # A segment start is no jump unless listed.
+            (
+                _VALUE_STEP,
+                {"segment_start_piece_idx": (0, 1)},
+                "value steps not in jump_times",
+            ),
+        ],
+    )
+    def test_undeclared_or_misplaced_breaks_fail(self, right_piece, kw, error):
+        ok, msg = validate_breaks(_pv_process(_two_piece_spline(right_piece, **kw)))
+        assert not ok
+        assert f"process variable 'pH': {error}: t=[" in msg
+
+    @pytest.mark.parametrize(
+        ("right_piece", "kw"),
+        [
+            (_SMOOTH, {}),
+            (_VALUE_STEP, {"jump_times": [5.0], "segment_start_piece_idx": (0, 1)}),
+            (_SLOPE_STEP, {"kink_times": [5.0]}),
+            # Listed jumps and kinks need no step.
+            (_SMOOTH, {"jump_times": [5.0], "segment_start_piece_idx": (0, 1)}),
+            (_SMOOTH, {"kink_times": [5.0]}),
+            # A step of half the tolerance is roundoff.
+            ([5.0 + 0.5 * 1e-9 * 10.0, 1.0, 0.0, 0.0], {}),
+        ],
+    )
+    def test_declared_or_roundoff_breaks_pass(self, right_piece, kw):
+        ok, msg = validate_breaks(_pv_process(_two_piece_spline(right_piece, **kw)))
+        assert ok, msg
+
+    def test_step_just_above_tolerance_fails(self):
+        # The break values span 10, so the value tolerance is 1e-9 * 10.
+        series = _two_piece_spline([5.0 + 2.0 * 1e-9 * 10.0, 1.0, 0.0, 0.0])
+        ok, _ = validate_breaks(_pv_process(series))
+        assert not ok
+
+    def test_derived_and_sample_only_series_are_skipped(self):
+        derived = _two_piece_spline(_VALUE_STEP, derived=True)
+        raw = TimeSeries(times=[0.0, 5.0, 10.0], values=[0.0, 1.0, 0.0], kink_times=[3])
+        for series in (derived, raw):
+            ok, msg = validate_breaks(_pv_process(series))
+            assert ok, msg
+
+    @pytest.mark.parametrize(
+        ("store", "label"),
+        [
+            (_store_reactor_concentration, "reactor component 'biomass'"),
+            (_store_pseudobatch_concentration, "pseudobatch concentration 'biomass'"),
+            (_store_process_variable, "process variable 'pH'"),
+            (_store_volume_change, "volume change 'feed'"),
+            (_store_feed_component, "feed component 'biomass' of 'feed'"),
+            (_store_total_volume, "measured total volume"),
+        ],
+    )
+    def test_every_stored_series_is_checked(self, store, label):
+        process = _make_process()
+        store(process, _two_piece_spline(_VALUE_STEP))
+        ok, msg = validate_breaks(process)
+        assert not ok
+        assert f"{label}: value steps not in jump_times: t=[5.0]" in msg
+
+    def test_pseudobatch_transform_fields_are_not_checked(self):
+        # Files saved before these were marked derived store them as plain
+        # series with jump_times that start no segment.
+        bad = _two_piece_spline(_VALUE_STEP, jump_times=[5.0])
+        process = _make_process()
+        process.pseudobatch_transform = PseudobatchTransform(
+            adf=bad,
+            feed_corrections={"biomass": bad},
+            sample_compensation=bad,
+            accumulated_feeds={"feed": bad},
+        )
+        ok, msg = validate_breaks(process)
+        assert ok, msg
+
+    def test_overflowing_piece_end_fails_with_label(self):
+        # Finite coefficients, no samples: the value at the piece end overflows.
+        series = _two_piece_spline([5.0, 1.0, 0.0, 1e307])
+        ok, msg = validate_breaks(_pv_process(series))
+        assert not ok
+        assert "process variable 'pH': non-finite samples, coefficients" in msg
+        flow = _continuous_inflow(series)
+        ok, msg = validate_cumulative_direction(_make_process({}, {"feed": flow}))
+        assert not ok
+        assert "Inflow 'feed' has non-finite samples, coefficients" in msg
+
+    @pytest.mark.parametrize("field", ["values", "coeffs"])
+    def test_non_finite_spline_data_fails_with_label(self, field):
+        series = _two_piece_spline(
+            _SMOOTH, times=[0.0, 5.0, 10.0], values=[0.0, 5.0, 10.0]
+        )
+        series = dataclasses.replace(
+            series, **{field: getattr(series, field).at[1].set(jnp.nan)}
+        )
+        ok, msg = validate_breaks(_pv_process(series))
+        assert not ok
+        assert "process variable 'pH': non-finite samples, coefficients" in msg
+
+    def test_continuous_flow_must_not_jump(self):
+        series = _two_piece_spline(
+            _VALUE_STEP, jump_times=[5.0], segment_start_piece_idx=(0, 1)
+        )
+        process = _make_process(volume_changes={"feed": _continuous_inflow(series)})
+        ok, msg = validate_breaks(process)
+        assert not ok
+        assert "continuous Inflow 'feed' has jump_times at t=[5.0]" in msg
+        # The same trace as a process variable is fine.
+        assert validate_breaks(_pv_process(series))[0]
+
+    def test_wired_into_validate_process(self):
+        process = _pv_process(_two_piece_spline(_SLOPE_STEP))
+        ok, results = validate_process(process)
+        assert not ok
+        assert _find(results, "breaks:")[0] is False
+
+
+# ---------------------------------------------------------------------------
+# validate_cumulative_direction
+# ---------------------------------------------------------------------------
+
+
+def _flat_tail_flow(flow_type, tail_rate):
+    """Continuous flow at rate 1 to t=5, then at `tail_rate` (a kink).
+
+    An Outflow gets the negated trace.
+    """
+    sign = 1.0 if flow_type is Inflow else -1.0
+    series = TimeSeries(
+        times=[0.0, 5.0, 10.0],
+        values=sign * np.array([0.0, 5.0, 5.0 + 5.0 * tail_rate]),
+        breaks=[0.0, 5.0, 10.0],
+        coeffs=sign * np.array([[0.0, 1.0, 0.0, 0.0], [5.0, tail_rate, 0.0, 0.0]]),
+        segment_start_piece_idx=[0],
+        kink_times=[5.0],
+    )
+    if flow_type is Inflow:
+        return _continuous_inflow(series)
+    return Outflow(
+        name="feed", unit="L", is_controlled=True, is_continuous=True, values=series
+    )
+
+
+def _slope_tol(flow):
+    values = flow.values
+    return break_tolerances(values.breaks, values.coeffs, values.values)[1]
+
+
+class TestValidateCumulativeDirection:
+    @pytest.mark.parametrize("flow_type", [Inflow, Outflow])
+    def test_roundoff_wrong_sign_rate_passes(self, flow_type):
+        # The values span 5 over 10 h, so the slope tolerance is 5e-10.
+        flow = _flat_tail_flow(flow_type, -0.5 * 5e-10)
+        assert _slope_tol(flow) == pytest.approx(5e-10)
+        process = _make_process(volume_changes={"feed": flow})
+        _, results = validate_process(process)
+        assert _find(results, "cumulative_direction:")[0] is True
+        assert _find(results, "breaks:")[0] is True
+
+    @pytest.mark.parametrize("flow_type", [Inflow, Outflow])
+    @pytest.mark.parametrize("tail_rate", [-2.0 * 5e-10, -1e-3])
+    def test_wrong_sign_rate_fails(self, flow_type, tail_rate):
+        process = _make_process(
+            volume_changes={"feed": _flat_tail_flow(flow_type, tail_rate)}
+        )
+        ok, msg = validate_cumulative_direction(process)
+        assert not ok
+        assert "cumulative derivatives" in msg
+        _, results = validate_process(process)
+        assert _find(results, "cumulative_direction:")[0] is False
+
+    def test_rate_outside_time_axis_is_ignored(self):
+        process = _make_process(volume_changes={"feed": _flat_tail_flow(Inflow, -1e-3)})
+        process.time_axis.end = 4.0
+        assert validate_cumulative_direction(process)[0]
+
+    def test_non_finite_spline_samples_fail_with_label(self):
+        flow = _flat_tail_flow(Inflow, 0.0)
+        flow.values = dataclasses.replace(
+            flow.values, values=flow.values.values.at[1].set(jnp.nan)
+        )
+        ok, msg = validate_cumulative_direction(_make_process({}, {"feed": flow}))
+        assert not ok
+        assert "Inflow 'feed' has non-finite samples, coefficients" in msg
+
+    def test_non_finite_raw_samples_fail(self):
+        flow = _continuous_inflow(_ts([0.0, 5.0, 10.0], [0.0, jnp.nan, 5.0]))
+        ok, msg = validate_cumulative_direction(_make_process({}, {"feed": flow}))
+        assert not ok
+        assert "Inflow 'feed' has non-finite cumulative steps" in msg
+
+    def test_raw_samples_are_checked_exactly(self):
+        flow = _continuous_inflow(_ts([0.0, 5.0, 10.0], [0.0, 5.0, 5.0 - 1e-12]))
+        ok, msg = validate_cumulative_direction(_make_process({}, {"feed": flow}))
+        assert not ok
+        assert "worst step" in msg
+
+
+# ---------------------------------------------------------------------------
 # validate_process (integration)
 # ---------------------------------------------------------------------------
 
@@ -1094,6 +1410,8 @@ class TestValidateProcess:
             "time_axis",
             "timestamp_bounds",
             "volume_units",
+            "breaks",
+            "cumulative_direction",
             "volume_change_sign",
             "volume_change_states",
             "outflow_retention",

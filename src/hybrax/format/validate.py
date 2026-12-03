@@ -18,8 +18,15 @@ from .dataclasses import (
     TimeSeries,
     _check_outflow_retention,
 )
+from .time_series.spline_ops import (
+    _piece_right_ends,
+    break_tolerances,
+    classify_breaks,
+    piece_rate_candidates,
+)
 
 _VOLUME_SIGN_EPS = 1e-12
+_MAX_LISTED_TIMES = 5
 _TIMESTAMP_BOUNDS_RTOL = 1e-7
 
 
@@ -663,6 +670,195 @@ def validate_volume_change_sign(
         )
 
 
+def _format_times(times: np.ndarray) -> str:
+    """List up to `_MAX_LISTED_TIMES` times for a check message."""
+    shown = ", ".join(repr(float(t)) for t in times[:_MAX_LISTED_TIMES])
+    if times.size > _MAX_LISTED_TIMES:
+        shown += f", ... ({times.size} in total)"
+    return f"t=[{shown}]"
+
+
+def _stored_series(process: BioProcess) -> list[tuple[str, TimeSeries]]:
+    """Return the `TimeSeries` a process stores, with a label for messages.
+
+    Leaves out the `pseudobatch_transform` fields: `build_pseudobatch_transform`
+    always builds them, and files saved before they were marked `derived`
+    store them as non-derived.
+    """
+    series: list[tuple[str, object]] = []
+    for name, comp in process.reactor_medium.components.items():
+        series.append((f"reactor component {name!r}", comp.concentration))
+        series.append(
+            (f"pseudobatch concentration {name!r}", comp.pseudobatch_concentration)
+        )
+    for name, pv in process.process_variables.items():
+        series.append((f"process variable {name!r}", pv.values))
+    for name, change in process.volume.volume_changes.items():
+        series.append((f"volume change {name!r}", change.values))
+        if isinstance(change, Inflow) and change.feed_medium is not None:
+            for comp_name, comp in change.feed_medium.components.items():
+                series.append(
+                    (f"feed component {comp_name!r} of {name!r}", comp.concentration)
+                )
+    series.append(("measured total volume", process.volume.total_volume))
+    return [(label, ts) for label, ts in series if isinstance(ts, TimeSeries)]
+
+
+def _has_nonfinite_spline_data(ts: TimeSeries) -> bool:
+    """Return whether a spline series' breaks, coeffs or samples are non-finite.
+
+    Also checks each piece's value and slope at its right end, which the break
+    checks evaluate and which can overflow for finite coefficients.
+    """
+    arrays = [ts.breaks, ts.coeffs] + ([] if ts.values is None else [ts.values])
+    if not all(np.all(np.isfinite(np.asarray(a))) for a in arrays):
+        return True
+    with np.errstate(over="ignore", invalid="ignore"):
+        right_ends = _piece_right_ends(np.asarray(ts.breaks), np.asarray(ts.coeffs))
+    return not all(np.all(np.isfinite(a)) for a in right_ends)
+
+
+def _break_errors(ts: TimeSeries) -> list[str]:
+    """Return why a spline's breaks disagree with its `jump_times`/`kink_times`.
+
+    Listed jumps must start segments and listed kinks must be breaks with a
+    continuous value, not also listed as jumps. Every other interior break must
+    be continuous in value and slope. A listed jump or kink need not have a
+    step: fitted steps can be arbitrarily small.
+    """
+    if _has_nonfinite_spline_data(ts):
+        return ["non-finite samples, coefficients or piece-end values"]
+    breaks = np.asarray(ts.breaks)
+    coeffs = np.asarray(ts.coeffs)
+    jumps = np.asarray(ts.jump_times)
+    kinks = np.asarray(ts.kink_times)
+    segment_starts = breaks[np.asarray(ts.segment_start_piece_idx)[1:]]
+    interior = breaks[1:-1]
+    value_tol, slope_tol = break_tolerances(breaks, coeffs, ts.values)
+    value_step, slope_step = classify_breaks(breaks, coeffs, value_tol, slope_tol)
+    is_jump = np.isin(interior, jumps)
+    is_kink = np.isin(interior, kinks)
+    undeclared = ~is_jump & ~is_kink
+
+    problems = [
+        ("jump_times not at segment starts", jumps[~np.isin(jumps, segment_starts)]),
+        ("kink_times not at interior breaks", kinks[~np.isin(kinks, interior)]),
+        ("kink_times that are also jump_times", kinks[np.isin(kinks, jumps)]),
+        ("value steps at kink_times", interior[is_kink & value_step]),
+        ("value steps not in jump_times", interior[undeclared & value_step]),
+        ("slope steps not in kink_times", interior[undeclared & slope_step]),
+    ]
+    return [f"{what}: {_format_times(times)}" for what, times in problems if times.size]
+
+
+def validate_breaks(process: BioProcess) -> tuple[bool, str]:
+    """Check that stored splines declare their discontinuities.
+
+    For every stored, non-`derived` `TimeSeries` with spline state (reactor
+    components and their pseudobatch concentrations, process variables,
+    volume changes, feed components and measured total volume; not the
+    `pseudobatch_transform` fields), see `_break_errors`. The value
+    and slope tolerances come from
+    `hybrax.format.time_series.spline_ops.break_tolerances`. Raw-sample series
+    are not checked.
+
+    Continuous Inflows and Outflows must have no `jump_times`: the solver
+    integrates only their rate, so the volume in a step of the cumulative
+    trace would be lost. Added or removed volume belongs in a discrete volume
+    change.
+    """
+    errors: list[str] = []
+    for label, ts in _stored_series(process):
+        if ts.derived or ts.breaks is None:
+            continue
+        errors.extend(f"{label}: {error}" for error in _break_errors(ts))
+    for name, change in process.volume.volume_changes.items():
+        jumps = np.asarray(change.values.jump_times)
+        if change.is_continuous and jumps.size:
+            errors.append(
+                f"continuous {type(change).__name__} {name!r} has jump_times at "
+                f"{_format_times(jumps)}; record added or removed volume as a "
+                "discrete volume change"
+            )
+    if errors:
+        return _check_result("FAIL", "breaks", _join_details(errors, bulleted=True))
+    return _check_result(
+        "PASS",
+        "breaks",
+        "stored splines are continuous in value and slope except at their "
+        "jump_times and kink_times",
+    )
+
+
+def cumulative_direction_error(
+    name: str, flow: Inflow | Outflow, start: float, end: float
+) -> str | None:
+    """Return why a continuous flow's cumulative trace runs the wrong way.
+
+    An Inflow's cumulative volume must not decrease and an Outflow's must not
+    increase. A spline is checked by its rate over the closed interval
+    `[start, end]`, which may have the wrong sign by the slope tolerance of
+    `break_tolerances` (fitted monotone splines keep roundoff-level rates of
+    the wrong sign on flat stretches). Raw samples are checked by their value
+    steps, exactly. Non-finite samples, coefficients or rates are an error.
+
+    Returns:
+        An error message, or `None` if the direction holds.
+    """
+    values = flow.values
+    direction = 1.0 if isinstance(flow, Inflow) else -1.0
+    if values.breaks is None:
+        changes = direction * np.diff(np.asarray(values.values))
+        tolerance = 0.0
+        what = "step"
+    else:
+        if _has_nonfinite_spline_data(values):
+            return (
+                f"Continuous {type(flow).__name__} {name!r} has non-finite "
+                "samples, coefficients or piece-end values"
+            )
+        breaks = np.asarray(values.breaks)
+        coeffs = np.asarray(values.coeffs)
+        changes = direction * piece_rate_candidates(breaks, coeffs, start, end)
+        _, tolerance = break_tolerances(breaks, coeffs, values.values)
+        what = "rate"
+    if not np.all(np.isfinite(changes)):
+        return (
+            f"Continuous {type(flow).__name__} {name!r} has non-finite "
+            f"cumulative {what}s"
+        )
+    if not np.any(changes < -tolerance):
+        return None
+    expected = "nonnegative" if direction > 0.0 else "nonpositive"
+    return (
+        f"Continuous {type(flow).__name__} {name!r} must have {expected} "
+        f"cumulative derivatives; worst {what} {direction * np.min(changes):g} "
+        f"(tolerance {tolerance:g})"
+    )
+
+
+def validate_cumulative_direction(process: BioProcess) -> tuple[bool, str]:
+    """Check that continuous flows' cumulative volumes run the right way.
+
+    See `cumulative_direction_error`; the interval is the process time axis.
+    """
+    start = float(process.time_axis.start)
+    end = float(process.time_axis.end)
+    errors = [
+        error
+        for name, change in process.volume.volume_changes.items()
+        if change.is_continuous
+        and (error := cumulative_direction_error(name, change, start, end))
+    ]
+    if errors:
+        return _check_result("FAIL", "cumulative_direction", _join_details(errors))
+    return _check_result(
+        "PASS",
+        "cumulative_direction",
+        "continuous Inflows never decrease and Outflows never increase",
+    )
+
+
 def validate_volume_change_states(
     process: BioProcess,
 ) -> tuple[bool, str]:
@@ -881,6 +1077,10 @@ def validate_process(process: BioProcess) -> tuple[bool, list[tuple[bool, str]]]
     - Every timestamp falls within the process time-axis bounds.
     - Every volume change uses the process volume unit.
     - Sign consistency for every volume change.
+    - Stored splines declare their discontinuities, and continuous flows have
+      no `jump_times` (:func:`validate_breaks`).
+    - Continuous flows' cumulative volumes run the right way
+      (:func:`validate_cumulative_direction`).
     - State-variable / feed-medium coverage for positive volume changes.
     - Outflow ``retention`` keys/values (:func:`validate_outflow_retention`).
     - Presence of a ``biomass`` component in the reactor medium.
@@ -951,6 +1151,8 @@ def validate_process(process: BioProcess) -> tuple[bool, list[tuple[bool, str]]]
     _record(validate_time_axis(process))
     _record(validate_timestamp_bounds(process))
     _record(validate_volume_units(process))
+    _record(validate_breaks(process))
+    _record(validate_cumulative_direction(process))
 
     if process.volume.volume_changes:
         # --- Volume change sign checks ---
