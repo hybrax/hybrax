@@ -40,6 +40,7 @@ if TYPE_CHECKING:
         silence_assumptions,
     )
     from .inspect import (  # noqa: F401
+        format_solver_stops,
         plot_collection,
         plot_process,
         print_collection_structure,
@@ -99,6 +100,7 @@ _EXPORT_MODULES = {
     ),
     ".simulation": ("Simulation", "SimulationEvent", "SimulationResult"),
     ".inspect": (
+        "format_solver_stops",
         "print_process_structure",
         "print_collection_structure",
         "print_rhs_ode",

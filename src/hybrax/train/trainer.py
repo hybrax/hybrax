@@ -53,11 +53,9 @@ class SingleSampleResult(eqx.Module):
 
 
 def clamp_padded_time_rows(times: jax.Array, lengths: jax.Array) -> jax.Array:
-    """Right-clamp padded rows to avoid NaNs in padded tails."""
+    """Right-clamp padded rows (e.g. measurement times) to their last active time."""
     max_length = times.shape[1]
     if max_length == 0:
-        # No jump times anywhere (e.g. no discrete events) — nothing to clamp;
-        # the empty row reaches the solver as ``jump_ts=None`` (a plain solve).
         return times
     last_index = jnp.clip(lengths - 1, 0, max_length - 1)
     last_values = times[jnp.arange(times.shape[0], dtype=jnp.int32), last_index]

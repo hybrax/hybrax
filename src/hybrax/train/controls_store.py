@@ -38,7 +38,7 @@ from hybrax.format.dataclasses import (
     BioProcess,
     BioProcessCollection,
 )
-from hybrax.format.mechanistic import get_process_ordering
+from hybrax.format.mechanistic import get_process_ordering, solver_stops
 from hybrax.format.serialization import load_process_collection
 from hybrax.format.time_series.spline_ops import rebase_piece
 
@@ -179,20 +179,6 @@ def _output_window_bounds(
                 measurements_per_gap, int(((padded > lo) & (padded <= hi)).sum())
             )
     return gap_fraction, measurements_per_gap
-
-
-def _discrete_event_jump_ts(process: BioProcess) -> list[float]:
-    """Sorted unique vector-field discontinuity times from ``other_discrete_events``.
-
-    These are genuine jumps in the controls/vector field (e.g. discrete steps in
-    controlled process variables) wired to ``PIDController(jump_ts=...)`` — NOT
-    the bolus/sample state-jump events, which the callbacks solve handles via its
-    own ``*_event_*`` arrays. Empty when the process declares no discrete events.
-    """
-    de = process.other_discrete_events
-    if de is None or de.times is None:
-        return []
-    return sorted({float(t) for t in np.asarray(de.times).reshape(-1).tolist()})
 
 
 _DEFAULT_CONTINUITY_SIDE = "right"
@@ -502,8 +488,9 @@ class PerProcessControls(eqx.Module):
     solve, such as scale setup in a `custom.py`.
     Discrete bolus/sample events are NOT controls here;
     the callbacks solve applies them as state jumps from the `*_event_*`
-    arrays. `jump_ts` carries genuine vector-field discontinuity times
-    (`BioProcess.other_discrete_events`) for the adaptive solver.
+    arrays. `jump_ts` carries the vector-field discontinuity times for the
+    adaptive solver, from :func:`hybrax.format.mechanistic.solver_stops`: the
+    controls' `jump_times`/`kink_times` and `BioProcess.other_discrete_events`.
 
     All non-array fields are ``eqx.field(static=True)`` so they live in
     the pytree treedef rather than as dynamic leaves.
@@ -864,7 +851,8 @@ class ControlsStore(eqx.Module):
     control_values: jax.Array
     # Stacked right-clamped control derivatives, same shape as `control_values`.
     control_derivatives: jax.Array
-    # Stacked padded jump-time arrays, shape `[n_processes, max_jump_ts_length]`.
+    # Stacked jump-time arrays padded with +inf, shape
+    # `[n_processes, max_jump_ts_length]`.
     jump_ts: jax.Array
     # Active linear-grid lengths per process.
     grid_lengths: jax.Array
@@ -1059,7 +1047,7 @@ class ControlsStore(eqx.Module):
         event_metadata_by_process: dict[str, dict[str, Any]] = {}
         linear_payloads: dict[str, dict[str, np.ndarray]] = {}
         spline_payloads: dict[str, dict[str, np.ndarray]] = {}
-        jump_ts_by_process: dict[str, list[float]] = {}
+        jump_ts_by_process: dict[str, np.ndarray] = {}
         max_grid_length = 0
         max_spline_breaks = 0
         max_jump_ts_length = 0
@@ -1085,7 +1073,7 @@ class ControlsStore(eqx.Module):
             spline_payload = build_spline_payload(
                 [bundle.sources_by_name[name] for name in spline_names]
             )
-            jump_ts = _discrete_event_jump_ts(process)
+            jump_ts, _ = solver_stops(process)
             event_metadata_by_process[process_name] = event_md
             linear_payloads[process_name] = payload
             spline_payloads[process_name] = spline_payload
@@ -1110,7 +1098,9 @@ class ControlsStore(eqx.Module):
             (n_processes, max_grid_length, n_linear), dtype=np.float64
         )
         control_derivative_rows = np.empty_like(control_value_rows)
-        jump_ts_rows = np.zeros((n_processes, max_jump_ts_length), dtype=np.float64)
+        # Padded with +inf, which the solver's controller and the dense masks
+        # ignore, so the rows are used as they are.
+        jump_ts_rows = np.full((n_processes, max_jump_ts_length), np.inf)
         grid_lengths = np.empty(n_processes, dtype=np.int32)
         jump_ts_lengths = np.empty(n_processes, dtype=np.int32)
         min_V_rows = np.empty(n_processes, dtype=np.float64)

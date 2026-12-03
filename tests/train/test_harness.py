@@ -75,7 +75,7 @@ from hybrax.train.runtime_context import (
     select_parent_collection,
 )
 from hybrax.train.serialization import load_opt_state, load_trained_wrapper
-from hybrax.train.trainer import build_batched_loss_fn, clamp_padded_time_rows
+from hybrax.train.trainer import build_batched_loss_fn
 from hybrax.train.training_data import (
     TrainingDataStore,
     replace_rhs_ode_process_matrices,
@@ -1345,12 +1345,12 @@ def test_host_evaluation_gather_matches_device_gather():
         target_variable_order=["biomass"],
         target_source="reactor_components",
     )
-    # Padded jump-time rows: the tails must be clamped to each row's last time.
+    # Padded jump-time rows (+inf tails) are passed on as they are.
     store = eqx.tree_at(
         lambda s: (s.controls_store.jump_ts, s.controls_store.jump_ts_lengths),
         store,
         (
-            jnp.asarray([[0.25, 1.25, np.nan], [0.75, 1.75, 2.75]]),
+            jnp.asarray([[0.25, 1.25, np.inf], [np.inf, np.inf, np.inf]]),
             jnp.asarray([2, 0], dtype=jnp.int32),
         ),
     )
@@ -1366,13 +1366,7 @@ def test_host_evaluation_gather_matches_device_gather():
         assert isinstance(actual, np.ndarray)
         assert actual.dtype == expected.dtype
         np.testing.assert_array_equal(actual, expected)
-    np.testing.assert_array_equal(
-        jump_ts_rows,
-        clamp_padded_time_rows(
-            store.controls_store.jump_ts[indices],
-            store.controls_store.jump_ts_lengths[indices],
-        ),
-    )
+    np.testing.assert_array_equal(jump_ts_rows, store.controls_store.jump_ts[indices])
 
 
 def test_holdout_runs_once_at_periodic_final_collision(tmp_path, monkeypatch):
@@ -2700,14 +2694,7 @@ def test_microbatch_ode_gradients_and_adam_state_match_full_batch(use_jump):
         loss_module=_MicrobatchLoss(),
     )
     params, static = partition_trainable(wrapper)
-    jump = (
-        clamp_padded_time_rows(
-            store.controls_store.jump_ts[batch.process_indices],
-            store.controls_store.jump_ts_lengths[batch.process_indices],
-        )
-        if use_jump
-        else None
-    )
+    jump = store.controls_store.jump_ts[batch.process_indices] if use_jump else None
     loss_fn = build_batched_loss_fn()
 
     def objective(params, width):

@@ -196,8 +196,15 @@ accessors built from the hybrax.format collection, of two kinds:
   **differentiable state jumps** at their event times during the segmented solve
   (`PresetTimeCallback`), sample-first-then-bolus.
 
-`controls.active_jump_ts` comes only from `BioProcess.other_discrete_events`: genuine
-vector-field discontinuities passed to the solver as `jump_ts` hints. Bolus and
+`controls.active_jump_ts` holds the vector-field discontinuities passed to the
+solver as `jump_ts` hints: the `jump_times` and `kink_times` of every controlled
+continuous Inflow, Outflow and process variable plus the
+`BioProcess.other_discrete_events` times, restricted to the closed time axis and
+merged (`hybrax.format.mechanistic.solver_stops`). Ordinary knots add none, and a
+control stored as raw samples adds only its declared times, not its samples,
+although linear interpolation steps its rate at every sample; fit it or declare its
+critical times. `ControlsStore.jump_ts` pads each process's row with `+inf`, which
+the controller never steps to; `active_jump_ts` is the unpadded part. Bolus and
 sample state jumps are handled by the callback itself. See
 [01_design_rationale.md](01_design_rationale.md#7-discrete-events-as-differentiable-state-jumps).
 

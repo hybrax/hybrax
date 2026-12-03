@@ -256,7 +256,7 @@ def test_controls_store_builds_process_controls_once(monkeypatch):
         "collect_discrete_event_metadata",
         "build_linear_payload",
         "build_spline_payload",
-        "_discrete_event_jump_ts",
+        "solver_stops",
     )
     for name in names:
         count(name)

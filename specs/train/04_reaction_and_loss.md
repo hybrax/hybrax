@@ -303,9 +303,12 @@ The measurement-grid fields are:
 - `n_measured` (scalar): unpadded row count.
 - `reaction_module`: the `RateModule`, the source of all `SCALE_*`.
 - `step` (scalar): training step, or −1 during forward evaluation.
-- `jump_ts` (`n_jump_ts` or `None`): genuine vector-field discontinuity times
-  from `controls.active_jump_ts`, sourced from `BioProcess.other_discrete_events`;
-  use them to mask dense points or triples near jumps.
+- `jump_ts` (`n_jump_ts` or `None`): this sample's row of the padded
+  `ControlsStore.jump_ts` batch: the vector-field discontinuity times (the
+  controls' jumps and kinks plus `BioProcess.other_discrete_events`; see
+  [03_data_preparation.md](03_data_preparation.md)), with padded slots holding
+  `+inf`. `None` when `solver.jump_ts` is off. Use them to mask dense points or
+  triples near jumps; the dense-mask helpers ignore `+inf`.
 
 **Dense-grid view** — populated iff the loss module declares
 `dense_grid_n: int` (see [Dense-grid losses](#dense-grid-losses)); otherwise all

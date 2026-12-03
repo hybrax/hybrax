@@ -115,12 +115,15 @@ def check_continuous_flow_integration(
     controlled-flow change since the first measurement to the initial volume.
     It uses measurement times and ignores boluses, samples, modeled flows and
     peaks between measurements. Flows and initial volume must use consistent units.
-    Process variables only shape the steps; their integrals are not checked. No
-    control knots are added.
+    Process variables only shape the steps; their integrals are not checked. The
+    solve stops at the process's `jump_ts` (the controls' jumps and kinks and
+    `other_discrete_events`; see :func:`hybrax.format.mechanistic.solver_stops`)
+    when `use_jump_ts` is set, and at no other control knots.
 
     A fully missed pulse at or below the floor can pass. For trace or concentrated
-    feeds, lower `flow_integral_volume_fraction` and include pulse boundaries in
-    `other_discrete_events` with `solver.jump_ts` enabled.
+    feeds, lower `flow_integral_volume_fraction` and fit the cumulative feed with
+    kinks at the pulse boundaries, or list them in `other_discrete_events`, with
+    `solver.jump_ts` enabled.
 
     Passing is a preflight diagnostic, not proof of full-model integration accuracy;
     the coupled model also adapts its steps to the state dynamics. Boluses,
@@ -147,14 +150,13 @@ def check_continuous_flow_integration(
         )[0]
         # A one-row batch avoids recompiling for per-process static names/metadata.
         controls: BatchControls = controls_store.gather_batch(jnp.asarray([index]))
+        # Padded slots hold +inf, which the controller never steps to.
         jump_ts = (
-            clamp_padded_time_rows(
-                controls_store.jump_ts[index : index + 1],
-                controls_store.jump_ts_lengths[index : index + 1],
-            )[0]
+            controls_store.jump_ts[index]
             if use_jump_ts and controls_store.jump_ts.shape[1]
             else None
         )
+        n_stops = int(controls_store.jump_ts_lengths[index]) if use_jump_ts else 0
         integrals, increments, volume_scale, result = _integrate_controls(
             controls,
             len(flow_names),
@@ -191,8 +193,9 @@ def check_continuous_flow_integration(
                     if result != diffrax.RESULTS.successful
                     else "The integrated flow disagrees with its cumulative increment "
                     "or contains nonfinite values. The solver may have missed short "
-                    "feed intervals or abrupt rate changes. Add their breakpoints via "
-                    "other_discrete_events with solver.jump_ts enabled, or smooth "
+                    "feed intervals or abrupt rate changes. Declare them as kinks of "
+                    "the fitted cumulative flow (kink_times) or list them in "
+                    "other_discrete_events, with solver.jump_ts enabled, or smooth "
                     "noisy cumulative data using a monotone spline that preserves the "
                     "intended feed total and timing."
                 )
@@ -202,7 +205,8 @@ def check_continuous_flow_integration(
                     f"integrated={integrated:.9g}, expected={expected:.9g}, "
                     f"tolerance={tolerance:.9g}, "
                     f"relative_allowance={relative_allowance:.9g}, floor={floor:.9g}, "
-                    f"V_scale={volume_scale:.9g}, solver_result={status}.\n\n"
+                    f"V_scale={volume_scale:.9g}, solver_result={status}, "
+                    f"process_jump_ts={n_stops}.\n\n"
                     "Training stopped because this flow could not be integrated "
                     f"reliably. {summary}\n\n"
                     "More details:\n"
@@ -219,10 +223,14 @@ def check_continuous_flow_integration(
                     "changes and report success despite integrating the wrong total. "
                     "This does not necessarily mean the cumulative data is invalid. "
                     "Possible remedies:\n\n"
-                    "1. Supply relevant rate-change times through "
-                    "other_discrete_events and enable solver.jump_ts. Include both "
-                    "ends of short feed intervals so the solver respects those "
-                    "breakpoints.\n\n"
+                    "1. Make the solver stop at the rate changes: enable "
+                    "solver.jump_ts and give the times as kinks of the fitted "
+                    "cumulative flow (kink_times) or, for raw cumulative data, in "
+                    "other_discrete_events. Include both ends of short feed "
+                    "intervals. process_jump_ts above counts the process-level "
+                    "stops passed to the controller, including any outside this "
+                    "interval; hybrax.format.format_solver_stops(process) lists "
+                    "them with their sources.\n\n"
                     "2. If jagged rates reflect measurement noise or scale "
                     "quantization, smooth the cumulative data or fit a monotone "
                     "spline consistent with the flow direction. Check the "

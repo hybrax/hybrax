@@ -25,6 +25,10 @@ public API; such entries are marked **Breaking**.
 - `fit_smoothing` takes `kink_times`: the fit stays continuous there but its slope can
   step, and adaptive knots are not drawn to them. `fit_smoothing_spline` fits the input
   series' `kink_times` and keeps them on the result.
+- `hxf.mechanistic.solver_stops(process)` returns a process's solver stop times with
+  their sources (control trace and jump or kink, or `other_discrete_events`).
+  `hxf.format_solver_stops(process)` formats them, and `print_process_structure` shows
+  them.
 
 ### Changed
 
@@ -65,6 +69,14 @@ public API; such entries are marked **Breaking**.
   `jump_times`/`kink_times` give. `validate_discrete_events` is now
   `validate_other_discrete_events`, and its check is reported as
   `other_discrete_events`.
+- **Breaking:** the solver's jump times (`solver.jump_ts`) and `LossInputs.jump_ts` now
+  come from the `jump_times` and `kink_times` of every control plus the
+  `other_discrete_events` times, instead of from `other_discrete_events` alone, so
+  custom losses that mask dense points near jumps also mask the controls' jumps and
+  kinks. Solve results with such controls can change slightly. Padded
+  `LossInputs.jump_ts` slots hold `+inf` instead of repeating the last time (or `0`
+  for a process without stops). LOO runs started before this change cannot be
+  resumed.
 - `fit_smoothing` and `fit_smoothing_spline` with `degree=1` list every interior knot
   that is not a jump in `kink_times`.
 - `fit_timeseries_spline` with `boundaries` lists the interior boundaries, where its

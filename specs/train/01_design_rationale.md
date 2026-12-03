@@ -121,12 +121,13 @@ analytic value to ~9 digits).
 At a coincident timestamp the jump is ordered **sample first** (well-mixed
 removal: concentrations unchanged, volume drops) **then bolus** (dilute from the
 post-sample volume and add the fed mass). These state jumps are handled by the
-callback, not solver `jump_ts` hints. `jump_ts` instead contains genuine
-vector-field discontinuities from `BioProcess.other_discrete_events` (toggle with
-`solver.jump_ts`). Training/evaluation loss is still sampled only at measurement
-timestamps, so a measurement strictly before a bolus (`t_sample < t_bolus`) is
-unaffected by it. Continuous controlled feeds are not events — they are
-piecewise-linear signals evaluated inside the RHS at each `t`.
+callback, not solver `jump_ts` hints. `jump_ts` instead contains the
+vector-field discontinuities: the controls' `jump_times` and `kink_times` and the
+`BioProcess.other_discrete_events` times (toggle with `solver.jump_ts`).
+Training/evaluation loss is still sampled only at measurement timestamps, so a
+measurement strictly before a bolus (`t_sample < t_bolus`) is unaffected by it.
+Continuous controlled feeds are not events — they are piecewise-linear signals
+evaluated inside the RHS at each `t`.
 
 ## 8. Trainable-partition-only serialization
 

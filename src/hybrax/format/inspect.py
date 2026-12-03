@@ -11,9 +11,10 @@ from .dataclasses import (
     _format_bounds,
     _format_reaction_ode_lines,
 )
+from .mechanistic import solver_stops
 from .splines import _has_spline_state
 from .time_series import TimeSeries
-from .validate import _is_dynamic_series
+from .validate import _format_times, _is_dynamic_series
 
 
 def _is_spline_only_series(value: object) -> bool:
@@ -194,12 +195,39 @@ def print_process_structure(process: BioProcess, verbosity: int = 3) -> None:
                 for change in process.volume.volume_changes.values():
                     _print_volume_change_info(change, "    ")
 
+        print(f"\n{format_solver_stops(process)}")
+
         if process.reaction_ode is not None:
             print("\nReaction ODE:")
             for line in _format_reaction_ode_lines(process.reaction_ode, prefix="  "):
                 print(line)
 
     print("=" * 80)
+
+
+def format_solver_stops(process: BioProcess) -> str:
+    """Describe a process's solver stops and where each comes from.
+
+    One header line with the number of stops, then one line per source: the
+    control trace and whether the times are its jumps or kinks, or
+    `other_discrete_events`. See
+    :func:`hybrax.format.mechanistic.solver_stops`, which `hybrax.train` uses
+    as the solver's `jump_ts`.
+
+    Example output::
+
+        Solver stops (jump_ts): 3
+          base (kink): 2 at t=[10.0, 20.0]
+          other_discrete_events (event): 2 at t=[5.0, 10.0]
+    """
+    times, sources = solver_stops(process)
+    lines = [f"Solver stops (jump_ts): {times.size}"]
+    lines.extend(
+        f"  {source.name} ({source.kind}): {source.times.size} at "
+        f"{_format_times(source.times)}"
+        for source in sources
+    )
+    return "\n".join(lines)
 
 
 def _print_process_variable_info(pv, prefix: str) -> None:

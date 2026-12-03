@@ -108,7 +108,6 @@ from .serialization import (
 )
 from .trainer import (
     build_batched_loss_fn,
-    clamp_padded_time_rows,
 )
 from .training_data import (
     TARGET_SOURCE_AUTO,
@@ -147,17 +146,6 @@ def _host_view(store: TrainingDataStore) -> TrainingDataStore:
     )
 
 
-def _clamp_padded_time_rows_host(times: np.ndarray, lengths: np.ndarray) -> np.ndarray:
-    """NumPy twin of `clamp_padded_time_rows`; selection only, so exact."""
-    max_length = times.shape[1]
-    if max_length == 0:
-        return times
-    last_index = np.clip(lengths - 1, 0, max_length - 1)
-    last_values = times[np.arange(times.shape[0]), last_index]
-    tail_mask = np.arange(max_length)[None, :] >= lengths[:, None]
-    return np.where(tail_mask, last_values[:, None], times)
-
-
 def _gather_evaluation_batch(
     host_store: TrainingDataStore,
     indices: np.ndarray,
@@ -176,9 +164,7 @@ def _gather_evaluation_batch(
     jump_ts_rows = None
     if solver_use_jump_ts:
         controls = host_store.controls_store
-        jump_ts_rows = _clamp_padded_time_rows_host(
-            controls.jump_ts[indices], controls.jump_ts_lengths[indices]
-        )
+        jump_ts_rows = controls.jump_ts[indices]
     return batch, jump_ts_rows
 
 
@@ -257,7 +243,7 @@ def compute_dense_exports(
 
     The single source of dense prediction trajectories for forward and final
     training exports. The prediction grid is harvested from the same loss solve
-    (``BatchControls`` + ``other_discrete_events`` ``jump_ts``), so predictions match
+    (``BatchControls`` + the controls store's ``jump_ts``), so predictions match
     training and there is no second simulation. Returns ``(per_sample_total,
     per_sample_per_target, dense_exports)`` (loss arrays are ``np``, aligned with
     ``process_names``)."""
@@ -1034,10 +1020,7 @@ def _build_loss_and_grad(
         batch = current_store._gather_batch_rows(batch_indices)
         jump_ts_rows = None
         if solver["use_jump_ts"]:
-            jump_ts_rows = clamp_padded_time_rows(
-                current_store.controls_store.jump_ts[batch.process_indices],
-                current_store.controls_store.jump_ts_lengths[batch.process_indices],
-            )
+            jump_ts_rows = current_store.controls_store.jump_ts[batch.process_indices]
         wrapper = eqx.combine(params, trainable_static)
         # `*_pred` swallows the prediction outputs (unused in training); the
         # trailing element is the per-sample fail_time (see build_batched_loss_fn).

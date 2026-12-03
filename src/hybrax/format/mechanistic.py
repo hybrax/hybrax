@@ -5,7 +5,7 @@ and ODE right-hand sides directly from a :class:`~hybrax.format.BioProcess`. All
 modules are fully JAX-jittable via ``equinox.filter_jit``.
 
 Public API: :func:`get_process_ordering`, :func:`get_control_splines`,
-:func:`build_rhs_ode`, :func:`extract_discrete_events`,
+:func:`build_rhs_ode`, :func:`extract_discrete_events`, :func:`solver_stops`,
 :func:`build_state_splines`, :func:`build_algebraic_func`. See each
 function's own docstring for its call signature and output layout.
 
@@ -18,7 +18,8 @@ from __future__ import annotations
 
 import functools
 from collections.abc import Callable
-from typing import Any
+from dataclasses import dataclass
+from typing import Any, Literal
 
 import equinox as eqx
 import jax.numpy as jnp
@@ -929,6 +930,85 @@ def extract_discrete_events(
             f"(allowed: one sample and one bolus). Found duplicates: {details}."
         )
     return events
+
+
+@dataclass(frozen=True)
+class SolverStopSource:
+    """Stop times from one source, as returned by :func:`solver_stops`.
+
+    `name` is the control trace's name, or ``"other_discrete_events"``. `kind` is
+    ``"jump"`` or ``"kink"`` for a trace's `jump_times` or `kink_times`, and
+    ``"event"`` for `other_discrete_events`.
+    """
+
+    name: str
+    kind: Literal["jump", "kink", "event"]
+    times: np.ndarray
+
+
+def solver_stops(
+    process: BioProcess,
+) -> tuple[np.ndarray, tuple[SolverStopSource, ...]]:
+    """Return the times an adaptive solver must step onto, with their sources.
+
+    At these times the ODE right-hand side jumps or kinks, so the solver should
+    stop exactly there instead of stepping across them (``hybrax.train`` passes
+    them to diffrax as ``PIDController(jump_ts=...)``). They are the union of:
+
+    - the `jump_times` and `kink_times` of every control trace: controlled
+      continuous Inflows and Outflows and controlled process variables. A kink
+      in a cumulative flow is a jump in the rate the right-hand side uses; a
+      jump or kink in a process variable is one in the right-hand side's input.
+    - the times of `process.other_discrete_events`.
+
+    Not included: ordinary spline knots, which are smooth enough, and the
+    samples of a control stored as raw samples. Its linear interpolation steps
+    the rate at every sample, but only its declared `jump_times`/`kink_times`
+    become stops: fit such a control, or declare its critical times (in its
+    `jump_times`/`kink_times` or in `other_discrete_events`). Bolus and sampling
+    times are not stops either: the solve applies them as state jumps between
+    segments. Times outside the closed time axis are dropped.
+
+    Returns:
+        ``(times, sources)``: the sorted unique stop times, and one
+        :class:`SolverStopSource` per trace and kind that contributes times:
+        volume changes, then process variables, each in the process's order,
+        then `other_discrete_events`. A time can appear in several sources.
+    """
+    start = float(process.time_axis.start)
+    end = float(process.time_axis.end)
+    # The controls as `get_process_ordering` categorises them, without its other
+    # checks, so that inspecting a process that fails them still works.
+    traces = [
+        (name, change.values)
+        for name, change in process.volume.volume_changes.items()
+        if isinstance(change, Inflow | Outflow)
+        and change.is_controlled
+        and change.is_continuous
+    ] + [
+        (name, variable.values)
+        for name, variable in process.process_variables.items()
+        if variable.is_controlled
+    ]
+    candidates = [
+        (name, kind, times)
+        for name, values in traces
+        if isinstance(values, TimeSeries)
+        for kind, times in (("jump", values.jump_times), ("kink", values.kink_times))
+    ]
+    if process.other_discrete_events is not None:
+        candidates.append(
+            ("other_discrete_events", "event", process.other_discrete_events.times)
+        )
+
+    sources = []
+    for name, kind, times in candidates:
+        times = np.asarray(times, dtype=np.float64)
+        times = times[(times >= start) & (times <= end)]
+        if times.size:
+            sources.append(SolverStopSource(name=name, kind=kind, times=times))
+    all_times = np.unique(np.concatenate([np.empty(0)] + [s.times for s in sources]))
+    return all_times, tuple(sources)
 
 
 # ---------------------------------------------------------------------------

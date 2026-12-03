@@ -100,8 +100,12 @@ hxf.print_process_structure(process, verbosity=1)
 ```
 
 `verbosity` runs 1 to 3: 1 lists just the variable names, 2 adds data types and sizes,
-and 3 adds units, bounds and the time and value range of each series.
-`print_collection_structure` does the same across a whole collection.
+and 3 adds units, bounds and the time and value range of each series, and the
+solver stops: the controls' `jump_times` and `kink_times` and the
+`other_discrete_events` times, each with its source. `format_solver_stops(process)`
+returns just that part.
+`print_collection_structure` summarizes a whole collection; it does not list solver
+stops.
 
 ### As plots
 

@@ -1115,10 +1115,12 @@ class LossInputs(eqx.Module):
     # Training step; -1 in forward-eval contexts. For schedules / annealing.
     step: jax.Array
 
-    # Controls-discontinuity times for this sample (from
-    # ``controls.active_jump_ts``). ``None`` when the trainer ran without
-    # jump-ts. Useful for masking dense points near discontinuities; passed
-    # whether or not the dense grid is enabled.
+    # This sample's row of the padded ``ControlsStore.jump_ts`` batch: the
+    # vector-field discontinuity times (the controls' jumps and kinks plus
+    # ``other_discrete_events``), with padded slots holding ``+inf``. ``None``
+    # when the trainer ran without jump-ts. Useful for masking dense points near
+    # discontinuities (the dense-mask helpers ignore ``+inf``); passed whether or
+    # not the dense grid is enabled.
     jump_ts: jax.Array | None = None
 
     # ---- Dense-grid view. Populated iff `UserLossModule.dense_grid_n` is not

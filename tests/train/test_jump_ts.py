@@ -1,23 +1,27 @@
-"""``jump_ts`` wiring: discrete-event-sourced solver jump times.
+"""``jump_ts`` wiring: solver stops derived from the controls.
 
-``jump_ts`` are genuine vector-field discontinuity times (from
-``BioProcess.other_discrete_events``) wired to ``diffrax.PIDController(jump_ts=...)``.
-They are NOT the bolus/sample STATE-jump events (those are handled by the
-callbacks solve). With no discrete events the whole path resolves to empty /
-``None`` so the solve is a plain ``PIDController(rtol, atol)``.
+``jump_ts`` are the vector-field discontinuity times wired to
+``diffrax.PIDController(jump_ts=...)``: the declared ``jump_times`` and
+``kink_times`` of the controls plus ``BioProcess.other_discrete_events``
+(``hybrax.format.mechanistic.solver_stops``). They are NOT the bolus/sample
+STATE-jump events (those are handled by the callbacks solve). Padded slots hold
+``+inf``, which the controller never steps to. With no stops anywhere the whole path
+resolves to empty / ``None`` so the solve is a plain ``PIDController(rtol, atol)``.
 """
 
 from __future__ import annotations
 
 import jax.numpy as jnp
 import numpy as np
-import pytest
 
 from hybrax.format.dataclasses import (
     BioProcess,
     BioProcessCollection,
     BioProcessMetadata,
     DiscreteEvents,
+    FeedMedium,
+    Inflow,
+    Outflow,
     ProcessVariable,
     ReactorMedium,
     ReactorMediumComponent,
@@ -25,12 +29,236 @@ from hybrax.format.dataclasses import (
     TimeAxis,
     TimeSeries,
     Volume,
+    VolumeChange,
 )
-from hybrax.train.controls_store import ControlsStore, _discrete_event_jump_ts
-from hybrax.train.trainer import clamp_padded_time_rows
+from hybrax.format.inspect import format_solver_stops, print_process_structure
+from hybrax.format.mechanistic import solver_stops
+from hybrax.format.validate import validate_breaks
+from hybrax.train.controls_store import ControlsStore
+from hybrax.train.dense import (
+    dense_point_mask_away_from_jumps,
+    dense_triple_mask_away_from_jumps,
+)
+
+
+def _linear_spline(breaks, values, slopes, **kwargs) -> TimeSeries:
+    """Piecewise-linear spline from each piece's start value and slope."""
+    return TimeSeries(
+        breaks=breaks,
+        coeffs=[[value, slope, 0.0, 0.0] for value, slope in zip(values, slopes)],
+        segment_start_piece_idx=kwargs.pop("segment_start_piece_idx", [0]),
+        **kwargs,
+    )
 
 
 def _process(other_discrete_events: DiscreteEvents | None) -> BioProcess:
+    """A process with every kind of trace that could, or must not, add stops.
+
+    Controlled: an Inflow with kinks at 0.3, 0.6, 1.0 (the time axis end) and
+    1.1 (outside it), an Outflow with a kink at 0.6, a pH spline with a jump at
+    0.45 and a kink at 0.8, and a temperature stored as raw samples with a
+    declared kink at 0.5. Not stops: a modeled (not controlled) feed with a kink
+    at 0.65, a modeled DO spline with a kink at 0.7, and a discrete sample at 0.4
+    whose series declares a jump there.
+    """
+    feed = _linear_spline(
+        [0.0, 0.3, 0.6, 1.0, 1.1, 1.2],
+        [0.0, 0.3, 0.9, 1.1, 1.15],
+        [1.0, 2.0, 0.5, 0.5, 1.0],
+        kink_times=[0.3, 0.6, 1.0, 1.1],
+    )
+    modeled_feed = _linear_spline(
+        [0.0, 0.65, 1.0], [0.0, 0.065], [0.1, 0.2], kink_times=[0.65]
+    )
+    harvest = _linear_spline(
+        [0.0, 0.6, 1.0], [0.0, -0.06], [-0.1, -0.2], kink_times=[0.6]
+    )
+    pH = _linear_spline(
+        [0.0, 0.45, 0.8, 1.0],
+        [7.0, 6.8, 6.8],
+        [0.0, 0.0, 1.0],
+        segment_start_piece_idx=[0, 1],
+        jump_times=[0.45],
+        kink_times=[0.8],
+    )
+    DO = _linear_spline([0.0, 0.7, 1.0], [50.0, 50.0], [0.0, -10.0], kink_times=[0.7])
+
+    def pv(name, values, is_controlled=True):
+        return ProcessVariable(
+            name=name, unit="-", is_controlled=is_controlled, values=values
+        )
+
+    return BioProcess(
+        metadata=BioProcessMetadata(name="p1", process_type="fed_batch"),
+        time_axis=TimeAxis(unit="h", start=0.0, end=1.0, time_reference="start"),
+        volume=Volume(
+            initial_volume=1.0,
+            unit="L",
+            volume_changes={
+                "feed": Inflow(
+                    name="feed",
+                    unit="L",
+                    is_controlled=True,
+                    is_continuous=True,
+                    values=feed,
+                    feed_medium=FeedMedium(
+                        name="feed", density=1.0, density_unit="kg/L"
+                    ),
+                ),
+                "harvest": Outflow(
+                    name="harvest",
+                    unit="L",
+                    is_controlled=True,
+                    is_continuous=True,
+                    values=harvest,
+                ),
+                "sample": Outflow(
+                    name="sample",
+                    unit="L",
+                    is_controlled=True,
+                    is_continuous=False,
+                    values=TimeSeries(times=[0.4], values=[-0.01], jump_times=[0.4]),
+                ),
+                "modeled_feed": Inflow(
+                    name="modeled_feed",
+                    unit="L",
+                    is_controlled=False,
+                    is_continuous=True,
+                    values=modeled_feed,
+                    feed_medium=FeedMedium(
+                        name="modeled_feed", density=1.0, density_unit="kg/L"
+                    ),
+                ),
+            },
+        ),
+        reactor_medium=ReactorMedium(
+            name="rm",
+            density=1.0,
+            density_unit="kg/L",
+            components={
+                "biomass": ReactorMediumComponent(
+                    name="biomass", unit="g/L", concentration=StaticVariable(0.1)
+                )
+            },
+        ),
+        process_variables={
+            "pH": pv("pH", pH),
+            "T": pv(
+                "T",
+                TimeSeries(
+                    times=[0.0, 0.2, 0.5, 1.0],
+                    values=[30.0, 31.0, 32.0, 30.0],
+                    kink_times=[0.5],
+                ),
+            ),
+            "DO": pv("DO", DO, is_controlled=False),
+        },
+        other_discrete_events=other_discrete_events,
+    )
+
+
+_EVENTS = DiscreteEvents(times=jnp.asarray([0.0, 0.15, 0.3]))
+
+
+def test_solver_stops_unite_control_jumps_kinks_and_other_events():
+    process = _process(_EVENTS)
+    assert validate_breaks(process)[0]
+
+    times, sources = solver_stops(process)
+
+    # Duplicates (0.3 from feed and the events, 0.6 from feed and harvest) merge.
+    # The closed time axis keeps 0.0 and 1.0. Not included: the feed kink at 1.1
+    # outside the time axis, T's samples, the modeled feed's kink at 0.65, the
+    # modeled DO's kink at 0.7 and the discrete sample's jump at 0.4.
+    np.testing.assert_array_equal(times, [0.0, 0.15, 0.3, 0.45, 0.5, 0.6, 0.8, 1.0])
+    assert [(s.name, s.kind, s.times.tolist()) for s in sources] == [
+        ("feed", "kink", [0.3, 0.6, 1.0]),
+        ("harvest", "kink", [0.6]),
+        ("pH", "jump", [0.45]),
+        ("pH", "kink", [0.8]),
+        ("T", "kink", [0.5]),
+        ("other_discrete_events", "event", [0.0, 0.15, 0.3]),
+    ]
+
+
+def test_solver_stops_ignore_volume_changes_that_are_not_flows():
+    # `get_process_ordering` makes no control of a base `VolumeChange`, so its
+    # kinks must not become stops either.
+    process = _process(_EVENTS)
+    process.volume.volume_changes["other"] = VolumeChange(
+        name="other",
+        unit="L",
+        is_controlled=True,
+        is_continuous=True,
+        values=_linear_spline(
+            [0.0, 0.55, 1.0], [0.0, 0.055], [0.1, 0.2], kink_times=[0.55]
+        ),
+    )
+    np.testing.assert_array_equal(
+        solver_stops(process)[0], [0.0, 0.15, 0.3, 0.45, 0.5, 0.6, 0.8, 1.0]
+    )
+
+
+def test_controls_store_pads_derived_jump_ts_across_processes():
+    without_events = _process(None)
+    without_events.metadata.name = "p2"
+    store = ControlsStore.from_collection(
+        BioProcessCollection(
+            metadata={}, processes={"p1": _process(_EVENTS), "p2": without_events}
+        )
+    )
+
+    assert store.shape_metadata["max_jump_ts_length"] == 8
+    np.testing.assert_array_equal(np.asarray(store.jump_ts_lengths), [8, 6])
+    np.testing.assert_array_equal(
+        np.asarray(store.get_controls("p1").active_jump_ts),
+        [0.0, 0.15, 0.3, 0.45, 0.5, 0.6, 0.8, 1.0],
+    )
+    np.testing.assert_array_equal(
+        np.asarray(store.get_controls("p2").active_jump_ts),
+        [0.3, 0.45, 0.5, 0.6, 0.8, 1.0],
+    )
+    np.testing.assert_array_equal(
+        np.asarray(store.jump_ts)[1], [0.3, 0.45, 0.5, 0.6, 0.8, 1.0, np.inf, np.inf]
+    )
+
+
+def test_process_without_stops_gets_no_finite_stop_and_keeps_dense_points():
+    with_stop = _process_without_stops()
+    with_stop.other_discrete_events = DiscreteEvents(times=jnp.asarray([0.5]))
+    store = ControlsStore.from_collection(
+        BioProcessCollection(
+            metadata={}, processes={"p1": with_stop, "p2": _process_without_stops()}
+        )
+    )
+
+    row = store.jump_ts[1]
+    assert not np.any(np.isfinite(np.asarray(row)))
+    # The loss's dense masks keep every point, including those near t=0.
+    dense_t = jnp.linspace(0.0, 1.0, 11)
+    assert bool(jnp.all(dense_point_mask_away_from_jumps(dense_t, row, 0.05)))
+    assert bool(jnp.all(dense_triple_mask_away_from_jumps(dense_t, row, 0.05)))
+
+
+def test_format_solver_stops_lists_each_source():
+    assert format_solver_stops(_process(_EVENTS)).splitlines() == [
+        "Solver stops (jump_ts): 8",
+        "  feed (kink): 3 at t=[0.3, 0.6, 1.0]",
+        "  harvest (kink): 1 at t=[0.6]",
+        "  pH (jump): 1 at t=[0.45]",
+        "  pH (kink): 1 at t=[0.8]",
+        "  T (kink): 1 at t=[0.5]",
+        "  other_discrete_events (event): 3 at t=[0.0, 0.15, 0.3]",
+    ]
+
+
+def test_print_process_structure_shows_solver_stops(capsys):
+    process = _process(_EVENTS)
+    print_process_structure(process)
+    assert format_solver_stops(process) in capsys.readouterr().out
+
+
+def _process_without_stops() -> BioProcess:
     return BioProcess(
         metadata=BioProcessMetadata(name="p1", process_type="fed_batch"),
         time_axis=TimeAxis(unit="h", start=0.0, end=1.0, time_reference="start"),
@@ -50,53 +278,16 @@ def _process(other_discrete_events: DiscreteEvents | None) -> BioProcess:
                 name="CF",
                 unit="g/L",
                 is_controlled=True,
-                values=TimeSeries(
-                    times=jnp.asarray([0.0, 1.0]), values=jnp.asarray([1.0, 1.1])
-                ),
+                values=TimeSeries(times=[0.0, 1.0], values=[1.0, 1.1]),
             )
         },
-        other_discrete_events=other_discrete_events,
     )
 
 
-def _collection(other_discrete_events: DiscreteEvents | None) -> BioProcessCollection:
-    return BioProcessCollection(
-        metadata={}, processes={"p1": _process(other_discrete_events)}
-    )
-
-
-def test_discrete_event_jump_ts_none_is_empty():
-    assert _discrete_event_jump_ts(_process(None)) == []
-
-
-def test_discrete_event_jump_ts_sorted_and_deduped():
-    de = DiscreteEvents(times=jnp.asarray([0.7, 0.2, 0.7, 0.4]))
-    got = _discrete_event_jump_ts(_process(de))
-    assert got == pytest.approx([0.2, 0.4, 0.7], abs=1e-6)
-
-
-def test_controls_store_sources_jump_ts_from_discrete_events():
+def test_controls_store_empty_jump_ts_without_stops():
     store = ControlsStore.from_collection(
-        _collection(DiscreteEvents(times=jnp.asarray([0.25, 0.75])))
+        BioProcessCollection(metadata={}, processes={"p1": _process_without_stops()})
     )
-    assert store.shape_metadata["max_jump_ts_length"] == 2
-    per_process = store.get_controls("p1")
-    assert int(per_process.jump_ts_length) == 2
-    np.testing.assert_allclose(
-        np.asarray(per_process.active_jump_ts), [0.25, 0.75], atol=1e-6
-    )
-
-
-def test_controls_store_empty_jump_ts_without_discrete_events():
-    store = ControlsStore.from_collection(_collection(None))
     assert store.shape_metadata["max_jump_ts_length"] == 0
     # width-0 jump_ts ⇒ the solver receives ``jump_ts=None`` (plain solve).
     assert store.jump_ts.shape[1] == 0
-
-
-def test_clamp_padded_time_rows_handles_zero_width():
-    # The no-discrete-events case: a width-0 jump_ts array must not crash the
-    # gather inside clamp_padded_time_rows; it passes through unchanged.
-    rows = jnp.zeros((3, 0))
-    out = clamp_padded_time_rows(rows, jnp.zeros((3,), dtype=jnp.int32))
-    assert out.shape == (3, 0)

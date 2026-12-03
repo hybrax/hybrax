@@ -220,12 +220,16 @@ class SolverConfig(ConfigBase):
     ``1e-5``/``1e-7``) are diffrax's adaptive-step relative/absolute
     tolerances. ``jump_ts`` (default ``True``) tells the step-size
     controller about the process's own known vector-field discontinuity
-    times (from ``BioProcess.other_discrete_events``, e.g. discrete control
-    steps), so it anticipates them instead of discovering them by trial and
-    error; turning it off makes the controller behave like a plain
-    ``PIDController(rtol, atol)``. This is independent of bolus/sample state
-    jumps, which are always applied through a separate event mechanism
-    regardless of this flag.
+    times, so it steps onto them instead of discovering them by trial and
+    error. These are the controls' ``jump_times`` and ``kink_times`` plus the
+    ``BioProcess.other_discrete_events`` times; see
+    :func:`hybrax.format.mechanistic.solver_stops`. A control stored as raw
+    samples adds only its declared times, not its samples, although its linear
+    interpolation steps the rate at every sample: fit it, or declare its
+    critical times. Turning ``jump_ts`` off makes the controller
+    behave like a plain ``PIDController(rtol, atol)``. This is independent of
+    bolus/sample state jumps, which are always applied through a separate
+    event mechanism regardless of this flag.
     """
 
     max_steps: int = Field(2048, gt=0)

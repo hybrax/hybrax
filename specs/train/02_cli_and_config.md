@@ -428,7 +428,7 @@ directory.
 | `max_steps` | 2048 (>0) | Max solver steps per solve. |
 | `rtol` | 1e-5 (>0) | Relative tolerance. |
 | `atol` | 1e-7 (>0) | Absolute tolerance. |
-| `jump_ts` | true | Pass `BioProcess.other_discrete_events` vector-field discontinuities as `jump_ts` hints. |
+| `jump_ts` | true | Pass the vector-field discontinuities (the controls' `jump_times` and `kink_times` and `BioProcess.other_discrete_events`) as `jump_ts` hints. |
 
 **`checkpoint`** — [`CheckpointConfig`](../../src/hybrax/train/run_config.py)
 

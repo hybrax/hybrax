@@ -19,6 +19,7 @@ from hybrax.format.dataclasses import (
     BioProcess,
     BioProcessCollection,
     BioProcessMetadata,
+    DiscreteEvents,
     FeedMedium,
     FeedMediumComponent,
     Inflow,
@@ -1397,6 +1398,39 @@ def _differing_parent_augmented_collection():
     return BioProcessCollection(
         processes={"p1": p1, "p2": p2, "p2_aug": augmented}, metadata={}
     )
+
+
+def test_jump_ts_padding_round_trips_and_must_stay_inf(tmp_path):
+    collection = _differing_parent_augmented_collection()
+    collection.processes["p1"].other_discrete_events = DiscreteEvents(
+        times=jnp.asarray([0.5, 1.0])
+    )
+    artifact = tmp_path / "artifact"
+    _artifact_from_collection(artifact, collection, ("p1",), ("p2",))
+
+    loaded = load_runtime_artifact(artifact, fold_id=0).training_data.controls_store
+    np.testing.assert_array_equal(
+        np.asarray(loaded.jump_ts), [[0.5, 1.0], [np.inf, np.inf], [np.inf, np.inf]]
+    )
+    name = "shared.controls.jump_ts"
+    manifest = json.loads((artifact / "manifest.json").read_text())
+    original = np.load(artifact / manifest["arrays"][name]["file"], allow_pickle=False)
+    lengths_name = "shared.controls.jump_ts_lengths"
+    lengths = np.load(
+        artifact / manifest["arrays"][lengths_name]["file"], allow_pickle=False
+    )
+    # A finite padded slot, and a NaN as a process's only active stop.
+    corrupted_padding = original.copy()
+    corrupted_padding[1, 0] = 0.0
+    nan_stop = original.copy()
+    nan_stop[1, 0] = np.nan
+    singleton = lengths.copy()
+    singleton[1] = 1
+    for jump_ts, jump_lengths in ((corrupted_padding, lengths), (nan_stop, singleton)):
+        _rewrite_array(artifact, name, jump_ts)
+        _rewrite_array(artifact, lengths_name, jump_lengths)
+        with pytest.raises(ValueError, match="jump_ts: invalid active time axis"):
+            load_runtime_artifact(artifact, fold_id=0)
 
 
 def test_mixed_flow_artifact_rhs_matches_direct_process_matrices(tmp_path):

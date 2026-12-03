@@ -18,7 +18,13 @@ A hierarchical view of one `BioProcess`.
 |-----------|-------|
 | 1 | Which variables exist — component, process-variable, and volume-change names |
 | 2 | Adds data types and sizes |
-| 3 | Adds units, value ranges, and spline status (default) |
+| 3 | Adds units, value ranges, spline status, and solver stops with sources (default) |
+
+### `format_solver_stops(process)`
+
+The solver stops of `hybrax.format.mechanistic.solver_stops` as text: a header
+with their number, then one line per source (control trace and `jump` or `kink`,
+or `other_discrete_events` and `event`) with its count and times.
 
 ### `print_collection_structure(collection, verbosity=3)`
 

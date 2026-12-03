@@ -39,7 +39,7 @@ from .runtime_context import (
 )
 from .training_data import TrainingDataStore
 
-FORMAT_VERSION = 6
+FORMAT_VERSION = 7
 _FLOW_SIGN_VALIDATION_VERSION = 1
 _CONTROL_ARRAYS = (
     "spline_breaks",
@@ -1237,7 +1237,8 @@ def _validate_semantic_arrays(
     if any(
         not np.all(np.isfinite(validated_controls[name]))
         for name in float_arrays
-        if name != "spline_breaks"
+        # Padded with +inf; checked per row below.
+        if name not in ("spline_breaks", "jump_ts")
     ):
         raise ValueError("runtime controls contain non-finite values")
     if np.any(validated_controls["min_V"] <= 0):
@@ -1292,8 +1293,11 @@ def _validate_semantic_arrays(
         active_jumps = jump_ts[row, : int(jump_lengths[row])]
         if not _strictly_increasing(active_grid):
             raise ValueError("shared.controls.linear_grid: invalid active time axis")
-        if not _strictly_increasing(active_jumps) or _outside_time_window(
-            active_jumps, start, end
+        if (
+            not np.all(np.isfinite(active_jumps))
+            or not _strictly_increasing(active_jumps)
+            or _outside_time_window(active_jumps, start, end)
+            or not np.all(np.isposinf(jump_ts[row, int(jump_lengths[row]) :]))
         ):
             raise ValueError("shared.controls.jump_ts: invalid active time axis")
         for kind, times, strict_end in (

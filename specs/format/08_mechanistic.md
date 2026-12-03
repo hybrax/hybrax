@@ -202,6 +202,22 @@ Zero-magnitude deltas (`< 1e-15`) are dropped. At most one sample and one bolus
 per timestamp — more raises, because the outcome would depend on an
 undefined ordering.
 
+### `solver_stops(process)`
+
+Returns `(times, sources)`: the times an adaptive solver must step onto, because
+the right-hand side jumps or kinks there. `times` is the sorted union of
+
+- the `jump_times` and `kink_times` of every controlled continuous Inflow and
+  Outflow and controlled process variable, and
+- the `other_discrete_events` times,
+
+restricted to the closed time axis. Ordinary knots add none, and a control stored
+as raw samples adds only its declared times, not its samples.
+`sources` holds one `SolverStopSource(name, kind, times)` per trace and kind
+(`"jump"`, `"kink"`, or `"event"` for `other_discrete_events`). `hybrax.train` uses
+`times` as the solver's `jump_ts`; `format_solver_stops(process)` and
+`print_process_structure` show the sources.
+
 ### `build_state_splines(process, ordering)`
 
 Returns `{state_name: callable}` for every non-volume state, giving the measured
