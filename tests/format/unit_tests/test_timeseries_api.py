@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import dataclasses
+
 import numpy as np
 import pytest
 
@@ -53,6 +55,7 @@ def test_io_round_trip_preserves_canonical_fields() -> None:
         values=[3.0, 4.0, 5.0],
         derived=True,
         jump_times=[1.0],
+        kink_times=[0.5, 1.5],
         breaks=[0.0, 1.0, 2.0],
         coeffs=[[1.0, 2.0, 3.0, 4.0], [2.0, 3.0, 4.0, 5.0]],
         segment_start_piece_idx=[0],
@@ -71,9 +74,68 @@ def test_io_round_trip_preserves_canonical_fields() -> None:
         np.asarray(rebuilt.segment_start_piece_idx),
         np.asarray(original.segment_start_piece_idx),
     )
+    np.testing.assert_array_equal(np.asarray(rebuilt.jump_times), [1.0])
+    np.testing.assert_array_equal(np.asarray(rebuilt.kink_times), [0.5, 1.5])
     assert rebuilt.derived is True
     assert rebuilt.continuity_side == "left"
     assert rebuilt.metadata == {"source": "api-test"}
+
+
+def test_kink_times_default_empty_and_load_from_dict_without_key() -> None:
+    payload = TimeSeries(times=[0.0, 1.0], values=[1.0, 2.0]).to_dict()
+    del payload["kink_times"]
+    loaded = TimeSeries.from_dict(payload)
+    assert loaded.kink_times.shape == (0,)
+    assert loaded.kink_times.dtype == np.float64
+
+
+def _kinked_line(kinks: list[float], jump: float | None = None) -> TimeSeries:
+    """Linear spline on [0, 4] with breaks at its kinks and optional jump.
+
+    Only the kink and jump metadata matter here, not the trace's shape.
+    """
+    breaks = sorted({0.0, *kinks, 4.0} | ({jump} if jump is not None else set()))
+    n = len(breaks) - 1
+    coeffs = np.zeros((n, 4))
+    coeffs[:, 0] = 1.0 + np.asarray(breaks[:-1])
+    coeffs[:, 1] = 1.0
+    return TimeSeries(
+        times=[0.0, 2.0, 4.0],
+        values=[1.0, 3.0, 5.0],
+        breaks=breaks,
+        coeffs=coeffs,
+        segment_start_piece_idx=[0] if jump is None else [0, breaks.index(jump)],
+        jump_times=[] if jump is None else [jump],
+        kink_times=kinks,
+    )
+
+
+def _drop_spline(ts: TimeSeries) -> TimeSeries:
+    return dataclasses.replace(
+        ts, breaks=None, coeffs=None, segment_start_piece_idx=None
+    )
+
+
+@pytest.mark.parametrize("op", ["mul", "div"])
+@pytest.mark.parametrize("spline", [True, False])
+def test_scalar_op_keeps_kinks(op, spline) -> None:
+    ts = _kinked_line([1.0]) if spline else _drop_spline(_kinked_line([1.0]))
+    out = ts * 2.0 if op == "mul" else ts / 2.0
+    np.testing.assert_array_equal(np.asarray(out.kink_times), [1.0])
+
+
+@pytest.mark.parametrize("op", ["add", "sub", "mul", "div"])
+@pytest.mark.parametrize("spline", [True, False])
+def test_binary_op_unions_kinks_minus_jumps(op, spline) -> None:
+    # a: kinks at 0.5 and 1; b: kink at 3, jump at 1.
+    # -> result kinks [0.5, 3] (1 is a jump), jumps [1].
+    a = _kinked_line([0.5, 1.0])
+    b = _kinked_line([3.0], jump=1.0)
+    if not spline:
+        a, b = _drop_spline(a), _drop_spline(b)
+    out = {"add": a + b, "sub": a - b, "mul": a * b, "div": a / b}[op]
+    np.testing.assert_array_equal(np.asarray(out.jump_times), [1.0])
+    np.testing.assert_array_equal(np.asarray(out.kink_times), [0.5, 3.0])
 
 
 def test_exact_add_matches_pointwise_eval() -> None:

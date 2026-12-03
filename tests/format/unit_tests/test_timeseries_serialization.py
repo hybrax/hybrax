@@ -403,3 +403,29 @@ def test_pseudobatch_transform_loader_rejects_malformed_feed_corrections() -> No
 
         with pytest.raises(ValueError, match="feed_corrections must be a dictionary"):
             load_process_collection(out_dir)
+
+
+def test_kink_times_roundtrip_and_old_payload_loads_without_kinks() -> None:
+    process = _build_process()
+    process.process_variables["pH"] = ProcessVariable(
+        name="pH",
+        unit="",
+        is_controlled=True,
+        values=_ts([0.0, 10.0], [7.0, 7.1], kink_times=[4.0]),
+    )
+    collection = BioProcessCollection(metadata=None, processes={"p": process})
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        out_dir = Path(tmpdir) / "collection"
+        save_process_collection(collection, out_dir)
+        loaded = load_process_collection(out_dir)
+        payload = _read_payload(out_dir / "data.json")
+        stored = payload["processes"]["p"]["process_variables"]["pH"]["values"]
+        del stored["kink_times"]
+        with open(out_dir / "data.json", "w") as fh:
+            json.dump(payload, fh)
+        old = load_process_collection(out_dir)
+
+    loaded_ph = loaded.processes["p"].process_variables["pH"].values
+    assert loaded_ph.kink_times.tolist() == [4.0]
+    assert old.processes["p"].process_variables["pH"].values.kink_times.shape == (0,)

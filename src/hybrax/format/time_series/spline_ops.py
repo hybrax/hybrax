@@ -11,6 +11,11 @@ import numpy as np
 
 VALID_SIDES = ("left", "right")
 
+# Relative tolerance of the break checks and the floor of the span they scale
+# with, relative to max|value|; see `break_tolerances`.
+BREAK_RTOL = 1e-9
+BREAK_SPAN_FLOOR = 1e-4
+
 
 def validate_side(side: str, *, name: str = "side") -> None:
     """Raise ``ValueError`` unless ``side`` is ``'left'`` or ``'right'``."""
@@ -269,3 +274,72 @@ def merge_segment_starts(
     if out[0] != 0:
         out = np.concatenate([np.asarray([0], dtype=np.int32), out], axis=0)
     return jnp.asarray(np.unique(out), dtype=jnp.int32)
+
+
+def _piece_right_ends(
+    breaks: np.ndarray, coeffs: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return each piece's value and slope at its right end."""
+    h = np.diff(breaks)
+    a, b, c, d = coeffs.T
+    value = a + h * (b + h * (c + h * d))
+    slope = b + h * (2.0 * c + h * 3.0 * d)
+    return value, slope
+
+
+def break_tolerances(
+    breaks: Any, coeffs: Any, values: Any | None = None
+) -> tuple[float, float]:
+    """Return the `(value_tol, slope_tol)` for break checks on one spline.
+
+    Use these for every roundoff check of a stored spline's value or slope
+    (break checks, cumulative direction), so the same quantity is compared
+    with the same tolerance everywhere:
+
+    - `value_tol = BREAK_RTOL * span`
+    - `slope_tol = BREAK_RTOL * span / duration`
+
+    `span = max(ptp(v), BREAK_SPAN_FLOOR * max|v|)`, or 1 if that is 0, where
+    `v` are the sampled `values` if given and non-empty, else the spline's
+    values at the breaks (both sides). The floor keeps a near-constant trace
+    with a large offset from getting a tolerance below its evaluation
+    roundoff, which scales with `|v|`. `duration` is `breaks[-1] - breaks[0]`.
+
+    Raises:
+        ValueError: If `breaks`, `values` or `coeffs` are not finite.
+    """
+    breaks = np.asarray(breaks, dtype=np.float64)
+    coeffs = np.asarray(coeffs, dtype=np.float64)
+    if values is None or np.size(values) == 0:
+        right_value, _ = _piece_right_ends(breaks, coeffs)
+        values = np.concatenate([coeffs[:, 0], right_value])
+    values = np.asarray(values, dtype=np.float64)
+    if not all(np.all(np.isfinite(a)) for a in (breaks, values, coeffs)):
+        raise ValueError("break_tolerances needs finite breaks, values and coeffs.")
+    span = max(float(np.ptp(values)), BREAK_SPAN_FLOOR * float(np.max(np.abs(values))))
+    span = span or 1.0
+    duration = float(breaks[-1] - breaks[0])
+    return BREAK_RTOL * span, BREAK_RTOL * span / duration
+
+
+def classify_breaks(
+    breaks: Any, coeffs: Any, value_tol: float, slope_tol: float
+) -> tuple[np.ndarray, np.ndarray]:
+    """Flag the value and slope steps at a spline's interior breaks.
+
+    Compares each piece's value and first derivative at its right end with the
+    next piece's value and slope at its left end, i.e. its constant and linear
+    power-basis coefficients (`coeffs[:, 0]`, `coeffs[:, 1]`). Plain numpy, so
+    call it outside `jax.jit`; get the tolerances from `break_tolerances`.
+
+    Returns:
+        Boolean arrays `(value_step, slope_step)`, one entry per interior break
+        `breaks[1:-1]`. An entry is True where the step exceeds the tolerance.
+        The two are independent: a jump usually flags both.
+    """
+    breaks = np.asarray(breaks, dtype=np.float64)
+    coeffs = np.asarray(coeffs, dtype=np.float64)
+    right_value, right_slope = _piece_right_ends(breaks, coeffs)
+    value_step = np.abs(coeffs[1:, 0] - right_value[:-1]) > value_tol
+    slope_step = np.abs(coeffs[1:, 1] - right_slope[:-1]) > slope_tol
+    return value_step, slope_step

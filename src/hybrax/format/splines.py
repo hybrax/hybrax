@@ -1396,6 +1396,8 @@ def _assert_same_timeseries(
     def _allclose_for_dtype(left_value, right_value) -> bool:
         left_arr = np.asarray(left_value)
         right_arr = np.asarray(right_value)
+        if left_arr.shape != right_arr.shape:
+            return False
         dtype = np.result_type(left_arr.dtype, right_arr.dtype)
         if np.issubdtype(dtype, np.floating):
             tol = max(
@@ -1408,7 +1410,7 @@ def _assert_same_timeseries(
             tol = _FLOAT_EQ_ATOL
         return bool(np.allclose(left_arr, right_arr, rtol=tol, atol=tol))
 
-    for attr in ("breaks", "coeffs", "jump_times"):
+    for attr in ("breaks", "coeffs", "jump_times", "kink_times"):
         left_arr = getattr(left, attr, None)
         right_arr = getattr(right, attr, None)
         if left_arr is None and right_arr is None:

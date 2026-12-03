@@ -19,6 +19,9 @@ public API; such entries are marked **Breaking**.
   into one model per fold and seed, which forward averages like any ensemble. The entry
   must set `checkpoint: "latest" | "best"` to pick each run's last or best retained
   checkpoint.
+- `TimeSeries.kink_times` lists the times where a series' value is continuous but its
+  slope steps, next to `jump_times` for value steps. It defaults to empty, is saved
+  and loaded with the series, and files without it load with no kinks.
 
 ### Changed
 

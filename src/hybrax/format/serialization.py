@@ -465,6 +465,8 @@ def _timeseries_to_dict_payload(
         payload["derived"] = bool(value.derived)
     if getattr(value, "jump_times", None) is not None:
         payload["jump_times"] = value.jump_times
+    if getattr(value, "kink_times", None) is not None:
+        payload["kink_times"] = value.kink_times
     if getattr(value, "breaks", None) is not None:
         payload["breaks"] = value.breaks
     if getattr(value, "coeffs", None) is not None:
@@ -795,6 +797,8 @@ def _timeseries_from_dict_payload(value_data: dict) -> TimeSeries:
         kwargs["derived"] = bool(value_data["derived"])
     if "jump_times" in value_data:
         kwargs["jump_times"] = value_data["jump_times"]
+    if "kink_times" in value_data:
+        kwargs["kink_times"] = value_data["kink_times"]
     if "breaks" in value_data:
         kwargs["breaks"] = value_data["breaks"]
     if "coeffs" in value_data:

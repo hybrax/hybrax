@@ -68,17 +68,44 @@ def _is_strictly_increasing(arr: jnp.ndarray) -> bool:
     return bool(np.all(np.diff(np.asarray(arr)) > 0))
 
 
+def _merged_jumps_and_kinks(
+    a: TimeSeries, b: TimeSeries
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return the jumps and kinks of a binary op result of `a` and `b`.
+
+    Jumps are the union of both operands' jumps. Kinks are the union of both
+    operands' kinks, minus any time that is a jump: a kink of one operand on a
+    jump of the other is a jump of the result.
+    """
+    jumps = np.union1d(np.asarray(a.jump_times), np.asarray(b.jump_times))
+    kinks = np.union1d(np.asarray(a.kink_times), np.asarray(b.kink_times))
+    return jumps, np.setdiff1d(kinks, jumps)
+
+
 class TimeSeries(eqx.Module):
     """Scalar-valued time series with optional samples and/or spline state.
 
-    All floating-point array fields (`times`, `values`, `jump_times`, `breaks`,
-    `coeffs`) are float64 (JAX x64 is enabled package-wide). The read-only
-    `dtype` property reports that dtype.
+    All floating-point array fields (`times`, `values`, `jump_times`,
+    `kink_times`, `breaks`, `coeffs`) are float64 (JAX x64 is enabled
+    package-wide). The read-only `dtype` property reports that dtype.
+
+    `jump_times` and `kink_times` describe the stored trace itself, not a
+    quantity derived from it. For a stored, non-derived spline series:
+
+    - a *jump* is a time where the value is discontinuous. Each jump starts a
+      spline segment (`breaks[segment_start_piece_idx[1:]]`).
+    - a *kink* is a time where the value is continuous but the first
+      derivative is discontinuous, such as a cumulative feed whose rate steps.
+      A kink in a cumulative feed is a jump in its rate. Kinks are breaks but
+      do not start segments.
+
+    Both default to empty.
     """
 
     times: jnp.ndarray | None = None
     values: jnp.ndarray | None = None
     jump_times: jnp.ndarray | None = None
+    kink_times: jnp.ndarray | None = None
     breaks: jnp.ndarray | None = None
     coeffs: jnp.ndarray | None = None
     segment_start_piece_idx: jnp.ndarray | None = None
@@ -93,6 +120,7 @@ class TimeSeries(eqx.Module):
         values: Any | None = None,
         derived: bool = False,
         jump_times: Any | None = None,
+        kink_times: Any | None = None,
         poly: PPoly | None = None,
         breaks: Any | None = None,
         coeffs: Any | None = None,
@@ -107,6 +135,8 @@ class TimeSeries(eqx.Module):
         `segment_start_piece_idx`. If `poly` and `breaks`/`coeffs` are both
         given they must agree, and `poly.continuity_side` must equal
         `continuity_side`. At least one representation is required.
+        `jump_times` and `kink_times` (see the class docstring) default to
+        empty.
         """
         # All floating-point fields are float64 (x64 enabled package-wide).
         dtype_resolved = jnp.dtype(jnp.float64)
@@ -157,15 +187,11 @@ class TimeSeries(eqx.Module):
         object.__setattr__(self, "continuity_side", continuity_side)
         object.__setattr__(self, "metadata", metadata)
 
-        if jump_times is None:
+        for name, value in (("jump_times", jump_times), ("kink_times", kink_times)):
+            if value is None:
+                value = jnp.asarray([], dtype=dtype_resolved)
             object.__setattr__(
-                self, "jump_times", jnp.asarray([], dtype=dtype_resolved)
-            )
-        else:
-            object.__setattr__(
-                self,
-                "jump_times",
-                _as_float_array("jump_times", jump_times, dtype_resolved, ndim=1),
+                self, name, _as_float_array(name, value, dtype_resolved, ndim=1)
             )
 
         if has_discrete:
@@ -300,9 +326,12 @@ class TimeSeries(eqx.Module):
         if poly is None:
             raise ValueError("spline representation required for derivative")
         new_poly = poly.derivative(order=order)
+        # TODO: the derivative's jumps and kinks are not yet reclassified; the
+        # original's are passed through unchanged.
         return TimeSeries(
             derived=True,
             jump_times=self.jump_times,
+            kink_times=self.kink_times,
             breaks=new_poly.breaks,
             coeffs=new_poly.coeffs,
             segment_start_piece_idx=self.segment_start_piece_idx,
@@ -353,6 +382,7 @@ class TimeSeries(eqx.Module):
                 values=out_values,
                 derived=True,
                 jump_times=self.jump_times,
+                kink_times=self.kink_times,
                 breaks=self.breaks,
                 coeffs=self.coeffs * scalar,
                 segment_start_piece_idx=self.segment_start_piece_idx,
@@ -368,6 +398,7 @@ class TimeSeries(eqx.Module):
             values=self.values * scalar,
             derived=True,
             jump_times=self.jump_times,
+            kink_times=self.kink_times,
             continuity_side=self.continuity_side,
             metadata=self.metadata,
         )
@@ -389,6 +420,7 @@ class TimeSeries(eqx.Module):
                 values=out_values,
                 derived=True,
                 jump_times=self.jump_times,
+                kink_times=self.kink_times,
                 breaks=self.breaks,
                 coeffs=self.coeffs / scalar,
                 segment_start_piece_idx=self.segment_start_piece_idx,
@@ -404,6 +436,7 @@ class TimeSeries(eqx.Module):
             values=self.values / scalar,
             derived=True,
             jump_times=self.jump_times,
+            kink_times=self.kink_times,
             continuity_side=self.continuity_side,
             metadata=self.metadata,
         )
@@ -444,19 +477,13 @@ class TimeSeries(eqx.Module):
             out_values = left_discrete / right_discrete
         else:
             raise ValueError("invalid discrete binary operation")
-        out_jumps = np.unique(
-            np.concatenate(
-                [
-                    np.asarray(self.jump_times, dtype=np.dtype(self.dtype)),
-                    np.asarray(other.jump_times, dtype=np.dtype(self.dtype)),
-                ]
-            )
-        )
+        out_jumps, out_kinks = _merged_jumps_and_kinks(self, other)
         return TimeSeries(
             times=out_times,
             values=out_values,
             derived=True,
-            jump_times=jnp.asarray(out_jumps, dtype=self.dtype),
+            jump_times=out_jumps,
+            kink_times=out_kinks,
             continuity_side=self.continuity_side,
             metadata={"source": "discrete_binary_op", "op": op},
         )
@@ -499,14 +526,7 @@ class TimeSeries(eqx.Module):
             other.segment_start_piece_idx,
             merged_breaks,
         )
-        out_jumps = np.unique(
-            np.concatenate(
-                [
-                    np.asarray(self.jump_times, dtype=np.dtype(self.dtype)),
-                    np.asarray(other.jump_times, dtype=np.dtype(self.dtype)),
-                ]
-            )
-        )
+        out_jumps, out_kinks = _merged_jumps_and_kinks(self, other)
         out_times, out_values = grid_utils.synthesize_binary_samples(
             self.times,
             self.values,
@@ -518,7 +538,8 @@ class TimeSeries(eqx.Module):
             times=out_times,
             values=out_values,
             derived=True,
-            jump_times=jnp.asarray(out_jumps, dtype=self.dtype),
+            jump_times=out_jumps,
+            kink_times=out_kinks,
             breaks=merged_breaks,
             coeffs=out_coeffs,
             segment_start_piece_idx=out_starts,
@@ -598,19 +619,13 @@ class TimeSeries(eqx.Module):
                     raise ZeroDivisionError("discrete denominator near zero")
                 out_values = left_discrete / right_discrete
 
-        out_jumps = np.unique(
-            np.concatenate(
-                [
-                    np.asarray(self.jump_times, dtype=np.dtype(self.dtype)),
-                    np.asarray(other.jump_times, dtype=np.dtype(self.dtype)),
-                ]
-            )
-        )
+        out_jumps, out_kinks = _merged_jumps_and_kinks(self, other)
         return TimeSeries(
             times=out_times,
             values=out_values,
             derived=True,
-            jump_times=jnp.asarray(out_jumps, dtype=self.dtype),
+            jump_times=out_jumps,
+            kink_times=out_kinks,
             breaks=jnp.asarray(breaks, dtype=self.dtype),
             coeffs=jnp.asarray(coeffs, dtype=self.dtype),
             segment_start_piece_idx=jnp.asarray([0], dtype=jnp.int32),
