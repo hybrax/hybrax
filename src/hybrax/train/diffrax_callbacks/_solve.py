@@ -16,6 +16,7 @@ Features:
 from __future__ import annotations
 
 import diffrax
+import equinox.internal as eqxi
 import jax
 import jax.numpy as jnp
 
@@ -409,11 +410,13 @@ def diffeqsolve_with_callbacks(
             ts_window = jax.lax.dynamic_slice(output_times, (start,), (window,))
             # Clipping is required (diffrax rejects ts outside [t0, t1]) and exact at
             # both ends; it is monotone, so an ascending grid stays ascending.
+            # ``made_jump`` feeds the repair of skipped end slots below.
             saveat = diffrax.SaveAt(
                 subs=(
                     diffrax.SubSaveAt(ts=jnp.clip(ts_window, t_current, segment_t1)),
                     diffrax.SubSaveAt(t1=True),
-                )
+                ),
+                made_jump=True,
             )
         else:
             saveat = diffrax.SaveAt(t1=True)
@@ -436,12 +439,23 @@ def diffeqsolve_with_callbacks(
 
         if has_output:
             seg_saved, stop_ys = sol.ys
-            _, stop_ts = sol.ts
+            seg_saved_ts, stop_ts = sol.ts
             y_at_stop = stop_ys[-1]
             t_at_stop = stop_ts[-1]
         else:
             y_at_stop = sol.ys[-1]
             t_at_stop = sol.ts[-1]
+
+        R = diffrax.RESULTS
+        # A segment that ended without an event reached its planned end. Under
+        # ``vmap``, if any lane has a root-found event, Diffrax root-finds in every
+        # lane; a lane without one gets the end of its last step as its stop, which is
+        # ``prevbefore(end)`` after a jump bump, and its saves after that are dropped.
+        # Use the planned end, so the preset match, the affect time, the output
+        # ownership below and the next segment's start all agree. Otherwise the next
+        # segment would own the output time at the end too and overwrite its
+        # pre-affect row.
+        t_at_stop = jnp.where(sol.result == R.successful, segment_t1, t_at_stop)
 
         # A segment "fails" when diffrax bails before reaching segment_t1. Treat every
         # result EXCEPT the two legitimate stops as failure: ``successful`` (reached the
@@ -465,7 +479,6 @@ def diffeqsolve_with_callbacks(
         # ``physical_solve.solve_physical_states`` and
         # ``trainer.evaluate_sample_with_loss_module``). Callers must not rely on the
         # raw inf sentinel surviving into loss-facing state — only on ``fail_time``.
-        R = diffrax.RESULTS
         seg_failed = (sol.result != R.successful) & (sol.result != R.event_occurred)
 
         # Trajectory-level budget. A per-segment bound alone would be grid-dependent:
@@ -502,9 +515,25 @@ def diffeqsolve_with_callbacks(
             # first unreached output slot; the actual stop-time bound then leaves every
             # later row at its initial ``inf``. Failed segments keep the planned bound
             # because their reached slots remain useful and their unreached slots
-            # already contain ``inf``.
+            # already contain ``inf``. A segment without an event owns up to its
+            # planned end (``t_at_stop`` is snapped to it above).
             ownership_t1 = jnp.where(seg_failed, segment_t1, t_at_stop)
             owns = (ts_window > t_current) & (ts_window <= ownership_t1) & live
+            # Diffrax can skip an output time at the end of a segment, or one ULP
+            # before it, when a controller ``jump_ts`` sits there (diffrax issue #791,
+            # fix in PR #800): the last step stops just before the jump, the jump
+            # bump then moves the clock to the end and the loop exits without saving.
+            # Such a slot keeps Diffrax's ``inf`` save time. Fill exactly those from
+            # the separately saved final (pre-affect) state, which is the state at
+            # that time to within a few ULP. The conditions keep the fill this narrow:
+            # any other unwritten slot stays ``inf``, so ``solve_physical_states``
+            # raises on it. Only owned slots reach the buffer (below), and a failed
+            # segment's ``y_at_stop`` is already the ``inf`` sentinel, so neither needs
+            # a condition here. Remove this fill once a released diffrax fix passes
+            # the regression tests in ``test_output_grid.py``.
+            near_end = ts_window >= eqxi.prevbefore(jax.lax.stop_gradient(ownership_t1))
+            unwritten = ~jnp.isfinite(seg_saved_ts) & near_end & sol.made_jump
+            seg_saved = jnp.where(unwritten[:, None], y_at_stop, seg_saved)
             # A bailing segment's REACHED slots are genuine converged values, so
             # they are kept (poisoning them would put ``inf`` into rows
             # ``fail_time`` calls valid).

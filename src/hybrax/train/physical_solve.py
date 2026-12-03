@@ -145,8 +145,9 @@ def solve_physical_states(
     ``fail_time`` (loss, and the dense export's validity mask).
 
     Reactor-volume depletion is a fatal error, not a solver failure represented by
-    ``fail_time``. That guarantee requires Equinox runtime errors to remain enabled;
-    setting ``EQX_ON_ERROR=off`` deliberately disables it.
+    ``fail_time``, and so is a non-finite active row of a healthy solve (a solver
+    bug, never a prediction). These guarantees require Equinox runtime errors to
+    remain enabled; setting ``EQX_ON_ERROR=off`` deliberately disables them.
 
     `max_steps` (from the run config's `solver.max_steps`) is the **budget for the whole
     solve**: it bounds each segment's inner solve and the running sum across segments,
@@ -402,6 +403,16 @@ def solve_physical_states(
         jnp.any(depleted),
         "trajectory reached minimum reactor volume at a requested output.",
     )
+    # A healthy solve writes every row it owns, so a non-finite active row there is a
+    # solver bug. Fail loudly rather than let the fallback below pass ``y0`` off as a
+    # prediction. Padded rows and rows of a failed solve are excluded.
+    failed = jnp.isfinite(fail_time)
+    nonfinite = ~jnp.all(jnp.isfinite(states), axis=1)
+    states = eqx.error_if(
+        states,
+        jnp.any(meas_active & nonfinite & ~failed),
+        "healthy solve left a non-finite output row.",
+    )
     # Replace post-failure rows with a finite ``y0`` placeholder so the
     # ``penalty(state) * mask`` idiom stays safe (an inf left in makes
     # ``0 * inf = nan`` poison the loss/gradient even for a masked row). The caller
@@ -412,6 +423,9 @@ def solve_physical_states(
     # classifies rows up to ``fail_time + _FAIL_TIME_EPS`` as valid, while the solve
     # writes ``inf`` for every slot it did not reach — so an output time inside that
     # 1e-4 window is called valid AND is ``inf``. Time alone is therefore not a
-    # sufficient test for finiteness here.
+    # sufficient test for finiteness here. The guard above has already raised for a
+    # non-finite active row of a healthy solve, so this arm only reaches rows of a
+    # failed solve and padding. Padding must stay finite too: the trainer evaluates
+    # every output row and the default loss squares residuals before masking.
     states = jnp.where(post_fail[:, None] | ~jnp.isfinite(states), y0[None, :], states)
     return states, fail_time

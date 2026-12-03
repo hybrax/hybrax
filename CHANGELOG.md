@@ -111,6 +111,18 @@ public API; such entries are marked **Breaking**.
   `hybrax.train.physical_solve.solve_physical_states`, which now always returns
   `(states, fail_time)`.
 
+### Fixed
+
+- An output row at a sample, bolus or end time that is also a solver jump time
+  (`jump_ts`) no longer holds the initial state when the solver reaches that time
+  in a single step; the row now holds the solved state. A non-finite measurement
+  row of a successful solve now raises instead of being replaced by the initial
+  state.
+- `diffeqsolve_with_callbacks` under `jax.vmap` with a `ContinuousCallback`: when
+  another lane has a root event, a lane whose segment ends at a `jump_ts` no longer
+  leaves the rows there `inf`, and the row at such a preset no longer holds the
+  post-affect state.
+
 ## [0.4.0] - 2026-12-01
 
 ### Added

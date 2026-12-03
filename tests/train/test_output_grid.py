@@ -12,7 +12,9 @@ possible, and the per-segment output WINDOW that keeps it fast:
   5. asking for a finer output grid does not change the answer at the measurement times
      (it used to: every extra point was another segment boundary);
   6. a process with zero bolus AND zero sample events solves (the tier-A preset array is
-     then empty, which used to be a hard ``argmin`` error).
+     then empty, which used to be a hard ``argmin`` error);
+  7. an output time at a ``jump_ts`` that is also a segment end still gets its row, and
+     a non-finite active row of a healthy solve raises instead of being masked.
 """
 
 from __future__ import annotations
@@ -21,6 +23,7 @@ import math
 from itertools import pairwise
 
 import diffrax
+import equinox as eqx
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -28,6 +31,7 @@ import pytest
 from stateful_helpers import build_stateful_wrapper, default_stateful_scale_kwargs
 
 import hybrax.train.controls_store as controls_store_module
+import hybrax.train.physical_solve as physical_solve_module
 from hybrax.format.dataclasses import (
     BioProcess,
     BioProcessCollection,
@@ -47,6 +51,8 @@ from hybrax.format.dataclasses import (
 from hybrax.train.controls_store import ControlsStore, _output_window_bounds
 from hybrax.train.dense import build_union_time_grid
 from hybrax.train.diffrax_callbacks import (
+    CallbackSet,
+    ContinuousCallback,
     PresetTimeCallback,
     diffeqsolve_with_callbacks,
 )
@@ -56,11 +62,28 @@ from hybrax.train.training_data import TrainingDataStore
 T_END = 240.0
 
 
-def _process(name: str, *, n_sample: int, n_bolus: int, n_extra_meas: int = 0):
-    """Fed-batch process with a controllable number of sample/bolus events."""
-    sample_ts = np.linspace(8.0, T_END - 8.0, n_sample) if n_sample else np.empty(0)
+def _process(
+    name: str,
+    *,
+    n_sample: int = 0,
+    n_bolus: int = 0,
+    n_extra_meas: int = 0,
+    sample_ts: np.ndarray | None = None,
+    t_end: float = T_END,
+    feed_kink: float | None = None,
+):
+    """Fed-batch process with a controllable number of sample/bolus events.
+
+    ``sample_ts`` places the samples explicitly instead of spreading ``n_sample`` of
+    them; every sample time is also a measurement time. ``feed_kink`` adds a
+    controlled continuous feed whose rate jumps there, a real vector-field jump that
+    becomes a ``jump_ts`` of the controls; ``inf`` adds the same feed without a jump.
+    """
+    if sample_ts is None:
+        sample_ts = np.linspace(8.0, t_end - 8.0, n_sample) if n_sample else np.empty(0)
+    n_sample = len(sample_ts)
     bolus_ts = (
-        np.linspace(12.0, T_END - 12.0, n_bolus) + 0.37 if n_bolus else np.empty(0)
+        np.linspace(12.0, t_end - 12.0, n_bolus) + 0.37 if n_bolus else np.empty(0)
     )
     volume_changes = {}
     if n_sample:
@@ -97,11 +120,13 @@ def _process(name: str, *, n_sample: int, n_bolus: int, n_extra_meas: int = 0):
                 },
             ),
         )
-    extra = np.linspace(1.0, T_END - 1.0, n_extra_meas) if n_extra_meas else np.empty(0)
-    meas_ts = np.unique(np.concatenate([[0.0], sample_ts, extra, [T_END]]))
+    if feed_kink is not None:
+        volume_changes["feed"] = _feed(feed_kink, t_end)
+    extra = np.linspace(1.0, t_end - 1.0, n_extra_meas) if n_extra_meas else np.empty(0)
+    meas_ts = np.unique(np.concatenate([[0.0], sample_ts, extra, [t_end]]))
     return BioProcess(
         metadata=BioProcessMetadata(name=name, process_type="fed_batch"),
-        time_axis=TimeAxis(unit="h", start=0.0, end=T_END, time_reference="start"),
+        time_axis=TimeAxis(unit="h", start=0.0, end=t_end, time_reference="start"),
         volume=Volume(initial_volume=1.0, unit="L", volume_changes=volume_changes),
         reactor_medium=ReactorMedium(
             name="rm",
@@ -122,26 +147,55 @@ def _process(name: str, *, n_sample: int, n_bolus: int, n_extra_meas: int = 0):
     ), jnp.asarray(meas_ts, dtype=jnp.float64)
 
 
+def _feed(kink: float, t_end: float) -> Inflow:
+    """Controlled feed of cumulative volume, rate 0.01 L/h up to ``kink`` and 1 L/h
+    after it (``kink = inf``: no jump)."""
+    if np.isinf(kink):
+        values = TimeSeries(
+            breaks=[0.0, t_end + 1.0],
+            coeffs=[[0.0, 0.01, 0.0, 0.0]],
+            segment_start_piece_idx=[0],
+        )
+    else:
+        values = TimeSeries(
+            breaks=[0.0, kink, t_end + 1.0],
+            coeffs=[[0.0, 0.01, 0.0, 0.0], [0.01 * kink, 1.0, 0.0, 0.0]],
+            segment_start_piece_idx=[0],
+            kink_times=[kink],
+        )
+    return Inflow(
+        name="feed",
+        unit="L",
+        is_controlled=True,
+        is_continuous=True,
+        values=values,
+        feed_medium=FeedMedium(name="feed", density=1.0, density_unit="kg/L"),
+    )
+
+
 def _wrapper(process):
     from hybrax.train.defaults import DefaultStatefulReactionModule
 
     module = DefaultStatefulReactionModule(
         key=jax.random.key(0),
         n_latent=1,
-        **default_stateful_scale_kwargs(n_controlled_inflows=0),
+        **default_stateful_scale_kwargs(
+            n_controlled_inflows=int("feed" in process.volume.volume_changes)
+        ),
     )
     return build_stateful_wrapper(process, module)
 
 
-def _solve(wrapper, t_eval, n_linspace=0):
+def _solve(wrapper, t_eval, n_linspace=0, *, n_measured=None, jump_ts=None):
     return solve_physical_states(
         wrapper,
         t_eval=t_eval,
-        n_measured=t_eval.shape[0],
+        n_measured=t_eval.shape[0] if n_measured is None else n_measured,
         RAW_y0=jnp.asarray([0.5, 1.0], dtype=jnp.float64),
         max_steps=100_000,
         rtol=1e-8,
         atol=1e-10,
+        jump_ts=None if jump_ts is None else jnp.asarray(jump_ts, dtype=jnp.float64),
         n_linspace=n_linspace,
     )[0]
 
@@ -502,3 +556,253 @@ def test_answer_is_independent_of_the_output_grid_size(n_sample, n_bolus):
         assert jnp.allclose(states[sample_idx], reference, rtol=1e-6, atol=1e-9), (
             f"n_prediction={n_prediction} moved the measurement-time values"
         )
+
+
+# --------------------------------------------------------------------------------
+# 7. Output rows at ``jump_ts`` segment ends, and the non-finite-row guard.
+# --------------------------------------------------------------------------------
+
+# The fill for skipped end slots works around diffrax issue #791 (fix in PR #800).
+# These tests are its regression tests: once a released diffrax passes them without
+# the fill, remove it.
+
+
+@pytest.mark.parametrize(
+    "sample_ts,t_end,jump_t",
+    [
+        pytest.param([1.0], 1.00001, 1.00001, id="terminal"),
+        pytest.param([10.0, 10.00001], 20.0, 10.00001, id="interior"),
+        pytest.param(
+            [10.0, 10.00001], 20.0, np.nextafter(10.00001, 0.0), id="ulp-before-end"
+        ),
+    ],
+)
+def test_output_row_at_a_jump_at_a_segment_end_is_written(sample_ts, t_end, jump_t):
+    """A short segment whose first step reaches for its end stops just before a
+    ``jump_ts`` at (or one ULP before) that end; the jump then moves diffrax's clock
+    to the end and it never saves the output time there. The row used to stay ``inf``
+    and was then silently replaced by ``y0``. ``jump_ts`` changes nothing in this
+    RHS, so the solve without it is the reference. The jump is also an output time,
+    so the ULP case puts a measurement there too."""
+    process, meas = _process("p", sample_ts=np.asarray(sample_ts), t_end=t_end)
+    wrapper = _wrapper(process)
+    grid = jnp.unique(jnp.concatenate([meas, jnp.asarray([jump_t])]))
+    reference = _solve(wrapper, grid, n_linspace=grid.shape[0])
+    states = _solve(wrapper, grid, n_linspace=grid.shape[0], jump_ts=[jump_t])
+    assert jnp.allclose(states, reference, rtol=1e-6, atol=1e-9)
+
+
+def test_output_rows_at_a_terminal_control_jump_are_written():
+    """The same at a real vector-field jump: the feed rate jumps at ``t_end``, so the
+    controls themselves put ``t_end`` into ``jump_ts``, and the union grid holds
+    ``t_end`` twice. The rows at ``t_end`` must equal the solve of the same feed
+    without the jump, which only differs after ``t_end``."""
+    t_end = 1.00001
+    process, meas = _process(
+        "p", sample_ts=np.asarray([1.0]), t_end=t_end, feed_kink=t_end
+    )
+    wrapper = _wrapper(process)
+    jump_ts = wrapper.controls.active_jump_ts
+    assert jump_ts.tolist() == [t_end]
+    grid, *_ = build_union_time_grid(meas, meas.shape[0], n_prediction=5)
+    grid = grid.astype(jnp.float64)
+    assert int(jnp.sum(grid == t_end)) == 2
+    smooth, _ = _process(
+        "p", sample_ts=np.asarray([1.0]), t_end=t_end, feed_kink=np.inf
+    )
+    reference = _solve(_wrapper(smooth), grid, n_linspace=5)
+    states = _solve(wrapper, grid, n_linspace=5, jump_ts=jump_ts)
+    assert jnp.allclose(states, reference, rtol=1e-6, atol=1e-9)
+
+
+def _vmapped_solve(callbacks_for_root, output_times, jump_ts):
+    """``diffeqsolve_with_callbacks`` with ``dy/dt = 1``, batched over two lanes whose
+    continuous-callback roots are 2 (never fires) and 0.3 (fires)."""
+
+    def solve(root):
+        return diffeqsolve_with_callbacks(
+            diffrax.ODETerm(lambda t, y, args: jnp.ones_like(y)),
+            diffrax.Tsit5(),
+            t0=0.0,
+            t1=1.0,
+            dt0=1.0,
+            y0=jnp.zeros(1, dtype=jnp.float64),
+            callbacks=callbacks_for_root(root),
+            max_events=4,
+            output_times=jnp.asarray(output_times, dtype=jnp.float64),
+            stepsize_controller=diffrax.PIDController(
+                rtol=1e-8, atol=1e-10, jump_ts=jnp.asarray(jump_ts, dtype=jnp.float64)
+            ),
+            max_steps=64,
+        ).output_states[..., 0]
+
+    return jax.vmap(solve)(jnp.asarray([2.0, 0.3], dtype=jnp.float64))
+
+
+def _root_callback(root):
+    return ContinuousCallback(
+        condition_fn=lambda y, t, args: t - root,
+        affect_fn=lambda y, t, args: y + 1000.0,
+    )
+
+
+def test_batched_lane_owns_and_fills_the_rows_at_its_end():
+    """Under ``vmap``, the event in the other lane makes diffrax report the first
+    lane's end one ULP early. The first lane still reached ``t1`` and must own (and
+    fill) both rows there."""
+    states = _vmapped_solve(_root_callback, [0.0, 0.4, 1.0, 1.0], [1.0])
+    np.testing.assert_allclose(states[0], [0.0, 0.4, 1.0, 1.0], atol=1e-9)
+    np.testing.assert_allclose(states[1], [0.0, 1000.4, 1001.0, 1001.0], atol=1e-6)
+
+
+def test_batched_lane_keeps_the_pre_affect_row_at_a_preset():
+    """The same early stop at a preset: the next segment must start at the preset,
+    not one ULP before it. Otherwise it also owns the output time at the preset and
+    overwrites its pre-affect row with the post-affect state."""
+
+    def callbacks(root):
+        return CallbackSet(
+            PresetTimeCallback(
+                times=jnp.asarray([0.5], dtype=jnp.float64),
+                affect_fn=lambda y, t, args, i: y + 100.0,
+            ),
+            _root_callback(root),
+        )
+
+    states = _vmapped_solve(callbacks, [0.0, 0.5, 0.5, 1.0], [0.5])
+    np.testing.assert_allclose(states[0], [0.0, 0.5, 0.5, 101.0], atol=1e-9)
+    np.testing.assert_allclose(states[1], [0.0, 1000.5, 1000.5, 1101.0], atol=1e-6)
+
+
+@pytest.mark.parametrize(
+    "hole,jump_ts",
+    [
+        pytest.param(0.5, [1.0], id="away-from-the-end"),
+        pytest.param(1.0, None, id="at-the-end-without-a-jump"),
+    ],
+)
+def test_other_unwritten_slots_stay_inf(monkeypatch, hole, jump_ts):
+    """The fill is only for the diffrax skip it works around. Any other owned slot
+    diffrax leaves unwritten stays ``inf``, so ``solve_physical_states`` raises on
+    it: one away from the segment end (the last step did jump), or one at the end
+    when the last step made no jump."""
+    original = diffrax.diffeqsolve
+
+    def drop_save(*args, **kwargs):
+        sol = original(*args, **kwargs)
+        (ts, t_stop), (ys, y_stop) = sol.ts, sol.ys
+        dropped = ts == hole
+        ts = jnp.where(dropped, jnp.inf, ts)
+        ys = jnp.where(dropped[:, None], jnp.inf, ys)
+        return eqx.tree_at(lambda s: (s.ts, s.ys), sol, ((ts, t_stop), (ys, y_stop)))
+
+    monkeypatch.setattr(diffrax, "diffeqsolve", drop_save)
+    states = diffeqsolve_with_callbacks(
+        diffrax.ODETerm(lambda t, y, args: -y),
+        diffrax.Tsit5(),
+        t0=0.0,
+        t1=2.0,
+        dt0=1e-2,
+        y0=jnp.ones(1, dtype=jnp.float64),
+        callbacks=PresetTimeCallback(
+            times=jnp.asarray([1.0], dtype=jnp.float64),
+            affect_fn=lambda y, t, args, i: y * 0.5,
+        ),
+        max_events=2,
+        output_times=jnp.asarray([0.0, 0.5, 1.0, 2.0], dtype=jnp.float64),
+        stepsize_controller=diffrax.PIDController(
+            rtol=1e-8,
+            atol=1e-10,
+            jump_ts=None if jump_ts is None else jnp.asarray(jump_ts, jnp.float64),
+        ),
+        max_steps=10_000,
+    ).output_states[:, 0]
+    is_hole = np.asarray([0.0, 0.5, 1.0, 2.0]) == hole
+    assert bool(jnp.all(jnp.isinf(states[is_hole])))
+    assert bool(jnp.all(jnp.isfinite(states[~is_hole])))
+
+
+def test_the_fill_never_overwrites_a_written_slot(monkeypatch):
+    """The fill writes only slots diffrax left unwritten. Here the end slot of a
+    short last segment would be skipped (a ``jump_ts`` at the end); the patched
+    solve marks it as written with a sentinel value, which must survive."""
+    original = diffrax.diffeqsolve
+    t_end = 1.00001
+
+    def write_end(*args, **kwargs):
+        sol = original(*args, **kwargs)
+        (ts, t_stop), (ys, y_stop) = sol.ts, sol.ys
+        at_end = kwargs["saveat"].subs[0].ts == t_end
+        ts = jnp.where(at_end, t_end, ts)
+        ys = jnp.where(at_end[:, None], 123.0, ys)
+        return eqx.tree_at(lambda s: (s.ts, s.ys), sol, ((ts, t_stop), (ys, y_stop)))
+
+    monkeypatch.setattr(diffrax, "diffeqsolve", write_end)
+    states = diffeqsolve_with_callbacks(
+        diffrax.ODETerm(lambda t, y, args: -0.3 * y),
+        diffrax.Tsit5(),
+        t0=0.0,
+        t1=t_end,
+        dt0=1e-2,
+        y0=jnp.ones(1, dtype=jnp.float64),
+        callbacks=PresetTimeCallback(
+            times=jnp.asarray([1.0], dtype=jnp.float64),
+            affect_fn=lambda y, t, args, i: y * 0.5,
+        ),
+        max_events=2,
+        output_times=jnp.asarray([0.0, 1.0, t_end], dtype=jnp.float64),
+        stepsize_controller=diffrax.PIDController(
+            rtol=1e-8, atol=1e-10, jump_ts=jnp.asarray([t_end], dtype=jnp.float64)
+        ),
+        max_steps=10_000,
+    ).output_states[:, 0]
+    assert float(states[-1]) == 123.0
+
+
+def _inject_output_row(monkeypatch, row, *, fail_time=None):
+    """Make the callbacks solve report output row ``row`` as unwritten (``inf``), and
+    optionally a failure at ``fail_time``."""
+    original = physical_solve_module.diffeqsolve_with_callbacks
+
+    def injected(*args, **kwargs):
+        sol = original(*args, **kwargs)
+        sol = eqx.tree_at(
+            lambda s: s.output_states, sol, sol.output_states.at[row].set(jnp.inf)
+        )
+        if fail_time is not None:
+            sol = eqx.tree_at(
+                lambda s: s.fail_time, sol, jnp.asarray(fail_time, sol.fail_time.dtype)
+            )
+        return sol
+
+    monkeypatch.setattr(physical_solve_module, "diffeqsolve_with_callbacks", injected)
+
+
+def test_nonfinite_active_row_of_a_healthy_solve_raises(monkeypatch):
+    process, meas = _process("p", n_sample=3)
+    _inject_output_row(monkeypatch, 2)
+    with pytest.raises(Exception, match="non-finite output row"):
+        jax.block_until_ready(_solve(_wrapper(process), meas))
+
+
+def test_nonfinite_row_of_a_failed_solve_gets_the_fallback(monkeypatch):
+    """A failed solve leaves unreached rows ``inf``, including one inside the
+    ``fail_time`` boundary tolerance that the time mask still calls valid. That row is
+    the solve's own failure, so it gets the finite ``y0`` placeholder, not an error."""
+    process, meas = _process("p", n_sample=3)
+    _inject_output_row(monkeypatch, 2, fail_time=meas[2])
+    states = _solve(_wrapper(process), meas)
+    assert bool(jnp.all(jnp.isfinite(states)))
+    # No sample at t0, so the reported t0 row is ``y0`` itself.
+    assert jnp.allclose(states[2], states[0], rtol=1e-12)
+
+
+def test_nonfinite_padded_row_gets_the_placeholder(monkeypatch):
+    """Padding is never a prediction, so it does not raise, but it must still be
+    finite: the trainer evaluates every row and the default loss squares residuals
+    before masking."""
+    process, meas = _process("p", n_sample=3)
+    padded = jnp.concatenate([meas, meas[-1:]])
+    _inject_output_row(monkeypatch, meas.shape[0])
+    states = _solve(_wrapper(process), padded, n_measured=meas.shape[0])
+    assert bool(jnp.all(jnp.isfinite(states)))
