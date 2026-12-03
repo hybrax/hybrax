@@ -63,7 +63,7 @@ BioProcess                       one experimental run
  │    └─ is_controlled: bool              True = known input, False = modeled state
  ├─ reaction_ode: ReactionOde         dc/dt expressions (auto-filled if omitted)
  ├─ pseudobatch_transform: Optional[PseudobatchTransform]
- └─ discrete_events: Optional[DiscreteEvents]
+ └─ other_discrete_events: Optional[DiscreteEvents]   extra solver stop times
 
 AugmentedBioProcess(BioProcess)  synthetic sibling of a real run
  └─ parent_process: str          key of its parent in the same container

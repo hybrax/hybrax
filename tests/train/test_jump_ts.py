@@ -1,7 +1,7 @@
 """``jump_ts`` wiring: discrete-event-sourced solver jump times.
 
 ``jump_ts`` are genuine vector-field discontinuity times (from
-``BioProcess.discrete_events``) wired to ``diffrax.PIDController(jump_ts=...)``.
+``BioProcess.other_discrete_events``) wired to ``diffrax.PIDController(jump_ts=...)``.
 They are NOT the bolus/sample STATE-jump events (those are handled by the
 callbacks solve). With no discrete events the whole path resolves to empty /
 ``None`` so the solve is a plain ``PIDController(rtol, atol)``.
@@ -30,7 +30,7 @@ from hybrax.train.controls_store import ControlsStore, _discrete_event_jump_ts
 from hybrax.train.trainer import clamp_padded_time_rows
 
 
-def _process(discrete_events: DiscreteEvents | None) -> BioProcess:
+def _process(other_discrete_events: DiscreteEvents | None) -> BioProcess:
     return BioProcess(
         metadata=BioProcessMetadata(name="p1", process_type="fed_batch"),
         time_axis=TimeAxis(unit="h", start=0.0, end=1.0, time_reference="start"),
@@ -55,13 +55,13 @@ def _process(discrete_events: DiscreteEvents | None) -> BioProcess:
                 ),
             )
         },
-        discrete_events=discrete_events,
+        other_discrete_events=other_discrete_events,
     )
 
 
-def _collection(discrete_events: DiscreteEvents | None) -> BioProcessCollection:
+def _collection(other_discrete_events: DiscreteEvents | None) -> BioProcessCollection:
     return BioProcessCollection(
-        metadata={}, processes={"p1": _process(discrete_events)}
+        metadata={}, processes={"p1": _process(other_discrete_events)}
     )
 
 

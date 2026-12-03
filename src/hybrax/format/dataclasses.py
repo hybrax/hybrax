@@ -118,7 +118,16 @@ class ProcessOrdering:
 
 @dataclass
 class DiscreteEvents:
-    """Discrete event times: bolus feeds, sampling, volume jumps, and similar."""
+    """Sorted, unique event times with optional labels and metadata.
+
+    As `BioProcess.other_discrete_events`, the times are extra stops for the
+    adaptive solver. List only stops that neither a discrete volume change nor a
+    control's `jump_times`/`kink_times` already gives: bolus and sampling times
+    come from the discrete volume changes, which the solve applies as state jumps,
+    and control discontinuities come from the series' `jump_times`/`kink_times`.
+    For example, list the sample times of a control stored as raw samples, whose
+    linear interpolation steps the rate at every sample.
+    """
 
     times: jnp.ndarray  # sorted, unique event times
     labels: list | None = None
@@ -239,7 +248,8 @@ class BioProcessMetadata:
     `{"operator": "AB", "events": [{"time": 12.0, "label": "induction"}]}`. Write
     times in the process's `time_axis`. An entry has no effect on the hybrid model:
     an event that changes the dynamics, such as induction, also needs a
-    `ProcessVariable` and a `discrete_events` time for the discontinuity.
+    `ProcessVariable` whose trace declares the discontinuity in its `jump_times`
+    or `kink_times`.
 
     `extra` supports JSON types and boolean, integer and float arrays. Most other
     values raise `TypeError` on save. Arrays load as JAX arrays, tuples as lists, and
@@ -540,7 +550,8 @@ class BioProcess:
 
     ``reaction_ode`` auto-generates from ``reactor_medium``/
     ``process_variables`` if not supplied; see
-    ``_auto_generate_reaction_ode``.
+    ``_auto_generate_reaction_ode``. ``other_discrete_events`` lists extra
+    solver stop times; see `DiscreteEvents` for what belongs there.
     """
 
     metadata: BioProcessMetadata | None
@@ -548,7 +559,7 @@ class BioProcess:
     volume: Volume
     reactor_medium: ReactorMedium
     process_variables: dict[str, ProcessVariable] = field(default_factory=dict)
-    discrete_events: DiscreteEvents | None = None
+    other_discrete_events: DiscreteEvents | None = None
     reaction_ode: ReactionOde | None = None
     pseudobatch_transform: PseudobatchTransform | None = None
 

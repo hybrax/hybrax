@@ -409,7 +409,7 @@ the controlled `feed` inflow, its feed medium, and the reactor volume.
 In this synthetic dataset, the reactor volume is only known on the 12-hour grid.
 Linear interpolation of the cumulative feed gives a constant feed rate within
 each interval, and that rate can jump at every interior sample time. The
-importer declares the 19 times from 12 to 228 h as `DiscreteEvents`. Hybrax
+importer lists the 19 times from 12 to 228 h in `other_discrete_events`. Hybrax
 passes them to the solver's step-size controller, so the solver steps exactly
 onto each jump instead of smoothing over it.
 

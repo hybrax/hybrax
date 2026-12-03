@@ -1388,7 +1388,7 @@ def _differing_parent_augmented_collection():
         volume=deepcopy(p2.volume),
         reactor_medium=deepcopy(p2.reactor_medium),
         process_variables=deepcopy(p2.process_variables),
-        discrete_events=deepcopy(p2.discrete_events),
+        other_discrete_events=deepcopy(p2.other_discrete_events),
         reaction_ode=deepcopy(p2.reaction_ode),
         pseudobatch_transform=deepcopy(p2.pseudobatch_transform),
         parent_process="p2",

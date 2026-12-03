@@ -122,7 +122,7 @@ At a coincident timestamp the jump is ordered **sample first** (well-mixed
 removal: concentrations unchanged, volume drops) **then bolus** (dilute from the
 post-sample volume and add the fed mass). These state jumps are handled by the
 callback, not solver `jump_ts` hints. `jump_ts` instead contains genuine
-vector-field discontinuities from `BioProcess.discrete_events` (toggle with
+vector-field discontinuities from `BioProcess.other_discrete_events` (toggle with
 `solver.jump_ts`). Training/evaluation loss is still sampled only at measurement
 timestamps, so a measurement strictly before a bolus (`t_sample < t_bolus`) is
 unaffected by it. Continuous controlled feeds are not events — they are

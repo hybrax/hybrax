@@ -64,7 +64,9 @@ def _process(name, flows, *, measured=(0.0, 2.0), jumps=(), initial_volume=1.0):
             },
         ),
         process_variables={},
-        discrete_events=DiscreteEvents(times=jnp.asarray(jumps)) if jumps else None,
+        other_discrete_events=DiscreteEvents(times=jnp.asarray(jumps))
+        if jumps
+        else None,
     )
 
 

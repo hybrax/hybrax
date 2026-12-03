@@ -3,6 +3,7 @@ Tests for hybrax.format.splines: spline fitting, serialization, evaluation,
 and pseudobatch transform pipeline.
 """
 
+import json
 import tempfile
 from itertools import pairwise
 from pathlib import Path
@@ -405,7 +406,7 @@ def test_spline_json_roundtrip():
         )
 
 
-def test_discrete_events_json_roundtrip():
+def test_other_discrete_events_json_roundtrip():
     """DiscreteEvents survive JSON save/load on BioProcess."""
     de = DiscreteEvents(times=jnp.array([3.0, 12.0]), labels=["a", "b"])
     rm = ReactorMedium(name="m", density=1.0, density_unit="kg/L")
@@ -414,7 +415,7 @@ def test_discrete_events_json_roundtrip():
         time_axis=TimeAxis(unit="h", start=0.0, end=20.0, time_reference="inoculation"),
         volume=Volume(initial_volume=1.0, unit="L"),
         reactor_medium=rm,
-        discrete_events=de,
+        other_discrete_events=de,
     )
     cs = BioProcessCollection(
         case_id="cs", organism="E. coli", citation="test", processes={"p": proc}
@@ -423,12 +424,14 @@ def test_discrete_events_json_roundtrip():
     with tempfile.TemporaryDirectory() as tmpdir:
         path = Path(tmpdir) / "test.json"
         save_process_collection(cs, path)
+        saved_keys = json.loads(path.read_text())["processes"]["p"].keys()
         loaded = load_process_collection(path)
 
+    assert "other_discrete_events" in saved_keys
     loaded_proc = loaded.processes["p"]
-    assert loaded_proc.discrete_events is not None
-    assert jnp.allclose(loaded_proc.discrete_events.times, jnp.array([3.0, 12.0]))
-    assert loaded_proc.discrete_events.labels == ["a", "b"]
+    assert loaded_proc.other_discrete_events is not None
+    assert jnp.allclose(loaded_proc.other_discrete_events.times, jnp.array([3.0, 12.0]))
+    assert loaded_proc.other_discrete_events.labels == ["a", "b"]
 
 
 def test_no_interpolator_field():

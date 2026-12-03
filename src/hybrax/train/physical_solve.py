@@ -192,8 +192,8 @@ def solve_physical_states(
     # TIER A — segment boundaries. Only bolus and sample events, because only they jump
     # the state (see ``affect_fn``). Output times are NOT here: they are read out with
     # ``SaveAt(ts=...)`` inside a segment, which is interpolation and costs no solver
-    # steps. Vector-field kinks (control-spline knots, ``discrete_events``) are handled
-    # by ``PIDController(jump_ts=...)`` below and were never boundaries either.
+    # steps. Vector-field kinks (control-spline knots, ``other_discrete_events``) are
+    # handled by ``PIDController(jump_ts=...)`` below and were never boundaries either.
     # Inactive/padded slots are parked past t1 so they never trigger.
     BIG = t1 + jnp.asarray(1.0e6, dtype=dtype)
     bolus_times = jnp.where(bmask, bt, BIG)
@@ -261,7 +261,7 @@ def solve_physical_states(
         return apply_events(y_scl, t_node)
 
     # ``jump_ts`` = genuine vector-field discontinuity times (from
-    # ``BioProcess.discrete_events``); ``None``/empty ⇒ the controller behaves
+    # ``BioProcess.other_discrete_events``); ``None``/empty ⇒ the controller behaves
     # exactly as a plain ``PIDController(rtol, atol)``. Bolus/sample STATE jumps
     # are handled by `affect_fn` above, NOT here.
     jump_ts_arg = jump_ts if jump_ts is not None and jump_ts.shape[0] > 0 else None

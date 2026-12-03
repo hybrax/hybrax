@@ -56,6 +56,15 @@ public API; such entries are marked **Breaking**.
   measured. A collection saved with a pseudobatch transform before this release can
   fail `validate_breaks` on that filled-in total volume: set a previously generated
   `total_volume` (not a measured one) to `None`, then rebuild the transform.
+- **Breaking:** `BioProcess.discrete_events` is now `other_discrete_events`, and its
+  JSON key `discrete_events` is now `other_discrete_events`. It is only for solver stop
+  times that are neither discrete volume changes (boluses, samples) nor control
+  discontinuities (`jump_times`/`kink_times`). Loading a file with the old key raises,
+  even when its value is empty: delete the key, and list under `other_discrete_events`
+  only stop times that neither the volume changes nor the controls'
+  `jump_times`/`kink_times` give. `validate_discrete_events` is now
+  `validate_other_discrete_events`, and its check is reported as
+  `other_discrete_events`.
 - `fit_smoothing` and `fit_smoothing_spline` with `degree=1` list every interior knot
   that is not a jump in `kink_times`.
 - `fit_timeseries_spline` with `boundaries` lists the interior boundaries, where its

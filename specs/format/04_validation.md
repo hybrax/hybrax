@@ -29,15 +29,16 @@ match.
 
 ## Individual validators
 
-### `validate_discrete_events(process)`
+### `validate_other_discrete_events(process)`
 
-When discrete events are present, requires their timestamps to be one-dimensional,
-strictly increasing and unique, and within the inclusive process time axis.
+When `other_discrete_events` is present, requires its timestamps to be
+one-dimensional, strictly increasing and unique, and within the inclusive process
+time axis.
 Bounds comparisons allow a relative tolerance of `1e-7` to accommodate legacy
 float32 timestamps widened during deserialization. Optional event labels must
 have the same length as the timestamps.
 
-`SKIP discrete_events: process.discrete_events is None — timing/label checks skipped`
+`SKIP other_discrete_events: process.other_discrete_events is None: timing/label checks skipped`
 
 ### `validate_timeseries_shape(ts, name="", *, allow_empty=False)`
 
@@ -281,7 +282,7 @@ entry per problem found. Called automatically by `validate_for_publication`.
 
 Runs, in order:
 
-1. `validate_discrete_events`
+1. `validate_other_discrete_events`
 2. `validate_timeseries_shape` on reactor components, process variables, volume
    changes, and measured total volume carrying a `TimeSeries`
 3. `validate_time_axis`

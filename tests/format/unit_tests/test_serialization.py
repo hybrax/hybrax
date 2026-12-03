@@ -451,6 +451,20 @@ def test_load_process_collection_requires_time_axis(
         load_process_collection(path)
 
 
+@pytest.mark.parametrize("old_payload", [None, {}, {"times": [12.0, 24.0]}])
+def test_load_rejects_removed_discrete_events_key(
+    sample_collection, tmp_path, old_payload
+):
+    path = tmp_path / "collection.json"
+    save_process_collection(sample_collection, path)
+    document = json.loads(path.read_text(encoding="utf-8"))
+    document["processes"]["fed_batch_001"]["discrete_events"] = old_payload
+    path.write_text(json.dumps(document), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="'discrete_events' was removed"):
+        load_process_collection(path)
+
+
 @pytest.mark.parametrize("values_payload", ["missing", None])
 def test_load_volume_change_requires_values(
     sample_collection, tmp_path, values_payload

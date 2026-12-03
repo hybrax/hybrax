@@ -87,8 +87,11 @@ class DiscreteEvents:
     metadata: Optional[dict]
 ```
 
-An optional convenience record of event times. The authoritative source of
-events is always `volume.volume_changes` with `is_continuous=False`.
+Used as `BioProcess.other_discrete_events`: extra stop times for the adaptive
+solver. They apply no state change. Bolus and sampling events live in
+`volume.volume_changes` with `is_continuous=False`, and control discontinuities
+in the series' `jump_times`; list only stops that neither gives, such as the
+sample times of a control stored as raw samples.
 
 ### `Bounds`
 
@@ -308,7 +311,7 @@ class BioProcess:
     volume: Volume
     reactor_medium: ReactorMedium
     process_variables: Dict[str, ProcessVariable] = {}
-    discrete_events: Optional[DiscreteEvents] = None
+    other_discrete_events: Optional[DiscreteEvents] = None
     reaction_ode: Optional[ReactionOde] = None       # auto-filled
     pseudobatch_transform: Optional[PseudobatchTransform] = None
 ```

@@ -506,14 +506,14 @@ def validate_timeseries_shape(
     )
 
 
-def validate_discrete_events(process: BioProcess) -> tuple[bool, str]:
+def validate_other_discrete_events(process: BioProcess) -> tuple[bool, str]:
     """Check event time shape, ordering, bounds, and label count."""
-    events = process.discrete_events
+    events = process.other_discrete_events
     if events is None:
         return _check_result(
             "SKIP",
-            "discrete_events",
-            "process.discrete_events is None: timing/label checks skipped",
+            "other_discrete_events",
+            "process.other_discrete_events is None: timing/label checks skipped",
         )
 
     times = np.asarray(events.times)
@@ -539,10 +539,10 @@ def validate_discrete_events(process: BioProcess) -> tuple[bool, str]:
             )
 
     if errors:
-        return _check_result("FAIL", "discrete_events", _join_details(errors))
+        return _check_result("FAIL", "other_discrete_events", _join_details(errors))
     return _check_result(
         "PASS",
-        "discrete_events",
+        "other_discrete_events",
         f"{times.shape[0]} event(s), strictly increasing, within time axis bounds",
     )
 
@@ -1116,7 +1116,7 @@ def validate_process(process: BioProcess) -> tuple[bool, list[tuple[bool, str]]]
         results.append(result)
         all_valid = all_valid and ok
 
-    _record(validate_discrete_events(process))
+    _record(validate_other_discrete_events(process))
 
     # --- TimeSeries shape checks ---
     # Reactor medium components

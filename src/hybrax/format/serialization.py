@@ -348,9 +348,10 @@ def _process_to_dict(process: BioProcess) -> dict:
 
     result["volume"] = _volume_to_dict(process.volume)
 
-    # Add discrete events if present
-    if process.discrete_events is not None:
-        result["discrete_events"] = _discrete_events_to_dict(process.discrete_events)
+    if process.other_discrete_events is not None:
+        result["other_discrete_events"] = _discrete_events_to_dict(
+            process.other_discrete_events
+        )
 
     if process.reaction_ode is not None:
         result["reaction_ode"] = _reaction_ode_to_dict(process.reaction_ode)
@@ -574,6 +575,14 @@ def _dict_to_process_collection(data: dict) -> BioProcessCollection:
     )
 
 
+_REMOVED_DISCRETE_EVENTS_MESSAGE = (
+    "BioProcess key 'discrete_events' was removed. Bolus and sampling times come "
+    "from the discrete volume changes, control discontinuities from the series' "
+    "'jump_times'/'kink_times'. List any other solver stop times under "
+    "'other_discrete_events'."
+)
+
+
 def _dict_to_process(p_data: dict) -> BioProcess:
     """Reconstruct BioProcess from dictionary."""
     # Reconstruct metadata
@@ -613,10 +622,13 @@ def _dict_to_process(p_data: dict) -> BioProcess:
     if p_data.get("volume"):
         volume = _dict_to_volume(p_data["volume"])
 
-    # Reconstruct discrete events
-    discrete_events = None
-    if p_data.get("discrete_events"):
-        discrete_events = _dict_to_discrete_events(p_data["discrete_events"])
+    if "discrete_events" in p_data:
+        raise ValueError(_REMOVED_DISCRETE_EVENTS_MESSAGE)
+    other_discrete_events = None
+    if p_data.get("other_discrete_events"):
+        other_discrete_events = _dict_to_discrete_events(
+            p_data["other_discrete_events"]
+        )
 
     reaction_ode = None
     if p_data.get("reaction_ode") is not None:
@@ -642,7 +654,7 @@ def _dict_to_process(p_data: dict) -> BioProcess:
             volume=volume,
             reactor_medium=reactor_medium,
             process_variables=process_variables,
-            discrete_events=discrete_events,
+            other_discrete_events=other_discrete_events,
             reaction_ode=reaction_ode,
             pseudobatch_transform=pseudobatch_transform,
             parent_process=parent,
@@ -654,7 +666,7 @@ def _dict_to_process(p_data: dict) -> BioProcess:
         volume=volume,
         reactor_medium=reactor_medium,
         process_variables=process_variables,
-        discrete_events=discrete_events,
+        other_discrete_events=other_discrete_events,
         reaction_ode=reaction_ode,
         pseudobatch_transform=pseudobatch_transform,
     )

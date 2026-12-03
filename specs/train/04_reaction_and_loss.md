@@ -304,7 +304,7 @@ The measurement-grid fields are:
 - `reaction_module`: the `RateModule`, the source of all `SCALE_*`.
 - `step` (scalar): training step, or −1 during forward evaluation.
 - `jump_ts` (`n_jump_ts` or `None`): genuine vector-field discontinuity times
-  from `controls.active_jump_ts`, sourced from `BioProcess.discrete_events`;
+  from `controls.active_jump_ts`, sourced from `BioProcess.other_discrete_events`;
   use them to mask dense points or triples near jumps.
 
 **Dense-grid view** — populated iff the loss module declares

@@ -220,7 +220,7 @@ class SolverConfig(ConfigBase):
     ``1e-5``/``1e-7``) are diffrax's adaptive-step relative/absolute
     tolerances. ``jump_ts`` (default ``True``) tells the step-size
     controller about the process's own known vector-field discontinuity
-    times (from ``BioProcess.discrete_events``, e.g. discrete control
+    times (from ``BioProcess.other_discrete_events``, e.g. discrete control
     steps), so it anticipates them instead of discovering them by trial and
     error; turning it off makes the controller behave like a plain
     ``PIDController(rtol, atol)``. This is independent of bolus/sample state

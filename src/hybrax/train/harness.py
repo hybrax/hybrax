@@ -257,7 +257,7 @@ def compute_dense_exports(
 
     The single source of dense prediction trajectories for forward and final
     training exports. The prediction grid is harvested from the same loss solve
-    (``BatchControls`` + ``discrete_events`` ``jump_ts``), so predictions match
+    (``BatchControls`` + ``other_discrete_events`` ``jump_ts``), so predictions match
     training and there is no second simulation. Returns ``(per_sample_total,
     per_sample_per_target, dense_exports)`` (loss arrays are ``np``, aligned with
     ``process_names``)."""

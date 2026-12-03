@@ -128,7 +128,7 @@ for i, batch in enumerate(source, 1):
         reaction_ode=reaction_ode,
         # Linear cumulative-feed interpolation gives interval-constant rates.
         # Tell the solver where those rates can jump.
-        discrete_events=hxf.DiscreteEvents(times=times[1:-1]),
+        other_discrete_events=hxf.DiscreteEvents(times=times[1:-1]),
     )
 
 collection = hxf.BioProcessCollection(

@@ -263,6 +263,7 @@ Loading fails loudly rather than guessing, for:
 | `VolumeChange` with no `"type"` key | Old schema; regenerate the dataset |
 | `metadata.transform.series` (executable transform nested in metadata) | Store pseudobatch state in `process.pseudobatch_transform` |
 | `pseudobatch_transform` missing `adf` or `feed_corrections` | Missing required key |
+| Process key `discrete_events`, even null or empty | Removed; bolus and sampling times come from the discrete volume changes, control discontinuities from `jump_times`/`kink_times`; list other solver stops under `other_discrete_events` |
 
 ## Examples
 

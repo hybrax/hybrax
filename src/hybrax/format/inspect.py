@@ -631,7 +631,7 @@ def _build_total_volume_panel(process: BioProcess, t_start: float, t_end: float)
 
     time_grid = [t_start, t_end]
     continuous_changes = []
-    discrete_events = []
+    discrete_changes = []
 
     volume_changes = getattr(volume, "volume_changes", None) or {}
     for vc in volume_changes.values():
@@ -661,7 +661,7 @@ def _build_total_volume_panel(process: BioProcess, t_start: float, t_end: float)
         if getattr(vc, "is_continuous", True):
             continuous_changes.append((x, y))
         else:
-            discrete_events.extend(zip(x.tolist(), y.tolist()))
+            discrete_changes.extend(zip(x.tolist(), y.tolist()))
 
     t_plot = np.unique(np.asarray(time_grid, dtype=float))
     total_volume = np.full_like(t_plot, float(volume.initial_volume), dtype=float)
@@ -671,7 +671,7 @@ def _build_total_volume_panel(process: BioProcess, t_start: float, t_end: float)
         y_interp = np.interp(t_plot, x, y, left=y0, right=float(y[-1]))
         total_volume += y_interp - y0
 
-    for event_time, delta_v in discrete_events:
+    for event_time, delta_v in discrete_changes:
         total_volume += np.where(t_plot >= event_time, float(delta_v), 0.0)
 
     return {

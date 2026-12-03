@@ -182,14 +182,14 @@ def _output_window_bounds(
 
 
 def _discrete_event_jump_ts(process: BioProcess) -> list[float]:
-    """Sorted unique vector-field discontinuity times from ``discrete_events``.
+    """Sorted unique vector-field discontinuity times from ``other_discrete_events``.
 
     These are genuine jumps in the controls/vector field (e.g. discrete steps in
     controlled process variables) wired to ``PIDController(jump_ts=...)`` — NOT
     the bolus/sample state-jump events, which the callbacks solve handles via its
     own ``*_event_*`` arrays. Empty when the process declares no discrete events.
     """
-    de = process.discrete_events
+    de = process.other_discrete_events
     if de is None or de.times is None:
         return []
     return sorted({float(t) for t in np.asarray(de.times).reshape(-1).tolist()})
@@ -503,7 +503,7 @@ class PerProcessControls(eqx.Module):
     Discrete bolus/sample events are NOT controls here;
     the callbacks solve applies them as state jumps from the `*_event_*`
     arrays. `jump_ts` carries genuine vector-field discontinuity times
-    (`BioProcess.discrete_events`) for the adaptive solver.
+    (`BioProcess.other_discrete_events`) for the adaptive solver.
 
     All non-array fields are ``eqx.field(static=True)`` so they live in
     the pytree treedef rather than as dynamic leaves.

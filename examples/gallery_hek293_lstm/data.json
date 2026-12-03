@@ -1989,7 +1989,7 @@
           "continuity_side": "right"
         }
       },
-      "discrete_events": {
+      "other_discrete_events": {
         "times": {
           "__ndarray__": [
             12,
@@ -4039,7 +4039,7 @@
           "continuity_side": "right"
         }
       },
-      "discrete_events": {
+      "other_discrete_events": {
         "times": {
           "__ndarray__": [
             12,
@@ -6089,7 +6089,7 @@
           "continuity_side": "right"
         }
       },
-      "discrete_events": {
+      "other_discrete_events": {
         "times": {
           "__ndarray__": [
             12,
@@ -8139,7 +8139,7 @@
           "continuity_side": "right"
         }
       },
-      "discrete_events": {
+      "other_discrete_events": {
         "times": {
           "__ndarray__": [
             12,
@@ -10189,7 +10189,7 @@
           "continuity_side": "right"
         }
       },
-      "discrete_events": {
+      "other_discrete_events": {
         "times": {
           "__ndarray__": [
             12,
@@ -12239,7 +12239,7 @@
           "continuity_side": "right"
         }
       },
-      "discrete_events": {
+      "other_discrete_events": {
         "times": {
           "__ndarray__": [
             12,
@@ -14289,7 +14289,7 @@
           "continuity_side": "right"
         }
       },
-      "discrete_events": {
+      "other_discrete_events": {
         "times": {
           "__ndarray__": [
             12,
@@ -16339,7 +16339,7 @@
           "continuity_side": "right"
         }
       },
-      "discrete_events": {
+      "other_discrete_events": {
         "times": {
           "__ndarray__": [
             12,
@@ -18389,7 +18389,7 @@
           "continuity_side": "right"
         }
       },
-      "discrete_events": {
+      "other_discrete_events": {
         "times": {
           "__ndarray__": [
             12,

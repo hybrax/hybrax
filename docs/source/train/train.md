@@ -49,7 +49,7 @@ match its cumulative endpoint difference within the larger of two allowances:
 Both settings must be finite and positive and are independent of solver
 tolerances. A pulse at or below the floor can pass even if the solver misses
 it entirely. For trace or concentrated feeds, lower the volume fraction and
-add pulse boundaries to `discrete_events` with `solver.jump_ts` enabled.
+add pulse boundaries to `other_discrete_events` with `solver.jump_ts` enabled.
 Process variables only shape the steps. A mismatch or solver failure stops
 training with the process and flow names.
 Passing does not certify the coupled model's integration accuracy, because that

@@ -120,7 +120,7 @@ def check_continuous_flow_integration(
 
     A fully missed pulse at or below the floor can pass. For trace or concentrated
     feeds, lower `flow_integral_volume_fraction` and include pulse boundaries in
-    `discrete_events` with `solver.jump_ts` enabled.
+    `other_discrete_events` with `solver.jump_ts` enabled.
 
     Passing is a preflight diagnostic, not proof of full-model integration accuracy;
     the coupled model also adapts its steps to the state dynamics. Boluses,
@@ -192,8 +192,8 @@ def check_continuous_flow_integration(
                     else "The integrated flow disagrees with its cumulative increment "
                     "or contains nonfinite values. The solver may have missed short "
                     "feed intervals or abrupt rate changes. Add their breakpoints via "
-                    "discrete_events with solver.jump_ts enabled, or smooth noisy "
-                    "cumulative data using a monotone spline that preserves the "
+                    "other_discrete_events with solver.jump_ts enabled, or smooth "
+                    "noisy cumulative data using a monotone spline that preserves the "
                     "intended feed total and timing."
                 )
                 raise ValueError(
@@ -219,9 +219,10 @@ def check_continuous_flow_integration(
                     "changes and report success despite integrating the wrong total. "
                     "This does not necessarily mean the cumulative data is invalid. "
                     "Possible remedies:\n\n"
-                    "1. Supply relevant rate-change times through discrete_events "
-                    "and enable solver.jump_ts. Include both ends of short feed "
-                    "intervals so the solver respects those breakpoints.\n\n"
+                    "1. Supply relevant rate-change times through "
+                    "other_discrete_events and enable solver.jump_ts. Include both "
+                    "ends of short feed intervals so the solver respects those "
+                    "breakpoints.\n\n"
                     "2. If jagged rates reflect measurement noise or scale "
                     "quantization, smooth the cumulative data or fit a monotone "
                     "spline consistent with the flow direction. Check the "
