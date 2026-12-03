@@ -24,7 +24,8 @@ A hierarchical view of one `BioProcess`.
 
 The solver stops of `hybrax.format.mechanistic.solver_stops` as text: a header
 with their number, then one line per source (control trace and `jump` or `kink`,
-or `other_discrete_events` and `event`) with its count and times.
+or `other_discrete_events` and `event`) with its count and up to five of its
+times. `solver_stops` returns the full arrays.
 
 ### `print_collection_structure(collection, verbosity=3)`
 

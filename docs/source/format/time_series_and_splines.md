@@ -70,7 +70,8 @@ A cumulative signal, such as the mass a scale reports as having left a feed bott
 only move in one direction. Its derivative is the rate the ODE sees, so a fit that wiggles
 backwards would feed a negative rate into the model. `fit_smoothing_spline` with
 `monotone="increasing"` (or `"decreasing"`) fits a smooth spline whose derivative never
-changes sign (up to roundoff on flat stretches, which training tolerates). Instead of a smoothing parameter you give an error budget `s`, the total
+changes sign (up to roundoff on flat stretches, which validation and training
+tolerate). Instead of a smoothing parameter you give an error budget `s`, the total
 sum of squared residuals in the units of the values squared, and it places knots where
 the data need them:
 
@@ -120,8 +121,51 @@ then; check the data and requested direction.
 Between two samples the fit only knows that the curve rises from one reading to the
 next, not when within that interval the pump actually delivered. A large step between
 two adjacent readings therefore becomes a smooth rise across that interval and its
-neighbours. A real step, such as a bolus, belongs in the series' `jump_times`: the fit
-then jumps there, and each segment between jumps gets its own direction.
+neighbours.
+
+### Jumps and kinks
+
+Where you know that a trace changes abruptly, declare it on the series. Both lists
+describe the stored trace itself, not a quantity derived from it:
+
+- `jump_times`: the value steps. Each jump starts a new spline segment, and the fit
+  treats the two sides independently, each with its own direction.
+- `kink_times`: the value is continuous but the slope steps. A kink in a cumulative
+  feed is a step in its rate, like the pump above changing speed at t=2 and t=6.
+
+```{code-cell} ipython3
+with_kinks = hxf.TimeSeries(times=t, values=cumulative.values, kink_times=[2.0, 6.0])
+feed = fit_smoothing_spline(
+    with_kinks, s=t.size * rms_tol**2, monotone="increasing", pin_endpoints=True
+)
+print("interior knots:", feed.metadata["smoothing_fit"]["interior_knots"])
+rate = feed.deriv()
+rates = np.asarray(rate.evaluate_many(np.array([1.0, 4.0, 8.0])))
+print("fitted rate at t=1, 4, 8:", rates.round(3))
+print("rate jumps:", np.asarray(rate.jump_times))
+```
+
+With the two kinks the fit needs no interior knots, and the rate steps exactly there
+instead of being rounded off. `fit_smoothing_spline` reads both lists from the input
+series and keeps them on the result. The samples must still pin down what the curvature
+penalty leaves free, a straight line with corners at the kinks in each segment between
+jumps: every segment needs two samples, and a kink next to a jump or another kink with
+no sample between them can leave a value undetermined. The fit then raises and names
+the times. A degree-1 fit (`degree=1`) has a corner at every knot, so its result lists
+every interior knot that is not a jump in `kink_times`; to refit it with another budget,
+start from the original series.
+
+`deriv()` keeps the metadata right: the feed's kinks become the rate's `jump_times`, and
+the rate lists its own kinks. It needs concrete values to classify the breaks, so call
+it outside `jax.jit` and evaluate its result inside.
+
+A cumulative feed must not jump. The solver integrates only its rate, so the volume in
+a step would be lost, and `validate_breaks` rejects `jump_times` on a continuous
+`Inflow` or `Outflow`. Record a bolus as a discrete `Inflow` instead (see [Volume, feeds and
+events](volume_feeds_events.md)). `validate_breaks` also checks every stored spline
+against its lists: a value step must be a jump, and a slope step a jump or a kink. The
+solver stops at the jumps and kinks of every control (see [Validating and
+inspecting](validate_and_inspect.md)).
 
 :::{admonition} Why power-basis polynomials
 :class: note

@@ -23,9 +23,17 @@ meaningless.
   `a + h(b + h(c + h·d))` with `h = t − t_break`. Horner form, a handful of
   fused multiply-adds, trivially vectorized. B-spline evaluation would need
   recursive knot lookups.
-- **`jump_times`** records where the signal genuinely discontinues (bolus
-  events), so segmentation and event handling can find them without re-deriving
-  them from the volume changes.
+- **`jump_times` and `kink_times`** describe the stored trace itself, not a
+  quantity derived from it. A *jump* is a time where the value is
+  discontinuous; each jump starts a spline segment
+  (`breaks[segment_start_piece_idx[1:]]`). A *kink* is a time where the value
+  is continuous but the first derivative steps, such as a cumulative feed whose
+  rate changes; a kink in a cumulative feed is a jump in its rate. Kinks are
+  breaks but do not start segments. For stored, non-derived splines
+  `validate_breaks` checks that every other interior break is continuous in
+  value and slope (see [04_validation.md](04_validation.md)), and the solver
+  stops at the jumps and kinks of every control
+  ([08_mechanistic.md](08_mechanistic.md#solver_stopsprocess)).
 - **`continuity_side`** decides which piece wins exactly at a breakpoint.
   `"right"` (default) gives the post-event value; `"left"` gives the pre-event
   value. Pseudobatch ADF and feed-correction traces use `"left"`, so reading
@@ -47,6 +55,7 @@ class TimeSeries(eqx.Module):
     coeffs: jnp.ndarray | None                   # spline: (n_pieces, 4)
     segment_start_piece_idx: jnp.ndarray | None  # spline: segment start pieces
     jump_times: jnp.ndarray                      # default: empty
+    kink_times: jnp.ndarray                      # default: empty
     derived: bool = False                        # static
     continuity_side: str = "right"               # static, "left" | "right"
     metadata: Any = None                         # static
@@ -76,13 +85,33 @@ All constructor arguments are keyword-only.
 | `evaluate(t, *, side=None)` | Evaluate the spline at one time. |
 | `evaluate_many(ts, *, side=None)` | Evaluate the spline on a 1-D grid. |
 | `lin_interp(t)` | Linear interpolation of the **samples**, ignoring any spline. |
-| `deriv(order=1)` | New `TimeSeries` holding the derivative spline. |
+| `deriv(order=1)` | New `derived` `TimeSeries` holding the derivative spline, with its own jumps and kinks (below). Host-side only. |
 | `integrate(a, b)` | Definite integral of the spline over `[a, b]`. |
 | `to_pd_series()` | Samples as a pandas `Series` indexed by time. |
 | `to_dict()` / `TimeSeries.from_dict(d)` | Canonical dict round trip. |
 
 `evaluate*` raise if there is no spline; `lin_interp` and `to_pd_series` raise
 if there are no samples.
+
+### Jumps and kinks of a derivative
+
+`deriv` (order `>= 1`) gives the result metadata that describes the derivative,
+not the original. One differentiation maps:
+
+- `jump_times` to the original's jumps and kinks;
+- `segment_start_piece_idx` to the original's segment starts plus the former
+  kinks, so every jump of the result starts a segment;
+- `kink_times` to the interior breaks where the derivative's value is
+  continuous but its slope steps, other than its jumps
+  (`spline_ops.classify_breaks`).
+
+Higher orders repeat the step. The tolerances come from the original
+(`spline_ops.break_tolerances`): at order `k` the value tolerance is
+`slope_tol / T**(k - 1)` and the slope tolerance `slope_tol / T**k`, with `T`
+the spline's duration, so the derivative's value step is checked with the same
+formula as the original's slope step. Values do not change. The classification
+needs concrete values, so `deriv` must not run under `jax.jit` or `vmap`;
+evaluate its result there instead.
 
 ## Arithmetic
 
@@ -100,7 +129,10 @@ Division raises `ZeroDivisionError` if the denominator reaches or crosses zero
 (checked both on the sample values and across the spline pieces). Results are
 marked `derived=True` and carry `metadata["source"]` recording which path ran.
 
-Both operands must share a `continuity_side` and dtype.
+Both operands must share a `continuity_side` and dtype. The result's
+`jump_times` are the union of both operands' jumps, and its `kink_times` the
+union of both operands' kinks minus any time that is a jump of the result.
+Scalar operations keep both lists.
 
 ## `PPoly`
 
@@ -134,6 +166,8 @@ with `breaks` and `coeffs` and no measurement data.
 | `merge_breaks(a, b)` | Union of two breakpoint arrays. |
 | `merge_segment_starts(...)` | Merge segment boundaries of two splines. |
 | `has_near_zero_piece_value(breaks, coeffs, threshold)` | Whether any piece approaches zero — the division guard. |
+| `break_tolerances(breaks, coeffs, values=None)` | `(value_tol, slope_tol)` for roundoff checks of one spline: `BREAK_RTOL * span` and `BREAK_RTOL * span / duration`, with `BREAK_RTOL = 1e-9`, `span = max(ptp(v), 1e-4 * max\|v\|)` (or 1 if 0) of the samples, else of the break values. Used by every break, derivative and cumulative-direction check. |
+| `classify_breaks(breaks, coeffs, value_tol, slope_tol)` | Per interior break, whether the value and the slope step by more than the tolerances. Plain numpy. |
 | `validate_side(side)` | Reject anything other than `"left"` / `"right"`. |
 
 ### `grid_utils` — time-grid operations
@@ -195,6 +229,7 @@ fitted.integrate(0.0, 8.0)
 ```python
 rate = fitted.deriv(order=1)                # derived=True
 rate.evaluate_many(jnp.array([1.0, 3.0, 5.0]))
+rate.jump_times                             # fitted's jumps and kinks
 ```
 
 ### Arithmetic

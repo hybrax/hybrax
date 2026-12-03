@@ -103,7 +103,8 @@ hxf.print_process_structure(process, verbosity=1)
 and 3 adds units, bounds and the time and value range of each series, and the
 solver stops: the controls' `jump_times` and `kink_times` and the
 `other_discrete_events` times, each with its source. `format_solver_stops(process)`
-returns just that part.
+returns just that part. It is a summary that shows up to five times per source;
+`hxf.mechanistic.solver_stops(process)` returns all of them.
 `print_collection_structure` summarizes a whole collection; it does not list solver
 stops.
 

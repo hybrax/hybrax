@@ -69,13 +69,16 @@ class TimeSeries(eqx.Module):
     breaks: jnp.ndarray | None                   # fitted spline: breakpoints
     coeffs: jnp.ndarray | None                   # fitted spline: (n_pieces, 4)
     segment_start_piece_idx: jnp.ndarray | None  # fitted spline: segment starts
-    jump_times: jnp.ndarray                      # known discontinuities
+    jump_times: jnp.ndarray                      # value steps (segment starts)
+    kink_times: jnp.ndarray                      # slope steps, value continuous
     derived: bool                                # computed, not measured
     continuity_side: str                         # "left" or "right"
     metadata: Any                                # free-form dict
 ```
 
 At least one of {samples, spline} must be present. All float fields are float64.
+`jump_times` and `kink_times` describe the stored trace and default to empty; a
+kink in a cumulative feed is a jump in its rate.
 
 ### `DiscreteEvents`
 
@@ -90,8 +93,8 @@ class DiscreteEvents:
 Used as `BioProcess.other_discrete_events`: extra stop times for the adaptive
 solver. They apply no state change. Bolus and sampling events live in
 `volume.volume_changes` with `is_continuous=False`, and control discontinuities
-in the series' `jump_times`; list only stops that neither gives, such as the
-sample times of a control stored as raw samples.
+in the series' `jump_times` and `kink_times`; list only stops that neither gives,
+such as the sample times of a control stored as raw samples.
 
 ### `Bounds`
 

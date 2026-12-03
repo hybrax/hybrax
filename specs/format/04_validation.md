@@ -21,7 +21,7 @@ as `bounds`. This is built by one shared helper (`_check_result` in
 `src/hybrax/format/validate.py`) so every check's message is unambiguous about what
 was checked and why it failed, without having to parse prose.
 
-All 20 validators are exported from the package root: `hxf.validate_process(...)`.
+All 22 validators are exported from the package root: `hxf.validate_process(...)`.
 
 Mapping keys are canonical identifiers. Embedded object names may instead be
 human-facing or source labels, so validation does not require keys and names to
@@ -91,6 +91,52 @@ Every volume change uses exactly the same unit string as `process.volume.unit`.
 Units are not parsed or converted, and no dimensional analysis is performed.
 
 `PASS volume_units: volume changes use volume unit 'L'`
+
+### `validate_breaks(process)`
+
+Checks that every stored, non-`derived` `TimeSeries` with spline state declares
+its discontinuities: reactor-medium concentrations and their
+`pseudobatch_concentration`, process variables, volume changes, feed
+components and the measured total volume (not the `pseudobatch_transform`
+fields). Raw-sample series are not checked. Per spline:
+
+- every `jump_times` entry starts a segment;
+- every `kink_times` entry is an interior break that starts no segment (so is
+  not a jump either) and has a continuous value there;
+- every other interior break is continuous in value and slope.
+
+A listed jump or kink need not actually step: fitted steps can be arbitrarily
+small. Value and slope steps are compared against
+`spline_ops.break_tolerances` (`1e-9 * span` and `1e-9 * span / duration`; see
+[06_time_series.md](06_time_series.md#spline_ops--spline-primitives)).
+Non-finite samples, coefficients or piece-end values fail with a label instead
+of raising.
+
+A continuous `Inflow` or `Outflow` must also have no `jump_times`: the solver
+integrates only its rate, so the volume in a step of the cumulative trace would
+be lost. Added or removed volume belongs in a discrete volume change. Flows
+therefore contribute only kinks to the solver stops.
+
+A failure lists one problem per line:
+
+```text
+FAIL breaks:
+  - process variable 'dissolved_oxygen': slope steps not in kink_times: t=[100.0]
+```
+
+`PASS breaks: stored splines are continuous in value and slope except at their jump_times and kink_times`
+
+### `validate_cumulative_direction(process)`
+
+A continuous `Inflow`'s cumulative volume must not decrease and an `Outflow`'s
+must not increase. A spline is checked by its rate over the closed time axis,
+which may have the wrong sign by up to the slope tolerance of
+`break_tolerances`: fitted monotone splines keep roundoff-level rates of the
+wrong sign on flat stretches. Raw samples are checked by their value steps,
+exactly. `hybrax.train`'s `prepare` runs the same check
+(`cumulative_direction_error`).
+
+`PASS cumulative_direction: continuous Inflows never decrease and Outflows never increase`
 
 ### `validate_volume_change_states(process)`
 
@@ -288,15 +334,17 @@ Runs, in order:
 3. `validate_time_axis`
 4. `validate_timestamp_bounds`
 5. `validate_volume_units`
-6. `validate_volume_change_sign` on every volume change
-7. `validate_volume_change_states`
-8. `validate_outflow_retention`
-9. `validate_biomass_in_reactor_medium`
-10. `validate_initial_state_alignment`
-11. `validate_measurement_sampling_alignment`
-12. `validate_bounds`
-13. `validate_bounds_against_data`
-14. `validate_reaction_ode`
+6. `validate_breaks`
+7. `validate_cumulative_direction`
+8. `validate_volume_change_sign` on every volume change
+9. `validate_volume_change_states`
+10. `validate_outflow_retention`
+11. `validate_biomass_in_reactor_medium`
+12. `validate_initial_state_alignment`
+13. `validate_measurement_sampling_alignment`
+14. `validate_bounds`
+15. `validate_bounds_against_data`
+16. `validate_reaction_ode`
 
 Returns one `(check_ok, message)` pair per check — including the passing ones,
 so the output reads as a checklist and callers can filter to just the failures
@@ -364,6 +412,9 @@ print(f"net change: {delta:+.3f} {process.volume.unit}")
 | `FAIL volume_change_sign: ... Inflow contains negative values` | Sign convention flipped | Feeds are ≥ 0, samples ≤ 0 |
 | `FAIL biomass_in_reactor_medium: ... does not contain a 'biomass' component` | Missing or renamed biomass | Rename it, or supply your own `reaction_ode` |
 | `FAIL timeseries_shape: ... times length does not match values length` | Arrays misaligned during parsing | Rebuild the `TimeSeries` |
+| `FAIL breaks: ... slope steps not in kink_times` (or `value steps not in jump_times`) | A stored spline has a corner or step it does not declare | List the time in `kink_times` (or `jump_times`), or refit |
+| `FAIL breaks: ... continuous Inflow 'feed' has jump_times at ...` | A step in a cumulative feed trace | Record the added volume as a discrete Inflow (bolus) |
+| `FAIL cumulative_direction: ... must have nonnegative cumulative derivatives` | A cumulative feed trace that decreases | Fit it monotone, or fix the import |
 | `FAIL measurement_sampling_alignment: ... measurement at t=… is … after sampling` | Offline timestamp nudged past the sample | Snap it onto the sampling time |
 | `FAIL initial_state_alignment: no measurement at time_axis.start=... for: ...` | A dynamic state's first measurement is later than `time_axis.start` | Add a `t=time_axis.start` measurement, or mark the variable a `StaticVariable` |
 | `FAIL reaction_ode: ... derivatives missing entries for dynamic state(s)` | A state has no `d/dt` | Add an entry; `"0"` if there is no biology |

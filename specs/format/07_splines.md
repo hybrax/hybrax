@@ -106,6 +106,8 @@ and every timestamp or breakpoint of every volume change.
 They are stored as `TimeSeries` with **`continuity_side="left"`** and exact local
 polynomial coefficients. There are no `t_event ± ε` knots: evaluating at an event
 time returns the pre-event value, and the jump takes effect immediately after.
+They are marked `derived`, so `validate_breaks` does not check them: they have one
+segment and may step at their `jump_times` and elsewhere.
 
 `ADF` and `fc` are **not** step functions — continuous feed makes both vary
 smoothly between events. Only boluses cause true jumps, recorded in `jump_times`
@@ -144,9 +146,34 @@ process with no transform bundle at all.
 | 1 | Constant piece over a `1e-6`-wide interval |
 
 `boundaries` splits the series into independently fitted segments; the resulting
-piece indices are recorded in `segment_start_piece_idx`. Use
-`make_segment_boundaries` with event times to break the fit at discontinuities.
-The chosen strategy per segment is recorded in `metadata["fit_strategies"]`.
+piece indices are recorded in `segment_start_piece_idx` and the interior
+boundaries in the result's `jump_times`. The input's `jump_times` and
+`kink_times` are not used. Use `make_segment_boundaries` with event times to
+break the fit at discontinuities. The chosen strategy per segment is recorded in
+`metadata["fit_strategies"]`.
+
+`fit_smoothing_spline(ts, *, s, degree=3, monotone=None, ...)` wraps
+`hybrax.format.smoothing.fit_smoothing`: the smoothest spline whose total SSR is
+at most `s`, with adaptive knots and optional monotone segments and pinned
+endpoints. For degrees 2 and 3 smoothest means least integrated squared second
+derivative, integrated within knot intervals. For degree 1, where the second
+derivative vanishes between knots, the penalty is the sum of squared slope
+changes at the ordinary knots, each divided by the mean width of its two
+intervals; kinks are left out. It fits with the input's `jump_times` and
+`kink_times` and keeps both on the result:
+
+- At a jump the value and all derivatives are free (a knot of multiplicity
+  `degree + 1`); the segments between jumps are fitted independently.
+- At a kink the value is continuous and the slope is free (a knot of
+  multiplicity `degree`). The penalty does not see the slope step, and adaptive
+  knots keep away from kinks. Monotonicity holds across kinks.
+- The samples must determine the penalty's null space: per segment between
+  jumps, a line with corners at the kinks. Each segment needs two samples, and
+  every corner value must be fixed by samples around it; otherwise the fit
+  raises and names the undetermined times.
+- A degree-1 spline has a corner at every knot, so a degree-1 result lists every
+  interior knot that is not a jump in `kink_times`. Refitting that result keeps
+  all those corners; refit the original series to change the budget.
 
 ## Public API
 
@@ -180,6 +207,7 @@ filled when it is `None`, so it keeps whatever was there.
 | Function | Description |
 |----------|-------------|
 | `fit_timeseries_spline(ts, *, boundaries=None, smoothing_s=0.0)` | Fit segmented spline state onto a `TimeSeries`. |
+| `fit_smoothing_spline(ts, *, s, ...)` | Smoothing spline with the series' jumps and kinks and an SSR budget `s`; see above. |
 | `make_cubic_ppoly(t, y, bc_type="natural")` | A cubic `PPoly` from raw arrays; sorts and deduplicates knots. |
 | `make_constant_spline(value, t_start, t_end)` | A constant spline-backed `TimeSeries`. |
 

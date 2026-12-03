@@ -35,7 +35,7 @@ Building models? Continue with:
 | Splines | `src/hybrax/format/splines.py` | [07](07_splines.md) | Pseudobatch transform, segmented spline fitting, backtransform |
 | Mechanistic | `src/hybrax/format/mechanistic.py` | [08](08_mechanistic.md) | `ProcessOrdering`, `ControlSplines`, `RhsOde` |
 | Serialization | `src/hybrax/format/serialization.py` | [03](03_serialization.md) | JSON save/load for the whole hierarchy |
-| Validation | `src/hybrax/format/validate.py` | [04](04_validation.md) | 20 validators |
+| Validation | `src/hybrax/format/validate.py` | [04](04_validation.md) | 22 validators |
 | Inspection | `src/hybrax/format/inspect.py` | [05](05_inspection.md) | Text summaries and matplotlib plots |
 | Simulation | `src/hybrax/format/simulation.py` | [09](09_simulation.md) | Event bookkeeping for synthetic datasets |
 

@@ -114,6 +114,7 @@ floating arrays, `null` remains Python `None`.
   "values": {"__ndarray__": [0.5, 1.2, 3.1],  "dtype": "float64"},
   "derived": false,
   "jump_times": {"__ndarray__": [], "dtype": "float64"},
+  "kink_times": {"__ndarray__": [], "dtype": "float64"},
   "continuity_side": "right",
   "breaks": {"__ndarray__": "...", "dtype": "float64"},
   "coeffs": {"__ndarray__": "...", "dtype": "float64"},
@@ -125,6 +126,8 @@ floating arrays, `null` remains Python `None`.
 - `breaks` / `coeffs` / `segment_start_piece_idx` appear only when a spline has
   been fitted. All three go together.
 - `times` and `values` may be absent for a spline-only series.
+- `jump_times` and `kink_times` are always written; an absent key loads as
+  empty.
 - The `"type": "TimeSeries"` tag is present only where the field could also hold
   a `StaticVariable` (component concentrations, process-variable values).
   Fields that are always a `TimeSeries` — volume-change `values`,
