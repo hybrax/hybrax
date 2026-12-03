@@ -478,13 +478,15 @@ def fit_smoothing_spline(
     min_samples_for_adaptive_knots: int = _DEFAULT_MIN_SAMPLES_FOR_ADAPTIVE_KNOTS,
     pin_endpoints: bool = False,
 ) -> TimeSeries:
-    """Fit a smoothing spline with fixed jumps to a series' samples.
+    """Fit a smoothing spline with fixed jumps and kinks to a series' samples.
 
     Thin `TimeSeries` wrapper around `hybrax.format.smoothing.fit_smoothing`,
     which documents the model, the arguments and the knot selection. The samples
-    are `ts.times`/`ts.values` and the jumps are `ts.jump_times` (value and
-    derivatives jump there). `s` is the total sum of squared residuals over all
-    samples, about `n * sigma**2` for noise standard deviation `sigma`.
+    are `ts.times`/`ts.values`, the jumps are `ts.jump_times` (value and
+    derivatives jump there) and the kinks are `ts.kink_times` (value continuous,
+    slope steps there). To fit with other jumps or kinks, set them on the input
+    series. `s` is the total sum of squared residuals over all samples, about
+    `n * sigma**2` for noise standard deviation `sigma`.
 
     Example::
 
@@ -492,11 +494,11 @@ def fit_smoothing_spline(
         rate = fitted.deriv()
 
     Returns:
-        A new TimeSeries with the same samples, jumps and `derived` flag, the
-        fitted spline (continuity side `"right"`, one segment per jump) and the
-        fit details under the `"smoothing_fit"` metadata key: `s`, `ssr`,
-        `interior_knots`, `degree`, `monotone` and `pin_endpoints`. Input
-        metadata is discarded.
+        A new TimeSeries with the same samples, jumps, kinks and `derived`
+        flag, the fitted spline (continuity side `"right"`, one segment per
+        jump) and the fit details under the `"smoothing_fit"` metadata key:
+        `s`, `ssr`, `interior_knots`, `degree`, `monotone` and
+        `pin_endpoints`. Input metadata is discarded.
 
     Raises:
         ValueError: For invalid input, a monotone budget below the isotonic
@@ -513,6 +515,7 @@ def fit_smoothing_spline(
         np.asarray(ts.values),
         s=s,
         jump_times=np.asarray(ts.jump_times),
+        kink_times=np.asarray(ts.kink_times),
         degree=degree,
         monotone=monotone,
         max_knots=max_knots,
@@ -524,6 +527,7 @@ def fit_smoothing_spline(
         values=ts.values,
         derived=ts.derived,
         jump_times=ts.jump_times,
+        kink_times=ts.kink_times,
         breaks=jnp.asarray(fit.breaks, dtype=jnp.float64),
         coeffs=jnp.asarray(fit.coeffs, dtype=jnp.float64),
         segment_start_piece_idx=jnp.asarray(

@@ -11,6 +11,7 @@ from scipy.optimize import isotonic_regression
 from hybrax.format import TimeSeries, smoothing
 from hybrax.format.smoothing import _curvature_gram, _project, fit_smoothing
 from hybrax.format.splines import fit_smoothing_spline
+from hybrax.format.time_series import spline_ops
 
 JUMPS = np.array([3.0, 6.5])
 STEPS = np.array([-0.5, 0.8])
@@ -109,7 +110,7 @@ def test_huge_budget_gives_straight_lines_for_every_degree(degree):
 def test_degree_one_penalty_is_width_weighted_slope_change_within_segments():
     # Knots 0, 1, 3 | jump at 3 | 3, 4: coefficients are the values there.
     knots = np.array([0.0, 0.0, 1.0, 3.0, 3.0, 4.0, 4.0])
-    gram = _curvature_gram(knots, 1)
+    gram = _curvature_gram(knots, 1, np.empty(0))
     # Slopes 1 then 0: bend 1 over mean width 1.5. The jump adds nothing.
     c = np.array([0.0, 1.0, 1.0, 5.0, 2.0])
     assert c @ gram @ c == pytest.approx(1 / 1.5)
@@ -451,16 +452,80 @@ T10 = np.linspace(0.0, 1.0, 10)
         (T10, {"s": -1.0}, "nonnegative"),
         (T10, {"max_knots": -1}, "max_knots"),
         # One sample between two jumps.
-        (T10, {"jump_times": [0.5, 0.6]}, "two samples"),
+        (T10, {"jump_times": [0.5, 0.6]}, r"values at t = \[0.5, 0.6\] are undet"),
         (T10, {"monotone": ("increasing", None)}, "2 entries"),
         (T10, {"monotone": "up"}, "monotone entries"),
         (T10, {"degree": 4}, "degree"),
+        (T10, {"kink_times": [0.6, 0.3]}, "kink_times must be sorted"),
+        (T10, {"kink_times": [1.0]}, "kink_times must lie strictly inside"),
+        (T10, {"kink_times": [np.nan]}, "kink_times must be finite"),
+        (T10, {"jump_times": [0.5], "kink_times": [0.5]}, r"\[0.5\] are also jumps"),
+        # No sample between a kink and a jump: the left limit is undetermined.
+        (T10, {"kink_times": [0.58], "jump_times": [0.62]}, r"t = \[0.62\] are undet"),
+        # Two kinks in the last sample gap: the middle corner is undetermined.
+        (T10, {"kink_times": [0.9, 0.95]}, r"t = \[0.95\] are undetermined"),
     ],
 )
 def test_invalid_input_raises(t, kwargs, match):
     kwargs = {"s": 1.0} | kwargs
     with pytest.raises(ValueError, match=match):
         fit_smoothing(t, np.sin(T10), **kwargs)
+
+
+def test_jump_and_kink_must_stay_apart_in_normalized_time():
+    # Both normalize to 1e-17 / 2 + 0.5 == 0.5, so they would share a knot.
+    t = np.array([-1.0, -0.5, 0.0, 5e-18, 1e-17, 0.5, 1.0])
+    with pytest.raises(ValueError, match="distinct and strictly inside"):
+        fit_smoothing(t, np.sin(t), s=1.0, jump_times=[0.0], kink_times=[1e-17])
+
+
+def test_sample_must_stay_on_its_side_of_a_jump_in_normalized_time():
+    # -5e-18 normalizes onto the jump at 0 and would count on its right side.
+    t = np.array([-1.0, -0.8, -0.4, -5e-18, 1.0])
+    y = np.array([0.0, 0.0, 0.0, 1.0, 1.0])
+    with pytest.raises(ValueError, match="Sample time -5e-18 and jump time 0.0 swap"):
+        fit_smoothing(t, y, s=1e-9, jump_times=[0.0])
+
+
+@pytest.mark.parametrize("degree", [1, 2, 3])
+@pytest.mark.parametrize("direction", [-np.inf, np.inf])
+def test_kink_one_ulp_from_a_sample_fits_like_a_kink_on_it(degree, direction):
+    # Kinks computed apart from the samples can miss them by roundoff. Above
+    # 7.75 the kink normalizes onto the sample, which then changes sides.
+    t = np.linspace(0.1, 10.3, 21)
+    y = np.sin(t) + np.abs(t - 7.75)
+    kink = np.nextafter(7.75, direction)
+    # Adaptive knots; with a knot at every sample, the sample knot 1 ulp from
+    # the kink would leave a tiny knot interval.
+    options = {"s": 2e-5, "degree": degree, "min_samples_for_adaptive_knots": 0}
+    fit = fit_smoothing(t, y, kink_times=[kink], **options)
+    on_sample = fit_smoothing(t, y, kink_times=[7.75], **options)
+    grid = _dense(fit)
+    np.testing.assert_allclose(
+        fit.evaluate(grid), on_sample.evaluate(grid), rtol=0, atol=1e-9
+    )
+
+
+@pytest.mark.parametrize(
+    ("t", "y", "cuts"),
+    [
+        ([0, 0.5 - 5e-8, 0.5 + 5e-8, 1], [0, 0, 1, 1], {"kink_times": [0.5]}),
+        ([0, 0.5 - 8e-8, 0.5 - 4e-8, 0.75, 1], [0, 0, 1, 0, 0], {"jump_times": [0.5]}),
+    ],
+)
+def test_s_zero_interpolates_samples_close_to_a_cut(t, y, cuts):
+    # Samples a fraction of a gap from a kink or jump stay knots.
+    t, y = np.asarray(t, dtype=float), np.asarray(y, dtype=float)
+    fit = fit_smoothing(t, y, s=0.0, degree=1, **cuts)
+    np.testing.assert_allclose(fit.evaluate(t), y, rtol=0, atol=1e-5)
+
+
+def test_undetermined_times_are_reported_as_given():
+    # Three kinks in one sample gap leave the middle corner free. 3.0 does not
+    # survive the round trip through normalized time on this range.
+    t = np.linspace(0.1, 10.3, 11)
+    with pytest.raises(ValueError, match=r"t = \[3.0\] are undetermined"):
+        fit_smoothing(t, np.sin(t), s=1.0, kink_times=[2.5, 3.0, 3.1])
 
 
 def test_nonfinite_values_raise():
@@ -474,3 +539,227 @@ def test_import_does_not_load_jax():
         "assert 'jax' not in sys.modules and 'equinox' not in sys.modules"
     )
     subprocess.run([sys.executable, "-c", code], check=True)
+
+
+KINKS = np.array([3.0, 6.5])
+RATE_STEPS = np.array([-0.5, -0.3])
+
+
+def _cornered(t, nu=0):
+    """`_smooth` plus slope steps `RATE_STEPS` at `KINKS`, value continuous."""
+    if nu == 0:
+        return _smooth(t) + np.maximum(t[:, None] - KINKS, 0.0) @ RATE_STEPS
+    return _smooth(t, 1) + (t[:, None] >= KINKS) @ RATE_STEPS
+
+
+def _noisy_cornered(n=600, seed=0):
+    t = np.linspace(0.0, 10.0, n)
+    return t, _cornered(t) + SIGMA * np.random.default_rng(seed).normal(size=n)
+
+
+def _break_steps(fit, y):
+    """Interior breaks with their value- and slope-step flags (spline_ops)."""
+    tols = spline_ops.break_tolerances(fit.breaks, fit.coeffs, y)
+    value_step, slope_step = spline_ops.classify_breaks(fit.breaks, fit.coeffs, *tols)
+    return fit.breaks[1:-1], value_step, slope_step
+
+
+@pytest.mark.parametrize("degree", [1, 2, 3])
+def test_kinks_keep_the_value_and_free_the_slope(degree):
+    t, y = _noisy_cornered()
+    s = len(t) * SIGMA**2
+    fit = fit_smoothing(t, y, s=s, kink_times=KINKS, degree=degree, max_knots=300)
+
+    assert fit.ssr <= s
+    np.testing.assert_array_equal(fit.kink_times, KINKS)
+    breaks, value_step, slope_step = _break_steps(fit, y)
+    at_kink = np.isin(breaks, KINKS)
+    assert at_kink.sum() == len(KINKS)
+    assert not value_step.any()
+    assert slope_step[at_kink].all()
+    if degree > 1:  # a simple knot of degree 1 is a corner too
+        assert not slope_step[~at_kink].any()
+    steps = fit.evaluate(KINKS, 1) - fit.evaluate(KINKS, 1, side="left")
+    np.testing.assert_allclose(steps, RATE_STEPS, atol=0.1 if degree == 1 else 0.05)
+
+
+@pytest.mark.parametrize("degree", [1, 2, 3])
+def test_huge_budget_gives_lines_with_corners_at_kinks(degree):
+    # The penalty's null space is continuous and piecewise linear with corners
+    # at the kinks; the degree-1 penalty must leave the kinks out as well.
+    t, y = _noisy_cornered()
+    fit = fit_smoothing(t, y, s=1e6, kink_times=KINKS, degree=degree)
+    assert fit.interior_knots == 0
+    basis = np.c_[np.ones_like(t), t, np.maximum(t[:, None] - KINKS, 0.0)]
+    lines = basis @ np.linalg.lstsq(basis, y, rcond=None)[0]
+    np.testing.assert_allclose(fit.evaluate(t), lines, rtol=0, atol=1e-5)
+
+
+def test_kinks_fit_corners_with_fewer_knots_and_better_rates():
+    t, y = _noisy_cornered()
+    s = len(t) * SIGMA**2
+    rounded = fit_smoothing(t, y, s=s)
+    kinked = fit_smoothing(t, y, s=s, kink_times=KINKS)
+    grid = _dense(kinked)
+
+    def rate_error(fit):
+        return np.sqrt(np.mean((fit.evaluate(grid, 1) - _cornered(grid, 1)) ** 2))
+
+    assert kinked.interior_knots < rounded.interior_knots / 2
+    assert rate_error(kinked) < rate_error(rounded) / 2
+
+
+def test_adaptive_knots_keep_away_from_kinks():
+    # Without the kinks as knot-interval ends and pilot cuts, the corners pull
+    # the nearest knots to a quarter of their interval from the kink (the split
+    # guard), or right next to it. Degree 1 needs many knots here, so every
+    # kink gets knot neighbours on both sides.
+    t = np.linspace(0.0, 10.0, 600)
+    y = np.exp(0.3 * t) + np.maximum(t[:, None] - KINKS, 0.0) @ [-2.0, -3.0]
+    y = y + SIGMA * np.random.default_rng(0).normal(size=len(t))
+    fit = fit_smoothing(
+        t, y, s=len(t) * SIGMA**2, kink_times=KINKS, degree=1, max_knots=300
+    )
+    breaks = fit.breaks
+    for i in np.searchsorted(breaks, KINKS):
+        # Width of the piece touching the kink relative to the next piece out.
+        left = (breaks[i] - breaks[i - 1]) / (breaks[i - 1] - breaks[i - 2])
+        right = (breaks[i + 1] - breaks[i]) / (breaks[i + 2] - breaks[i + 1])
+        assert min(left, right) > 0.75
+
+
+@pytest.mark.parametrize("degree", [1, 2, 3])
+@pytest.mark.parametrize("s", [0.0, 1e-3])
+def test_sample_knots_skip_a_sample_on_a_kink(degree, s):
+    # Few samples: every interior sample is a knot. 5.0 is a sample; another
+    # knot there would turn the kink into a jump.
+    t = np.linspace(0.0, 10.0, 21)
+    kink = np.array([5.0])
+    y = np.sin(t) + np.abs(t - kink[0])
+    fit = fit_smoothing(t, y, s=s, kink_times=kink, degree=degree)
+    assert fit.interior_knots == len(t) - 3
+    breaks, value_step, slope_step = _break_steps(fit, y)
+    assert not value_step.any()
+    assert slope_step[breaks == kink[0]].all()
+    assert fit.evaluate(kink, 1) - fit.evaluate(kink, 1, side="left") > 1.0
+
+
+@pytest.mark.parametrize("degree", [1, 2, 3])
+def test_kinks_at_consecutive_samples(degree):
+    t = np.linspace(0.0, 10.0, 21)  # 5.0 and 5.5 are neighbouring samples
+    kinks = np.array([5.0, 5.5])
+    y = 0.1 * t + np.abs(t - 5.0) + 0.3 * np.abs(t - 5.5)
+    fit = fit_smoothing(t, y, s=0.0, kink_times=kinks, degree=degree)
+    steps = fit.evaluate(kinks, 1) - fit.evaluate(kinks, 1, side="left")
+    np.testing.assert_allclose(steps, [2.0, 0.6], atol=1e-4)
+
+
+@pytest.mark.parametrize("degree", [1, 2, 3])
+def test_pump_pulse_with_two_kinks_inside_one_sample_gap(degree):
+    # The ramp between the kinks has no samples; continuity with the flat
+    # neighbours fixes it. (s > 0: at s = 0 a degree-1 fit falls back to the
+    # least-squares curve, which leaves the corner values to the ridge.)
+    t = np.linspace(0.0, 10.0, 21)  # samples at 5.0 and 5.5
+    kinks = np.array([5.1, 5.4])
+    y = np.clip(t - 5.1, 0.0, 0.3)
+    fit = fit_smoothing(t, y, s=1e-9, kink_times=kinks, degree=degree)
+    probe = np.array([5.0, 5.1, 5.25, 5.4, 5.5])
+    np.testing.assert_allclose(
+        fit.evaluate(probe), np.clip(probe - 5.1, 0.0, 0.3), atol=1e-4
+    )
+    steps = fit.evaluate(kinks, 1) - fit.evaluate(kinks, 1, side="left")
+    np.testing.assert_allclose(steps, [1.0, -1.0], atol=1e-3)
+
+
+def test_refinement_does_not_split_a_piece_whose_only_sample_is_on_a_kink():
+    # The piece between the kinks at 0.5 and 0.6 has no samples, so knots
+    # there fit nothing; the spike at 0.5 needs a knot just left of it.
+    t = np.r_[np.linspace(0.0, 0.49, 100), 0.5, np.linspace(0.6, 1.0, 100)]
+    y = np.where(t == 0.5, 1.0, 0.0)
+    fit = fit_smoothing(t, y, s=0.1, kink_times=[0.5, 0.6], degree=1)
+    assert fit.ssr <= 0.1
+    assert fit.interior_knots < 10
+    knots = np.setdiff1d(fit.breaks[1:-1], [0.5, 0.6])
+    assert not np.any((knots > 0.5) & (knots < 0.6))
+
+
+def test_interval_too_narrow_to_split_does_not_block_other_knots():
+    # The kink spike at a = 1.5e-7 credits the interval [0, a), too narrow for
+    # a knot. If its score set the batch cutoff, no knot would go to the
+    # corner at 0.75 and refinement would stop.
+    a = 1.5e-7
+    t = np.r_[np.linspace(0.0, 0.95 * a, 100), a, np.linspace(0.5, 1.0, 101)]
+    y = (t == a) + 0.4 * np.maximum(t - 0.75, 0.0)
+    fit = fit_smoothing(t, y, s=0.967, kink_times=[a, 0.5], degree=1)
+    assert fit.ssr <= 0.967
+
+
+def test_refinement_credits_a_kink_sample_to_its_left_interval():
+    # The spike's residual sits on the kink at 0.5, whose right interval has no
+    # samples. Credited to the left interval, it draws knots next to the spike;
+    # otherwise the knots all go to the sine and run out.
+    t = np.r_[np.linspace(0.0, 0.49, 100), 0.5, np.linspace(0.6, 1.0, 150)]
+    sine = 0.16 * np.sin(2 * np.pi * 50 * (t - 0.6))
+    y = np.where(t == 0.5, 1.0, np.where(t >= 0.6, sine, 0.0))
+    fit = fit_smoothing(t, y, s=0.45, kink_times=[0.5, 0.6], degree=1)
+    assert fit.ssr <= 0.45
+
+
+@pytest.mark.parametrize("degree", [1, 2, 3])
+def test_monotone_fit_with_kinks_and_pinned_ends(degree):
+    # A cumulative feed whose rate drops to almost zero at each kink; with the
+    # noise, the unconstrained fit has negative rates.
+    t = np.linspace(0.0, 10.0, 400)
+    kinks = np.array([4.0, 7.0])
+    y = (
+        np.minimum(t, 4.0)
+        + 0.5 * np.clip(t - 4.0, 0.0, 3.0)
+        + 0.02 * (t - 7.0) * (t > 7.0)
+    )
+    y = y + 0.05 * np.random.default_rng(3).normal(size=len(t))
+    s = len(t) * 0.05**2
+    grid = np.r_[_dense(fit_smoothing(t, y, s=s)), kinks]
+
+    free = fit_smoothing(t, y, s=s, kink_times=kinks, degree=degree)
+    assert np.min(free.evaluate(grid, 1)) < 0
+    fit = fit_smoothing(
+        t,
+        y,
+        s=s,
+        kink_times=kinks,
+        degree=degree,
+        monotone="increasing",
+        pin_endpoints=True,
+    )
+    assert fit.ssr <= s
+    np.testing.assert_allclose(fit.evaluate(t[[0, -1]]), y[[0, -1]], rtol=0, atol=1e-12)
+    for side in ("left", "right"):
+        assert np.min(fit.evaluate(grid, 1, side=side)) >= -1e-12
+    breaks, value_step, slope_step = _break_steps(fit, y)
+    assert not value_step.any()
+    assert slope_step[np.isin(breaks, kinks)].all()
+
+
+def test_timeseries_wrapper_fits_the_series_kinks():
+    # 3.0 does not survive the round trip through normalized time on this time
+    # range, so the kink breaks must be set to the exact kink times.
+    t = np.linspace(0.1, 10.3, 600)
+    jumps = np.array([8.0])
+    y = (
+        _cornered(t)
+        + (t >= jumps[0])
+        + SIGMA * np.random.default_rng(4).normal(size=len(t))
+    )
+    ts = TimeSeries(times=t, values=y, jump_times=jumps, kink_times=KINKS)
+    s = len(t) * SIGMA**2
+    fitted = fit_smoothing_spline(ts, s=s)
+    fit = fit_smoothing(t, y, s=s, jump_times=jumps, kink_times=KINKS)
+
+    np.testing.assert_array_equal(np.asarray(fitted.kink_times), KINKS)
+    np.testing.assert_array_equal(np.asarray(fitted.jump_times), jumps)
+    breaks = np.asarray(fitted.breaks)
+    assert np.isin(KINKS, breaks).all()
+    starts = np.asarray(fitted.segment_start_piece_idx)
+    np.testing.assert_array_equal(breaks[starts[1:]], jumps)
+    np.testing.assert_array_equal(breaks, fit.breaks)
+    np.testing.assert_array_equal(np.asarray(fitted.coeffs), fit.coeffs)

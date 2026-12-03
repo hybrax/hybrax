@@ -22,6 +22,9 @@ public API; such entries are marked **Breaking**.
 - `TimeSeries.kink_times` lists the times where a series' value is continuous but its
   slope steps, next to `jump_times` for value steps. It defaults to empty, is saved
   and loaded with the series, and files without it load with no kinks.
+- `fit_smoothing` takes `kink_times`: the fit stays continuous there but its slope can
+  step, and adaptive knots are not drawn to them. `fit_smoothing_spline` fits the input
+  series' `kink_times` and keeps them on the result.
 
 ### Changed
 
