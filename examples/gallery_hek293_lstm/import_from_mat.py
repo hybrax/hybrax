@@ -121,14 +121,16 @@ for i, batch in enumerate(source, 1):
                     is_continuous=True,
                     feed_medium=feed_medium,
                     # With no removals, added feed equals the volume increase.
-                    values=hxf.TimeSeries(times=times, values=volume - volume[0]),
+                    # Linear interpolation of the cumulative feed gives a constant
+                    # rate within each interval, so the rate steps at every interior
+                    # sample: declare those as kinks, so the solver stops there.
+                    values=hxf.TimeSeries(
+                        times=times, values=volume - volume[0], kink_times=times[1:-1]
+                    ),
                 )
             },
         ),
         reaction_ode=reaction_ode,
-        # Linear cumulative-feed interpolation gives interval-constant rates.
-        # Tell the solver where those rates can jump.
-        other_discrete_events=hxf.DiscreteEvents(times=times[1:-1]),
     )
 
 collection = hxf.BioProcessCollection(

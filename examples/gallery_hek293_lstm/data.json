@@ -83,6 +83,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -145,6 +149,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -213,6 +221,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -275,6 +287,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -343,6 +359,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -405,6 +425,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -473,6 +497,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -535,6 +563,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -603,6 +635,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -665,6 +701,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -733,6 +773,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -795,6 +839,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -863,6 +911,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -925,6 +977,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -993,6 +1049,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -1055,6 +1115,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -1123,6 +1187,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -1185,6 +1253,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -1253,6 +1325,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -1315,6 +1391,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -1383,6 +1463,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -1445,6 +1529,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -1513,6 +1601,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -1578,6 +1670,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -1640,6 +1736,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -1714,6 +1814,30 @@
               "derived": false,
               "jump_times": {
                 "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
+                "__ndarray__": [
+                  12.0,
+                  24.0,
+                  36.0,
+                  48.0,
+                  60.0,
+                  72.0,
+                  84.0,
+                  96.0,
+                  108.0,
+                  120.0,
+                  132.0,
+                  144.0,
+                  156.0,
+                  168.0,
+                  180.0,
+                  192.0,
+                  204.0,
+                  216.0,
+                  228.0
+                ],
                 "dtype": "float64"
               },
               "continuity_side": "right"
@@ -1986,36 +2110,12 @@
             "__ndarray__": [],
             "dtype": "float64"
           },
+          "kink_times": {
+            "__ndarray__": [],
+            "dtype": "float64"
+          },
           "continuity_side": "right"
         }
-      },
-      "other_discrete_events": {
-        "times": {
-          "__ndarray__": [
-            12,
-            24,
-            36,
-            48,
-            60,
-            72,
-            84,
-            96,
-            108,
-            120,
-            132,
-            144,
-            156,
-            168,
-            180,
-            192,
-            204,
-            216,
-            228
-          ],
-          "dtype": "uint8"
-        },
-        "labels": null,
-        "metadata": null
       },
       "reaction_ode": {
         "algebraic": {},
@@ -2133,6 +2233,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -2195,6 +2299,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -2263,6 +2371,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -2325,6 +2437,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -2393,6 +2509,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -2455,6 +2575,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -2523,6 +2647,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -2585,6 +2713,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -2653,6 +2785,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -2715,6 +2851,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -2783,6 +2923,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -2845,6 +2989,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -2913,6 +3061,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -2975,6 +3127,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -3043,6 +3199,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -3105,6 +3265,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -3173,6 +3337,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -3235,6 +3403,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -3303,6 +3475,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -3365,6 +3541,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -3433,6 +3613,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -3495,6 +3679,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -3563,6 +3751,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -3628,6 +3820,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -3690,6 +3886,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -3764,6 +3964,30 @@
               "derived": false,
               "jump_times": {
                 "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
+                "__ndarray__": [
+                  12.0,
+                  24.0,
+                  36.0,
+                  48.0,
+                  60.0,
+                  72.0,
+                  84.0,
+                  96.0,
+                  108.0,
+                  120.0,
+                  132.0,
+                  144.0,
+                  156.0,
+                  168.0,
+                  180.0,
+                  192.0,
+                  204.0,
+                  216.0,
+                  228.0
+                ],
                 "dtype": "float64"
               },
               "continuity_side": "right"
@@ -4036,36 +4260,12 @@
             "__ndarray__": [],
             "dtype": "float64"
           },
+          "kink_times": {
+            "__ndarray__": [],
+            "dtype": "float64"
+          },
           "continuity_side": "right"
         }
-      },
-      "other_discrete_events": {
-        "times": {
-          "__ndarray__": [
-            12,
-            24,
-            36,
-            48,
-            60,
-            72,
-            84,
-            96,
-            108,
-            120,
-            132,
-            144,
-            156,
-            168,
-            180,
-            192,
-            204,
-            216,
-            228
-          ],
-          "dtype": "uint8"
-        },
-        "labels": null,
-        "metadata": null
       },
       "reaction_ode": {
         "algebraic": {},
@@ -4183,6 +4383,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -4245,6 +4449,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -4313,6 +4521,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -4375,6 +4587,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -4443,6 +4659,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -4505,6 +4725,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -4573,6 +4797,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -4635,6 +4863,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -4703,6 +4935,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -4765,6 +5001,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -4833,6 +5073,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -4895,6 +5139,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -4963,6 +5211,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -5025,6 +5277,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -5093,6 +5349,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -5155,6 +5415,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -5223,6 +5487,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -5285,6 +5553,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -5353,6 +5625,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -5415,6 +5691,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -5483,6 +5763,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -5545,6 +5829,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -5613,6 +5901,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -5678,6 +5970,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -5740,6 +6036,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -5814,6 +6114,30 @@
               "derived": false,
               "jump_times": {
                 "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
+                "__ndarray__": [
+                  12.0,
+                  24.0,
+                  36.0,
+                  48.0,
+                  60.0,
+                  72.0,
+                  84.0,
+                  96.0,
+                  108.0,
+                  120.0,
+                  132.0,
+                  144.0,
+                  156.0,
+                  168.0,
+                  180.0,
+                  192.0,
+                  204.0,
+                  216.0,
+                  228.0
+                ],
                 "dtype": "float64"
               },
               "continuity_side": "right"
@@ -6086,36 +6410,12 @@
             "__ndarray__": [],
             "dtype": "float64"
           },
+          "kink_times": {
+            "__ndarray__": [],
+            "dtype": "float64"
+          },
           "continuity_side": "right"
         }
-      },
-      "other_discrete_events": {
-        "times": {
-          "__ndarray__": [
-            12,
-            24,
-            36,
-            48,
-            60,
-            72,
-            84,
-            96,
-            108,
-            120,
-            132,
-            144,
-            156,
-            168,
-            180,
-            192,
-            204,
-            216,
-            228
-          ],
-          "dtype": "uint8"
-        },
-        "labels": null,
-        "metadata": null
       },
       "reaction_ode": {
         "algebraic": {},
@@ -6233,6 +6533,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -6295,6 +6599,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -6363,6 +6671,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -6425,6 +6737,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -6493,6 +6809,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -6555,6 +6875,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -6623,6 +6947,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -6685,6 +7013,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -6753,6 +7085,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -6815,6 +7151,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -6883,6 +7223,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -6945,6 +7289,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -7013,6 +7361,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -7075,6 +7427,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -7143,6 +7499,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -7205,6 +7565,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -7273,6 +7637,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -7335,6 +7703,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -7403,6 +7775,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -7465,6 +7841,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -7533,6 +7913,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -7595,6 +7979,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -7663,6 +8051,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -7728,6 +8120,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -7790,6 +8186,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -7864,6 +8264,30 @@
               "derived": false,
               "jump_times": {
                 "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
+                "__ndarray__": [
+                  12.0,
+                  24.0,
+                  36.0,
+                  48.0,
+                  60.0,
+                  72.0,
+                  84.0,
+                  96.0,
+                  108.0,
+                  120.0,
+                  132.0,
+                  144.0,
+                  156.0,
+                  168.0,
+                  180.0,
+                  192.0,
+                  204.0,
+                  216.0,
+                  228.0
+                ],
                 "dtype": "float64"
               },
               "continuity_side": "right"
@@ -8136,36 +8560,12 @@
             "__ndarray__": [],
             "dtype": "float64"
           },
+          "kink_times": {
+            "__ndarray__": [],
+            "dtype": "float64"
+          },
           "continuity_side": "right"
         }
-      },
-      "other_discrete_events": {
-        "times": {
-          "__ndarray__": [
-            12,
-            24,
-            36,
-            48,
-            60,
-            72,
-            84,
-            96,
-            108,
-            120,
-            132,
-            144,
-            156,
-            168,
-            180,
-            192,
-            204,
-            216,
-            228
-          ],
-          "dtype": "uint8"
-        },
-        "labels": null,
-        "metadata": null
       },
       "reaction_ode": {
         "algebraic": {},
@@ -8283,6 +8683,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -8345,6 +8749,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -8413,6 +8821,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -8475,6 +8887,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -8543,6 +8959,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -8605,6 +9025,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -8673,6 +9097,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -8735,6 +9163,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -8803,6 +9235,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -8865,6 +9301,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -8933,6 +9373,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -8995,6 +9439,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -9063,6 +9511,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -9125,6 +9577,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -9193,6 +9649,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -9255,6 +9715,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -9323,6 +9787,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -9385,6 +9853,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -9453,6 +9925,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -9515,6 +9991,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -9583,6 +10063,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -9645,6 +10129,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -9713,6 +10201,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -9778,6 +10270,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -9840,6 +10336,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -9914,6 +10414,30 @@
               "derived": false,
               "jump_times": {
                 "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
+                "__ndarray__": [
+                  12.0,
+                  24.0,
+                  36.0,
+                  48.0,
+                  60.0,
+                  72.0,
+                  84.0,
+                  96.0,
+                  108.0,
+                  120.0,
+                  132.0,
+                  144.0,
+                  156.0,
+                  168.0,
+                  180.0,
+                  192.0,
+                  204.0,
+                  216.0,
+                  228.0
+                ],
                 "dtype": "float64"
               },
               "continuity_side": "right"
@@ -10186,36 +10710,12 @@
             "__ndarray__": [],
             "dtype": "float64"
           },
+          "kink_times": {
+            "__ndarray__": [],
+            "dtype": "float64"
+          },
           "continuity_side": "right"
         }
-      },
-      "other_discrete_events": {
-        "times": {
-          "__ndarray__": [
-            12,
-            24,
-            36,
-            48,
-            60,
-            72,
-            84,
-            96,
-            108,
-            120,
-            132,
-            144,
-            156,
-            168,
-            180,
-            192,
-            204,
-            216,
-            228
-          ],
-          "dtype": "uint8"
-        },
-        "labels": null,
-        "metadata": null
       },
       "reaction_ode": {
         "algebraic": {},
@@ -10333,6 +10833,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -10395,6 +10899,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -10463,6 +10971,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -10525,6 +11037,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -10593,6 +11109,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -10655,6 +11175,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -10723,6 +11247,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -10785,6 +11313,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -10853,6 +11385,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -10915,6 +11451,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -10983,6 +11523,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -11045,6 +11589,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -11113,6 +11661,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -11175,6 +11727,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -11243,6 +11799,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -11305,6 +11865,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -11373,6 +11937,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -11435,6 +12003,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -11503,6 +12075,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -11565,6 +12141,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -11633,6 +12213,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -11695,6 +12279,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -11763,6 +12351,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -11828,6 +12420,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -11890,6 +12486,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -11964,6 +12564,30 @@
               "derived": false,
               "jump_times": {
                 "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
+                "__ndarray__": [
+                  12.0,
+                  24.0,
+                  36.0,
+                  48.0,
+                  60.0,
+                  72.0,
+                  84.0,
+                  96.0,
+                  108.0,
+                  120.0,
+                  132.0,
+                  144.0,
+                  156.0,
+                  168.0,
+                  180.0,
+                  192.0,
+                  204.0,
+                  216.0,
+                  228.0
+                ],
                 "dtype": "float64"
               },
               "continuity_side": "right"
@@ -12236,36 +12860,12 @@
             "__ndarray__": [],
             "dtype": "float64"
           },
+          "kink_times": {
+            "__ndarray__": [],
+            "dtype": "float64"
+          },
           "continuity_side": "right"
         }
-      },
-      "other_discrete_events": {
-        "times": {
-          "__ndarray__": [
-            12,
-            24,
-            36,
-            48,
-            60,
-            72,
-            84,
-            96,
-            108,
-            120,
-            132,
-            144,
-            156,
-            168,
-            180,
-            192,
-            204,
-            216,
-            228
-          ],
-          "dtype": "uint8"
-        },
-        "labels": null,
-        "metadata": null
       },
       "reaction_ode": {
         "algebraic": {},
@@ -12383,6 +12983,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -12445,6 +13049,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -12513,6 +13121,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -12575,6 +13187,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -12643,6 +13259,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -12705,6 +13325,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -12773,6 +13397,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -12835,6 +13463,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -12903,6 +13535,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -12965,6 +13601,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -13033,6 +13673,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -13095,6 +13739,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -13163,6 +13811,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -13225,6 +13877,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -13293,6 +13949,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -13355,6 +14015,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -13423,6 +14087,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -13485,6 +14153,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -13553,6 +14225,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -13615,6 +14291,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -13683,6 +14363,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -13745,6 +14429,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -13813,6 +14501,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -13878,6 +14570,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -13940,6 +14636,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -14014,6 +14714,30 @@
               "derived": false,
               "jump_times": {
                 "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
+                "__ndarray__": [
+                  12.0,
+                  24.0,
+                  36.0,
+                  48.0,
+                  60.0,
+                  72.0,
+                  84.0,
+                  96.0,
+                  108.0,
+                  120.0,
+                  132.0,
+                  144.0,
+                  156.0,
+                  168.0,
+                  180.0,
+                  192.0,
+                  204.0,
+                  216.0,
+                  228.0
+                ],
                 "dtype": "float64"
               },
               "continuity_side": "right"
@@ -14286,36 +15010,12 @@
             "__ndarray__": [],
             "dtype": "float64"
           },
+          "kink_times": {
+            "__ndarray__": [],
+            "dtype": "float64"
+          },
           "continuity_side": "right"
         }
-      },
-      "other_discrete_events": {
-        "times": {
-          "__ndarray__": [
-            12,
-            24,
-            36,
-            48,
-            60,
-            72,
-            84,
-            96,
-            108,
-            120,
-            132,
-            144,
-            156,
-            168,
-            180,
-            192,
-            204,
-            216,
-            228
-          ],
-          "dtype": "uint8"
-        },
-        "labels": null,
-        "metadata": null
       },
       "reaction_ode": {
         "algebraic": {},
@@ -14433,6 +15133,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -14495,6 +15199,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -14563,6 +15271,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -14625,6 +15337,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -14693,6 +15409,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -14755,6 +15475,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -14823,6 +15547,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -14885,6 +15613,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -14953,6 +15685,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -15015,6 +15751,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -15083,6 +15823,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -15145,6 +15889,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -15213,6 +15961,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -15275,6 +16027,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -15343,6 +16099,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -15405,6 +16165,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -15473,6 +16237,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -15535,6 +16303,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -15603,6 +16375,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -15665,6 +16441,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -15733,6 +16513,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -15795,6 +16579,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -15863,6 +16651,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -15928,6 +16720,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -15990,6 +16786,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -16064,6 +16864,30 @@
               "derived": false,
               "jump_times": {
                 "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
+                "__ndarray__": [
+                  12.0,
+                  24.0,
+                  36.0,
+                  48.0,
+                  60.0,
+                  72.0,
+                  84.0,
+                  96.0,
+                  108.0,
+                  120.0,
+                  132.0,
+                  144.0,
+                  156.0,
+                  168.0,
+                  180.0,
+                  192.0,
+                  204.0,
+                  216.0,
+                  228.0
+                ],
                 "dtype": "float64"
               },
               "continuity_side": "right"
@@ -16336,36 +17160,12 @@
             "__ndarray__": [],
             "dtype": "float64"
           },
+          "kink_times": {
+            "__ndarray__": [],
+            "dtype": "float64"
+          },
           "continuity_side": "right"
         }
-      },
-      "other_discrete_events": {
-        "times": {
-          "__ndarray__": [
-            12,
-            24,
-            36,
-            48,
-            60,
-            72,
-            84,
-            96,
-            108,
-            120,
-            132,
-            144,
-            156,
-            168,
-            180,
-            192,
-            204,
-            216,
-            228
-          ],
-          "dtype": "uint8"
-        },
-        "labels": null,
-        "metadata": null
       },
       "reaction_ode": {
         "algebraic": {},
@@ -16483,6 +17283,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -16545,6 +17349,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -16613,6 +17421,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -16675,6 +17487,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -16743,6 +17559,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -16805,6 +17625,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -16873,6 +17697,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -16935,6 +17763,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -17003,6 +17835,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -17065,6 +17901,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -17133,6 +17973,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -17195,6 +18039,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -17263,6 +18111,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -17325,6 +18177,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -17393,6 +18249,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -17455,6 +18315,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -17523,6 +18387,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -17585,6 +18453,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -17653,6 +18525,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -17715,6 +18591,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -17783,6 +18663,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -17845,6 +18729,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -17913,6 +18801,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -17978,6 +18870,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -18040,6 +18936,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -18114,6 +19014,30 @@
               "derived": false,
               "jump_times": {
                 "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
+                "__ndarray__": [
+                  12.0,
+                  24.0,
+                  36.0,
+                  48.0,
+                  60.0,
+                  72.0,
+                  84.0,
+                  96.0,
+                  108.0,
+                  120.0,
+                  132.0,
+                  144.0,
+                  156.0,
+                  168.0,
+                  180.0,
+                  192.0,
+                  204.0,
+                  216.0,
+                  228.0
+                ],
                 "dtype": "float64"
               },
               "continuity_side": "right"
@@ -18386,36 +19310,12 @@
             "__ndarray__": [],
             "dtype": "float64"
           },
+          "kink_times": {
+            "__ndarray__": [],
+            "dtype": "float64"
+          },
           "continuity_side": "right"
         }
-      },
-      "other_discrete_events": {
-        "times": {
-          "__ndarray__": [
-            12,
-            24,
-            36,
-            48,
-            60,
-            72,
-            84,
-            96,
-            108,
-            120,
-            132,
-            144,
-            156,
-            168,
-            180,
-            192,
-            204,
-            216,
-            228
-          ],
-          "dtype": "uint8"
-        },
-        "labels": null,
-        "metadata": null
       },
       "reaction_ode": {
         "algebraic": {},
