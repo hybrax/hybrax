@@ -192,7 +192,8 @@ def test_solver_stops_ignore_jump_times_of_continuous_flows():
         harvest,
         values=TimeSeries(times=[0.0, 1.0], values=[0.0, -0.1], jump_times=[0.35]),
     )
-    assert not validate_breaks(process)[0]
+    ok, message = validate_breaks(process)
+    assert not ok and "continuous Outflow 'harvest' has jump_times" in message
     np.testing.assert_array_equal(
         solver_stops(process)[0], [0.0, 0.15, 0.3, 0.45, 0.5, 0.6, 0.8, 1.0]
     )

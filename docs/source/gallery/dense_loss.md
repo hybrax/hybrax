@@ -138,7 +138,7 @@ grid's own post-solver-failure mask.
 ```{literalinclude} ../../../examples/gallery_dense_loss/custom.py
 :language: python
 :linenos:
-:lines: 175-187
+:lines: 175-188
 ```
 
 The curvature is a plain central second difference; `dense_t` is a uniform linspace, so a

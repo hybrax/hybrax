@@ -177,7 +177,8 @@ class PhysicalConstraintsLoss(DefaultLossModule):
         dt = inputs.dense_t[1] - inputs.dense_t[0]
         rates = inputs.dense_RAW_modeled_ReactionOde_rates
         curvature = (rates[2:] - 2.0 * rates[1:-1] + rates[:-2]) / (dt**2)
-        # jump_ts contains declared control discontinuities only.
+        # jump_ts holds the solver stops only (declared control jumps and kinks
+        # plus other_discrete_events), not bolus/sample times.
         # Include bolus/sample times explicitly when adapting to state jumps.
         triple_mask = all_triple(valid) & dense_triple_mask_away_from_jumps(
             inputs.dense_t, inputs.jump_ts, jump_epsilon_h=2.0 * dt

@@ -197,9 +197,10 @@ accessors built from the hybrax.format collection, of two kinds:
   (`PresetTimeCallback`), sample-first-then-bolus.
 
 `controls.active_jump_ts` holds the vector-field discontinuities passed to the
-solver as `jump_ts` hints: the `jump_times` and `kink_times` of every controlled
-continuous Inflow, Outflow and process variable plus the
-`BioProcess.other_discrete_events` times, restricted to the closed time axis and
+solver as `jump_ts` hints: the `kink_times` of every controlled continuous Inflow
+and Outflow (their `jump_times` must be empty), the `jump_times` and `kink_times`
+of every controlled process variable, and the `BioProcess.other_discrete_events`
+times, restricted to the closed time axis and
 merged (`hybrax.format.mechanistic.solver_stops`). Ordinary knots add none, and a
 control stored as raw samples adds only its declared times, not its samples,
 although linear interpolation steps its rate at every sample; fit it or declare its
