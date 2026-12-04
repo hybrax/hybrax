@@ -207,8 +207,9 @@ undefined ordering.
 Returns `(times, sources)`: the times an adaptive solver must step onto, because
 the right-hand side jumps or kinks there. `times` is the sorted union of
 
-- the `jump_times` and `kink_times` of every controlled continuous Inflow and
-  Outflow and controlled process variable, and
+- the `kink_times` of every controlled continuous Inflow and Outflow (their
+  `jump_times` must be empty, see `validate_breaks`, and are not read),
+- the `jump_times` and `kink_times` of every controlled process variable, and
 - the `other_discrete_events` times,
 
 restricted to the closed time axis. Ordinary knots add none, and a control stored

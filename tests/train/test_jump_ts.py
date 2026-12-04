@@ -11,6 +11,8 @@ resolves to empty / ``None`` so the solve is a plain ``PIDController(rtol, atol)
 
 from __future__ import annotations
 
+import dataclasses
+
 import jax.numpy as jnp
 import numpy as np
 
@@ -179,6 +181,21 @@ def test_solver_stops_unite_control_jumps_kinks_and_other_events():
         ("T", "kink", [0.5]),
         ("other_discrete_events", "event", [0.0, 0.15, 0.3]),
     ]
+
+
+def test_solver_stops_ignore_jump_times_of_continuous_flows():
+    # Validation rejects them (the solve cannot step a continuous flow's value),
+    # and inspecting such an invalid process must not show them as stops.
+    process = _process(_EVENTS)
+    harvest = process.volume.volume_changes["harvest"]
+    process.volume.volume_changes["harvest"] = dataclasses.replace(
+        harvest,
+        values=TimeSeries(times=[0.0, 1.0], values=[0.0, -0.1], jump_times=[0.35]),
+    )
+    assert not validate_breaks(process)[0]
+    np.testing.assert_array_equal(
+        solver_stops(process)[0], [0.0, 0.15, 0.3, 0.45, 0.5, 0.6, 0.8, 1.0]
+    )
 
 
 def test_solver_stops_ignore_volume_changes_that_are_not_flows():

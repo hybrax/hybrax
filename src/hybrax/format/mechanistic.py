@@ -955,10 +955,13 @@ def solver_stops(
     stop exactly there instead of stepping across them (``hybrax.train`` passes
     them to diffrax as ``PIDController(jump_ts=...)``). They are the union of:
 
-    - the `jump_times` and `kink_times` of every control trace: controlled
-      continuous Inflows and Outflows and controlled process variables. A kink
-      in a cumulative flow is a jump in the rate the right-hand side uses; a
-      jump or kink in a process variable is one in the right-hand side's input.
+    - the `kink_times` of controlled continuous Inflows and Outflows. A kink in
+      a cumulative flow is a jump in the rate the right-hand side uses. Their
+      `jump_times` are not read: `hybrax.format.validate_breaks` requires them
+      to be empty, because the solve cannot apply a value step in a continuous
+      flow.
+    - the `jump_times` and `kink_times` of controlled process variables: a jump
+      or kink there is one in the right-hand side's input.
     - the times of `process.other_discrete_events`.
 
     Not included: ordinary spline knots, which are smooth enough, and the
@@ -981,22 +984,23 @@ def solver_stops(
     end = float(process.time_axis.end)
     # The controls as `get_process_ordering` categorises them, without its other
     # checks, so that inspecting a process that fails them still works.
-    traces = [
-        (name, change.values)
+    flows = [
+        (name, change.values, ("kink",))
         for name, change in process.volume.volume_changes.items()
         if isinstance(change, Inflow | Outflow)
         and change.is_controlled
         and change.is_continuous
-    ] + [
-        (name, variable.values)
+    ]
+    variables = [
+        (name, variable.values, ("jump", "kink"))
         for name, variable in process.process_variables.items()
         if variable.is_controlled
     ]
     candidates = [
-        (name, kind, times)
-        for name, values in traces
+        (name, kind, getattr(values, f"{kind}_times"))
+        for name, values, kinds in flows + variables
         if isinstance(values, TimeSeries)
-        for kind, times in (("jump", values.jump_times), ("kink", values.kink_times))
+        for kind in kinds
     ]
     if process.other_discrete_events is not None:
         candidates.append(
