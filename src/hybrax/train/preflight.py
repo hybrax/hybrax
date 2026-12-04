@@ -121,9 +121,8 @@ def check_continuous_flow_integration(
     when `use_jump_ts` is set, and at no other control knots.
 
     A fully missed pulse at or below the floor can pass. For trace or concentrated
-    feeds, lower `flow_integral_volume_fraction` and fit the cumulative feed with
-    kinks at the pulse boundaries, or list them in `other_discrete_events`, with
-    `solver.jump_ts` enabled.
+    feeds, lower `flow_integral_volume_fraction` and declare the pulse boundaries
+    as `kink_times` of the cumulative feed, with `solver.jump_ts` enabled.
 
     Passing is a preflight diagnostic, not proof of full-model integration accuracy;
     the coupled model also adapts its steps to the state dynamics. Boluses,
@@ -194,8 +193,8 @@ def check_continuous_flow_integration(
                     else "The integrated flow disagrees with its cumulative increment "
                     "or contains nonfinite values. The solver may have missed short "
                     "feed intervals or abrupt rate changes. Declare them as kinks of "
-                    "the fitted cumulative flow (kink_times) or list them in "
-                    "other_discrete_events, with solver.jump_ts enabled, or smooth "
+                    "the cumulative flow (kink_times), with solver.jump_ts enabled, "
+                    "or smooth "
                     "noisy cumulative data using a monotone spline that preserves the "
                     "intended feed total and timing."
                 )
@@ -224,9 +223,9 @@ def check_continuous_flow_integration(
                     "This does not necessarily mean the cumulative data is invalid. "
                     "Possible remedies:\n\n"
                     "1. Make the solver stop at the rate changes: enable "
-                    "solver.jump_ts and give the times as kinks of the fitted "
-                    "cumulative flow (kink_times) or, for raw cumulative data, in "
-                    "other_discrete_events. Include both ends of short feed "
+                    "solver.jump_ts and give the times as kinks of the cumulative "
+                    "flow (kink_times), whether it is fitted or stored as raw "
+                    "samples. Include both ends of short feed "
                     "intervals. process_jump_ts above counts the process-level "
                     "stops passed to the controller, including any outside this "
                     "interval; hybrax.format.format_solver_stops(process) lists "

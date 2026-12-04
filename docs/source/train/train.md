@@ -61,8 +61,8 @@ steps or bends, so the solver stops exactly there instead of stepping across
 them. Hybrax takes them from the controls' `jump_times` and `kink_times` and
 from `other_discrete_events`. A kink in a cumulative feed is a step in its rate,
 so it counts. Ordinary spline knots do not. A control stored as raw samples adds
-only the times it declares, not its samples, although linear interpolation steps
-its rate at every sample: fit such a control, or declare its critical times as
+only the times it declares, not its samples, although linear interpolation can
+change its rate at every sample: fit such a control, or declare its critical times as
 `kink_times` of a cumulative feed (which must have no `jump_times`) or as
 `jump_times`/`kink_times` of a process variable.
 `hxf.format_solver_stops(process)` summarizes the jump times of a process by source

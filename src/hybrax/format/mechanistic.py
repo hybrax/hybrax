@@ -965,8 +965,8 @@ def solver_stops(
     - the times of `process.other_discrete_events`.
 
     Not included: ordinary spline knots, which are smooth enough, and the
-    samples of a control stored as raw samples. Its linear interpolation steps
-    the rate at every sample, but only its declared `jump_times`/`kink_times`
+    samples of a control stored as raw samples. Its linear interpolation can
+    change the rate at every sample, but only its declared `jump_times`/`kink_times`
     become stops: fit such a control, or declare its critical times (as
     `kink_times` of a cumulative flow, which must have no `jump_times`, or as
     `jump_times`/`kink_times` of a process variable). Bolus and sampling

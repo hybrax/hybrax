@@ -203,7 +203,7 @@ of every controlled process variable, and the `BioProcess.other_discrete_events`
 times, restricted to the closed time axis and
 merged (`hybrax.format.mechanistic.solver_stops`). Ordinary knots add none, and a
 control stored as raw samples adds only its declared times, not its samples,
-although linear interpolation steps its rate at every sample; fit it or declare its
+although linear interpolation can change its rate at every sample; fit it or declare its
 critical times (`kink_times` of a cumulative flow, which must have no `jump_times`,
 or `jump_times`/`kink_times` of a process variable).
 `ControlsStore.jump_ts` pads each process's row with `+inf`, which
