@@ -204,8 +204,8 @@ times, restricted to the closed time axis and
 merged (`hybrax.format.mechanistic.solver_stops`). Ordinary knots add none, and a
 control stored as raw samples adds only its declared times, not its samples,
 although linear interpolation steps its rate at every sample; fit it or declare its
-critical times (`kink_times` of a cumulative flow, which must have no `jump_times`;
-`jump_times`/`kink_times` of a process variable; or `other_discrete_events`).
+critical times (`kink_times` of a cumulative flow, which must have no `jump_times`,
+or `jump_times`/`kink_times` of a process variable).
 `ControlsStore.jump_ts` pads each process's row with `+inf`, which
 the controller never steps to; `active_jump_ts` is the unpadded part. Bolus and
 sample state jumps are handled by the callback itself. See

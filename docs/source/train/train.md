@@ -50,7 +50,7 @@ Both settings must be finite and positive and are independent of solver
 tolerances. A pulse at or below the floor can pass even if the solver misses
 it entirely. For trace or concentrated feeds, lower the volume fraction and
 make the solver stop at the pulse boundaries, with `solver.jump_ts` enabled: fit
-the cumulative feed with kinks there, or list them in `other_discrete_events`.
+the cumulative feed with kinks there.
 Process variables only shape the steps. A mismatch or solver failure stops
 training with the process and flow names.
 Passing does not certify the coupled model's integration accuracy, because that
@@ -62,9 +62,9 @@ them. Hybrax takes them from the controls' `jump_times` and `kink_times` and
 from `other_discrete_events`. A kink in a cumulative feed is a step in its rate,
 so it counts. Ordinary spline knots do not. A control stored as raw samples adds
 only the times it declares, not its samples, although linear interpolation steps
-its rate at every sample: fit such a control, or declare its critical times, as
-`kink_times` of a cumulative feed (which must have no `jump_times`), as
-`jump_times`/`kink_times` of a process variable, or in `other_discrete_events`.
+its rate at every sample: fit such a control, or declare its critical times as
+`kink_times` of a cumulative feed (which must have no `jump_times`) or as
+`jump_times`/`kink_times` of a process variable.
 `hxf.format_solver_stops(process)` summarizes the jump times of a process by source
 (up to five times each), and `hxf.print_process_structure(process)` shows that
 summary too. `hxf.mechanistic.solver_stops(process)` returns all of them.

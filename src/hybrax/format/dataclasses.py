@@ -125,8 +125,6 @@ class DiscreteEvents:
     control's `jump_times`/`kink_times` already gives: bolus and sampling times
     come from the discrete volume changes, which the solve applies as state jumps,
     and control discontinuities come from the series' `jump_times`/`kink_times`.
-    For example, list the sample times of a control stored as raw samples, whose
-    linear interpolation steps the rate at every sample.
     """
 
     times: jnp.ndarray  # sorted, unique event times

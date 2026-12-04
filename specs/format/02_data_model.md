@@ -93,8 +93,7 @@ class DiscreteEvents:
 Used as `BioProcess.other_discrete_events`: extra stop times for the adaptive
 solver. They apply no state change. Bolus and sampling events live in
 `volume.volume_changes` with `is_continuous=False`, and control discontinuities
-in the series' `jump_times` and `kink_times`; list only stops that neither gives,
-such as the sample times of a control stored as raw samples.
+in the series' `jump_times` and `kink_times`; list only stops that neither gives.
 
 ### `Bounds`
 

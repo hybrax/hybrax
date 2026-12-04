@@ -968,9 +968,8 @@ def solver_stops(
     samples of a control stored as raw samples. Its linear interpolation steps
     the rate at every sample, but only its declared `jump_times`/`kink_times`
     become stops: fit such a control, or declare its critical times (as
-    `kink_times` of a cumulative flow, which must have no `jump_times`; as
-    `jump_times`/`kink_times` of a process variable; or in
-    `other_discrete_events`). Bolus and sampling
+    `kink_times` of a cumulative flow, which must have no `jump_times`, or as
+    `jump_times`/`kink_times` of a process variable). Bolus and sampling
     times are not stops either: the solve applies them as state jumps between
     segments. Times outside the closed time axis are dropped.
 
