@@ -94,9 +94,13 @@ biomass
 :class: note
 - Each measured species is its own `TimeSeries` naturally enabling irregular sampling.
 - The `times` vector must be **strictly increasing**.
-- `jump_times` (optional) records where this series is discontinuous. It is
-  metadata only: interpolation and spline fitting do not split at it. Bolus
-  feeds and sampling are declared on `Volume.volume_changes` instead; see
+- `jump_times` (optional) records where this series is discontinuous, and
+  `kink_times` (optional) where only its slope steps. Smoothing-spline fitting
+  (`hybrax.format.splines.fit_smoothing_spline`) splits at jumps and puts
+  corners at kinks (at a corner the fitted value stays continuous, but its
+  first derivative may step). Validation checks a stored spline against both,
+  and for a control they become solver stop times. Bolus feeds and sampling
+  are declared on `Volume.volume_changes` instead; see
   [Volume, feeds and events](../format/volume_feeds_events.md).
 - For a quantity that genuinely does not change, use `hxf.StaticVariable(value)` instead.
 :::

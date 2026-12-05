@@ -33,7 +33,7 @@ BioProcess
   ├── volume                Volume(initial_volume, unit, volume_changes)
   ├── reactor_medium        ReactorMedium(name, density, …, components)
   ├── process_variables     {name: ProcessVariable} = {}
-  ├── discrete_events       Optional[DiscreteEvents] = None
+  ├── other_discrete_events Optional[DiscreteEvents] = None
   ├── reaction_ode        Optional[ReactionOde(algebraic, rates, derivatives)] = None
   └── pseudobatch_transform Optional[PseudobatchTransform] = None
 ```
@@ -199,8 +199,10 @@ See [The Bioprocess ODE](bioprocess_ode.md) page for more details.
 `BioProcessMetadata` describes the run itself and is ignored by the solver and training:
 `name`, `process_type`, an optional `notes` string, and an optional `extra` dict for
 anything else you want to record. An `extra` entry has no effect on the hybrid model: an
-event that changes the dynamics, such as induction, also needs a `ProcessVariable` and a
-`discrete_events` time. Every field is listed in the
+event that changes the dynamics, such as induction, also needs a controlled
+`ProcessVariable` that the model uses and whose values step at the switch. List the
+switch time in its `jump_times`, so the solver also stops there. Every field is listed
+in the
 [API reference](../autoapi/hybrax/format/dataclasses/index).
 
 ### `time_axis`
@@ -209,11 +211,16 @@ event that changes the dynamics, such as induction, also needs a `ProcessVariabl
 `time_reference` (e.g. `"inoculation"`, `"first_feed"`, `"operator_defined"`). Every field
 is listed in the [API reference](../autoapi/hybrax/format/dataclasses/index).
 
-### `discrete_events`
+### `other_discrete_events`
 
-`DiscreteEvents` mirrors the bolus, sample and volume-jump times you already gave
-`volume.volume_changes`, as a convenience, not a second source of truth. See
-[Volume, feeds and events](volume_feeds_events.md) for where those events actually live.
+`DiscreteEvents` lists extra stop times for the adaptive solver. The solve already
+restarts at every bolus and sampling time from `volume.volume_changes`, and stops at
+the controls' `jump_times` and `kink_times`. List only stops that neither gives.
+`hxf.mechanistic.solver_stops(process)` returns the stops from controls and
+`other_discrete_events`, and `hxf.format_solver_stops(process)` summarizes them by
+source. See
+[Volume, feeds and events](volume_feeds_events.md) for where bolus and sampling events
+live.
 
 ### `pseudobatch_transform`
 
