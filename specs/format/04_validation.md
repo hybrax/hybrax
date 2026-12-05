@@ -83,6 +83,11 @@ inverted time axis skips this policy-dependent check; the preceding
 
 Uses a 1e-12 tolerance so exact zeros and float noise pass.
 
+The values are per-event volumes of a discrete change and cumulative volumes of
+a continuous one; whether a cumulative volume runs the right way is
+`validate_cumulative_direction`. A series with missing sample arrays (spline
+only) is skipped: `validate_timeseries_shape` rejects it in `validate_process`.
+
 `FAIL volume_change_sign: 'feed' (Inflow) contains negative values; Inflows must have all values >= 0`
 
 ### `validate_volume_units(process)`
@@ -130,10 +135,13 @@ FAIL breaks:
 
 A continuous `Inflow`'s cumulative volume must not decrease and an `Outflow`'s
 must not increase. A spline is checked by its rate over the closed time axis,
-which may have the wrong sign by up to the slope tolerance of
-`break_tolerances`: fitted monotone splines keep roundoff-level rates of the
-wrong sign on flat stretches. Raw samples are checked by their value steps,
-exactly. `hybrax.train`'s `prepare` runs the same check
+as evaluation with its `continuity_side` gives it at breaks. Only the part of
+the axis inside the spline's breaks is checked, not the extrapolated rest. The
+rate may have the wrong sign by up to the slope tolerance of `break_tolerances`:
+fitted monotone splines keep roundoff-level rates of the wrong sign on flat
+stretches.
+Raw samples are checked by their value steps, exactly. `hybrax.train`'s
+`prepare` runs the same check
 (`cumulative_direction_error`).
 
 `PASS cumulative_direction: continuous Inflows never decrease and Outflows never increase`
@@ -146,7 +154,9 @@ dynamic reactor-medium species uses the same unit string. Omitted reactor
 components mean zero concentration in the feed and are valid. Units are compared
 exactly; they are not parsed or converted, and no dimensional analysis is
 performed. Feed concentrations may be static even when the reactor concentration
-is dynamic.
+is dynamic. An Inflow with missing sample arrays (a spline-only series) is not
+checked: `validate_timeseries_shape` rejects it in `validate_process`. If there is
+one and no other Inflow fails, the result is `SKIP`; a `FAIL` takes precedence.
 
 `SKIP volume_change_states: no dynamic state variables found in reactor medium`
 

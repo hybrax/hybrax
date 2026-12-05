@@ -172,21 +172,38 @@ def derivative_coeffs(coeffs: jnp.ndarray, order: int = 1) -> jnp.ndarray:
 
 
 def piece_rate_candidates(
-    breaks: Any, coeffs: Any, lower: float, upper: float
+    breaks: Any, coeffs: Any, lower: float, upper: float, side: str
 ) -> np.ndarray:
     """Return first-derivative values where its extrema over [lower, upper] occur.
 
-    For each piece overlapping the interval, the rate is evaluated at the clipped
-    piece ends and at real interior roots of its second derivative. The minimum
-    and maximum of the result are the exact extrema of the rate.
+    The rate is the one that evaluation with continuity `side` gives
+    (`piece_index`): at a break, the rate of the piece `side` selects. The
+    interval is first clipped to the breaks. Each piece that overlaps it on a
+    positive width contributes its rate at the clipped piece ends and at real
+    interior roots of its second derivative; at a break inside the interval
+    these are the rate's one-sided limits. The rates at `lower` and `upper`
+    come from the pieces `side` selects there, which may touch the interval
+    only at that point. The minimum and maximum of the result are the exact
+    infimum and supremum of the rate.
     """
     breaks = np.asarray(breaks, dtype=np.float64)
     coeffs = np.asarray(coeffs, dtype=np.float64)
+    lower = max(float(lower), float(breaks[0]))
+    upper = min(float(upper), float(breaks[-1]))
+    if lower > upper:
+        return np.zeros(0, dtype=np.float64)
     rates: list[float] = []
+    for t in (lower, upper):
+        # `piece_index` in NumPy: the jnp version compiles per grid size.
+        index = int(
+            np.clip(np.searchsorted(breaks, t, side=side) - 1, 0, breaks.size - 2)
+        )
+        rate_coeffs = np.polynomial.polynomial.polyder(coeffs[index])
+        rates.append(np.polynomial.polynomial.polyval(t - breaks[index], rate_coeffs))
     for index, (left, right) in enumerate(itertools.pairwise(breaks)):
-        clipped_left = max(float(left), float(lower))
-        clipped_right = min(float(right), float(upper))
-        if clipped_left > clipped_right:
+        clipped_left = max(float(left), lower)
+        clipped_right = min(float(right), upper)
+        if clipped_left >= clipped_right:
             continue
         rate_coeffs = np.polynomial.polynomial.polyder(coeffs[index])
         candidates = [clipped_left - left, clipped_right - left]

@@ -125,6 +125,11 @@ public API; such entries are marked **Breaking**.
 - After a failed solve, an unreached output time just past the failure time no
   longer enters the loss or the prediction export with the initial state as its
   prediction.
+- `validate_process` reports a volume change with missing sample arrays as a failed
+  shape check instead of raising `TypeError`.
+- The cumulative-direction check no longer fails a spline flow on the rate of a piece
+  that only touches the time axis at an end, when the flow's `continuity_side`
+  evaluates the other piece there.
 
 ## [0.4.0] - 2026-12-01
 

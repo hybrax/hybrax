@@ -436,6 +436,28 @@ class TestValidateVolumeChangeSign:
         assert ok is False
         assert "negative" in msg.lower()
 
+    def test_flow_without_samples_is_reported_not_raised(self):
+        # The shape check rejects a spline-only flow; the sign and feed-unit
+        # checks read samples, so they skip it.
+        flow = _continuous_inflow(
+            TimeSeries(
+                breaks=[0.0, 10.0],
+                coeffs=[[0.0, 1.0, 0.0, 0.0]],
+                segment_start_piece_idx=[0],
+            )
+        )
+        biomass = ReactorMediumComponent(
+            name="biomass", unit="g/L", concentration=_ts([0.0, 10.0], [1.0, 2.0])
+        )
+        process = _make_process({"biomass": biomass}, {"feed": flow})
+
+        ok, results = validate_process(process)
+
+        assert not ok
+        assert _find(results, "TimeSeries 'feed': missing discrete")[0] is False
+        assert _find(results, "SKIP volume_change_sign:")[0] is True
+        assert _find(results, "SKIP volume_change_states:")[0] is True
+
 
 # ---------------------------------------------------------------------------
 # validate_volume_units
@@ -1165,6 +1187,38 @@ class TestValidateCumulativeDirection:
         assert "cumulative derivatives" in msg
         _, results = validate_process(process)
         assert _find(results, "cumulative_direction:")[0] is False
+
+    @pytest.mark.parametrize(
+        ("side", "wrong_piece", "axis", "ok"),
+        [
+            # An axis end on the break at 5 takes the rate of the piece that
+            # `side` evaluates there, not of a piece that only touches it.
+            ("right", 0, (5.0, 10.0), True),
+            ("left", 1, (0.0, 5.0), True),
+            ("right", 1, (0.0, 5.0), False),
+            ("left", 0, (5.0, 10.0), False),
+            ("right", 0, (5.0, 5.0), True),
+            ("left", 0, (5.0, 5.0), False),
+        ],
+    )
+    def test_rate_at_axis_end_on_a_break_follows_continuity_side(
+        self, side, wrong_piece, axis, ok
+    ):
+        # Rate -1 on `wrong_piece` of breaks [0, 5, 10] and +1 on the other.
+        rates = [1.0, 1.0]
+        rates[wrong_piece] = -1.0
+        series = TimeSeries(
+            times=[0.0, 5.0, 10.0],
+            values=[0.0, 5.0 * rates[0], 5.0 * (rates[0] + rates[1])],
+            breaks=[0.0, 5.0, 10.0],
+            coeffs=[[0.0, rates[0], 0.0, 0.0], [5.0 * rates[0], rates[1], 0.0, 0.0]],
+            segment_start_piece_idx=[0],
+            kink_times=[5.0],
+            continuity_side=side,
+        )
+        process = _make_process(volume_changes={"feed": _continuous_inflow(series)})
+        process.time_axis.start, process.time_axis.end = axis
+        assert validate_cumulative_direction(process)[0] is ok
 
     def test_rate_outside_time_axis_is_ignored(self):
         process = _make_process(volume_changes={"feed": _flat_tail_flow(Inflow, -1e-3)})

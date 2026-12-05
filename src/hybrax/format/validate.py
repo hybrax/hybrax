@@ -611,12 +611,18 @@ def validate_volume_change_sign(
     volume_change,
 ) -> tuple[bool, str]:
     """
-    Verify that a volume change has correct sign for its type.
+    Verify that a volume change's samples have the sign of its type.
+
+    The samples are per-event volumes for a discrete change and cumulative
+    volumes for a continuous one. This checks their sign only; whether a
+    cumulative volume runs the right way is `validate_cumulative_direction`.
 
     For a ``Inflow`` all values must be ≥ 0.
     For a ``Outflow`` all values must be ≤ 0.
     If the concrete type is unknown, fall back to verifying that the change is
     purely positive or purely negative (never mixed).
+    A series without samples is skipped; `validate_timeseries_shape` rejects
+    it in `validate_process`.
 
     Args:
         volume_change: Inflow or Outflow object.
@@ -624,6 +630,12 @@ def validate_volume_change_sign(
     Returns:
         A tuple ``(is_valid, message)``.
     """
+    if not _is_dynamic_series(volume_change.values):
+        return _check_result(
+            "SKIP",
+            "volume_change_sign",
+            f"'{volume_change.name}' has no samples: sign check skipped",
+        )
     vals = np.asarray(volume_change.values.values)
 
     if isinstance(volume_change, Inflow):
@@ -788,10 +800,13 @@ def cumulative_direction_error(
 
     An Inflow's cumulative volume must not decrease and an Outflow's must not
     increase. A spline is checked by its rate over the closed interval
-    `[start, end]`, which may have the wrong sign by the slope tolerance of
-    `break_tolerances` (fitted monotone splines keep roundoff-level rates of
-    the wrong sign on flat stretches). Raw samples are checked by their value
-    steps, exactly. Non-finite samples, coefficients or rates are an error.
+    `[start, end]`, as evaluation with its `continuity_side` gives it at
+    breaks (`piece_rate_candidates`); the part of the interval outside the
+    breaks, where evaluation extrapolates, is not checked. The rate may have
+    the wrong sign by the slope tolerance of `break_tolerances` (fitted
+    monotone splines keep roundoff-level rates of the wrong sign on flat
+    stretches). Raw samples are checked by their value steps, exactly.
+    Non-finite samples, coefficients or rates are an error.
 
     Returns:
         An error message, or `None` if the direction holds.
@@ -809,7 +824,9 @@ def cumulative_direction_error(
             _, tolerance = break_tolerances(breaks, coeffs, values.values)
         except ValueError:
             return f"Continuous {type(flow).__name__} {name!r} has {_NONFINITE_SPLINE}"
-        changes = direction * piece_rate_candidates(breaks, coeffs, start, end)
+        changes = direction * piece_rate_candidates(
+            breaks, coeffs, start, end, values.continuity_side
+        )
         what = "rate"
     if not np.all(np.isfinite(changes)):
         return (
@@ -882,8 +899,14 @@ def validate_volume_change_states(
         )
 
     errors: list[str] = []
+    unsampled: list[str] = []
 
     for vc_name, vc in process.volume.volume_changes.items():
+        if not isinstance(vc, Inflow):
+            continue  # Outflow has no feed medium
+        if not _is_dynamic_series(vc.values):
+            unsampled.append(vc_name)  # validate_timeseries_shape reports it
+            continue
         vals = np.asarray(vc.values.values)
         all_non_negative = bool(np.all(vals >= -_VOLUME_SIGN_EPS))
         has_positive = bool(np.any(vals > 0))
@@ -892,8 +915,6 @@ def validate_volume_change_states(
             continue  # only check positive (inflowing) volume changes
 
         # Check that the feed medium defines all state variables with matching units
-        if not isinstance(vc, Inflow):
-            continue  # Outflow has no feed medium
         feed = vc.feed_medium
         if feed is None:
             errors.append(f"'{vc_name}' is positive but has no feed medium defined")
@@ -913,6 +934,12 @@ def validate_volume_change_states(
 
     if errors:
         return _check_result("FAIL", "volume_change_states", _join_details(errors))
+    if unsampled:
+        return _check_result(
+            "SKIP",
+            "volume_change_states",
+            f"Inflows with missing sample arrays not checked: {', '.join(unsampled)}",
+        )
     return _check_result(
         "PASS",
         "volume_change_states",
