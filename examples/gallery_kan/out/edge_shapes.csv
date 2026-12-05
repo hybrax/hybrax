@@ -1,25 +1,25 @@
 input,hidden_unit,shape,r2
-biomass,0,no clean match,0.8406744869527407
-biomass,1,saturating,0.9974571449553905
-biomass,2,power,0.9972890480288523
-biomass,3,saturating,0.9925774737639673
-biomass,4,saturating,0.9986069770270682
-biomass,5,power,0.9969096891693785
-biomass,6,saturating,0.9621823040523939
-biomass,7,exponential,0.9996259680794299
-glucose,0,saturating,0.9924582055480163
-glucose,1,no clean match,0.8344054277088753
-glucose,2,saturating,0.9977931890942886
-glucose,3,saturating,0.9917813746168602
-glucose,4,power,0.9799997093721161
-glucose,5,saturating,0.9979652598903441
-glucose,6,saturating,0.9971355763294527
-glucose,7,saturating,0.9971597642942078
-product,0,saturating,0.9986588771221112
-product,1,power,0.9694271307407877
-product,2,saturating,0.998826972965055
-product,3,saturating,0.9985060115673738
-product,4,saturating,0.9984375566269158
-product,5,power,0.9824753502303951
-product,6,saturating,0.9434575367135333
-product,7,saturating,0.9912224036345246
+biomass,0,no clean match,0.8406743612582044
+biomass,1,saturating,0.9974571437087869
+biomass,2,power,0.997289046346931
+biomass,3,saturating,0.9925774694537893
+biomass,4,saturating,0.9986069764252217
+biomass,5,power,0.9969096876097695
+biomass,6,saturating,0.9621822848425179
+biomass,7,exponential,0.9996259679894289
+glucose,0,saturating,0.9924582049384806
+glucose,1,no clean match,0.8344054219232223
+glucose,2,saturating,0.9977931890712541
+glucose,3,saturating,0.9917813745518128
+glucose,4,power,0.9799997101840059
+glucose,5,saturating,0.9979652598771896
+glucose,6,saturating,0.9971355763133906
+glucose,7,saturating,0.997159764243776
+product,0,saturating,0.9986588756275637
+product,1,power,0.9694271672527086
+product,2,saturating,0.9988269717160891
+product,3,saturating,0.9985060104948108
+product,4,saturating,0.9984375543735425
+product,5,power,0.9824753609226364
+product,6,saturating,0.9434574106232777
+product,7,saturating,0.9912223915814865

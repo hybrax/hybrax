@@ -75,6 +75,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -132,6 +136,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -186,6 +194,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -285,6 +297,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -342,6 +358,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -396,6 +416,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },
@@ -495,6 +519,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -552,6 +580,10 @@
                 "__ndarray__": [],
                 "dtype": "float64"
               },
+              "kink_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
               "continuity_side": "right"
             }
           },
@@ -606,6 +638,10 @@
               "type": "TimeSeries",
               "derived": false,
               "jump_times": {
+                "__ndarray__": [],
+                "dtype": "float64"
+              },
+              "kink_times": {
                 "__ndarray__": [],
                 "dtype": "float64"
               },

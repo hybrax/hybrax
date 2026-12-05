@@ -1,7 +1,7 @@
 {
   "step": 500,
   "samples_seen": 6000,
-  "mean_loss": 0.0063788276589863005,
+  "mean_loss": 0.006318819308622731,
   "holdout_loss": null,
-  "timestamp": "2026-11-24T18:41:05+0100"
+  "timestamp": "2026-12-05T16:09:20+0100"
 }

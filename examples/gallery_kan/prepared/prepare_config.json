@@ -1,7 +1,7 @@
 {
-  "prepared_at": "2026-10-23T13:37:30.465550+00:00",
+  "prepared_at": "2026-12-05T15:07:07.204695+00:00",
   "source_input_path": "../data.json",
-  "source_input_sha256": "40ecd541bdc153bf9abe5c0b9640e3c591c801ceaf449cb9b421749394240765",
+  "source_input_sha256": "49d5acef710fc83e4be68012e72c6c08f504715323ee4541a12d2b209ebbda3b",
   "custom_py_sha256": null,
   "transform_hooks": {
     "transform_process_collection": "default_transform_process_collection"
@@ -13,7 +13,7 @@
       "messages": [
         [
           true,
-          "SKIP discrete_events: process.discrete_events is None: timing/label checks skipped"
+          "SKIP other_discrete_events: process.other_discrete_events is None: timing/label checks skipped"
         ],
         [
           true,
@@ -38,6 +38,14 @@
         [
           true,
           "PASS volume_units: volume changes use volume unit 'L'"
+        ],
+        [
+          true,
+          "PASS breaks: stored splines are continuous in value and slope except at their jump_times and kink_times"
+        ],
+        [
+          true,
+          "PASS cumulative_direction: continuous Inflows never decrease and Outflows never increase"
         ],
         [
           true,
@@ -70,7 +78,7 @@
       "messages": [
         [
           true,
-          "SKIP discrete_events: process.discrete_events is None: timing/label checks skipped"
+          "SKIP other_discrete_events: process.other_discrete_events is None: timing/label checks skipped"
         ],
         [
           true,
@@ -95,6 +103,14 @@
         [
           true,
           "PASS volume_units: volume changes use volume unit 'L'"
+        ],
+        [
+          true,
+          "PASS breaks: stored splines are continuous in value and slope except at their jump_times and kink_times"
+        ],
+        [
+          true,
+          "PASS cumulative_direction: continuous Inflows never decrease and Outflows never increase"
         ],
         [
           true,
@@ -127,7 +143,7 @@
       "messages": [
         [
           true,
-          "SKIP discrete_events: process.discrete_events is None: timing/label checks skipped"
+          "SKIP other_discrete_events: process.other_discrete_events is None: timing/label checks skipped"
         ],
         [
           true,
@@ -152,6 +168,14 @@
         [
           true,
           "PASS volume_units: volume changes use volume unit 'L'"
+        ],
+        [
+          true,
+          "PASS breaks: stored splines are continuous in value and slope except at their jump_times and kink_times"
+        ],
+        [
+          true,
+          "PASS cumulative_direction: continuous Inflows never decrease and Outflows never increase"
         ],
         [
           true,
@@ -195,7 +219,7 @@
       "messages": [
         [
           true,
-          "SKIP discrete_events: process.discrete_events is None: timing/label checks skipped"
+          "SKIP other_discrete_events: process.other_discrete_events is None: timing/label checks skipped"
         ],
         [
           true,
@@ -220,6 +244,14 @@
         [
           true,
           "PASS volume_units: volume changes use volume unit 'L'"
+        ],
+        [
+          true,
+          "PASS breaks: stored splines are continuous in value and slope except at their jump_times and kink_times"
+        ],
+        [
+          true,
+          "PASS cumulative_direction: continuous Inflows never decrease and Outflows never increase"
         ],
         [
           true,
@@ -252,7 +284,7 @@
       "messages": [
         [
           true,
-          "SKIP discrete_events: process.discrete_events is None: timing/label checks skipped"
+          "SKIP other_discrete_events: process.other_discrete_events is None: timing/label checks skipped"
         ],
         [
           true,
@@ -277,6 +309,14 @@
         [
           true,
           "PASS volume_units: volume changes use volume unit 'L'"
+        ],
+        [
+          true,
+          "PASS breaks: stored splines are continuous in value and slope except at their jump_times and kink_times"
+        ],
+        [
+          true,
+          "PASS cumulative_direction: continuous Inflows never decrease and Outflows never increase"
         ],
         [
           true,
@@ -309,7 +349,7 @@
       "messages": [
         [
           true,
-          "SKIP discrete_events: process.discrete_events is None: timing/label checks skipped"
+          "SKIP other_discrete_events: process.other_discrete_events is None: timing/label checks skipped"
         ],
         [
           true,
@@ -334,6 +374,14 @@
         [
           true,
           "PASS volume_units: volume changes use volume unit 'L'"
+        ],
+        [
+          true,
+          "PASS breaks: stored splines are continuous in value and slope except at their jump_times and kink_times"
+        ],
+        [
+          true,
+          "PASS cumulative_direction: continuous Inflows never decrease and Outflows never increase"
         ],
         [
           true,
@@ -377,7 +425,7 @@
       "messages": [
         [
           true,
-          "SKIP discrete_events: process.discrete_events is None: timing/label checks skipped"
+          "SKIP other_discrete_events: process.other_discrete_events is None: timing/label checks skipped"
         ],
         [
           true,
@@ -402,6 +450,14 @@
         [
           true,
           "PASS volume_units: volume changes use volume unit 'L'"
+        ],
+        [
+          true,
+          "PASS breaks: stored splines are continuous in value and slope except at their jump_times and kink_times"
+        ],
+        [
+          true,
+          "PASS cumulative_direction: continuous Inflows never decrease and Outflows never increase"
         ],
         [
           true,
@@ -434,7 +490,7 @@
       "messages": [
         [
           true,
-          "SKIP discrete_events: process.discrete_events is None: timing/label checks skipped"
+          "SKIP other_discrete_events: process.other_discrete_events is None: timing/label checks skipped"
         ],
         [
           true,
@@ -459,6 +515,14 @@
         [
           true,
           "PASS volume_units: volume changes use volume unit 'L'"
+        ],
+        [
+          true,
+          "PASS breaks: stored splines are continuous in value and slope except at their jump_times and kink_times"
+        ],
+        [
+          true,
+          "PASS cumulative_direction: continuous Inflows never decrease and Outflows never increase"
         ],
         [
           true,
@@ -491,7 +555,7 @@
       "messages": [
         [
           true,
-          "SKIP discrete_events: process.discrete_events is None: timing/label checks skipped"
+          "SKIP other_discrete_events: process.other_discrete_events is None: timing/label checks skipped"
         ],
         [
           true,
@@ -516,6 +580,14 @@
         [
           true,
           "PASS volume_units: volume changes use volume unit 'L'"
+        ],
+        [
+          true,
+          "PASS breaks: stored splines are continuous in value and slope except at their jump_times and kink_times"
+        ],
+        [
+          true,
+          "PASS cumulative_direction: continuous Inflows never decrease and Outflows never increase"
         ],
         [
           true,
@@ -1887,9 +1959,9 @@
     }
   },
   "provenance": {
-    "prepared_at": "2026-10-23T13:37:30.465928+00:00",
+    "prepared_at": "2026-12-05T15:07:07.204969+00:00",
     "prepare_config": {
-      "raw_input": "/data/worktrees/hybrax-2/t3code-f551d023/examples/gallery_kan/data.json",
+      "raw_input": "/data/worktrees/hybrax-2/t3-aab268d6-2c692599f9321fb9/examples/gallery_kan/data.json",
       "augmentation": null,
       "strict_format_validation": false,
       "required_control_names": [],
@@ -1898,16 +1970,16 @@
       "diagnostics": true
     },
     "custom_py_file_hash": null,
-    "raw_input_sha256": "sha256:40ecd541bdc153bf9abe5c0b9640e3c591c801ceaf449cb9b421749394240765",
+    "raw_input_sha256": "sha256:49d5acef710fc83e4be68012e72c6c08f504715323ee4541a12d2b209ebbda3b",
     "environment": {
       "python": "3.13.15",
-      "hybrax": "0.1.0",
-      "jax": "0.10.0",
+      "hybrax": "0.4.1.dev18+g650a15296",
+      "jax": "0.12.0.1",
       "optax": "0.2.8",
       "equinox": "0.13.8",
       "diffrax": "0.7.2",
       "pydantic": "2.13.4"
     },
-    "content_hash": "sha256:28f20ae87c34e525dd2a4b76fc33f1e10ad664b4af0d449255d0e441b6c59f32"
+    "content_hash": "sha256:67ae843978264571902a01ce240489564740df53eda773607db5a6344268d627"
   }
 }

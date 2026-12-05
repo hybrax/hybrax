@@ -1,8 +1,8 @@
 {
   "status": "running",
-  "started_at": "2026-11-27T00:36:45+0100",
+  "started_at": "2026-12-05T16:07:10+0100",
   "cli_argv": [
-    "hybrax/train/cli.py",
+    "/data/worktrees/hybrax-2/t3-aab268d6-2c692599f9321fb9/src/hybrax/train/cli.py",
     "train",
     "--config",
     "train-config.json",
@@ -10,12 +10,12 @@
   ],
   "config": {
     "data": {
-      "prepared": "prepared.json.gz",
+      "prepared": "/data/worktrees/hybrax-2/t3-aab268d6-2c692599f9321fb9/examples/gallery_modeled_pv/prepared/prepared.json",
       "processes": null,
       "targets": null,
       "target_source": "combined"
     },
-    "custom_py": "custom.py",
+    "custom_py": "/data/worktrees/hybrax-2/t3-aab268d6-2c692599f9321fb9/examples/gallery_modeled_pv/custom.py",
     "train": {
       "epochs": 400,
       "seed": 0,
@@ -25,8 +25,6 @@
       "batch_size": null,
       "microbatch_size": null,
       "shuffle": true,
-      "batch_seed": null,
-      "workers": 1,
       "allow_stateful_models": false,
       "flow_integral_relative_tolerance": 0.01,
       "flow_integral_volume_fraction": 1e-05,
@@ -45,7 +43,7 @@
       "select_by": null
     },
     "output": {
-      "dir": "run",
+      "dir": "/data/worktrees/hybrax-2/t3-aab268d6-2c692599f9321fb9/examples/gallery_modeled_pv/run",
       "predictions": "parents"
     },
     "logging": {
@@ -53,13 +51,18 @@
     },
     "prepare": null,
     "custom": null,
-    "loo": null
+    "loo": null,
+    "parallel": {
+      "runs": 1,
+      "workers_per_run": 1,
+      "xla_threads": 1
+    }
   },
   "inputs": {
     "prepared_input": {
-      "path": "prepared.json.gz",
-      "content_hash": "sha256:9f5d4d3c61e5643247561be173090d64955b93ee9c969a3caf21e29775942ec0",
-      "raw_hash": "sha256:8dcc9201ee475f747fb16ab2b4027256f7c4cd0e3379d50d9641143ce7eb7b40"
+      "path": "/data/worktrees/hybrax-2/t3-aab268d6-2c692599f9321fb9/examples/gallery_modeled_pv/prepared/prepared.json",
+      "content_hash": "sha256:1e33fef7d06731c9f46e507fb88ddca5c885f1445a70636361d46ec6854e3c11",
+      "raw_hash": "sha256:2dad4c2afe7bd56229f7a4a3c485107361343ba41f90817b17c91bab3d1882a1"
     },
     "custom_py": {
       "bundled": "custom.py",
@@ -68,7 +71,7 @@
   },
   "environment": {
     "python": "3.13.15",
-    "hybrax": "0.3.1.dev46+gd016e04ce.d20261126",
+    "hybrax": "0.4.1.dev18+g650a15296",
     "jax": "0.12.0.1",
     "optax": "0.2.8",
     "equinox": "0.13.8",
