@@ -36,12 +36,14 @@ Module Contents
    controlled-flow change since the first measurement to the initial volume.
    It uses measurement times and ignores boluses, samples, modeled flows and
    peaks between measurements. Flows and initial volume must use consistent units.
-   Process variables only shape the steps; their integrals are not checked. No
-   control knots are added.
+   Process variables only shape the steps; their integrals are not checked. The
+   solve stops at the process's `jump_ts` (the controls' jumps and kinks and
+   `other_discrete_events`; see :func:`hybrax.format.mechanistic.solver_stops`)
+   when `use_jump_ts` is set, and at no other control knots.
 
    A fully missed pulse at or below the floor can pass. For trace or concentrated
-   feeds, lower `flow_integral_volume_fraction` and include pulse boundaries in
-   `discrete_events` with `solver.jump_ts` enabled.
+   feeds, lower `flow_integral_volume_fraction` and declare the pulse boundaries
+   as `kink_times` of the cumulative feed, with `solver.jump_ts` enabled.
 
    Passing is a preflight diagnostic, not proof of full-model integration accuracy;
    the coupled model also adapts its steps to the state dynamics. Boluses,

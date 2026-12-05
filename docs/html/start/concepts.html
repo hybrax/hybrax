@@ -343,6 +343,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/utils/index.html">hybrax.train.utils</a></li>
@@ -594,7 +595,7 @@ with identical biology.</p></li>
 <td><p>The object that turns a solved trajectory into a dict of <strong>named scalar losses</strong>. The total is their <strong>mean</strong>, not their sum.</p></td>
 </tr>
 <tr class="row-odd"><td><p><strong>run directory</strong></p></td>
-<td><p>Everything one training run produced, and it is self-contained: it bundles the config, the <code class="docutils literal notranslate"><span class="pre">custom.py</span></code>, and the prepared data, so it can be re-run later.</p></td>
+<td><p>Everything one training run produced, and it is self-contained: it bundles the config, the <code class="docutils literal notranslate"><span class="pre">custom.py</span></code> (if one is configured), and the prepared data, so it can be re-run later.</p></td>
 </tr>
 <tr class="row-even"><td><p><strong>checkpoint</strong></p></td>
 <td><p>A snapshot inside the run directory. Also self-contained.</p></td>

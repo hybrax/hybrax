@@ -343,6 +343,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/utils/index.html">hybrax.train.utils</a></li>
@@ -467,7 +468,7 @@ rather than silently producing wrong numbers.</p>
 <td><p>Backtransform c*(t) -&gt; c(t) at arbitrary evaluation times t_eval.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.splines.fit_smoothing_spline" title="hybrax.format.splines.fit_smoothing_spline"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fit_smoothing_spline</span></code></a>(ts, *, s[, degree, monotone, ...])</p></td>
-<td><p>Fit a smoothing spline with fixed jumps to a series' samples.</p></td>
+<td><p>Fit a smoothing spline with fixed jumps and kinks to a series' samples.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.splines.fit_timeseries_spline" title="hybrax.format.splines.fit_timeseries_spline"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fit_timeseries_spline</span></code></a>(ts, *[, boundaries, smoothing_s])</p></td>
 <td><p>Fit segmented spline state onto a TimeSeries.</p></td>
@@ -779,12 +780,17 @@ discrete (<code class="docutils literal notranslate"><span class="pre">is_contin
 <dl class="py function">
 <dt class="sig sig-object py" id="hybrax.format.splines.fit_smoothing_spline">
 <span class="sig-prename descclassname"><span class="pre">hybrax.format.splines.</span></span><span class="sig-name descname"><span class="pre">fit_smoothing_spline</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ts</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">s</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">degree</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">monotone</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_knots</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">min_samples_for_adaptive_knots</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">_DEFAULT_MIN_SAMPLES_FOR_ADAPTIVE_KNOTS</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pin_endpoints</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/format/splines.html#fit_smoothing_spline"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.format.splines.fit_smoothing_spline" title="Link to this definition">¶</a></dt>
-<dd><p>Fit a smoothing spline with fixed jumps to a series’ samples.</p>
+<dd><p>Fit a smoothing spline with fixed jumps and kinks to a series’ samples.</p>
 <p>Thin <code class="code docutils literal notranslate"><span class="pre">TimeSeries</span></code> wrapper around <code class="code docutils literal notranslate"><span class="pre">hybrax.format.smoothing.fit_smoothing</span></code>,
 which documents the model, the arguments and the knot selection. The samples
-are <code class="code docutils literal notranslate"><span class="pre">ts.times</span></code>/<code class="code docutils literal notranslate"><span class="pre">ts.values</span></code> and the jumps are <code class="code docutils literal notranslate"><span class="pre">ts.jump_times</span></code> (value and
-derivatives jump there). <code class="code docutils literal notranslate"><span class="pre">s</span></code> is the total sum of squared residuals over all
-samples, about <code class="code docutils literal notranslate"><span class="pre">n</span> <span class="pre">*</span> <span class="pre">sigma**2</span></code> for noise standard deviation <code class="code docutils literal notranslate"><span class="pre">sigma</span></code>.</p>
+are <code class="code docutils literal notranslate"><span class="pre">ts.times</span></code>/<code class="code docutils literal notranslate"><span class="pre">ts.values</span></code>, the jumps are <code class="code docutils literal notranslate"><span class="pre">ts.jump_times</span></code> (value and
+derivatives jump there) and the kinks are <code class="code docutils literal notranslate"><span class="pre">ts.kink_times</span></code> (value continuous,
+slope steps there). To fit with other jumps or kinks, set them on the input
+series. A degree-1 fit lists every interior knot that is not a jump as a
+kink too, so refitting its result keeps all those corners: to change the
+budget, refit the original series (or clear <code class="code docutils literal notranslate"><span class="pre">kink_times</span></code>). <code class="code docutils literal notranslate"><span class="pre">s</span></code> is the
+total sum of squared residuals over all samples, about <code class="code docutils literal notranslate"><span class="pre">n</span> <span class="pre">*</span> <span class="pre">sigma**2</span></code> for
+noise standard deviation <code class="code docutils literal notranslate"><span class="pre">sigma</span></code>.</p>
 <p>Example:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">fitted</span> <span class="o">=</span> <span class="n">fit_smoothing_spline</span><span class="p">(</span><span class="n">volume</span><span class="p">,</span> <span class="n">s</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">volume</span><span class="o">.</span><span class="n">times</span><span class="p">)</span> <span class="o">*</span> <span class="mf">0.5</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
 <span class="n">rate</span> <span class="o">=</span> <span class="n">fitted</span><span class="o">.</span><span class="n">deriv</span><span class="p">()</span>
@@ -793,10 +799,10 @@ samples, about <code class="code docutils literal notranslate"><span class="pre"
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p>A new TimeSeries with the same samples, jumps and <code class="code docutils literal notranslate"><span class="pre">derived</span></code> flag, the
-fitted spline (continuity side <code class="code docutils literal notranslate"><span class="pre">&quot;right&quot;</span></code>, one segment per jump) and the
-fit details under the <code class="code docutils literal notranslate"><span class="pre">&quot;smoothing_fit&quot;</span></code> metadata key: <code class="code docutils literal notranslate"><span class="pre">s</span></code>, <code class="code docutils literal notranslate"><span class="pre">ssr</span></code>,
-<code class="code docutils literal notranslate"><span class="pre">interior_knots</span></code>, <code class="code docutils literal notranslate"><span class="pre">degree</span></code>, <code class="code docutils literal notranslate"><span class="pre">monotone</span></code> and <code class="code docutils literal notranslate"><span class="pre">pin_endpoints</span></code>. Input
-metadata is discarded.</p>
+fit’s kinks (<code class="code docutils literal notranslate"><span class="pre">SmoothingFit.kink_times</span></code>), the fitted spline (continuity
+side <code class="code docutils literal notranslate"><span class="pre">&quot;right&quot;</span></code>, one segment per jump) and the fit details under the
+<code class="code docutils literal notranslate"><span class="pre">&quot;smoothing_fit&quot;</span></code> metadata key: <code class="code docutils literal notranslate"><span class="pre">s</span></code>, <code class="code docutils literal notranslate"><span class="pre">ssr</span></code>, <code class="code docutils literal notranslate"><span class="pre">interior_knots</span></code>,
+<code class="code docutils literal notranslate"><span class="pre">degree</span></code>, <code class="code docutils literal notranslate"><span class="pre">monotone</span></code> and <code class="code docutils literal notranslate"><span class="pre">pin_endpoints</span></code>. Input metadata is discarded.</p>
 </dd>
 <dt class="field-even">Raises<span class="colon">:</span></dt>
 <dd class="field-even"><ul class="simple">
@@ -833,6 +839,9 @@ Clarabel solve fails (see <code class="code docutils literal notranslate"><span 
 path. <code class="docutils literal notranslate"><span class="pre">smoothing_s=0</span></code> makes that path exact/interpolating. Shorter
 segments fall back to an interpolating natural CubicSpline because cubic
 smoothing B-splines require at least four samples.</p>
+<p>Each segment is fitted on its own, so the value can step at the interior
+<code class="docutils literal notranslate"><span class="pre">boundaries</span></code>; the result lists them as <code class="docutils literal notranslate"><span class="pre">jump_times</span></code>. The input’s
+<code class="docutils literal notranslate"><span class="pre">jump_times</span></code> and <code class="docutils literal notranslate"><span class="pre">kink_times</span></code> are not used.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">

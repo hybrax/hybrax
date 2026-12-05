@@ -343,6 +343,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../utils/index.html">hybrax.train.utils</a></li>
@@ -663,11 +664,6 @@ selection, checkpointing, logging, and the public entry points.</p>
 <dd></dd></dl>
 
 <dl class="py attribute">
-<dt class="sig sig-object py" id="hybrax.train.harness.TrainHarnessConfig.batch_seed">
-<span class="sig-name descname"><span class="pre">batch_seed</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#hybrax.train.harness.TrainHarnessConfig.batch_seed" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
-
-<dl class="py attribute">
 <dt class="sig sig-object py" id="hybrax.train.harness.TrainHarnessConfig.batch_size">
 <span class="sig-name descname"><span class="pre">batch_size</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#hybrax.train.harness.TrainHarnessConfig.batch_size" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
@@ -944,7 +940,8 @@ falling back to the default chain. Returns <code class="docutils literal notrans
 <span class="sig-prename descclassname"><span class="pre">hybrax.train.harness.</span></span><span class="sig-name descname"><span class="pre">build_untrained_wrapper</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">config</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/harness.html#build_untrained_wrapper"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.harness.build_untrained_wrapper" title="Link to this definition">¶</a></dt>
 <dd><p>Build the untrained wrapper <code class="docutils literal notranslate"><span class="pre">hybrax</span> <span class="pre">train</span> <span class="pre">--config</span> <span class="pre">config</span></code> starts from.</p>
 <p>Runs the full training setup (all <code class="docutils literal notranslate"><span class="pre">custom.py</span></code> hooks, scale estimation,
-process selection) but trains nothing and writes nothing. Use it to check
+process selection) but trains nothing and writes nothing; for a seed sweep it
+builds the first seed’s wrapper. Use it to check
 a model before a long run, e.g. with <code class="xref py py-func docutils literal notranslate"><span class="pre">print_trainable_structure()</span></code>,
 <code class="xref py py-func docutils literal notranslate"><span class="pre">print_reaction_schema()</span></code> and <code class="xref py py-func docutils literal notranslate"><span class="pre">print_scale_values()</span></code>;
 <code class="docutils literal notranslate"><span class="pre">hybrax</span> <span class="pre">train</span> <span class="pre">--dry-run</span></code> prints all of them.</p>
@@ -964,7 +961,7 @@ a model before a long run, e.g. with <code class="xref py py-func docutils liter
 <dd><p>Evaluate <code class="docutils literal notranslate"><span class="pre">process_names</span></code> in padded JIT batches and build dense exports.</p>
 <p>The single source of dense prediction trajectories for forward and final
 training exports. The prediction grid is harvested from the same loss solve
-(<code class="docutils literal notranslate"><span class="pre">BatchControls</span></code> + <code class="docutils literal notranslate"><span class="pre">discrete_events</span></code> <code class="docutils literal notranslate"><span class="pre">jump_ts</span></code>), so predictions match
+(<code class="docutils literal notranslate"><span class="pre">BatchControls</span></code> + the controls store’s <code class="docutils literal notranslate"><span class="pre">jump_ts</span></code>), so predictions match
 training and there is no second simulation. Returns <code class="docutils literal notranslate"><span class="pre">(per_sample_total,</span>
 <span class="pre">per_sample_per_target,</span> <span class="pre">dense_exports)</span></code> (loss arrays are <code class="docutils literal notranslate"><span class="pre">np</span></code>, aligned with
 <code class="docutils literal notranslate"><span class="pre">process_names</span></code>).</p>
@@ -1329,6 +1326,7 @@ LOO paths.</p>
 <dt class="sig sig-object py" id="hybrax.train.harness.untrained_wrapper_for_run">
 <span class="sig-prename descclassname"><span class="pre">hybrax.train.harness.</span></span><span class="sig-name descname"><span class="pre">untrained_wrapper_for_run</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cfg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">custom_module</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/harness.html#untrained_wrapper_for_run"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.harness.untrained_wrapper_for_run" title="Link to this definition">¶</a></dt>
 <dd><p>Load <code class="docutils literal notranslate"><span class="pre">cfg</span></code>’s prepared data and build the wrapper training starts from.</p>
+<p>For a seed sweep this is the wrapper of its first seed.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1485,7 +1483,6 @@ loaded parameters. Default optimizer state and schedule counters start fresh.</p
 </li>
 <li><a class="reference internal" href="#hybrax.train.harness.TrainHarnessConfig"><code class="docutils literal notranslate"><span class="pre">TrainHarnessConfig</span></code></a><ul>
 <li><a class="reference internal" href="#hybrax.train.harness.TrainHarnessConfig.allow_stateful_models"><code class="docutils literal notranslate"><span class="pre">TrainHarnessConfig.allow_stateful_models</span></code></a></li>
-<li><a class="reference internal" href="#hybrax.train.harness.TrainHarnessConfig.batch_seed"><code class="docutils literal notranslate"><span class="pre">TrainHarnessConfig.batch_seed</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.harness.TrainHarnessConfig.batch_size"><code class="docutils literal notranslate"><span class="pre">TrainHarnessConfig.batch_size</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.harness.TrainHarnessConfig.bundle_prepared"><code class="docutils literal notranslate"><span class="pre">TrainHarnessConfig.bundle_prepared</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.harness.TrainHarnessConfig.checkpoint_dir"><code class="docutils literal notranslate"><span class="pre">TrainHarnessConfig.checkpoint_dir</span></code></a></li>

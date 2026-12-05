@@ -8,22 +8,26 @@
 ## What is on disk
 
 `save_model` writes **only the trainable partition** to `params.eqx`. The static half (the controls store, the assembled `RhsOde`, the index tables, every `SCALE_*`) is
-**always rebuilt** at load time from the `prepared.json.gz` and `custom.py` bundled
-alongside.
+**always rebuilt** at load time from the `prepared.json.gz` and (if the run configured
+one) the `custom.py` bundled alongside.
 
 Three consequences worth knowing:
 
 - Checkpoints are small.
 - A change in the controls store cannot cause a shape mismatch on load.
 - **The `custom.py` is part of the model.** Reconstruction runs your hooks again, so a run
-  directory without it cannot be loaded.
+  that configured `custom_py` cannot be loaded without it.
 
-Every run, and by default every checkpoint directory, is self-contained:
+Every `train` run, and by default every checkpoint directory, is self-contained. A
+[LOO fold directory](loo.md#what-it-produces) is not: it reads the LOO root's prepared
+data.
+
+A `train` run directory:
 
 ```
 run/
 ├── config.json          exactly what was run
-├── custom.py            your hooks, frozen
+├── custom.py            your hooks, frozen, if custom_py is configured
 ├── prepared.json.gz     the data, frozen
 ├── metrics.csv          per-step loss and timing
 ├── losses.csv           final per-process, per-target loss
@@ -32,13 +36,21 @@ run/
 ├── grad_norm_curve.png  drawn at the end
 ├── model/
 │   ├── params.eqx       trainable parameters only
-│   └── opt_state.eqx    optimizer state, for resuming
+│   └── opt_state.eqx    optimizer state, for your own restoration code
 └── checkpoints/
-    ├── step_NNNNN/      checkpoint params, optimizer, config, custom.py, data,
-    │                   train_state.json, and optional holdout_predictions.csv
-    ├── latest          points to the newest written checkpoint (copy if no symlinks)
-    └── retention.json  best checkpoint ranking, when retention is enabled
+    ├── step_NNNNN/
+    │   ├── config.json
+    │   ├── params.eqx
+    │   ├── opt_state.eqx
+    │   ├── train_state.json
+    │   ├── custom.py                if custom_py is configured
+    │   ├── prepared.json.gz         if checkpoint.bundle_prepared (default true)
+    │   └── holdout_predictions.csv  if the holdout includes original processes
+    ├── latest           points to the newest written checkpoint (copy if no symlinks)
+    └── retention.json   best checkpoint ranking, when retention is enabled
 ```
+
+If drawing a PNG fails, training logs the error and skips it.
 
 You can copy a run directory to another machine and load it, provided Hybrax is
 installed.
@@ -143,7 +155,8 @@ To get a wrapper before training, use
 
 ## Gotchas
 
-- **A run directory without its `custom.py` cannot be loaded.** Reconstruction needs it.
+- **A run that configured `custom_py` cannot be loaded without its `custom.py`.**
+  Reconstruction needs it.
 - **Checkpoint directories work anywhere a run directory does**: including as `models`
   entries for `forward`.
 - **Loading resolves paths in a fixed order**, preferring the directory's own bundled

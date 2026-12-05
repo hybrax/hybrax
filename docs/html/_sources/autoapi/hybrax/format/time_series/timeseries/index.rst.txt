@@ -20,22 +20,59 @@ Classes
 Module Contents
 ---------------
 
-.. py:class:: TimeSeries(*, times = None, values = None, derived = False, jump_times = None, poly = None, breaks = None, coeffs = None, segment_start_piece_idx = None, continuity_side = 'right', metadata = None)
+.. py:class:: TimeSeries(*, times = None, values = None, derived = False, jump_times = None, kink_times = None, poly = None, breaks = None, coeffs = None, segment_start_piece_idx = None, continuity_side = 'right', metadata = None)
 
    Bases: :py:obj:`equinox.Module`
 
 
    Scalar-valued time series with optional samples and/or spline state.
 
-   All floating-point array fields (`times`, `values`, `jump_times`, `breaks`,
-   `coeffs`) are float64 (JAX x64 is enabled package-wide). The read-only
-   `dtype` property reports that dtype.
+   All floating-point array fields (`times`, `values`, `jump_times`,
+   `kink_times`, `breaks`, `coeffs`) are float64 (JAX x64 is enabled
+   package-wide). The read-only `dtype` property reports that dtype.
+
+   `jump_times` and `kink_times` describe the stored trace itself, not a
+   quantity derived from it. For a stored, non-derived spline series:
+
+   - a *jump* is a time where the value is discontinuous. Each jump starts a
+     spline segment (`breaks[segment_start_piece_idx[1:]]`).
+   - a *kink* is a time where the value is continuous but the first
+     derivative is discontinuous, such as a cumulative feed whose rate steps.
+     A kink in a cumulative feed is a jump in its rate. Kinks are breaks but
+     do not start segments.
+
+   Both default to empty.
 
 
    .. py:method:: deriv(order = 1)
 
       Return a derived TimeSeries holding the spline derivative of the
-      given order.
+      given order (>= 1).
+
+      The result keeps the breaks, `continuity_side` and metadata, has no
+      samples, and describes its own discontinuities (see the class
+      docstring). One differentiation maps:
+
+      - `jump_times` to the original's jumps and kinks: a kink of a trace
+        (e.g. a cumulative feed) is a jump of its rate;
+      - `segment_start_piece_idx` to the original's segment starts plus the
+        former kinks. If the original's jumps start segments and its kinks
+        are breaks (as `validate_breaks` requires of stored series), every
+        jump of the result starts a segment;
+      - `kink_times` to the interior breaks where the derivative's value is
+        continuous but its slope steps, other than its jumps
+        (`spline_ops.classify_breaks`).
+
+      Higher orders repeat this step. The tolerances come from the original
+      (`spline_ops.break_tolerances`, on its samples if it has any): at order
+      `k` the value tolerance is `slope_tol / T**(k - 1)` and the slope
+      tolerance `slope_tol / T**k`, with `T` the spline's duration. So the
+      derivative's value step is checked with the same formula as the
+      original's slope step. From order 2 on, roundoff in the higher
+      derivatives can exceed the slope tolerance and list spurious kinks.
+
+      Host-side only: the classification needs concrete values, so do not
+      call this under `jax.jit` or `vmap`. Evaluate the result there instead.
 
 
 
@@ -103,6 +140,12 @@ Module Contents
 
 
    .. py:attribute:: jump_times
+      :type:  jax.numpy.ndarray | None
+      :value: None
+
+
+
+   .. py:attribute:: kink_times
       :type:  jax.numpy.ndarray | None
       :value: None
 

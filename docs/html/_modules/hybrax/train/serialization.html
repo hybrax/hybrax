@@ -342,6 +342,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/utils/index.html">hybrax.train.utils</a></li>
@@ -409,6 +410,7 @@ overview of what Hybrax can do, see the
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">csv</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
@@ -440,7 +442,7 @@ overview of what Hybrax can do, see the
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">.constants</span><span class="w"> </span><span class="kn">import</span> <span class="n">METADATA_NAMESPACE</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.model_api</span><span class="w"> </span><span class="kn">import</span> <span class="n">RateModule</span><span class="p">,</span> <span class="n">UserLossModule</span><span class="p">,</span> <span class="n">partition_trainable</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.run_config</span><span class="w"> </span><span class="kn">import</span> <span class="n">RunConfig</span><span class="p">,</span> <span class="n">reresolve_custom</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.run_config</span><span class="w"> </span><span class="kn">import</span> <span class="n">RunConfig</span><span class="p">,</span> <span class="n">reresolve_custom</span><span class="p">,</span> <span class="n">seed_dir</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.training_data</span><span class="w"> </span><span class="kn">import</span> <span class="n">TARGET_SOURCE_AUTO</span><span class="p">,</span> <span class="n">TrainingDataStore</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_custom_module</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.wrapper</span><span class="w"> </span><span class="kn">import</span> <span class="n">HybridOdeWrapper</span>
@@ -710,23 +712,27 @@ overview of what Hybrax can do, see the
     <span class="n">document</span> <span class="o">=</span> <span class="n">read_json</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
     <span class="k">if</span> <span class="s2">"config"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">document</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">: config.json is missing the 'config' block"</span><span class="p">)</span>
-    <span class="n">config</span> <span class="o">=</span> <span class="n">RunConfig</span><span class="o">.</span><span class="n">model_validate</span><span class="p">(</span><span class="n">_drop_legacy_parallel</span><span class="p">(</span><span class="n">document</span><span class="p">[</span><span class="s2">"config"</span><span class="p">]))</span>
+    <span class="n">config</span> <span class="o">=</span> <span class="n">RunConfig</span><span class="o">.</span><span class="n">model_validate</span><span class="p">(</span><span class="n">_drop_legacy_keys</span><span class="p">(</span><span class="n">document</span><span class="p">[</span><span class="s2">"config"</span><span class="p">]))</span>
     <span class="k">return</span> <span class="n">config</span><span class="p">,</span> <span class="n">document</span></div>
 
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_drop_legacy_parallel</span><span class="p">(</span><span class="n">config</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""Remove the pre-``parallel`` execution keys from a saved config.</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_drop_legacy_keys</span><span class="p">(</span><span class="n">config</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Remove keys of older Hybrax versions from a saved config.</span>
 
 <span class="sd">    Runs saved before the ``parallel`` section record ``train.workers`` and</span>
-<span class="sd">    ``loo.parallel_folds``/``workers_per_fold``/``cpus_per_fold``. They only</span>
-<span class="sd">    affected execution, so loading such a run ignores them.</span>
+<span class="sd">    ``loo.parallel_folds``/``workers_per_fold``/``cpus_per_fold``; older runs also</span>
+<span class="sd">    record ``train.batch_seed``. None of them changes how the saved model is</span>
+<span class="sd">    rebuilt (they set execution or the batch order), so loading ignores them.</span>
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">config</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">config</span>  <span class="c1"># RunConfig validation reports it</span>
     <span class="n">config</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">config</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"train"</span><span class="p">),</span> <span class="nb">dict</span><span class="p">):</span>
-        <span class="n">config</span><span class="p">[</span><span class="s2">"train"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">config</span><span class="p">[</span><span class="s2">"train"</span><span class="p">]</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="o">!=</span> <span class="s2">"workers"</span><span class="p">}</span>
+        <span class="n">legacy_train</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"workers"</span><span class="p">,</span> <span class="s2">"batch_seed"</span><span class="p">}</span>
+        <span class="n">config</span><span class="p">[</span><span class="s2">"train"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">config</span><span class="p">[</span><span class="s2">"train"</span><span class="p">]</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">legacy_train</span>
+        <span class="p">}</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"loo"</span><span class="p">),</span> <span class="nb">dict</span><span class="p">):</span>
         <span class="n">legacy</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"parallel_folds"</span><span class="p">,</span> <span class="s2">"workers_per_fold"</span><span class="p">,</span> <span class="s2">"cpus_per_fold"</span><span class="p">}</span>
         <span class="n">config</span><span class="p">[</span><span class="s2">"loo"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">config</span><span class="p">[</span><span class="s2">"loo"</span><span class="p">]</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">legacy</span><span class="p">}</span>
@@ -1154,6 +1160,97 @@ overview of what Hybrax can do, see the
             <span class="s2">"or a self-contained checkpoint dir."</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="n">run_dir</span><span class="p">,</span> <span class="n">params_path</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_run_checkpoint</span><span class="p">(</span><span class="n">run_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">checkpoint</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return the weights of ``run_dir``'s ``latest`` or best retained checkpoint."""</span>
+    <span class="n">checkpoints</span> <span class="o">=</span> <span class="n">run_dir</span> <span class="o">/</span> <span class="s2">"checkpoints"</span>
+    <span class="k">if</span> <span class="n">checkpoint</span> <span class="o">==</span> <span class="s2">"latest"</span><span class="p">:</span>
+        <span class="n">params</span> <span class="o">=</span> <span class="n">checkpoints</span> <span class="o">/</span> <span class="s2">"latest"</span> <span class="o">/</span> <span class="s2">"params.eqx"</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">retention</span> <span class="o">=</span> <span class="n">checkpoints</span> <span class="o">/</span> <span class="s2">"retention.json"</span>
+        <span class="n">best</span> <span class="o">=</span> <span class="n">read_json</span><span class="p">(</span><span class="n">retention</span><span class="p">)[</span><span class="s2">"best"</span><span class="p">]</span> <span class="k">if</span> <span class="n">retention</span><span class="o">.</span><span class="n">is_file</span><span class="p">()</span> <span class="k">else</span> <span class="p">[]</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">best</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">run_dir</span><span class="si">}</span><span class="s1"> has no best checkpoint: checkpoint "best" needs '</span>
+                <span class="s2">"checkpoint.keep_best and a finite selection score"</span>
+            <span class="p">)</span>
+        <span class="n">params</span> <span class="o">=</span> <span class="n">checkpoints</span> <span class="o">/</span> <span class="n">best</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">"dir"</span><span class="p">]</span> <span class="o">/</span> <span class="s2">"params.eqx"</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">params</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+        <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"missing checkpoint weights </span><span class="si">{</span><span class="n">params</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">params</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_loo_fold_slugs</span><span class="p">(</span><span class="n">run_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The folds a finished LOO run recorded in its ``loo_summary.csv``."""</span>
+    <span class="k">with</span> <span class="p">(</span><span class="n">run_dir</span> <span class="o">/</span> <span class="s2">"loo_summary.csv"</span><span class="p">)</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">newline</span><span class="o">=</span><span class="s2">""</span><span class="p">)</span> <span class="k">as</span> <span class="n">file</span><span class="p">:</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="n">csv</span><span class="o">.</span><span class="n">DictReader</span><span class="p">(</span><span class="n">file</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">[</span><span class="n">row</span><span class="p">[</span><span class="s2">"fold_slug"</span><span class="p">]</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span> <span class="k">if</span> <span class="n">row</span><span class="p">[</span><span class="s2">"fold_idx"</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"mean"</span><span class="p">]</span>
+
+
+<div class="viewcode-block" id="expand_model_dir">
+<a class="viewcode-back" href="../../../autoapi/hybrax/train/serialization/index.html#hybrax.train.serialization.expand_model_dir">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">expand_model_dir</span><span class="p">(</span>
+    <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span> <span class="n">checkpoint</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">Path</span><span class="p">],</span> <span class="o">...</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Expand one ``forward`` model reference into ``(name suffix, path)`` members.</span>
+
+<span class="sd">    A LOO run directory (it holds ``loo-config.json``) expands to one member per</span>
+<span class="sd">    fold, a seed sweep directory (its ``config.json`` holds a list ``train.seed``)</span>
+<span class="sd">    to one member per seed, a LOO seed sweep to one per seed and fold, and one</span>
+<span class="sd">    seed's directory of a LOO seed sweep to one per fold of that seed. The run or</span>
+<span class="sd">    sweep must be complete; its folds are the ones its ``loo_summary.csv``</span>
+<span class="sd">    records. ``checkpoint`` (``"latest"`` or ``"best"``) is required and picks</span>
+<span class="sd">    each run's checkpoint weights. The suffixes (``seed_&lt;s&gt;``, the fold slug, or</span>
+<span class="sd">    both joined by ``_``) name the members. Any other path is one member,</span>
+<span class="sd">    ``(None, path)``, and takes no ``checkpoint``.</span>
+<span class="sd">    """</span>
+    <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+    <span class="n">root</span> <span class="o">=</span> <span class="n">path</span>
+    <span class="k">if</span> <span class="p">(</span>
+        <span class="p">(</span><span class="n">path</span> <span class="o">/</span> <span class="s2">"folds"</span><span class="p">)</span><span class="o">.</span><span class="n">is_dir</span><span class="p">()</span>
+        <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="n">path</span> <span class="o">/</span> <span class="s2">"loo-config.json"</span><span class="p">)</span><span class="o">.</span><span class="n">is_file</span><span class="p">()</span>
+        <span class="ow">and</span> <span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">parent</span> <span class="o">/</span> <span class="s2">"loo-config.json"</span><span class="p">)</span><span class="o">.</span><span class="n">is_file</span><span class="p">()</span>
+    <span class="p">):</span>
+        <span class="c1"># One seed of a LOO seed sweep. A LOO run dir holds its own bundle,</span>
+        <span class="c1"># even when a user's loo-config.json sits next to it.</span>
+        <span class="n">root</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">parent</span>
+    <span class="n">document</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">read_json</span><span class="p">(</span><span class="n">root</span> <span class="o">/</span> <span class="s2">"config.json"</span><span class="p">)</span> <span class="k">if</span> <span class="p">(</span><span class="n">root</span> <span class="o">/</span> <span class="s2">"config.json"</span><span class="p">)</span><span class="o">.</span><span class="n">is_file</span><span class="p">()</span> <span class="k">else</span> <span class="p">{}</span>
+    <span class="p">)</span>
+    <span class="n">seeds</span> <span class="o">=</span> <span class="n">document</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"config"</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"train"</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"seed"</span><span class="p">)</span>
+    <span class="n">is_loo</span> <span class="o">=</span> <span class="p">(</span><span class="n">root</span> <span class="o">/</span> <span class="s2">"loo-config.json"</span><span class="p">)</span><span class="o">.</span><span class="n">is_file</span><span class="p">()</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">is_loo</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">seeds</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">checkpoint</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s1">'"checkpoint" applies only to LOO run and seed sweep directories; '</span>
+                <span class="sa">f</span><span class="s2">"point the entry at a checkpoint directory of </span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2"> instead"</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="p">((</span><span class="kc">None</span><span class="p">,</span> <span class="n">path</span><span class="p">),)</span>
+    <span class="k">if</span> <span class="n">checkpoint</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s1"> is a LOO or seed sweep directory; set "checkpoint" to "latest" '</span>
+            <span class="s1">'or "best" to choose each run</span><span class="se">\'</span><span class="s1">s model'</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="n">document</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"complete"</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">root</span><span class="si">}</span><span class="s2"> is not complete; it cannot be expanded"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">root</span> <span class="o">!=</span> <span class="n">path</span><span class="p">:</span>
+        <span class="n">runs</span> <span class="o">=</span> <span class="p">[(</span><span class="kc">None</span><span class="p">,</span> <span class="n">path</span><span class="p">)]</span>
+    <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">seeds</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
+        <span class="n">runs</span> <span class="o">=</span> <span class="p">[(</span><span class="sa">f</span><span class="s2">"seed_</span><span class="si">{</span><span class="n">seed</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">seed_dir</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">seed</span><span class="p">))</span> <span class="k">for</span> <span class="n">seed</span> <span class="ow">in</span> <span class="n">seeds</span><span class="p">]</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">runs</span> <span class="o">=</span> <span class="p">[(</span><span class="kc">None</span><span class="p">,</span> <span class="n">path</span><span class="p">)]</span>
+    <span class="n">members</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">seed_name</span><span class="p">,</span> <span class="n">run_dir</span> <span class="ow">in</span> <span class="n">runs</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">is_loo</span><span class="p">:</span>
+            <span class="n">members</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">seed_name</span><span class="p">,</span> <span class="n">_run_checkpoint</span><span class="p">(</span><span class="n">run_dir</span><span class="p">,</span> <span class="n">checkpoint</span><span class="p">)))</span>
+            <span class="k">continue</span>
+        <span class="k">for</span> <span class="n">slug</span> <span class="ow">in</span> <span class="n">_loo_fold_slugs</span><span class="p">(</span><span class="n">run_dir</span><span class="p">):</span>
+            <span class="n">name</span> <span class="o">=</span> <span class="n">slug</span> <span class="k">if</span> <span class="n">seed_name</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">seed_name</span><span class="si">}</span><span class="s2">_</span><span class="si">{</span><span class="n">slug</span><span class="si">}</span><span class="s2">"</span>
+            <span class="n">fold_dir</span> <span class="o">=</span> <span class="n">run_dir</span> <span class="o">/</span> <span class="s2">"folds"</span> <span class="o">/</span> <span class="n">slug</span>
+            <span class="n">members</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">name</span><span class="p">,</span> <span class="n">_run_checkpoint</span><span class="p">(</span><span class="n">fold_dir</span><span class="p">,</span> <span class="n">checkpoint</span><span class="p">)))</span>
+    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">members</span><span class="p">)</span></div>
+
 
 
 <div class="viewcode-block" id="resolve_forward_model_path">

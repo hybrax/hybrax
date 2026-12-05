@@ -6,6 +6,7 @@
 ```bash
 hybrax train --config train-config.json [--overwrite] [--epochs N] [--init-from PATH]
 hybrax train --config train-config.json --dry-run
+hybrax train --resume SWEEP_DIR
 ```
 
 ## Setup, in order
@@ -48,11 +49,25 @@ match its cumulative endpoint difference within the larger of two allowances:
 Both settings must be finite and positive and are independent of solver
 tolerances. A pulse at or below the floor can pass even if the solver misses
 it entirely. For trace or concentrated feeds, lower the volume fraction and
-add pulse boundaries to `discrete_events` with `solver.jump_ts` enabled.
+make the solver stop at the pulse boundaries, with `solver.jump_ts` enabled: fit
+the cumulative feed with kinks there.
 Process variables only shape the steps. A mismatch or solver failure stops
 training with the process and flow names.
 Passing does not certify the coupled model's integration accuracy, because that
 solve also adapts its steps to the state dynamics.
+
+The jump times (`solver.jump_ts`, on by default) are the times where a control
+steps or bends, so the solver stops exactly there instead of stepping across
+them. Hybrax takes them from the controls' `jump_times` and `kink_times` and
+from `other_discrete_events`. A kink in a cumulative feed is a step in its rate,
+so it counts. Ordinary spline knots do not. A control stored as raw samples adds
+only the times it declares, not its samples, although linear interpolation can
+change its rate at every sample: fit such a control, or declare its critical times as
+`kink_times` of a cumulative feed (which must have no `jump_times`) or as
+`jump_times`/`kink_times` of a process variable.
+`hxf.format_solver_stops(process)` summarizes the jump times of a process by source
+(up to five times each), and `hxf.print_process_structure(process)` shows that
+summary too. `hxf.mechanistic.solver_stops(process)` returns all of them.
 
 ### Check the setup without training
 
@@ -242,6 +257,58 @@ Things to know:
   from `custom.py` or another importable module: classes defined in a script
   run as `__main__`, in a notebook or inside a function raise an error.
 
+## Repeat a run with several seeds
+
+`train.seed` seeds both the initial parameters (it is handed to
+`build_reaction_module` and `build_loss_module`) and the batch order. Neural ODE fits on
+sparse bioprocess data often depend on it, so it pays to train the same config under a
+few seeds and compare. Give `train.seed` a list to do that in one command:
+
+```json
+{ "train": { "seed": [0, 1, 2, 3] }, "parallel": { "runs": 4 } }
+```
+
+This is a **seed sweep**: `hybrax train` trains one ordinary run per seed, each into
+its own directory, `parallel.runs` of them at once:
+
+```
+sweep/                   output.dir
+├── config.json          sweep status and provenance
+├── train-config.json    bundled config (seed list included): what --resume reads
+├── custom.py            copy of your hooks, if custom_py is configured
+├── prepared.json.gz     copy of the data; every seed trains on these copies
+├── init-checkpoint/     starting weights and source config from --init-from, if given
+├── seed_0/              a complete training run, trained with train.seed = 0
+├── seed_1/
+└── …
+```
+
+Each `seed_<s>/` is a normal run directory, so `forward`, `model_load` and plotting work
+on it as on any other run. A one-element list is a sweep as well; a plain number is a
+single run. The flags apply to every seed: `--epochs` sets the epochs of each run,
+`--init-from` starts every run from the same trainable weights (so the seeds then
+differ only in the batch order and in anything else your hooks derive from the seed),
+`--output-dir` names the sweep directory, and `--dry-run` builds and prints the first
+seed's model. A sweep needs a new output directory; `--overwrite` replaces an existing
+one.
+
+Every seed trains in its own computer process. These processes use the CPU unless the
+`JAX_PLATFORMS` environment variable says otherwise, because several of them on one
+accelerator would compete for its memory. `parallel.runs` is lowered until
+`runs * workers_per_run` fits the CPU count.
+
+If a sweep is interrupted, continue it with
+
+```bash
+hybrax train --resume sweep
+```
+
+This reloads `train-config.json` and the bundled inputs verbatim (**no overrides**, and
+edits to your original `custom.py`, prepared data or checkpoint have no effect) and
+trains every seed whose run did not complete again, from the start. It refuses to run
+if the bundled copies in the sweep directory changed. `--resume` works only on seed
+sweeps and takes no other options except `--log-level`.
+
 ## Checkpoints and retention
 
 ```json
@@ -261,8 +328,8 @@ and at most 20 checkpoints. Use `0` to disable periodic writes. The final step
 always writes a checkpoint, even when it is also a periodic boundary.
 
 Each checkpoint directory is self-contained: parameters, optimizer state,
-config, `custom.py`, and prepared data. Set `bundle_prepared: false` to omit
-prepared data from checkpoints. Checkpoints also contain measurement-grid
+config, `custom.py` (if configured), and prepared data. Set `bundle_prepared: false`
+to omit prepared data from checkpoints. Checkpoints also contain measurement-grid
 holdout predictions when original holdout processes are available. Use `forward`
 for additional predictions or plots.
 
@@ -408,9 +475,10 @@ hybrax plot run/ --kind loss     # only loss_curve.png; also: grad-norm
 
 This writes the same files next to `metrics.csv` and does not interrupt training.
 
-Trajectories, rates and per-process figures are not part of `train`'s own output:
-point [`forward`](forward.md) at the run directory (`output.predictions` and
-`output.plots`) to get those. **Judge the fit by the rates**, not only the
+With `output.predictions` selecting any processes, `train` writes their dense
+trajectories and rates to the run's `predictions.csv`. For per-process figures, or to
+evaluate on other data, point [`forward`](forward.md) at the run directory
+(`output.predictions` and `output.plots`). **Judge the fit by the rates**, not only the
 trajectories, once you have them: a model can match concentrations beautifully with
 rates that are physically impossible: growth and death both far too high, or uptake
 compensating for a transport error. Compensating errors are invisible in the

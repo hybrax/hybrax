@@ -343,6 +343,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/utils/index.html">hybrax.train.utils</a></li>
@@ -391,7 +392,7 @@ overview of what Hybrax can do, see the
         <article role="main" id="furo-main-content">
           <section id="module-hybrax.format.smoothing">
 <span id="hybrax-format-smoothing"></span><h1>hybrax.format.smoothing<a class="headerlink" href="#module-hybrax.format.smoothing" title="Link to this heading">¶</a></h1>
-<p>Smoothing spline with fixed jumps, a total SSR budget and few knots.</p>
+<p>Smoothing spline with fixed jumps and kinks, a total SSR budget and few knots.</p>
 <p><code class="code docutils literal notranslate"><span class="pre">fit_smoothing</span></code> fits one B-spline <code class="code docutils literal notranslate"><span class="pre">f</span></code> of degree 1, 2 or 3 over <code class="code docutils literal notranslate"><span class="pre">[t[0],</span> <span class="pre">t[-1]]</span></code>
 per trace. It minimizes the integrated squared second derivative of <code class="code docutils literal notranslate"><span class="pre">f</span></code> subject
 to <code class="code docutils literal notranslate"><span class="pre">SSR</span> <span class="pre">&lt;=</span> <span class="pre">s</span></code>, with <code class="code docutils literal notranslate"><span class="pre">s</span></code> the total sum of squared residuals in data units (FITPACK
@@ -399,24 +400,32 @@ meaning, <code class="code docutils literal notranslate"><span class="pre">s</sp
 where <code class="code docutils literal notranslate"><span class="pre">f''</span></code> vanishes between knots, the penalty is instead the sum of squared
 slope changes at the knots, each divided by the mean width of its two intervals
 (the discrete analogue). Either way, at very large <code class="code docutils literal notranslate"><span class="pre">s</span></code> each segment between jumps
-becomes a straight line.</p>
+becomes a straight line, with corners at the kinks.</p>
 <p>At a jump, value and all derivatives are free: the jump time is an interior knot
 with multiplicity <code class="code docutils literal notranslate"><span class="pre">degree</span> <span class="pre">+</span> <span class="pre">1</span></code>, so no basis function spans it, and the penalty
 has nothing that crosses it. The segments between jumps are therefore fitted
 independently, coupled only by the shared budget <code class="code docutils literal notranslate"><span class="pre">s</span></code> (and so a shared smoothing
 parameter). Samples exactly at a jump time belong to the right side (continuity
 side <code class="code docutils literal notranslate"><span class="pre">&quot;right&quot;</span></code>), as in <code class="code docutils literal notranslate"><span class="pre">TimeSeries</span></code>.</p>
+<p>At a kink, the value is continuous and the slope is free: the kink time is an
+interior knot with multiplicity <code class="code docutils literal notranslate"><span class="pre">degree</span></code> (for degree 1 a simple knot). The
+penalty does not see the slope step there: for degrees 2 and 3 it integrates
+<code class="code docutils literal notranslate"><span class="pre">f''**2</span></code> over the knot intervals only, and for degree 1 the slope change at a
+kink is left out of the sum.</p>
 <p>Key ideas:</p>
 <ul class="simple">
 <li><p>Everything runs in normalized coordinates <code class="code docutils literal notranslate"><span class="pre">x</span> <span class="pre">=</span> <span class="pre">(t</span> <span class="pre">-</span> <span class="pre">t0)</span> <span class="pre">/</span> <span class="pre">T</span></code> and
 <code class="code docutils literal notranslate"><span class="pre">z</span> <span class="pre">=</span> <span class="pre">(y</span> <span class="pre">-</span> <span class="pre">min</span> <span class="pre">y)</span> <span class="pre">/</span> <span class="pre">ptp(y)</span></code>.</p></li>
 <li><p>Knots: with fewer than <code class="code docutils literal notranslate"><span class="pre">min_samples_for_adaptive_knots</span></code> samples, or with
-<code class="code docutils literal notranslate"><span class="pre">s</span> <span class="pre">=</span> <span class="pre">0</span></code>, every interior sample is a knot, which gives the exact smoothing
-spline (or the interpolating spline). Otherwise knots are added where
-the squared residuals of the least-squares fit concentrate, at locations
-suggested by an unconstrained per-segment pilot, until the least-squares SSR
-meets <code class="code docutils literal notranslate"><span class="pre">s</span></code> or the knot cap is reached. The last inserted batch is then bisected
-to the shortest prefix (in score order) that still meets <code class="code docutils literal notranslate"><span class="pre">s</span></code>.</p></li>
+<code class="code docutils literal notranslate"><span class="pre">s</span> <span class="pre">=</span> <span class="pre">0</span></code>, every interior sample is a knot (except at jumps and kinks, which
+already are, or a few ulps off them), which gives the exact smoothing spline
+(or the interpolating spline). Otherwise knots are added where the squared
+residuals of the least-squares fit concentrate, at locations suggested by an
+unconstrained pilot per piece between jumps and kinks, until the
+least-squares SSR meets <code class="code docutils literal notranslate"><span class="pre">s</span></code> or the knot cap is reached. New knots keep away
+from jumps and kinks, which bound the intervals they split. The last
+inserted batch is then bisected to the shortest prefix (in score order) that
+still meets <code class="code docutils literal notranslate"><span class="pre">s</span></code>.</p></li>
 <li><p>Smoothing (unconstrained): solve the banded system <code class="code docutils literal notranslate"><span class="pre">(B'B</span> <span class="pre">+</span> <span class="pre">lam</span> <span class="pre">G)</span> <span class="pre">c</span> <span class="pre">=</span> <span class="pre">B'z</span></code>
 (bandwidth at most 3) and root-find <code class="code docutils literal notranslate"><span class="pre">log</span> <span class="pre">lam</span></code> so that the SSR hits the budget
 (Reinsch). Every solve is O(n).</p></li>
@@ -460,8 +469,8 @@ compilation. <code class="code docutils literal notranslate"><span class="pre">h
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.smoothing.fit_smoothing" title="hybrax.format.smoothing.fit_smoothing"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fit_smoothing</span></code></a>(t, y, *, s[, jump_times, degree, ...])</p></td>
-<td><p>Fit the smoothest spline with fixed jumps whose SSR is at most <code class="code docutils literal notranslate"><span class="pre">s</span></code>.</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.smoothing.fit_smoothing" title="hybrax.format.smoothing.fit_smoothing"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fit_smoothing</span></code></a>(t, y, *, s[, jump_times, kink_times, ...])</p></td>
+<td><p>Fit the smoothest spline with fixed jumps and kinks whose SSR is at most <code class="code docutils literal notranslate"><span class="pre">s</span></code>.</p></td>
 </tr>
 </tbody>
 </table>
@@ -476,7 +485,7 @@ compilation. <code class="code docutils literal notranslate"><span class="pre">h
 <p>Lower-degree fits have zero higher coefficients.</p>
 <p>Piece <code class="code docutils literal notranslate"><span class="pre">i</span></code> covers <code class="code docutils literal notranslate"><span class="pre">[breaks[i],</span> <span class="pre">breaks[i</span> <span class="pre">+</span> <span class="pre">1])</span></code> and evaluates to
 <code class="code docutils literal notranslate"><span class="pre">a</span> <span class="pre">+</span> <span class="pre">b</span> <span class="pre">dt</span> <span class="pre">+</span> <span class="pre">c</span> <span class="pre">dt**2</span> <span class="pre">+</span> <span class="pre">d</span> <span class="pre">dt**3</span></code> with <code class="code docutils literal notranslate"><span class="pre">(a,</span> <span class="pre">b,</span> <span class="pre">c,</span> <span class="pre">d)</span> <span class="pre">=</span> <span class="pre">coeffs[i]</span></code> and
-<code class="code docutils literal notranslate"><span class="pre">dt</span> <span class="pre">=</span> <span class="pre">t</span> <span class="pre">-</span> <span class="pre">breaks[i]</span></code>. Breaks include every jump time, and
+<code class="code docutils literal notranslate"><span class="pre">dt</span> <span class="pre">=</span> <span class="pre">t</span> <span class="pre">-</span> <span class="pre">breaks[i]</span></code>. Breaks include every jump and kink time exactly, and
 <code class="code docutils literal notranslate"><span class="pre">segment_start_piece_idx</span></code> holds the index of the piece starting at <code class="code docutils literal notranslate"><span class="pre">t[0]</span></code> and
 at each jump, so <code class="code docutils literal notranslate"><span class="pre">breaks[segment_start_piece_idx[1:]]</span> <span class="pre">==</span> <span class="pre">jump_times</span></code>. These are
 the <code class="code docutils literal notranslate"><span class="pre">TimeSeries</span></code> spline arrays with continuity side <code class="code docutils literal notranslate"><span class="pre">&quot;right&quot;</span></code>.</p>
@@ -487,11 +496,16 @@ the <code class="code docutils literal notranslate"><span class="pre">TimeSeries
 <li><p><strong>coeffs</strong> – Local ascending power coefficients, shape <code class="code docutils literal notranslate"><span class="pre">(n_pieces,</span> <span class="pre">4)</span></code>.</p></li>
 <li><p><strong>segment_start_piece_idx</strong> – Piece index starting each segment.</p></li>
 <li><p><strong>jump_times</strong> – Jump times as passed in.</p></li>
+<li><p><strong>kink_times</strong> – Kink times as passed in. For degree 1 also every other
+interior break that is not a jump: the slope is free at every knot
+of a degree-1 spline, so each knot is a kink.</p></li>
 <li><p><strong>degree</strong> – Spline degree of the fit.</p></li>
 <li><p><strong>s</strong> – Requested SSR budget.</p></li>
 <li><p><strong>ssr</strong> – Achieved sum of squared residuals at the samples, at most <code class="code docutils literal notranslate"><span class="pre">s</span></code> (up
 to the relative allowance and roundoff floor of <code class="code docutils literal notranslate"><span class="pre">s</span></code>).</p></li>
-<li><p><strong>interior_knots</strong> – Number of simple interior knots (jump knots excluded).</p></li>
+<li><p><strong>interior_knots</strong> – Number of simple interior knots (input jump and kink
+knots excluded). Degree-1 simple knots are counted, although
+<code class="code docutils literal notranslate"><span class="pre">kink_times</span></code> lists them too.</p></li>
 </ul>
 </dd>
 </dl>
@@ -541,6 +555,11 @@ left limit. Outside <code class="code docutils literal notranslate"><span class=
 <dd></dd></dl>
 
 <dl class="py attribute">
+<dt class="sig sig-object py" id="hybrax.format.smoothing.SmoothingFit.kink_times">
+<span class="sig-name descname"><span class="pre">kink_times</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">numpy.ndarray</span></span><a class="headerlink" href="#hybrax.format.smoothing.SmoothingFit.kink_times" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
 <dt class="sig sig-object py" id="hybrax.format.smoothing.SmoothingFit.s">
 <span class="sig-name descname"><span class="pre">s</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">float</span></span><a class="headerlink" href="#hybrax.format.smoothing.SmoothingFit.s" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
@@ -559,16 +578,18 @@ left limit. Outside <code class="code docutils literal notranslate"><span class=
 
 <dl class="py function">
 <dt class="sig sig-object py" id="hybrax.format.smoothing.fit_smoothing">
-<span class="sig-prename descclassname"><span class="pre">hybrax.format.smoothing.</span></span><span class="sig-name descname"><span class="pre">fit_smoothing</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">t</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">y</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">s</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">jump_times</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">degree</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">monotone</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_knots</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">min_samples_for_adaptive_knots</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">_DEFAULT_MIN_SAMPLES_FOR_ADAPTIVE_KNOTS</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pin_endpoints</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/format/smoothing.html#fit_smoothing"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.format.smoothing.fit_smoothing" title="Link to this definition">¶</a></dt>
-<dd><p>Fit the smoothest spline with fixed jumps whose SSR is at most <code class="code docutils literal notranslate"><span class="pre">s</span></code>.</p>
+<span class="sig-prename descclassname"><span class="pre">hybrax.format.smoothing.</span></span><span class="sig-name descname"><span class="pre">fit_smoothing</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">t</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">y</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">s</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">jump_times</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kink_times</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">degree</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">monotone</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_knots</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">min_samples_for_adaptive_knots</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">_DEFAULT_MIN_SAMPLES_FOR_ADAPTIVE_KNOTS</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pin_endpoints</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/format/smoothing.html#fit_smoothing"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.format.smoothing.fit_smoothing" title="Link to this definition">¶</a></dt>
+<dd><p>Fit the smoothest spline with fixed jumps and kinks whose SSR is at most <code class="code docutils literal notranslate"><span class="pre">s</span></code>.</p>
 <p>Smoothest means least integrated squared second derivative (see the module
-docstring for the model and the degree-1 penalty). Larger <code class="code docutils literal notranslate"><span class="pre">s</span></code> gives a
-smoother curve; at very large <code class="code docutils literal notranslate"><span class="pre">s</span></code> each segment between jumps becomes a
-straight line. A good <code class="code docutils literal notranslate"><span class="pre">s</span></code> is about <code class="code docutils literal notranslate"><span class="pre">n</span> <span class="pre">*</span> <span class="pre">sigma**2</span></code> for noise standard
-deviation <code class="code docutils literal notranslate"><span class="pre">sigma</span></code>; changing <code class="code docutils literal notranslate"><span class="pre">s</span></code> by about 10% already visibly changes the fit.</p>
+docstring for the model, the degree-1 penalty and the kinks). Larger <code class="code docutils literal notranslate"><span class="pre">s</span></code>
+gives a smoother curve; at very large <code class="code docutils literal notranslate"><span class="pre">s</span></code> each segment between jumps
+becomes a straight line with corners at the kinks. A good <code class="code docutils literal notranslate"><span class="pre">s</span></code> is about
+<code class="code docutils literal notranslate"><span class="pre">n</span> <span class="pre">*</span> <span class="pre">sigma**2</span></code> for noise standard deviation <code class="code docutils literal notranslate"><span class="pre">sigma</span></code>; changing <code class="code docutils literal notranslate"><span class="pre">s</span></code> by about
+10% already visibly changes the fit.</p>
 <p>Knots are chosen automatically (see the module docstring). With at least
 <code class="code docutils literal notranslate"><span class="pre">min_samples_for_adaptive_knots</span></code> samples and <code class="code docutils literal notranslate"><span class="pre">s</span> <span class="pre">&gt;</span> <span class="pre">0</span></code> the fit uses at most
-<code class="code docutils literal notranslate"><span class="pre">max_knots</span></code> interior knots. A budget that cannot be met raises.</p>
+<code class="code docutils literal notranslate"><span class="pre">max_knots</span></code> interior knots, not counting jump and kink knots. A budget that
+cannot be met raises.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -579,14 +600,19 @@ allowance of 1e-6 and a roundoff floor of <code class="code docutils literal not
 (<code class="code docutils literal notranslate"><span class="pre">1e-12</span> <span class="pre">*</span> <span class="pre">n</span></code> for traces with <code class="code docutils literal notranslate"><span class="pre">ptp(y)</span> <span class="pre">&lt;=</span> <span class="pre">1e-12</span> <span class="pre">*</span> <span class="pre">max|y|</span></code>). <code class="code docutils literal notranslate"><span class="pre">s</span> <span class="pre">=</span> <span class="pre">0</span></code>
 puts a knot at every sample and requests interpolation, which
 monotone constraints can make impossible.</p></li>
-<li><p><strong>jump_times</strong> – Sorted, unique jump times strictly inside <code class="code docutils literal notranslate"><span class="pre">(t[0],</span> <span class="pre">t[-1])</span></code>.</p></li>
+<li><p><strong>jump_times</strong> – Sorted, unique jump times strictly inside <code class="code docutils literal notranslate"><span class="pre">(t[0],</span> <span class="pre">t[-1])</span></code>.
+Value and all derivatives are free there.</p></li>
+<li><p><strong>kink_times</strong> – Sorted, unique kink times strictly inside <code class="code docutils literal notranslate"><span class="pre">(t[0],</span> <span class="pre">t[-1])</span></code>
+and not on a jump. The value is continuous there and the slope is
+free. Kinks do not split the segments that <code class="code docutils literal notranslate"><span class="pre">monotone</span></code> refers to.</p></li>
 <li><p><strong>degree</strong> (<em>int</em>) – Spline degree, 1, 2 or 3.</p></li>
 <li><p><strong>monotone</strong> (<a class="reference internal" href="#hybrax.format.smoothing.Monotone" title="hybrax.format.smoothing.Monotone"><em>Monotone</em></a><em> | </em><em>collections.abc.Sequence</em><em>[</em><a class="reference internal" href="#hybrax.format.smoothing.Monotone" title="hybrax.format.smoothing.Monotone"><em>Monotone</em></a><em> | </em><em>None</em><em>] </em><em>| </em><em>None</em>) – <code class="code docutils literal notranslate"><span class="pre">None</span></code> for an unconstrained fit, <code class="code docutils literal notranslate"><span class="pre">&quot;increasing&quot;</span></code> or
 <code class="code docutils literal notranslate"><span class="pre">&quot;decreasing&quot;</span></code> for all segments, or a sequence with one entry
 (possibly <code class="code docutils literal notranslate"><span class="pre">None</span></code>) per segment between consecutive jumps.
-Monotonicity is not imposed across jumps. The constraint orders the
-B-spline coefficients that act on a segment, which is sufficient for
-monotonicity, not necessary.</p></li>
+Monotonicity is not imposed across jumps but holds across kinks.
+The constraint orders the B-spline coefficients that act on a
+segment, which is sufficient for monotonicity (also with the
+repeated kink knots), not necessary.</p></li>
 <li><p><strong>max_knots</strong> (<em>int</em><em> | </em><em>None</em>) – Interior-knot cap for adaptive refinement. Defaults to
 <code class="code docutils literal notranslate"><span class="pre">max(64,</span> <span class="pre">n</span> <span class="pre">//</span> <span class="pre">10)</span></code>. Ignored when using all sample knots.</p></li>
 <li><p><strong>min_samples_for_adaptive_knots</strong> (<em>int</em>) – With fewer samples, every interior
@@ -604,13 +630,18 @@ pinned, not the segment ends at jumps.</p></li>
 </dd>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>ValueError</strong> – For invalid input: see the argument descriptions. Each
-segment between jumps (or ends) needs two samples, otherwise the
-slope of its straight-line null space is undetermined. Pinned
-endpoints of a trace without jumps must agree with its direction.
-Also raised, before any spline solve, if even the closest monotone
-sequence (isotonic regression, respecting pinned endpoints) misses
-<code class="code docutils literal notranslate"><span class="pre">s</span></code>.</p></li>
+<li><p><strong>ValueError</strong> – For invalid input: see the argument descriptions. The
+samples must determine the penalty’s null space: per segment
+between jumps, a line with corners at the kinks. This needs at
+least two samples per segment, and enough samples around the kinks
+that every corner value is fixed; a piece without samples between
+two kinks is fine if its neighbours fix both ends. Jumps and kinks
+must stay distinct and inside the trace in normalized time
+<code class="code docutils literal notranslate"><span class="pre">(t</span> <span class="pre">-</span> <span class="pre">t[0])</span> <span class="pre">/</span> <span class="pre">(t[-1]</span> <span class="pre">-</span> <span class="pre">t[0])</span></code>, and every sample must stay on its
+side of each jump there. Pinned endpoints of a trace without
+jumps must agree with its direction. Also raised, before any
+spline solve, if even the closest monotone sequence (isotonic
+regression, respecting pinned endpoints) misses <code class="code docutils literal notranslate"><span class="pre">s</span></code>.</p></li>
 <li><p><strong>RuntimeError</strong> – If the least-squares SSR on the final knots still
 exceeds <code class="code docutils literal notranslate"><span class="pre">s</span></code> (adaptive knot cap reached, no interval left to split,
 or sample knots too few for the constraints), or if a Clarabel
@@ -698,6 +729,7 @@ solve fails.</p></li>
 <li><a class="reference internal" href="#hybrax.format.smoothing.SmoothingFit.degree"><code class="docutils literal notranslate"><span class="pre">SmoothingFit.degree</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.smoothing.SmoothingFit.interior_knots"><code class="docutils literal notranslate"><span class="pre">SmoothingFit.interior_knots</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.smoothing.SmoothingFit.jump_times"><code class="docutils literal notranslate"><span class="pre">SmoothingFit.jump_times</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.format.smoothing.SmoothingFit.kink_times"><code class="docutils literal notranslate"><span class="pre">SmoothingFit.kink_times</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.smoothing.SmoothingFit.s"><code class="docutils literal notranslate"><span class="pre">SmoothingFit.s</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.smoothing.SmoothingFit.segment_start_piece_idx"><code class="docutils literal notranslate"><span class="pre">SmoothingFit.segment_start_piece_idx</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.smoothing.SmoothingFit.ssr"><code class="docutils literal notranslate"><span class="pre">SmoothingFit.ssr</span></code></a></li>

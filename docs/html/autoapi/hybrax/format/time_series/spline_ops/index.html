@@ -343,6 +343,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../train/utils/index.html">hybrax.train.utils</a></li>
@@ -397,6 +398,12 @@ overview of what Hybrax can do, see the
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.time_series.spline_ops.BREAK_RTOL" title="hybrax.format.time_series.spline_ops.BREAK_RTOL"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BREAK_RTOL</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.time_series.spline_ops.BREAK_SPAN_FLOOR" title="hybrax.format.time_series.spline_ops.BREAK_SPAN_FLOOR"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BREAK_SPAN_FLOOR</span></code></a></p></td>
+<td><p></p></td>
+</tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.time_series.spline_ops.VALID_SIDES" title="hybrax.format.time_series.spline_ops.VALID_SIDES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">VALID_SIDES</span></code></a></p></td>
 <td><p></p></td>
 </tr>
@@ -409,6 +416,12 @@ overview of what Hybrax can do, see the
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.time_series.spline_ops.break_tolerances" title="hybrax.format.time_series.spline_ops.break_tolerances"><code class="xref py py-obj docutils literal notranslate"><span class="pre">break_tolerances</span></code></a>(breaks, coeffs[, values])</p></td>
+<td><p>Return the <code class="code docutils literal notranslate"><span class="pre">(value_tol,</span> <span class="pre">slope_tol)</span></code> for break checks on one spline.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.time_series.spline_ops.classify_breaks" title="hybrax.format.time_series.spline_ops.classify_breaks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">classify_breaks</span></code></a>(breaks, coeffs, value_tol, slope_tol)</p></td>
+<td><p>Flag the value and slope steps at a spline's interior breaks.</p></td>
+</tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.time_series.spline_ops.derivative_coeffs" title="hybrax.format.time_series.spline_ops.derivative_coeffs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">derivative_coeffs</span></code></a>(coeffs[, order])</p></td>
 <td><p>Return power-basis coeffs for the derivative of the given order.</p></td>
 </tr>
@@ -454,6 +467,69 @@ overview of what Hybrax can do, see the
 </section>
 <section id="module-contents">
 <h2>Module Contents<a class="headerlink" href="#module-contents" title="Link to this heading">¶</a></h2>
+<dl class="py function">
+<dt class="sig sig-object py" id="hybrax.format.time_series.spline_ops.break_tolerances">
+<span class="sig-prename descclassname"><span class="pre">hybrax.format.time_series.spline_ops.</span></span><span class="sig-name descname"><span class="pre">break_tolerances</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">breaks</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">coeffs</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">values</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/hybrax/format/time_series/spline_ops.html#break_tolerances"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.format.time_series.spline_ops.break_tolerances" title="Link to this definition">¶</a></dt>
+<dd><p>Return the <code class="code docutils literal notranslate"><span class="pre">(value_tol,</span> <span class="pre">slope_tol)</span></code> for break checks on one spline.</p>
+<p>Use these for every roundoff check of a stored spline’s value or slope
+(break checks, cumulative direction), so the same quantity is compared
+with the same tolerance everywhere:</p>
+<ul class="simple">
+<li><p><code class="code docutils literal notranslate"><span class="pre">value_tol</span> <span class="pre">=</span> <span class="pre">BREAK_RTOL</span> <span class="pre">*</span> <span class="pre">span</span></code></p></li>
+<li><p><code class="code docutils literal notranslate"><span class="pre">slope_tol</span> <span class="pre">=</span> <span class="pre">BREAK_RTOL</span> <span class="pre">*</span> <span class="pre">span</span> <span class="pre">/</span> <span class="pre">duration</span></code></p></li>
+</ul>
+<p><code class="code docutils literal notranslate"><span class="pre">span</span> <span class="pre">=</span> <span class="pre">max(ptp(v),</span> <span class="pre">BREAK_SPAN_FLOOR</span> <span class="pre">*</span> <span class="pre">max|v|)</span></code>, or 1 if that is 0, where
+<code class="code docutils literal notranslate"><span class="pre">v</span></code> are the sampled <code class="code docutils literal notranslate"><span class="pre">values</span></code> if given and non-empty, else the spline’s
+values at the breaks (both sides). The floor keeps a near-constant trace
+with a large offset from getting a tolerance below its evaluation
+roundoff, which scales with <code class="code docutils literal notranslate"><span class="pre">|v|</span></code>. <code class="code docutils literal notranslate"><span class="pre">duration</span></code> is <code class="code docutils literal notranslate"><span class="pre">breaks[-1]</span> <span class="pre">-</span> <span class="pre">breaks[0]</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>ValueError</strong> – If <code class="code docutils literal notranslate"><span class="pre">breaks</span></code>, <code class="code docutils literal notranslate"><span class="pre">values</span></code> or <code class="code docutils literal notranslate"><span class="pre">coeffs</span></code>, or the pieces’ values
+and slopes at their right ends, are not finite. The piece ends can
+overflow for finite coefficients; the break checks evaluate them.</p>
+</dd>
+<dt class="field-even">Parameters<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><strong>breaks</strong> (<em>Any</em>)</p></li>
+<li><p><strong>coeffs</strong> (<em>Any</em>)</p></li>
+<li><p><strong>values</strong> (<em>Any</em><em> | </em><em>None</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>tuple[float, float]</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="hybrax.format.time_series.spline_ops.classify_breaks">
+<span class="sig-prename descclassname"><span class="pre">hybrax.format.time_series.spline_ops.</span></span><span class="sig-name descname"><span class="pre">classify_breaks</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">breaks</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">coeffs</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value_tol</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">slope_tol</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/hybrax/format/time_series/spline_ops.html#classify_breaks"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.format.time_series.spline_ops.classify_breaks" title="Link to this definition">¶</a></dt>
+<dd><p>Flag the value and slope steps at a spline’s interior breaks.</p>
+<p>Compares each piece’s value and first derivative at its right end with the
+next piece’s value and slope at its left end, i.e. its constant and linear
+power-basis coefficients (<code class="code docutils literal notranslate"><span class="pre">coeffs[:,</span> <span class="pre">0]</span></code>, <code class="code docutils literal notranslate"><span class="pre">coeffs[:,</span> <span class="pre">1]</span></code>). Plain numpy, so
+call it outside <code class="code docutils literal notranslate"><span class="pre">jax.jit</span></code>; get the tolerances from <code class="code docutils literal notranslate"><span class="pre">break_tolerances</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Boolean arrays <code class="code docutils literal notranslate"><span class="pre">(value_step,</span> <span class="pre">slope_step)</span></code>, one entry per interior break
+<code class="code docutils literal notranslate"><span class="pre">breaks[1:-1]</span></code>. An entry is True where the step exceeds the tolerance.
+The two are independent: a jump usually flags both.</p>
+</dd>
+<dt class="field-even">Parameters<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><strong>breaks</strong> (<em>Any</em>)</p></li>
+<li><p><strong>coeffs</strong> (<em>Any</em>)</p></li>
+<li><p><strong>value_tol</strong> (<em>float</em>)</p></li>
+<li><p><strong>slope_tol</strong> (<em>float</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>tuple[numpy.ndarray, numpy.ndarray]</p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py function">
 <dt class="sig sig-object py" id="hybrax.format.time_series.spline_ops.derivative_coeffs">
 <span class="sig-prename descclassname"><span class="pre">hybrax.format.time_series.spline_ops.</span></span><span class="sig-name descname"><span class="pre">derivative_coeffs</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">coeffs</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">order</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/hybrax/format/time_series/spline_ops.html#derivative_coeffs"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.format.time_series.spline_ops.derivative_coeffs" title="Link to this definition">¶</a></dt>
@@ -698,6 +774,16 @@ piece. All pieces are rebased at once.</p>
 </dd></dl>
 
 <dl class="py data">
+<dt class="sig sig-object py" id="hybrax.format.time_series.spline_ops.BREAK_RTOL">
+<span class="sig-prename descclassname"><span class="pre">hybrax.format.time_series.spline_ops.</span></span><span class="sig-name descname"><span class="pre">BREAK_RTOL</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1e-09</span></span><a class="headerlink" href="#hybrax.format.time_series.spline_ops.BREAK_RTOL" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="hybrax.format.time_series.spline_ops.BREAK_SPAN_FLOOR">
+<span class="sig-prename descclassname"><span class="pre">hybrax.format.time_series.spline_ops.</span></span><span class="sig-name descname"><span class="pre">BREAK_SPAN_FLOOR</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0.0001</span></span><a class="headerlink" href="#hybrax.format.time_series.spline_ops.BREAK_SPAN_FLOOR" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
 <dt class="sig sig-object py" id="hybrax.format.time_series.spline_ops.VALID_SIDES">
 <span class="sig-prename descclassname"><span class="pre">hybrax.format.time_series.spline_ops.</span></span><span class="sig-name descname"><span class="pre">VALID_SIDES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('left',</span> <span class="pre">'right')</span></span><a class="headerlink" href="#hybrax.format.time_series.spline_ops.VALID_SIDES" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
@@ -764,6 +850,8 @@ piece. All pieces are rebased at once.</p>
 <li><a class="reference internal" href="#attributes">Attributes</a></li>
 <li><a class="reference internal" href="#functions">Functions</a></li>
 <li><a class="reference internal" href="#module-contents">Module Contents</a><ul>
+<li><a class="reference internal" href="#hybrax.format.time_series.spline_ops.break_tolerances"><code class="docutils literal notranslate"><span class="pre">break_tolerances()</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.format.time_series.spline_ops.classify_breaks"><code class="docutils literal notranslate"><span class="pre">classify_breaks()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.time_series.spline_ops.derivative_coeffs"><code class="docutils literal notranslate"><span class="pre">derivative_coeffs()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.time_series.spline_ops.evaluate_many"><code class="docutils literal notranslate"><span class="pre">evaluate_many()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.time_series.spline_ops.evaluate_piece"><code class="docutils literal notranslate"><span class="pre">evaluate_piece()</span></code></a></li>
@@ -777,6 +865,8 @@ piece. All pieces are rebased at once.</p>
 <li><a class="reference internal" href="#hybrax.format.time_series.spline_ops.rebase_piece"><code class="docutils literal notranslate"><span class="pre">rebase_piece()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.time_series.spline_ops.rebase_to_breaks"><code class="docutils literal notranslate"><span class="pre">rebase_to_breaks()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.time_series.spline_ops.validate_side"><code class="docutils literal notranslate"><span class="pre">validate_side()</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.format.time_series.spline_ops.BREAK_RTOL"><code class="docutils literal notranslate"><span class="pre">BREAK_RTOL</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.format.time_series.spline_ops.BREAK_SPAN_FLOOR"><code class="docutils literal notranslate"><span class="pre">BREAK_SPAN_FLOOR</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.time_series.spline_ops.VALID_SIDES"><code class="docutils literal notranslate"><span class="pre">VALID_SIDES</span></code></a></li>
 </ul>
 </li>

@@ -342,6 +342,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/utils/index.html">hybrax.train.utils</a></li>
@@ -502,12 +503,14 @@ overview of what Hybrax can do, see the
 <span class="sd">    controlled-flow change since the first measurement to the initial volume.</span>
 <span class="sd">    It uses measurement times and ignores boluses, samples, modeled flows and</span>
 <span class="sd">    peaks between measurements. Flows and initial volume must use consistent units.</span>
-<span class="sd">    Process variables only shape the steps; their integrals are not checked. No</span>
-<span class="sd">    control knots are added.</span>
+<span class="sd">    Process variables only shape the steps; their integrals are not checked. The</span>
+<span class="sd">    solve stops at the process's `jump_ts` (the controls' jumps and kinks and</span>
+<span class="sd">    `other_discrete_events`; see :func:`hybrax.format.mechanistic.solver_stops`)</span>
+<span class="sd">    when `use_jump_ts` is set, and at no other control knots.</span>
 
 <span class="sd">    A fully missed pulse at or below the floor can pass. For trace or concentrated</span>
-<span class="sd">    feeds, lower `flow_integral_volume_fraction` and include pulse boundaries in</span>
-<span class="sd">    `discrete_events` with `solver.jump_ts` enabled.</span>
+<span class="sd">    feeds, lower `flow_integral_volume_fraction` and declare the pulse boundaries</span>
+<span class="sd">    as `kink_times` of the cumulative feed, with `solver.jump_ts` enabled.</span>
 
 <span class="sd">    Passing is a preflight diagnostic, not proof of full-model integration accuracy;</span>
 <span class="sd">    the coupled model also adapts its steps to the state dynamics. Boluses,</span>
@@ -534,14 +537,13 @@ overview of what Hybrax can do, see the
         <span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
         <span class="c1"># A one-row batch avoids recompiling for per-process static names/metadata.</span>
         <span class="n">controls</span><span class="p">:</span> <span class="n">BatchControls</span> <span class="o">=</span> <span class="n">controls_store</span><span class="o">.</span><span class="n">gather_batch</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">([</span><span class="n">index</span><span class="p">]))</span>
+        <span class="c1"># Padded slots hold +inf, which the controller never steps to.</span>
         <span class="n">jump_ts</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="n">clamp_padded_time_rows</span><span class="p">(</span>
-                <span class="n">controls_store</span><span class="o">.</span><span class="n">jump_ts</span><span class="p">[</span><span class="n">index</span> <span class="p">:</span> <span class="n">index</span> <span class="o">+</span> <span class="mi">1</span><span class="p">],</span>
-                <span class="n">controls_store</span><span class="o">.</span><span class="n">jump_ts_lengths</span><span class="p">[</span><span class="n">index</span> <span class="p">:</span> <span class="n">index</span> <span class="o">+</span> <span class="mi">1</span><span class="p">],</span>
-            <span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+            <span class="n">controls_store</span><span class="o">.</span><span class="n">jump_ts</span><span class="p">[</span><span class="n">index</span><span class="p">]</span>
             <span class="k">if</span> <span class="n">use_jump_ts</span> <span class="ow">and</span> <span class="n">controls_store</span><span class="o">.</span><span class="n">jump_ts</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
             <span class="k">else</span> <span class="kc">None</span>
         <span class="p">)</span>
+        <span class="n">n_stops</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">controls_store</span><span class="o">.</span><span class="n">jump_ts_lengths</span><span class="p">[</span><span class="n">index</span><span class="p">])</span> <span class="k">if</span> <span class="n">use_jump_ts</span> <span class="k">else</span> <span class="mi">0</span>
         <span class="n">integrals</span><span class="p">,</span> <span class="n">increments</span><span class="p">,</span> <span class="n">volume_scale</span><span class="p">,</span> <span class="n">result</span> <span class="o">=</span> <span class="n">_integrate_controls</span><span class="p">(</span>
             <span class="n">controls</span><span class="p">,</span>
             <span class="nb">len</span><span class="p">(</span><span class="n">flow_names</span><span class="p">),</span>
@@ -578,9 +580,10 @@ overview of what Hybrax can do, see the
                     <span class="k">if</span> <span class="n">result</span> <span class="o">!=</span> <span class="n">diffrax</span><span class="o">.</span><span class="n">RESULTS</span><span class="o">.</span><span class="n">successful</span>
                     <span class="k">else</span> <span class="s2">"The integrated flow disagrees with its cumulative increment "</span>
                     <span class="s2">"or contains nonfinite values. The solver may have missed short "</span>
-                    <span class="s2">"feed intervals or abrupt rate changes. Add their breakpoints via "</span>
-                    <span class="s2">"discrete_events with solver.jump_ts enabled, or smooth noisy "</span>
-                    <span class="s2">"cumulative data using a monotone spline that preserves the "</span>
+                    <span class="s2">"feed intervals or abrupt rate changes. Declare them as kinks of "</span>
+                    <span class="s2">"the cumulative flow (kink_times), with solver.jump_ts enabled, "</span>
+                    <span class="s2">"or smooth "</span>
+                    <span class="s2">"noisy cumulative data using a monotone spline that preserves the "</span>
                     <span class="s2">"intended feed total and timing."</span>
                 <span class="p">)</span>
                 <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
@@ -589,7 +592,8 @@ overview of what Hybrax can do, see the
                     <span class="sa">f</span><span class="s2">"integrated=</span><span class="si">{</span><span class="n">integrated</span><span class="si">:</span><span class="s2">.9g</span><span class="si">}</span><span class="s2">, expected=</span><span class="si">{</span><span class="n">expected</span><span class="si">:</span><span class="s2">.9g</span><span class="si">}</span><span class="s2">, "</span>
                     <span class="sa">f</span><span class="s2">"tolerance=</span><span class="si">{</span><span class="n">tolerance</span><span class="si">:</span><span class="s2">.9g</span><span class="si">}</span><span class="s2">, "</span>
                     <span class="sa">f</span><span class="s2">"relative_allowance=</span><span class="si">{</span><span class="n">relative_allowance</span><span class="si">:</span><span class="s2">.9g</span><span class="si">}</span><span class="s2">, floor=</span><span class="si">{</span><span class="n">floor</span><span class="si">:</span><span class="s2">.9g</span><span class="si">}</span><span class="s2">, "</span>
-                    <span class="sa">f</span><span class="s2">"V_scale=</span><span class="si">{</span><span class="n">volume_scale</span><span class="si">:</span><span class="s2">.9g</span><span class="si">}</span><span class="s2">, solver_result=</span><span class="si">{</span><span class="n">status</span><span class="si">}</span><span class="s2">.</span><span class="se">\n\n</span><span class="s2">"</span>
+                    <span class="sa">f</span><span class="s2">"V_scale=</span><span class="si">{</span><span class="n">volume_scale</span><span class="si">:</span><span class="s2">.9g</span><span class="si">}</span><span class="s2">, solver_result=</span><span class="si">{</span><span class="n">status</span><span class="si">}</span><span class="s2">, "</span>
+                    <span class="sa">f</span><span class="s2">"process_jump_ts=</span><span class="si">{</span><span class="n">n_stops</span><span class="si">}</span><span class="s2">.</span><span class="se">\n\n</span><span class="s2">"</span>
                     <span class="s2">"Training stopped because this flow could not be integrated "</span>
                     <span class="sa">f</span><span class="s2">"reliably. </span><span class="si">{</span><span class="n">summary</span><span class="si">}</span><span class="se">\n\n</span><span class="s2">"</span>
                     <span class="s2">"More details:</span><span class="se">\n</span><span class="s2">"</span>
@@ -606,9 +610,14 @@ overview of what Hybrax can do, see the
                     <span class="s2">"changes and report success despite integrating the wrong total. "</span>
                     <span class="s2">"This does not necessarily mean the cumulative data is invalid. "</span>
                     <span class="s2">"Possible remedies:</span><span class="se">\n\n</span><span class="s2">"</span>
-                    <span class="s2">"1. Supply relevant rate-change times through discrete_events "</span>
-                    <span class="s2">"and enable solver.jump_ts. Include both ends of short feed "</span>
-                    <span class="s2">"intervals so the solver respects those breakpoints.</span><span class="se">\n\n</span><span class="s2">"</span>
+                    <span class="s2">"1. Make the solver stop at the rate changes: enable "</span>
+                    <span class="s2">"solver.jump_ts and give the times as kinks of the cumulative "</span>
+                    <span class="s2">"flow (kink_times), whether it is fitted or stored as raw "</span>
+                    <span class="s2">"samples. Include both ends of short feed "</span>
+                    <span class="s2">"intervals. process_jump_ts above counts the process-level "</span>
+                    <span class="s2">"stops passed to the controller, including any outside this "</span>
+                    <span class="s2">"interval; hybrax.format.format_solver_stops(process) lists "</span>
+                    <span class="s2">"them with their sources.</span><span class="se">\n\n</span><span class="s2">"</span>
                     <span class="s2">"2. If jagged rates reflect measurement noise or scale "</span>
                     <span class="s2">"quantization, smooth the cumulative data or fit a monotone "</span>
                     <span class="s2">"spline consistent with the flow direction. Check the "</span>

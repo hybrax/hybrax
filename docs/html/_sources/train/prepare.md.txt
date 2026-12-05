@@ -33,10 +33,13 @@ comparisons between them meaningful.
 prepared/
 ├── prepared.json                     the artifact: the only thing training reads
 ├── prepare_config.json               exactly what produced it
-├── prepare_diagnostics/
+├── prepare_diagnostics/              if prepare.diagnostics (default) and controls exist
 │   └── <process>_controls.png        how each control was interpreted
 └── augmented-data.png                only if augmentation is configured
 ```
+
+Each process with at least one control gets a diagnostics PNG. If drawing the control
+diagnostics fails, prepare logs a warning and still succeeds.
 
 **Look at the diagnostics the first time you prepare your own data.** They show the
 fitted control traces against the raw points: a feed spline that overshoots, or a

@@ -342,6 +342,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../../autoapi/hybrax/train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../autoapi/hybrax/train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../autoapi/hybrax/train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../../autoapi/hybrax/train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../autoapi/hybrax/train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../autoapi/hybrax/train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../autoapi/hybrax/train/utils/index.html">hybrax.train.utils</a></li>
@@ -453,19 +454,46 @@ overview of what Hybrax can do, see the
     <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">diff</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">arr</span><span class="p">))</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">))</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_merged_jumps_and_kinks</span><span class="p">(</span>
+    <span class="n">a</span><span class="p">:</span> <span class="n">TimeSeries</span><span class="p">,</span> <span class="n">b</span><span class="p">:</span> <span class="n">TimeSeries</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Return the jumps and kinks of a binary op result of `a` and `b`.</span>
+
+<span class="sd">    Jumps are the union of both operands' jumps. Kinks are the union of both</span>
+<span class="sd">    operands' kinks, minus any time that is a jump: a kink of one operand on a</span>
+<span class="sd">    jump of the other is a jump of the result.</span>
+<span class="sd">    """</span>
+    <span class="n">jumps</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">union1d</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">jump_times</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">b</span><span class="o">.</span><span class="n">jump_times</span><span class="p">))</span>
+    <span class="n">kinks</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">union1d</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">kink_times</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">b</span><span class="o">.</span><span class="n">kink_times</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">jumps</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">setdiff1d</span><span class="p">(</span><span class="n">kinks</span><span class="p">,</span> <span class="n">jumps</span><span class="p">)</span>
+
+
 <div class="viewcode-block" id="TimeSeries">
 <a class="viewcode-back" href="../../../../autoapi/hybrax/format/time_series/timeseries/index.html#hybrax.format.time_series.timeseries.TimeSeries">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">TimeSeries</span><span class="p">(</span><span class="n">eqx</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Scalar-valued time series with optional samples and/or spline state.</span>
 
-<span class="sd">    All floating-point array fields (`times`, `values`, `jump_times`, `breaks`,</span>
-<span class="sd">    `coeffs`) are float64 (JAX x64 is enabled package-wide). The read-only</span>
-<span class="sd">    `dtype` property reports that dtype.</span>
+<span class="sd">    All floating-point array fields (`times`, `values`, `jump_times`,</span>
+<span class="sd">    `kink_times`, `breaks`, `coeffs`) are float64 (JAX x64 is enabled</span>
+<span class="sd">    package-wide). The read-only `dtype` property reports that dtype.</span>
+
+<span class="sd">    `jump_times` and `kink_times` describe the stored trace itself, not a</span>
+<span class="sd">    quantity derived from it. For a stored, non-derived spline series:</span>
+
+<span class="sd">    - a *jump* is a time where the value is discontinuous. Each jump starts a</span>
+<span class="sd">      spline segment (`breaks[segment_start_piece_idx[1:]]`).</span>
+<span class="sd">    - a *kink* is a time where the value is continuous but the first</span>
+<span class="sd">      derivative is discontinuous, such as a cumulative feed whose rate steps.</span>
+<span class="sd">      A kink in a cumulative feed is a jump in its rate. Kinks are breaks but</span>
+<span class="sd">      do not start segments.</span>
+
+<span class="sd">    Both default to empty.</span>
 <span class="sd">    """</span>
 
     <span class="n">times</span><span class="p">:</span> <span class="n">jnp</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">values</span><span class="p">:</span> <span class="n">jnp</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">jump_times</span><span class="p">:</span> <span class="n">jnp</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">kink_times</span><span class="p">:</span> <span class="n">jnp</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">breaks</span><span class="p">:</span> <span class="n">jnp</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">coeffs</span><span class="p">:</span> <span class="n">jnp</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">segment_start_piece_idx</span><span class="p">:</span> <span class="n">jnp</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
@@ -480,6 +508,7 @@ overview of what Hybrax can do, see the
         <span class="n">values</span><span class="p">:</span> <span class="n">Any</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">derived</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
         <span class="n">jump_times</span><span class="p">:</span> <span class="n">Any</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">kink_times</span><span class="p">:</span> <span class="n">Any</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">poly</span><span class="p">:</span> <span class="n">PPoly</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">breaks</span><span class="p">:</span> <span class="n">Any</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">coeffs</span><span class="p">:</span> <span class="n">Any</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -494,6 +523,8 @@ overview of what Hybrax can do, see the
 <span class="sd">        `segment_start_piece_idx`. If `poly` and `breaks`/`coeffs` are both</span>
 <span class="sd">        given they must agree, and `poly.continuity_side` must equal</span>
 <span class="sd">        `continuity_side`. At least one representation is required.</span>
+<span class="sd">        `jump_times` and `kink_times` (see the class docstring) default to</span>
+<span class="sd">        empty.</span>
 <span class="sd">        """</span>
         <span class="c1"># All floating-point fields are float64 (x64 enabled package-wide).</span>
         <span class="n">dtype_resolved</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
@@ -544,15 +575,11 @@ overview of what Hybrax can do, see the
         <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"continuity_side"</span><span class="p">,</span> <span class="n">continuity_side</span><span class="p">)</span>
         <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"metadata"</span><span class="p">,</span> <span class="n">metadata</span><span class="p">)</span>
 
-        <span class="k">if</span> <span class="n">jump_times</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">"jump_times"</span><span class="p">,</span> <span class="n">jump_times</span><span class="p">),</span> <span class="p">(</span><span class="s2">"kink_times"</span><span class="p">,</span> <span class="n">kink_times</span><span class="p">)):</span>
+            <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">value</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">([],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype_resolved</span><span class="p">)</span>
             <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span>
-                <span class="bp">self</span><span class="p">,</span> <span class="s2">"jump_times"</span><span class="p">,</span> <span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">([],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype_resolved</span><span class="p">)</span>
-            <span class="p">)</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span>
-                <span class="bp">self</span><span class="p">,</span>
-                <span class="s2">"jump_times"</span><span class="p">,</span>
-                <span class="n">_as_float_array</span><span class="p">(</span><span class="s2">"jump_times"</span><span class="p">,</span> <span class="n">jump_times</span><span class="p">,</span> <span class="n">dtype_resolved</span><span class="p">,</span> <span class="n">ndim</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span>
+                <span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">_as_float_array</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">dtype_resolved</span><span class="p">,</span> <span class="n">ndim</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
             <span class="p">)</span>
 
         <span class="k">if</span> <span class="n">has_discrete</span><span class="p">:</span>
@@ -706,23 +733,76 @@ overview of what Hybrax can do, see the
 <a class="viewcode-back" href="../../../../autoapi/hybrax/format/time_series/timeseries/index.html#hybrax.format.time_series.timeseries.TimeSeries.deriv">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">deriv</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">order</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Return a derived TimeSeries holding the spline derivative of the</span>
-<span class="sd">        given order.</span>
+<span class="sd">        given order (&gt;= 1).</span>
+
+<span class="sd">        The result keeps the breaks, `continuity_side` and metadata, has no</span>
+<span class="sd">        samples, and describes its own discontinuities (see the class</span>
+<span class="sd">        docstring). One differentiation maps:</span>
+
+<span class="sd">        - `jump_times` to the original's jumps and kinks: a kink of a trace</span>
+<span class="sd">          (e.g. a cumulative feed) is a jump of its rate;</span>
+<span class="sd">        - `segment_start_piece_idx` to the original's segment starts plus the</span>
+<span class="sd">          former kinks. If the original's jumps start segments and its kinks</span>
+<span class="sd">          are breaks (as `validate_breaks` requires of stored series), every</span>
+<span class="sd">          jump of the result starts a segment;</span>
+<span class="sd">        - `kink_times` to the interior breaks where the derivative's value is</span>
+<span class="sd">          continuous but its slope steps, other than its jumps</span>
+<span class="sd">          (`spline_ops.classify_breaks`).</span>
+
+<span class="sd">        Higher orders repeat this step. The tolerances come from the original</span>
+<span class="sd">        (`spline_ops.break_tolerances`, on its samples if it has any): at order</span>
+<span class="sd">        `k` the value tolerance is `slope_tol / T**(k - 1)` and the slope</span>
+<span class="sd">        tolerance `slope_tol / T**k`, with `T` the spline's duration. So the</span>
+<span class="sd">        derivative's value step is checked with the same formula as the</span>
+<span class="sd">        original's slope step. From order 2 on, roundoff in the higher</span>
+<span class="sd">        derivatives can exceed the slope tolerance and list spurious kinks.</span>
+
+<span class="sd">        Host-side only: the classification needs concrete values, so do not</span>
+<span class="sd">        call this under `jax.jit` or `vmap`. Evaluate the result there instead.</span>
 <span class="sd">        """</span>
         <span class="n">order</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">order</span><span class="p">)</span>
-        <span class="n">poly</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">poly</span>
-        <span class="k">if</span> <span class="n">poly</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">order</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"order must be &gt;= 1, got </span><span class="si">{</span><span class="n">order</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">poly</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"spline representation required for derivative"</span><span class="p">)</span>
-        <span class="n">new_poly</span> <span class="o">=</span> <span class="n">poly</span><span class="o">.</span><span class="n">derivative</span><span class="p">(</span><span class="n">order</span><span class="o">=</span><span class="n">order</span><span class="p">)</span>
+        <span class="n">_</span><span class="p">,</span> <span class="n">slope_tol</span> <span class="o">=</span> <span class="n">spline_ops</span><span class="o">.</span><span class="n">break_tolerances</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">breaks</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">coeffs</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">values</span>
+        <span class="p">)</span>
+        <span class="n">duration</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">breaks</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">breaks</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+        <span class="n">series</span> <span class="o">=</span> <span class="bp">self</span>
+        <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">order</span><span class="p">):</span>
+            <span class="n">series</span> <span class="o">=</span> <span class="n">series</span><span class="o">.</span><span class="n">_first_derivative</span><span class="p">(</span><span class="n">slope_tol</span><span class="p">,</span> <span class="n">slope_tol</span> <span class="o">/</span> <span class="n">duration</span><span class="p">)</span>
+            <span class="n">slope_tol</span> <span class="o">/=</span> <span class="n">duration</span>
+        <span class="k">return</span> <span class="n">series</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_first_derivative</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value_tol</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">slope_tol</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">TimeSeries</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Differentiate once and reclassify breaks with the given tolerances</span>
+<span class="sd">        for the derivative's value and slope steps; see `deriv`.</span>
+<span class="sd">        """</span>
+        <span class="n">new_poly</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">poly</span><span class="o">.</span><span class="n">derivative</span><span class="p">()</span>
+        <span class="n">breaks</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">new_poly</span><span class="o">.</span><span class="n">breaks</span><span class="p">)</span>
+        <span class="n">coeffs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">new_poly</span><span class="o">.</span><span class="n">coeffs</span><span class="p">)</span>
+        <span class="n">kinks</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">kink_times</span><span class="p">)</span>
+        <span class="n">jumps</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">union1d</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">jump_times</span><span class="p">),</span> <span class="n">kinks</span><span class="p">)</span>
+        <span class="n">starts</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">union1d</span><span class="p">(</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">segment_start_piece_idx</span><span class="p">),</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">breaks</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">kinks</span><span class="p">)),</span>
+        <span class="p">)</span>
+        <span class="n">value_step</span><span class="p">,</span> <span class="n">slope_step</span> <span class="o">=</span> <span class="n">spline_ops</span><span class="o">.</span><span class="n">classify_breaks</span><span class="p">(</span>
+            <span class="n">breaks</span><span class="p">,</span> <span class="n">coeffs</span><span class="p">,</span> <span class="n">value_tol</span><span class="p">,</span> <span class="n">slope_tol</span>
+        <span class="p">)</span>
+        <span class="n">new_kinks</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">setdiff1d</span><span class="p">(</span><span class="n">breaks</span><span class="p">[</span><span class="mi">1</span><span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="o">~</span><span class="n">value_step</span> <span class="o">&amp;</span> <span class="n">slope_step</span><span class="p">],</span> <span class="n">jumps</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">TimeSeries</span><span class="p">(</span>
             <span class="n">derived</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-            <span class="n">jump_times</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">jump_times</span><span class="p">,</span>
+            <span class="n">jump_times</span><span class="o">=</span><span class="n">jumps</span><span class="p">,</span>
+            <span class="n">kink_times</span><span class="o">=</span><span class="n">new_kinks</span><span class="p">,</span>
             <span class="n">breaks</span><span class="o">=</span><span class="n">new_poly</span><span class="o">.</span><span class="n">breaks</span><span class="p">,</span>
             <span class="n">coeffs</span><span class="o">=</span><span class="n">new_poly</span><span class="o">.</span><span class="n">coeffs</span><span class="p">,</span>
-            <span class="n">segment_start_piece_idx</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">segment_start_piece_idx</span><span class="p">,</span>
+            <span class="n">segment_start_piece_idx</span><span class="o">=</span><span class="n">starts</span><span class="p">,</span>
             <span class="n">continuity_side</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">continuity_side</span><span class="p">,</span>
             <span class="n">metadata</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">metadata</span><span class="p">,</span>
-        <span class="p">)</span></div>
-
+        <span class="p">)</span>
 
 <div class="viewcode-block" id="TimeSeries.integrate">
 <a class="viewcode-back" href="../../../../autoapi/hybrax/format/time_series/timeseries/index.html#hybrax.format.time_series.timeseries.TimeSeries.integrate">[docs]</a>
@@ -770,6 +850,7 @@ overview of what Hybrax can do, see the
                 <span class="n">values</span><span class="o">=</span><span class="n">out_values</span><span class="p">,</span>
                 <span class="n">derived</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
                 <span class="n">jump_times</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">jump_times</span><span class="p">,</span>
+                <span class="n">kink_times</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">kink_times</span><span class="p">,</span>
                 <span class="n">breaks</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">breaks</span><span class="p">,</span>
                 <span class="n">coeffs</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">coeffs</span> <span class="o">*</span> <span class="n">scalar</span><span class="p">,</span>
                 <span class="n">segment_start_piece_idx</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">segment_start_piece_idx</span><span class="p">,</span>
@@ -785,6 +866,7 @@ overview of what Hybrax can do, see the
             <span class="n">values</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">values</span> <span class="o">*</span> <span class="n">scalar</span><span class="p">,</span>
             <span class="n">derived</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
             <span class="n">jump_times</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">jump_times</span><span class="p">,</span>
+            <span class="n">kink_times</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">kink_times</span><span class="p">,</span>
             <span class="n">continuity_side</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">continuity_side</span><span class="p">,</span>
             <span class="n">metadata</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">metadata</span><span class="p">,</span>
         <span class="p">)</span>
@@ -806,6 +888,7 @@ overview of what Hybrax can do, see the
                 <span class="n">values</span><span class="o">=</span><span class="n">out_values</span><span class="p">,</span>
                 <span class="n">derived</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
                 <span class="n">jump_times</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">jump_times</span><span class="p">,</span>
+                <span class="n">kink_times</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">kink_times</span><span class="p">,</span>
                 <span class="n">breaks</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">breaks</span><span class="p">,</span>
                 <span class="n">coeffs</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">coeffs</span> <span class="o">/</span> <span class="n">scalar</span><span class="p">,</span>
                 <span class="n">segment_start_piece_idx</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">segment_start_piece_idx</span><span class="p">,</span>
@@ -821,6 +904,7 @@ overview of what Hybrax can do, see the
             <span class="n">values</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">values</span> <span class="o">/</span> <span class="n">scalar</span><span class="p">,</span>
             <span class="n">derived</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
             <span class="n">jump_times</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">jump_times</span><span class="p">,</span>
+            <span class="n">kink_times</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">kink_times</span><span class="p">,</span>
             <span class="n">continuity_side</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">continuity_side</span><span class="p">,</span>
             <span class="n">metadata</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">metadata</span><span class="p">,</span>
         <span class="p">)</span>
@@ -861,19 +945,13 @@ overview of what Hybrax can do, see the
             <span class="n">out_values</span> <span class="o">=</span> <span class="n">left_discrete</span> <span class="o">/</span> <span class="n">right_discrete</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"invalid discrete binary operation"</span><span class="p">)</span>
-        <span class="n">out_jumps</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span>
-            <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span>
-                <span class="p">[</span>
-                    <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">jump_times</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="p">)),</span>
-                    <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">other</span><span class="o">.</span><span class="n">jump_times</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="p">)),</span>
-                <span class="p">]</span>
-            <span class="p">)</span>
-        <span class="p">)</span>
+        <span class="n">out_jumps</span><span class="p">,</span> <span class="n">out_kinks</span> <span class="o">=</span> <span class="n">_merged_jumps_and_kinks</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">other</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">TimeSeries</span><span class="p">(</span>
             <span class="n">times</span><span class="o">=</span><span class="n">out_times</span><span class="p">,</span>
             <span class="n">values</span><span class="o">=</span><span class="n">out_values</span><span class="p">,</span>
             <span class="n">derived</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-            <span class="n">jump_times</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">out_jumps</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="p">),</span>
+            <span class="n">jump_times</span><span class="o">=</span><span class="n">out_jumps</span><span class="p">,</span>
+            <span class="n">kink_times</span><span class="o">=</span><span class="n">out_kinks</span><span class="p">,</span>
             <span class="n">continuity_side</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">continuity_side</span><span class="p">,</span>
             <span class="n">metadata</span><span class="o">=</span><span class="p">{</span><span class="s2">"source"</span><span class="p">:</span> <span class="s2">"discrete_binary_op"</span><span class="p">,</span> <span class="s2">"op"</span><span class="p">:</span> <span class="n">op</span><span class="p">},</span>
         <span class="p">)</span>
@@ -916,14 +994,7 @@ overview of what Hybrax can do, see the
             <span class="n">other</span><span class="o">.</span><span class="n">segment_start_piece_idx</span><span class="p">,</span>
             <span class="n">merged_breaks</span><span class="p">,</span>
         <span class="p">)</span>
-        <span class="n">out_jumps</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span>
-            <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span>
-                <span class="p">[</span>
-                    <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">jump_times</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="p">)),</span>
-                    <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">other</span><span class="o">.</span><span class="n">jump_times</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="p">)),</span>
-                <span class="p">]</span>
-            <span class="p">)</span>
-        <span class="p">)</span>
+        <span class="n">out_jumps</span><span class="p">,</span> <span class="n">out_kinks</span> <span class="o">=</span> <span class="n">_merged_jumps_and_kinks</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">other</span><span class="p">)</span>
         <span class="n">out_times</span><span class="p">,</span> <span class="n">out_values</span> <span class="o">=</span> <span class="n">grid_utils</span><span class="o">.</span><span class="n">synthesize_binary_samples</span><span class="p">(</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">times</span><span class="p">,</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">values</span><span class="p">,</span>
@@ -935,7 +1006,8 @@ overview of what Hybrax can do, see the
             <span class="n">times</span><span class="o">=</span><span class="n">out_times</span><span class="p">,</span>
             <span class="n">values</span><span class="o">=</span><span class="n">out_values</span><span class="p">,</span>
             <span class="n">derived</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-            <span class="n">jump_times</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">out_jumps</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="p">),</span>
+            <span class="n">jump_times</span><span class="o">=</span><span class="n">out_jumps</span><span class="p">,</span>
+            <span class="n">kink_times</span><span class="o">=</span><span class="n">out_kinks</span><span class="p">,</span>
             <span class="n">breaks</span><span class="o">=</span><span class="n">merged_breaks</span><span class="p">,</span>
             <span class="n">coeffs</span><span class="o">=</span><span class="n">out_coeffs</span><span class="p">,</span>
             <span class="n">segment_start_piece_idx</span><span class="o">=</span><span class="n">out_starts</span><span class="p">,</span>
@@ -1015,19 +1087,13 @@ overview of what Hybrax can do, see the
                     <span class="k">raise</span> <span class="ne">ZeroDivisionError</span><span class="p">(</span><span class="s2">"discrete denominator near zero"</span><span class="p">)</span>
                 <span class="n">out_values</span> <span class="o">=</span> <span class="n">left_discrete</span> <span class="o">/</span> <span class="n">right_discrete</span>
 
-        <span class="n">out_jumps</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span>
-            <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span>
-                <span class="p">[</span>
-                    <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">jump_times</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="p">)),</span>
-                    <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">other</span><span class="o">.</span><span class="n">jump_times</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="p">)),</span>
-                <span class="p">]</span>
-            <span class="p">)</span>
-        <span class="p">)</span>
+        <span class="n">out_jumps</span><span class="p">,</span> <span class="n">out_kinks</span> <span class="o">=</span> <span class="n">_merged_jumps_and_kinks</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">other</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">TimeSeries</span><span class="p">(</span>
             <span class="n">times</span><span class="o">=</span><span class="n">out_times</span><span class="p">,</span>
             <span class="n">values</span><span class="o">=</span><span class="n">out_values</span><span class="p">,</span>
             <span class="n">derived</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-            <span class="n">jump_times</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">out_jumps</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="p">),</span>
+            <span class="n">jump_times</span><span class="o">=</span><span class="n">out_jumps</span><span class="p">,</span>
+            <span class="n">kink_times</span><span class="o">=</span><span class="n">out_kinks</span><span class="p">,</span>
             <span class="n">breaks</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">breaks</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="p">),</span>
             <span class="n">coeffs</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">coeffs</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="p">),</span>
             <span class="n">segment_start_piece_idx</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">([</span><span class="mi">0</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">int32</span><span class="p">),</span>

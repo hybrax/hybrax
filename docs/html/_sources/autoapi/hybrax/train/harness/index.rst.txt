@@ -216,12 +216,6 @@ Module Contents
 
 
 
-   .. py:attribute:: batch_seed
-      :type:  int | None
-      :value: None
-
-
-
    .. py:attribute:: batch_size
       :type:  int | None
       :value: None
@@ -498,7 +492,8 @@ Module Contents
    Build the untrained wrapper ``hybrax train --config config`` starts from.
 
    Runs the full training setup (all ``custom.py`` hooks, scale estimation,
-   process selection) but trains nothing and writes nothing. Use it to check
+   process selection) but trains nothing and writes nothing; for a seed sweep it
+   builds the first seed's wrapper. Use it to check
    a model before a long run, e.g. with :func:`print_trainable_structure`,
    :func:`print_reaction_schema` and :func:`print_scale_values`;
    ``hybrax train --dry-run`` prints all of them.
@@ -510,7 +505,7 @@ Module Contents
 
    The single source of dense prediction trajectories for forward and final
    training exports. The prediction grid is harvested from the same loss solve
-   (``BatchControls`` + ``discrete_events`` ``jump_ts``), so predictions match
+   (``BatchControls`` + the controls store's ``jump_ts``), so predictions match
    training and there is no second simulation. Returns ``(per_sample_total,
    per_sample_per_target, dense_exports)`` (loss arrays are ``np``, aligned with
    ``process_names``).
@@ -707,6 +702,8 @@ Module Contents
 .. py:function:: untrained_wrapper_for_run(cfg, custom_module)
 
    Load ``cfg``'s prepared data and build the wrapper training starts from.
+
+   For a seed sweep this is the wrapper of its first seed.
 
 
 .. py:function:: validate_initial_checkpoint(prepared, source_config, source_document, prepared_content_hash)

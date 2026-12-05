@@ -342,6 +342,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/utils/index.html">hybrax.train.utils</a></li>
@@ -402,7 +403,6 @@ overview of what Hybrax can do, see the
 <span class="kn">from</span><span class="w"> </span><span class="nn">.physical_solve</span><span class="w"> </span><span class="kn">import</span> <span class="n">within_fail_time</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.training_data</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">BatchTrainingData</span><span class="p">,</span>
-    <span class="n">PerProcessTrainingData</span><span class="p">,</span>
     <span class="n">replace_rhs_ode_process_matrices</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.wrapper</span><span class="w"> </span><span class="kn">import</span> <span class="n">HybridOdeWrapper</span><span class="p">,</span> <span class="n">SaveOutputs</span>
@@ -444,11 +444,9 @@ overview of what Hybrax can do, see the
 <div class="viewcode-block" id="clamp_padded_time_rows">
 <a class="viewcode-back" href="../../../autoapi/hybrax/train/trainer/index.html#hybrax.train.trainer.clamp_padded_time_rows">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">clamp_padded_time_rows</span><span class="p">(</span><span class="n">times</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span><span class="p">,</span> <span class="n">lengths</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Right-clamp padded rows to avoid NaNs in padded tails."""</span>
+<span class="w">    </span><span class="sd">"""Right-clamp padded rows (e.g. measurement times) to their last active time."""</span>
     <span class="n">max_length</span> <span class="o">=</span> <span class="n">times</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
     <span class="k">if</span> <span class="n">max_length</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-        <span class="c1"># No jump times anywhere (e.g. no discrete events) — nothing to clamp;</span>
-        <span class="c1"># the empty row reaches the solver as ``jump_ts=None`` (a plain solve).</span>
         <span class="k">return</span> <span class="n">times</span>
     <span class="n">last_index</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">lengths</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">max_length</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
     <span class="n">last_values</span> <span class="o">=</span> <span class="n">times</span><span class="p">[</span><span class="n">jnp</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">times</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">int32</span><span class="p">),</span> <span class="n">last_index</span><span class="p">]</span>
@@ -504,72 +502,8 @@ overview of what Hybrax can do, see the
         <span class="n">solver</span><span class="o">=</span><span class="n">solver</span><span class="p">,</span>
         <span class="n">jump_ts</span><span class="o">=</span><span class="n">jump_ts</span><span class="p">,</span>
         <span class="n">n_linspace</span><span class="o">=</span><span class="n">n_linspace</span><span class="p">,</span>
-        <span class="n">return_fail_time</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="k">return</span> <span class="n">jax</span><span class="o">.</span><span class="n">vmap</span><span class="p">(</span><span class="n">wrapper</span><span class="o">.</span><span class="n">physical_save_outputs</span><span class="p">)(</span><span class="n">t_eval</span><span class="p">,</span> <span class="n">states</span><span class="p">),</span> <span class="n">fail_time</span>
-
-
-<div class="viewcode-block" id="simulate_measurement_states">
-<a class="viewcode-back" href="../../../autoapi/hybrax/train/trainer/index.html#hybrax.train.trainer.simulate_measurement_states">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">simulate_measurement_states</span><span class="p">(</span>
-    <span class="n">wrapper</span><span class="p">:</span> <span class="n">HybridOdeWrapper</span><span class="p">,</span>
-    <span class="n">process_data</span><span class="p">:</span> <span class="n">PerProcessTrainingData</span><span class="p">,</span>
-    <span class="o">*</span><span class="p">,</span>
-    <span class="n">max_steps</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">100_000</span><span class="p">,</span>
-    <span class="n">rtol</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-5</span><span class="p">,</span>
-    <span class="n">atol</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-7</span><span class="p">,</span>
-    <span class="n">solver</span><span class="p">:</span> <span class="n">diffrax</span><span class="o">.</span><span class="n">AbstractSolver</span> <span class="o">=</span> <span class="n">DEFAULT_SOLVER</span><span class="p">,</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""RAW physical state trajectories at the active measurement timestamps.</span>
-
-<span class="sd">    Convenience entry point for forward/export/plotting and tests: it points the</span>
-<span class="sd">    wrapper at ``process_data``'s per-process controls and integrates from</span>
-<span class="sd">    ``process_data.y0_measured`` with the discrete-jump callbacks solve</span>
-<span class="sd">    (:func:`physical_solve.solve_physical_states`). Returns RAW states</span>
-<span class="sd">    `[modeled_RMCs | modeled_PVs | V | modeled cumulative flows]` at the active</span>
-<span class="sd">    measurement times. Bolus and sample jumps are segment boundaries. This helper</span>
-<span class="sd">    passes no `jump_ts`, so `discrete_events` kinks are not given to the step-size</span>
-<span class="sd">    controller as they are in training.</span>
-
-<span class="sd">    For a stateful model the returned width is the full integrated ``n_state``</span>
-<span class="sd">    (physical columns followed by the trailing latent block); slice physical</span>
-<span class="sd">    columns by index rather than assuming the physical-only width.</span>
-<span class="sd">    """</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">.physical_solve</span><span class="w"> </span><span class="kn">import</span> <span class="n">solve_physical_states</span>
-
-    <span class="n">ts</span> <span class="o">=</span> <span class="n">process_data</span><span class="o">.</span><span class="n">active_t_measured</span>
-    <span class="k">if</span> <span class="n">ts</span><span class="o">.</span><span class="n">size</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"process has no active measurement timestamps"</span><span class="p">)</span>
-    <span class="n">process_data</span><span class="o">.</span><span class="n">controls</span><span class="o">.</span><span class="n">validate_support</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">ts</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="nb">float</span><span class="p">(</span><span class="n">ts</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]))</span>
-    <span class="c1"># The wrapper's baked flow matrices belong to its template process, so all</span>
-    <span class="c1"># four process-specific matrices are substituted alongside controls.</span>
-    <span class="n">rhs_ode</span> <span class="o">=</span> <span class="n">replace_rhs_ode_process_matrices</span><span class="p">(</span>
-        <span class="n">wrapper</span><span class="o">.</span><span class="n">rhs_ode</span><span class="p">,</span>
-        <span class="n">process_data</span><span class="o">.</span><span class="n">Cin_controlled_Inflows</span><span class="p">,</span>
-        <span class="n">process_data</span><span class="o">.</span><span class="n">Cin_modeled_Inflows</span><span class="p">,</span>
-        <span class="n">process_data</span><span class="o">.</span><span class="n">retention_controlled_Outflows</span><span class="p">,</span>
-        <span class="n">process_data</span><span class="o">.</span><span class="n">retention_modeled_Outflows</span><span class="p">,</span>
-    <span class="p">)</span>
-    <span class="n">sample_wrapper</span> <span class="o">=</span> <span class="n">eqx</span><span class="o">.</span><span class="n">tree_at</span><span class="p">(</span>
-        <span class="k">lambda</span> <span class="n">w</span><span class="p">:</span> <span class="p">(</span><span class="n">w</span><span class="o">.</span><span class="n">controls</span><span class="p">,</span> <span class="n">w</span><span class="o">.</span><span class="n">rhs_ode</span><span class="p">),</span>
-        <span class="n">wrapper</span><span class="p">,</span>
-        <span class="p">(</span><span class="n">process_data</span><span class="o">.</span><span class="n">controls</span><span class="p">,</span> <span class="n">rhs_ode</span><span class="p">),</span>
-    <span class="p">)</span>
-    <span class="k">return</span> <span class="n">solve_physical_states</span><span class="p">(</span>
-        <span class="n">sample_wrapper</span><span class="p">,</span>
-        <span class="n">t_eval</span><span class="o">=</span><span class="n">ts</span><span class="p">,</span>
-        <span class="n">n_measured</span><span class="o">=</span><span class="n">process_data</span><span class="o">.</span><span class="n">n_measured</span><span class="p">,</span>
-        <span class="n">RAW_y0</span><span class="o">=</span><span class="n">process_data</span><span class="o">.</span><span class="n">y0_measured</span><span class="p">,</span>
-        <span class="n">max_steps</span><span class="o">=</span><span class="n">max_steps</span><span class="p">,</span>
-        <span class="n">rtol</span><span class="o">=</span><span class="n">rtol</span><span class="p">,</span>
-        <span class="n">atol</span><span class="o">=</span><span class="n">atol</span><span class="p">,</span>
-        <span class="n">solver</span><span class="o">=</span><span class="n">solver</span><span class="p">,</span>
-        <span class="c1"># Bare measurement grid — no linspace spliced in — so the output window needs</span>
-        <span class="c1"># only the per-gap measurement count. Saying so beats letting the solver bound</span>
-        <span class="c1"># it from the grid length, and per-segment save cost scales with the window.</span>
-        <span class="n">n_linspace</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
-    <span class="p">)</span></div>
-
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_BatchIndexedControls</span><span class="p">(</span><span class="n">eqx</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>

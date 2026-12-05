@@ -97,8 +97,13 @@ wrong results.
   configured JAX yourself first, this changes it underneath you.
 - **`AugmentedBioProcess` is a shape with no producer** in hybrax.format. It exists so
   `hybrax.train`'s augmentation can rely on it.
-- **`DiscreteEvents` is a mirror, not the source of truth.** Events live in
-  `volume.volume_changes` with `is_continuous=False`.
+- **`other_discrete_events` only adds solver stops.** Boluses and samples live in
+  `volume.volume_changes` with `is_continuous=False`, and control discontinuities in
+  the series' `jump_times`/`kink_times`. Listing a time in `other_discrete_events`
+  changes no state; use it only for stops neither of those gives.
+  `format_solver_stops(process)`
+  summarizes the stops by source (up to five times each), and
+  `hxf.mechanistic.solver_stops(process)` returns all of them.
 
 ## See also
 

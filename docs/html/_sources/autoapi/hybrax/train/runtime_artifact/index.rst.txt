@@ -129,14 +129,10 @@ Module Contents
 
 .. py:class:: RuntimeArtifactFold
 
-   One LOO fold's identity: its index, test/train process sets, slug, and seed.
+   One LOO fold's identity: its index, test/train process sets, and slug.
 
 
    .. py:attribute:: idx
-      :type:  int
-
-
-   .. py:attribute:: seed
       :type:  int
 
 
@@ -190,6 +186,6 @@ Module Contents
 
 
 .. py:data:: FORMAT_VERSION
-   :value: 5
+   :value: 7
 
 

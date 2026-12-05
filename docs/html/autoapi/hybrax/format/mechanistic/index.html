@@ -343,6 +343,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/utils/index.html">hybrax.train.utils</a></li>
@@ -396,7 +397,7 @@ overview of what Hybrax can do, see the
 and ODE right-hand sides directly from a <code class="xref py py-class docutils literal notranslate"><span class="pre">BioProcess</span></code>. All
 modules are fully JAX-jittable via <code class="docutils literal notranslate"><span class="pre">equinox.filter_jit</span></code>.</p>
 <p>Public API: <a class="reference internal" href="#hybrax.format.mechanistic.get_process_ordering" title="hybrax.format.mechanistic.get_process_ordering"><code class="xref py py-func docutils literal notranslate"><span class="pre">get_process_ordering()</span></code></a>, <a class="reference internal" href="#hybrax.format.mechanistic.get_control_splines" title="hybrax.format.mechanistic.get_control_splines"><code class="xref py py-func docutils literal notranslate"><span class="pre">get_control_splines()</span></code></a>,
-<a class="reference internal" href="#hybrax.format.mechanistic.build_rhs_ode" title="hybrax.format.mechanistic.build_rhs_ode"><code class="xref py py-func docutils literal notranslate"><span class="pre">build_rhs_ode()</span></code></a>, <a class="reference internal" href="#hybrax.format.mechanistic.extract_discrete_events" title="hybrax.format.mechanistic.extract_discrete_events"><code class="xref py py-func docutils literal notranslate"><span class="pre">extract_discrete_events()</span></code></a>,
+<a class="reference internal" href="#hybrax.format.mechanistic.build_rhs_ode" title="hybrax.format.mechanistic.build_rhs_ode"><code class="xref py py-func docutils literal notranslate"><span class="pre">build_rhs_ode()</span></code></a>, <a class="reference internal" href="#hybrax.format.mechanistic.extract_discrete_events" title="hybrax.format.mechanistic.extract_discrete_events"><code class="xref py py-func docutils literal notranslate"><span class="pre">extract_discrete_events()</span></code></a>, <a class="reference internal" href="#hybrax.format.mechanistic.solver_stops" title="hybrax.format.mechanistic.solver_stops"><code class="xref py py-func docutils literal notranslate"><span class="pre">solver_stops()</span></code></a>,
 <a class="reference internal" href="#hybrax.format.mechanistic.build_state_splines" title="hybrax.format.mechanistic.build_state_splines"><code class="xref py py-func docutils literal notranslate"><span class="pre">build_state_splines()</span></code></a>, <a class="reference internal" href="#hybrax.format.mechanistic.build_algebraic_func" title="hybrax.format.mechanistic.build_algebraic_func"><code class="xref py py-func docutils literal notranslate"><span class="pre">build_algebraic_func()</span></code></a>. See each
 function’s own docstring for its call signature and output layout.</p>
 <p>Forward integration of the process lives in <code class="docutils literal notranslate"><span class="pre">hybrax.train</span></code>; this module does
@@ -412,6 +413,9 @@ is not implemented.</p>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.mechanistic.RhsOde" title="hybrax.format.mechanistic.RhsOde"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RhsOde</span></code></a></p></td>
 <td><p>JAX/Equinox module that evaluates the RHS for a process.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.mechanistic.SolverStopSource" title="hybrax.format.mechanistic.SolverStopSource"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SolverStopSource</span></code></a></p></td>
+<td><p>Stop times from one source, as returned by <a class="reference internal" href="#hybrax.format.mechanistic.solver_stops" title="hybrax.format.mechanistic.solver_stops"><code class="xref py py-func docutils literal notranslate"><span class="pre">solver_stops()</span></code></a>.</p></td>
 </tr>
 </tbody>
 </table>
@@ -439,6 +443,9 @@ is not implemented.</p>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.mechanistic.get_process_ordering" title="hybrax.format.mechanistic.get_process_ordering"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_process_ordering</span></code></a>(process)</p></td>
 <td><p>Build the canonical <code class="xref py py-class docutils literal notranslate"><span class="pre">ProcessOrdering</span></code> for a process.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.mechanistic.solver_stops" title="hybrax.format.mechanistic.solver_stops"><code class="xref py py-obj docutils literal notranslate"><span class="pre">solver_stops</span></code></a>(process)</p></td>
+<td><p>Return the times an adaptive solver must step onto, with their sources.</p></td>
 </tr>
 </tbody>
 </table>
@@ -576,6 +583,30 @@ dilution, dV) on top.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="hybrax.format.mechanistic.RhsOde.retention_modeled_Outflows">
 <span class="sig-name descname"><span class="pre">retention_modeled_Outflows</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">jax.numpy.ndarray</span></span><a class="headerlink" href="#hybrax.format.mechanistic.RhsOde.retention_modeled_Outflows" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="hybrax.format.mechanistic.SolverStopSource">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">hybrax.format.mechanistic.</span></span><span class="sig-name descname"><span class="pre">SolverStopSource</span></span><a class="reference internal" href="../../../../_modules/hybrax/format/mechanistic.html#SolverStopSource"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.format.mechanistic.SolverStopSource" title="Link to this definition">¶</a></dt>
+<dd><p>Stop times from one source, as returned by <a class="reference internal" href="#hybrax.format.mechanistic.solver_stops" title="hybrax.format.mechanistic.solver_stops"><code class="xref py py-func docutils literal notranslate"><span class="pre">solver_stops()</span></code></a>.</p>
+<p><code class="code docutils literal notranslate"><span class="pre">name</span></code> is the control trace’s name, or <code class="docutils literal notranslate"><span class="pre">&quot;other_discrete_events&quot;</span></code>. <code class="code docutils literal notranslate"><span class="pre">kind</span></code> is
+<code class="docutils literal notranslate"><span class="pre">&quot;jump&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;kink&quot;</span></code> for a trace’s <code class="code docutils literal notranslate"><span class="pre">jump_times</span></code> or <code class="code docutils literal notranslate"><span class="pre">kink_times</span></code>, and
+<code class="docutils literal notranslate"><span class="pre">&quot;event&quot;</span></code> for <code class="code docutils literal notranslate"><span class="pre">other_discrete_events</span></code>.</p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="hybrax.format.mechanistic.SolverStopSource.kind">
+<span class="sig-name descname"><span class="pre">kind</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'jump'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'kink'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'event'</span></span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#hybrax.format.mechanistic.SolverStopSource.kind" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="hybrax.format.mechanistic.SolverStopSource.name">
+<span class="sig-name descname"><span class="pre">name</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">str</span></span><a class="headerlink" href="#hybrax.format.mechanistic.SolverStopSource.name" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="hybrax.format.mechanistic.SolverStopSource.times">
+<span class="sig-name descname"><span class="pre">times</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">numpy.ndarray</span></span><a class="headerlink" href="#hybrax.format.mechanistic.SolverStopSource.times" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 </dd></dl>
@@ -727,6 +758,47 @@ states, rates, algebraic, controlled PVs, Inflows, Outflows).</p></li>
 </dl>
 </dd></dl>
 
+<dl class="py function">
+<dt class="sig sig-object py" id="hybrax.format.mechanistic.solver_stops">
+<span class="sig-prename descclassname"><span class="pre">hybrax.format.mechanistic.</span></span><span class="sig-name descname"><span class="pre">solver_stops</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">process</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/format/mechanistic.html#solver_stops"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.format.mechanistic.solver_stops" title="Link to this definition">¶</a></dt>
+<dd><p>Return the times an adaptive solver must step onto, with their sources.</p>
+<p>At these times the ODE right-hand side jumps or kinks, so the solver should
+stop exactly there instead of stepping across them (<code class="docutils literal notranslate"><span class="pre">hybrax.train</span></code> passes
+them to diffrax as <code class="docutils literal notranslate"><span class="pre">PIDController(jump_ts=...)</span></code>). They are the union of:</p>
+<ul class="simple">
+<li><p>the <code class="code docutils literal notranslate"><span class="pre">kink_times</span></code> of controlled continuous Inflows and Outflows. A kink in
+a cumulative flow is a jump in the rate the right-hand side uses. Their
+<code class="code docutils literal notranslate"><span class="pre">jump_times</span></code> are not read: <code class="code docutils literal notranslate"><span class="pre">hybrax.format.validate_breaks</span></code> requires them
+to be empty, because the solve cannot apply a value step in a continuous
+flow.</p></li>
+<li><p>the <code class="code docutils literal notranslate"><span class="pre">jump_times</span></code> and <code class="code docutils literal notranslate"><span class="pre">kink_times</span></code> of controlled process variables: a jump
+or kink there is one in the right-hand side’s input.</p></li>
+<li><p>the times of <code class="code docutils literal notranslate"><span class="pre">process.other_discrete_events</span></code>.</p></li>
+</ul>
+<p>Not included: ordinary spline knots, which are smooth enough, and the
+samples of a control stored as raw samples. Its linear interpolation can
+change the rate at every sample, but only its declared <code class="code docutils literal notranslate"><span class="pre">jump_times</span></code>/<code class="code docutils literal notranslate"><span class="pre">kink_times</span></code>
+become stops: fit such a control, or declare its critical times (as
+<code class="code docutils literal notranslate"><span class="pre">kink_times</span></code> of a cumulative flow, which must have no <code class="code docutils literal notranslate"><span class="pre">jump_times</span></code>, or as
+<code class="code docutils literal notranslate"><span class="pre">jump_times</span></code>/<code class="code docutils literal notranslate"><span class="pre">kink_times</span></code> of a process variable). Bolus and sampling
+times are not stops either: the solve applies them as state jumps between
+segments. Times outside the closed time axis are dropped.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>the sorted unique stop times, and one
+<a class="reference internal" href="#hybrax.format.mechanistic.SolverStopSource" title="hybrax.format.mechanistic.SolverStopSource"><code class="xref py py-class docutils literal notranslate"><span class="pre">SolverStopSource</span></code></a> per trace and kind that contributes times:
+volume changes, then process variables, each in the process’s order,
+then <code class="code docutils literal notranslate"><span class="pre">other_discrete_events</span></code>. A time can appear in several sources.</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><code class="docutils literal notranslate"><span class="pre">(times,</span> <span class="pre">sources)</span></code></p>
+</dd>
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>process</strong> (<a class="reference internal" href="../dataclasses/index.html#hybrax.format.dataclasses.BioProcess" title="hybrax.format.dataclasses.BioProcess"><em>hybrax.format.dataclasses.BioProcess</em></a>)</p>
+</dd>
+</dl>
+</dd></dl>
+
 </section>
 </section>
 
@@ -813,12 +885,19 @@ states, rates, algebraic, controlled PVs, Inflows, Outflows).</p></li>
 <li><a class="reference internal" href="#hybrax.format.mechanistic.RhsOde.retention_modeled_Outflows"><code class="docutils literal notranslate"><span class="pre">RhsOde.retention_modeled_Outflows</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#hybrax.format.mechanistic.SolverStopSource"><code class="docutils literal notranslate"><span class="pre">SolverStopSource</span></code></a><ul>
+<li><a class="reference internal" href="#hybrax.format.mechanistic.SolverStopSource.kind"><code class="docutils literal notranslate"><span class="pre">SolverStopSource.kind</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.format.mechanistic.SolverStopSource.name"><code class="docutils literal notranslate"><span class="pre">SolverStopSource.name</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.format.mechanistic.SolverStopSource.times"><code class="docutils literal notranslate"><span class="pre">SolverStopSource.times</span></code></a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#hybrax.format.mechanistic.build_algebraic_func"><code class="docutils literal notranslate"><span class="pre">build_algebraic_func()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.mechanistic.build_rhs_ode"><code class="docutils literal notranslate"><span class="pre">build_rhs_ode()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.mechanistic.build_state_splines"><code class="docutils literal notranslate"><span class="pre">build_state_splines()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.mechanistic.extract_discrete_events"><code class="docutils literal notranslate"><span class="pre">extract_discrete_events()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.mechanistic.get_control_splines"><code class="docutils literal notranslate"><span class="pre">get_control_splines()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.mechanistic.get_process_ordering"><code class="docutils literal notranslate"><span class="pre">get_process_ordering()</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.format.mechanistic.solver_stops"><code class="docutils literal notranslate"><span class="pre">solver_stops()</span></code></a></li>
 </ul>
 </li>
 </ul>

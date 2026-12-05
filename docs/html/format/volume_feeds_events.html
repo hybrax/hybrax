@@ -343,6 +343,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/utils/index.html">hybrax.train.utils</a></li>
@@ -600,7 +601,11 @@ it before fitting anything.</p>
 <h2>Gotchas<a class="headerlink" href="#gotchas" title="Link to this heading">¶</a></h2>
 <ul class="simple">
 <li><p><strong>Continuous feed values must be cumulative and non-decreasing.</strong> A trace that dips
-implies negative flow.</p></li>
+implies negative flow; <code class="docutils literal notranslate"><span class="pre">validate_cumulative_direction</span></code> flags it.</p></li>
+<li><p><strong>A continuous feed must not jump.</strong> The solver integrates only its rate, so a step in
+the cumulative trace would be lost; <code class="docutils literal notranslate"><span class="pre">validate_breaks</span></code> rejects <code class="docutils literal notranslate"><span class="pre">jump_times</span></code> on it. A
+sudden addition is a bolus. Where the rate changes, declare a kink instead (see <a class="reference internal" href="time_series_and_splines.html#jumps-and-kinks"><span class="std std-ref">Jumps
+and kinks</span></a>).</p></li>
 <li><p><strong>An <code class="docutils literal notranslate"><span class="pre">Inflow</span></code> with no <code class="docutils literal notranslate"><span class="pre">feed_medium</span></code></strong> raises when the process ordering is
 built.</p></li>
 <li><p><strong>A feed naming a species that is not in <code class="docutils literal notranslate"><span class="pre">reactor_medium.components</span></code></strong> also raises:

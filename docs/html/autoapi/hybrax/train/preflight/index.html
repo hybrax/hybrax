@@ -343,6 +343,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../utils/index.html">hybrax.train.utils</a></li>
@@ -422,11 +423,13 @@ the volume scale to get the floor. The volume scale adds the peak net
 controlled-flow change since the first measurement to the initial volume.
 It uses measurement times and ignores boluses, samples, modeled flows and
 peaks between measurements. Flows and initial volume must use consistent units.
-Process variables only shape the steps; their integrals are not checked. No
-control knots are added.</p>
+Process variables only shape the steps; their integrals are not checked. The
+solve stops at the process’s <code class="code docutils literal notranslate"><span class="pre">jump_ts</span></code> (the controls’ jumps and kinks and
+<code class="code docutils literal notranslate"><span class="pre">other_discrete_events</span></code>; see <a class="reference internal" href="../../format/mechanistic/index.html#hybrax.format.mechanistic.solver_stops" title="hybrax.format.mechanistic.solver_stops"><code class="xref py py-func docutils literal notranslate"><span class="pre">hybrax.format.mechanistic.solver_stops()</span></code></a>)
+when <code class="code docutils literal notranslate"><span class="pre">use_jump_ts</span></code> is set, and at no other control knots.</p>
 <p>A fully missed pulse at or below the floor can pass. For trace or concentrated
-feeds, lower <code class="code docutils literal notranslate"><span class="pre">flow_integral_volume_fraction</span></code> and include pulse boundaries in
-<code class="code docutils literal notranslate"><span class="pre">discrete_events</span></code> with <code class="code docutils literal notranslate"><span class="pre">solver.jump_ts</span></code> enabled.</p>
+feeds, lower <code class="code docutils literal notranslate"><span class="pre">flow_integral_volume_fraction</span></code> and declare the pulse boundaries
+as <code class="code docutils literal notranslate"><span class="pre">kink_times</span></code> of the cumulative feed, with <code class="code docutils literal notranslate"><span class="pre">solver.jump_ts</span></code> enabled.</p>
 <p>Passing is a preflight diagnostic, not proof of full-model integration accuracy;
 the coupled model also adapts its steps to the state dynamics. Boluses,
 samples and modeled flows are not prescribed continuous flows.</p>

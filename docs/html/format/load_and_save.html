@@ -343,6 +343,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/utils/index.html">hybrax.train.utils</a></li>
@@ -463,7 +464,8 @@ these files are mostly numbers and compress by an order of magnitude.</p>
     "__ndarray__": [],
     "dtype": "float64"
   },
-  "continuity_side": "right"
+  "kink_times": {
+    "__nda
 </pre></div>
 </div>
 </div>
@@ -501,12 +503,16 @@ trailing commas, are still JSON errors.</p>
 <p>The loader is deliberately lenient about <strong>absent</strong> keys and strict about <strong>malformed
 present</strong> ones.</p>
 <p>Absent and defaulted: <code class="docutils literal notranslate"><span class="pre">process_variables</span></code>, <code class="docutils literal notranslate"><span class="pre">volume_changes</span></code>, <code class="docutils literal notranslate"><span class="pre">reaction_ode</span></code>,
-<code class="docutils literal notranslate"><span class="pre">discrete_events</span></code>, <code class="docutils literal notranslate"><span class="pre">bounds</span></code>. A minimal file can omit all of them.</p>
+<code class="docutils literal notranslate"><span class="pre">other_discrete_events</span></code>, <code class="docutils literal notranslate"><span class="pre">bounds</span></code>. A minimal file can omit all of them.</p>
 <p>Rejected outright:</p>
 <ul class="simple">
 <li><p>a <code class="docutils literal notranslate"><span class="pre">volume_changes</span></code> entry with no <code class="docutils literal notranslate"><span class="pre">&quot;type&quot;</span></code>: feed and sample cannot be guessed;</p></li>
 <li><p>a partially written <code class="docutils literal notranslate"><span class="pre">pseudobatch_transform</span></code>;</p></li>
 <li><p>legacy payloads that no longer exist, such as a stray <code class="docutils literal notranslate"><span class="pre">interpolator</span></code> sibling;</p></li>
+<li><p>the removed process key <code class="docutils literal notranslate"><span class="pre">discrete_events</span></code>, even when empty: bolus and sampling times
+come from the discrete volume changes, control discontinuities from the series’
+<code class="docutils literal notranslate"><span class="pre">jump_times</span></code>/<code class="docutils literal notranslate"><span class="pre">kink_times</span></code>; list any other solver stop times under
+<code class="docutils literal notranslate"><span class="pre">other_discrete_events</span></code>;</p></li>
 <li><p>a component whose concentration is already the transformed <code class="docutils literal notranslate"><span class="pre">pseudobatch_concentration</span></code>:
 the loader will not accept a transformed carrier where a raw one belongs.</p></li>
 </ul>

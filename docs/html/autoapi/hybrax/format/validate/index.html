@@ -343,6 +343,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/utils/index.html">hybrax.train.utils</a></li>
@@ -397,6 +398,12 @@ overview of what Hybrax can do, see the
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.validate.cumulative_direction_error" title="hybrax.format.validate.cumulative_direction_error"><code class="xref py py-obj docutils literal notranslate"><span class="pre">cumulative_direction_error</span></code></a>(name, flow, start, end)</p></td>
+<td><p>Return why a continuous flow's cumulative trace runs the wrong way.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.validate.format_times" title="hybrax.format.validate.format_times"><code class="xref py py-obj docutils literal notranslate"><span class="pre">format_times</span></code></a>(times)</p></td>
+<td><p>List up to <code class="code docutils literal notranslate"><span class="pre">_MAX_LISTED_TIMES</span></code> times for a check message.</p></td>
+</tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.validate.validate_augmented_parent_refs" title="hybrax.format.validate.validate_augmented_parent_refs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">validate_augmented_parent_refs</span></code></a>(container)</p></td>
 <td><p>Verify <code class="docutils literal notranslate"><span class="pre">AugmentedBioProcess.parent_process</span></code> references in a container.</p></td>
 </tr>
@@ -409,20 +416,26 @@ overview of what Hybrax can do, see the
 <tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.validate.validate_bounds_against_data" title="hybrax.format.validate.validate_bounds_against_data"><code class="xref py py-obj docutils literal notranslate"><span class="pre">validate_bounds_against_data</span></code></a>(process)</p></td>
 <td><p>Check measured/raw data values against their own declared Bounds.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.validate.validate_cross_process_consistency" title="hybrax.format.validate.validate_cross_process_consistency"><code class="xref py py-obj docutils literal notranslate"><span class="pre">validate_cross_process_consistency</span></code></a>(collection)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.validate.validate_breaks" title="hybrax.format.validate.validate_breaks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">validate_breaks</span></code></a>(process)</p></td>
+<td><p>Check that stored splines declare their discontinuities.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.validate.validate_cross_process_consistency" title="hybrax.format.validate.validate_cross_process_consistency"><code class="xref py py-obj docutils literal notranslate"><span class="pre">validate_cross_process_consistency</span></code></a>(collection)</p></td>
 <td><p>Verify every process in <em>collection</em> shares identical structure.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.validate.validate_discrete_events" title="hybrax.format.validate.validate_discrete_events"><code class="xref py py-obj docutils literal notranslate"><span class="pre">validate_discrete_events</span></code></a>(process)</p></td>
-<td><p>Check event time shape, ordering, bounds, and label count.</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.validate.validate_cumulative_direction" title="hybrax.format.validate.validate_cumulative_direction"><code class="xref py py-obj docutils literal notranslate"><span class="pre">validate_cumulative_direction</span></code></a>(process)</p></td>
+<td><p>Check that continuous flows' cumulative volumes run the right way.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.validate.validate_for_publication" title="hybrax.format.validate.validate_for_publication"><code class="xref py py-obj docutils literal notranslate"><span class="pre">validate_for_publication</span></code></a>(collection)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.validate.validate_for_publication" title="hybrax.format.validate.validate_for_publication"><code class="xref py py-obj docutils literal notranslate"><span class="pre">validate_for_publication</span></code></a>(collection)</p></td>
 <td><p>Validate a collection for storage/publication as a coherent case study.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.validate.validate_initial_state_alignment" title="hybrax.format.validate.validate_initial_state_alignment"><code class="xref py py-obj docutils literal notranslate"><span class="pre">validate_initial_state_alignment</span></code></a>(process)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.validate.validate_initial_state_alignment" title="hybrax.format.validate.validate_initial_state_alignment"><code class="xref py py-obj docutils literal notranslate"><span class="pre">validate_initial_state_alignment</span></code></a>(process)</p></td>
 <td><p>Every dynamic reactor-medium component and process variable must have a</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.validate.validate_measurement_sampling_alignment" title="hybrax.format.validate.validate_measurement_sampling_alignment"><code class="xref py py-obj docutils literal notranslate"><span class="pre">validate_measurement_sampling_alignment</span></code></a>(process[, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.validate.validate_measurement_sampling_alignment" title="hybrax.format.validate.validate_measurement_sampling_alignment"><code class="xref py py-obj docutils literal notranslate"><span class="pre">validate_measurement_sampling_alignment</span></code></a>(process[, ...])</p></td>
 <td><p>Check that reactor medium measurement times are not slightly offset from</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.validate.validate_other_discrete_events" title="hybrax.format.validate.validate_other_discrete_events"><code class="xref py py-obj docutils literal notranslate"><span class="pre">validate_other_discrete_events</span></code></a>(process)</p></td>
+<td><p>Check event time shape, ordering, bounds, and label count.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.validate.validate_outflow_retention" title="hybrax.format.validate.validate_outflow_retention"><code class="xref py py-obj docutils literal notranslate"><span class="pre">validate_outflow_retention</span></code></a>(process)</p></td>
 <td><p>For every Outflow's <code class="docutils literal notranslate"><span class="pre">retention</span></code>, every key must be a declared</p></td>
@@ -463,6 +476,48 @@ overview of what Hybrax can do, see the
 </section>
 <section id="module-contents">
 <h2>Module Contents<a class="headerlink" href="#module-contents" title="Link to this heading">¶</a></h2>
+<dl class="py function">
+<dt class="sig sig-object py" id="hybrax.format.validate.cumulative_direction_error">
+<span class="sig-prename descclassname"><span class="pre">hybrax.format.validate.</span></span><span class="sig-name descname"><span class="pre">cumulative_direction_error</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">flow</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">start</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">end</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/format/validate.html#cumulative_direction_error"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.format.validate.cumulative_direction_error" title="Link to this definition">¶</a></dt>
+<dd><p>Return why a continuous flow’s cumulative trace runs the wrong way.</p>
+<p>An Inflow’s cumulative volume must not decrease and an Outflow’s must not
+increase. A spline is checked by its rate over the closed interval
+<code class="code docutils literal notranslate"><span class="pre">[start,</span> <span class="pre">end]</span></code>, which may have the wrong sign by the slope tolerance of
+<code class="code docutils literal notranslate"><span class="pre">break_tolerances</span></code> (fitted monotone splines keep roundoff-level rates of
+the wrong sign on flat stretches). Raw samples are checked by their value
+steps, exactly. Non-finite samples, coefficients or rates are an error.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>An error message, or <code class="code docutils literal notranslate"><span class="pre">None</span></code> if the direction holds.</p>
+</dd>
+<dt class="field-even">Parameters<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><strong>name</strong> (<em>str</em>)</p></li>
+<li><p><strong>flow</strong> (<a class="reference internal" href="../dataclasses/index.html#hybrax.format.dataclasses.Inflow" title="hybrax.format.dataclasses.Inflow"><em>hybrax.format.dataclasses.Inflow</em></a><em> | </em><a class="reference internal" href="../dataclasses/index.html#hybrax.format.dataclasses.Outflow" title="hybrax.format.dataclasses.Outflow"><em>hybrax.format.dataclasses.Outflow</em></a>)</p></li>
+<li><p><strong>start</strong> (<em>float</em>)</p></li>
+<li><p><strong>end</strong> (<em>float</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>str | None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="hybrax.format.validate.format_times">
+<span class="sig-prename descclassname"><span class="pre">hybrax.format.validate.</span></span><span class="sig-name descname"><span class="pre">format_times</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">times</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/format/validate.html#format_times"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.format.validate.format_times" title="Link to this definition">¶</a></dt>
+<dd><p>List up to <code class="code docutils literal notranslate"><span class="pre">_MAX_LISTED_TIMES</span></code> times for a check message.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>times</strong> (<em>numpy.ndarray</em>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>str</p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py function">
 <dt class="sig sig-object py" id="hybrax.format.validate.validate_augmented_parent_refs">
 <span class="sig-prename descclassname"><span class="pre">hybrax.format.validate.</span></span><span class="sig-name descname"><span class="pre">validate_augmented_parent_refs</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">container</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/format/validate.html#validate_augmented_parent_refs"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.format.validate.validate_augmented_parent_refs" title="Link to this definition">¶</a></dt>
@@ -541,6 +596,31 @@ machinery exists to compute a measured rate value to check against them
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="hybrax.format.validate.validate_breaks">
+<span class="sig-prename descclassname"><span class="pre">hybrax.format.validate.</span></span><span class="sig-name descname"><span class="pre">validate_breaks</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">process</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/format/validate.html#validate_breaks"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.format.validate.validate_breaks" title="Link to this definition">¶</a></dt>
+<dd><p>Check that stored splines declare their discontinuities.</p>
+<p>For every stored, non-<code class="code docutils literal notranslate"><span class="pre">derived</span></code> <code class="code docutils literal notranslate"><span class="pre">TimeSeries</span></code> with spline state (reactor
+components and their pseudobatch concentrations, process variables,
+volume changes, feed components and measured total volume; not the
+<code class="code docutils literal notranslate"><span class="pre">pseudobatch_transform</span></code> fields), see <code class="code docutils literal notranslate"><span class="pre">_break_errors</span></code>. The value
+and slope tolerances come from
+<code class="code docutils literal notranslate"><span class="pre">hybrax.format.time_series.spline_ops.break_tolerances</span></code>. Raw-sample series
+are not checked.</p>
+<p>Continuous Inflows and Outflows must have no <code class="code docutils literal notranslate"><span class="pre">jump_times</span></code>: the solver
+integrates only their rate, so the volume in a step of the cumulative
+trace would be lost. Added or removed volume belongs in a discrete volume
+change.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>process</strong> (<a class="reference internal" href="../dataclasses/index.html#hybrax.format.dataclasses.BioProcess" title="hybrax.format.dataclasses.BioProcess"><em>hybrax.format.dataclasses.BioProcess</em></a>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>tuple[bool, str]</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="hybrax.format.validate.validate_cross_process_consistency">
 <span class="sig-prename descclassname"><span class="pre">hybrax.format.validate.</span></span><span class="sig-name descname"><span class="pre">validate_cross_process_consistency</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">collection</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/format/validate.html#validate_cross_process_consistency"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.format.validate.validate_cross_process_consistency" title="Link to this definition">¶</a></dt>
 <dd><p>Verify every process in <em>collection</em> shares identical structure.</p>
@@ -570,9 +650,10 @@ one <code class="docutils literal notranslate"><span class="pre">(check_ok,</spa
 </dd></dl>
 
 <dl class="py function">
-<dt class="sig sig-object py" id="hybrax.format.validate.validate_discrete_events">
-<span class="sig-prename descclassname"><span class="pre">hybrax.format.validate.</span></span><span class="sig-name descname"><span class="pre">validate_discrete_events</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">process</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/format/validate.html#validate_discrete_events"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.format.validate.validate_discrete_events" title="Link to this definition">¶</a></dt>
-<dd><p>Check event time shape, ordering, bounds, and label count.</p>
+<dt class="sig sig-object py" id="hybrax.format.validate.validate_cumulative_direction">
+<span class="sig-prename descclassname"><span class="pre">hybrax.format.validate.</span></span><span class="sig-name descname"><span class="pre">validate_cumulative_direction</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">process</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/format/validate.html#validate_cumulative_direction"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.format.validate.validate_cumulative_direction" title="Link to this definition">¶</a></dt>
+<dd><p>Check that continuous flows’ cumulative volumes run the right way.</p>
+<p>See <code class="code docutils literal notranslate"><span class="pre">cumulative_direction_error</span></code>; the interval is the process time axis.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>process</strong> (<a class="reference internal" href="../dataclasses/index.html#hybrax.format.dataclasses.BioProcess" title="hybrax.format.dataclasses.BioProcess"><em>hybrax.format.dataclasses.BioProcess</em></a>)</p>
@@ -666,6 +747,20 @@ that is considered “suspiciously close”.  Default is <code class="docutils l
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="hybrax.format.validate.validate_other_discrete_events">
+<span class="sig-prename descclassname"><span class="pre">hybrax.format.validate.</span></span><span class="sig-name descname"><span class="pre">validate_other_discrete_events</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">process</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/format/validate.html#validate_other_discrete_events"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.format.validate.validate_other_discrete_events" title="Link to this definition">¶</a></dt>
+<dd><p>Check event time shape, ordering, bounds, and label count.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>process</strong> (<a class="reference internal" href="../dataclasses/index.html#hybrax.format.dataclasses.BioProcess" title="hybrax.format.dataclasses.BioProcess"><em>hybrax.format.dataclasses.BioProcess</em></a>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>tuple[bool, str]</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="hybrax.format.validate.validate_outflow_retention">
 <span class="sig-prename descclassname"><span class="pre">hybrax.format.validate.</span></span><span class="sig-name descname"><span class="pre">validate_outflow_retention</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">process</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/format/validate.html#validate_outflow_retention"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.format.validate.validate_outflow_retention" title="Link to this definition">¶</a></dt>
 <dd><p>For every Outflow’s <code class="docutils literal notranslate"><span class="pre">retention</span></code>, every key must be a declared
@@ -703,6 +798,10 @@ otherwise be silently ignored rather than doing anything.</p>
 <li><p>Every timestamp falls within the process time-axis bounds.</p></li>
 <li><p>Every volume change uses the process volume unit.</p></li>
 <li><p>Sign consistency for every volume change.</p></li>
+<li><p>Stored splines declare their discontinuities, and continuous flows have
+no <code class="code docutils literal notranslate"><span class="pre">jump_times</span></code> (<a class="reference internal" href="#hybrax.format.validate.validate_breaks" title="hybrax.format.validate.validate_breaks"><code class="xref py py-func docutils literal notranslate"><span class="pre">validate_breaks()</span></code></a>).</p></li>
+<li><p>Continuous flows’ cumulative volumes run the right way
+(<a class="reference internal" href="#hybrax.format.validate.validate_cumulative_direction" title="hybrax.format.validate.validate_cumulative_direction"><code class="xref py py-func docutils literal notranslate"><span class="pre">validate_cumulative_direction()</span></code></a>).</p></li>
 <li><p>State-variable / feed-medium coverage for positive volume changes.</p></li>
 <li><p>Outflow <code class="docutils literal notranslate"><span class="pre">retention</span></code> keys/values (<a class="reference internal" href="#hybrax.format.validate.validate_outflow_retention" title="hybrax.format.validate.validate_outflow_retention"><code class="xref py py-func docutils literal notranslate"><span class="pre">validate_outflow_retention()</span></code></a>).</p></li>
 <li><p>Presence of a <code class="docutils literal notranslate"><span class="pre">biomass</span></code> component in the reactor medium.</p></li>
@@ -986,15 +1085,19 @@ volume changes, in the process’s volume unit).</p></li>
 <li><a class="reference internal" href="#">hybrax.format.validate</a><ul>
 <li><a class="reference internal" href="#functions">Functions</a></li>
 <li><a class="reference internal" href="#module-contents">Module Contents</a><ul>
+<li><a class="reference internal" href="#hybrax.format.validate.cumulative_direction_error"><code class="docutils literal notranslate"><span class="pre">cumulative_direction_error()</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.format.validate.format_times"><code class="docutils literal notranslate"><span class="pre">format_times()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.validate.validate_augmented_parent_refs"><code class="docutils literal notranslate"><span class="pre">validate_augmented_parent_refs()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.validate.validate_biomass_in_reactor_medium"><code class="docutils literal notranslate"><span class="pre">validate_biomass_in_reactor_medium()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.validate.validate_bounds"><code class="docutils literal notranslate"><span class="pre">validate_bounds()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.validate.validate_bounds_against_data"><code class="docutils literal notranslate"><span class="pre">validate_bounds_against_data()</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.format.validate.validate_breaks"><code class="docutils literal notranslate"><span class="pre">validate_breaks()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.validate.validate_cross_process_consistency"><code class="docutils literal notranslate"><span class="pre">validate_cross_process_consistency()</span></code></a></li>
-<li><a class="reference internal" href="#hybrax.format.validate.validate_discrete_events"><code class="docutils literal notranslate"><span class="pre">validate_discrete_events()</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.format.validate.validate_cumulative_direction"><code class="docutils literal notranslate"><span class="pre">validate_cumulative_direction()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.validate.validate_for_publication"><code class="docutils literal notranslate"><span class="pre">validate_for_publication()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.validate.validate_initial_state_alignment"><code class="docutils literal notranslate"><span class="pre">validate_initial_state_alignment()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.validate.validate_measurement_sampling_alignment"><code class="docutils literal notranslate"><span class="pre">validate_measurement_sampling_alignment()</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.format.validate.validate_other_discrete_events"><code class="docutils literal notranslate"><span class="pre">validate_other_discrete_events()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.validate.validate_outflow_retention"><code class="docutils literal notranslate"><span class="pre">validate_outflow_retention()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.validate.validate_process"><code class="docutils literal notranslate"><span class="pre">validate_process()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.validate.validate_reaction_ode"><code class="docutils literal notranslate"><span class="pre">validate_reaction_ode()</span></code></a></li>

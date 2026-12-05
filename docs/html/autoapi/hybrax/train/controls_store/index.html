@@ -343,6 +343,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../utils/index.html">hybrax.train.utils</a></li>
@@ -943,8 +944,9 @@ Per-axis <code class="code docutils literal notranslate"><span class="pre">eval_
 solve, such as scale setup in a <code class="code docutils literal notranslate"><span class="pre">custom.py</span></code>.
 Discrete bolus/sample events are NOT controls here;
 the callbacks solve applies them as state jumps from the <code class="code docutils literal notranslate"><span class="pre">*_event_*</span></code>
-arrays. <code class="code docutils literal notranslate"><span class="pre">jump_ts</span></code> carries genuine vector-field discontinuity times
-(<code class="code docutils literal notranslate"><span class="pre">BioProcess.discrete_events</span></code>) for the adaptive solver.</p>
+arrays. <code class="code docutils literal notranslate"><span class="pre">jump_ts</span></code> carries the vector-field discontinuity times for the
+adaptive solver, from <a class="reference internal" href="../../format/mechanistic/index.html#hybrax.format.mechanistic.solver_stops" title="hybrax.format.mechanistic.solver_stops"><code class="xref py py-func docutils literal notranslate"><span class="pre">hybrax.format.mechanistic.solver_stops()</span></code></a>: the
+controls’ <code class="code docutils literal notranslate"><span class="pre">jump_times</span></code>/<code class="code docutils literal notranslate"><span class="pre">kink_times</span></code> and <code class="code docutils literal notranslate"><span class="pre">BioProcess.other_discrete_events</span></code>.</p>
 <p>All non-array fields are <code class="docutils literal notranslate"><span class="pre">eqx.field(static=True)</span></code> so they live in
 the pytree treedef rather than as dynamic leaves.</p>
 <dl class="py method">

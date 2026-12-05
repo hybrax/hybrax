@@ -343,6 +343,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/utils/index.html">hybrax.train.utils</a></li>
@@ -511,8 +512,13 @@ pulled the submodule in. Use <code class="docutils literal notranslate"><span cl
 configured JAX yourself first, this changes it underneath you.</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">AugmentedBioProcess</span></code> is a shape with no producer</strong> in hybrax.format. It exists so
 <code class="docutils literal notranslate"><span class="pre">hybrax.train</span></code>’s augmentation can rely on it.</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">DiscreteEvents</span></code> is a mirror, not the source of truth.</strong> Events live in
-<code class="docutils literal notranslate"><span class="pre">volume.volume_changes</span></code> with <code class="docutils literal notranslate"><span class="pre">is_continuous=False</span></code>.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">other_discrete_events</span></code> only adds solver stops.</strong> Boluses and samples live in
+<code class="docutils literal notranslate"><span class="pre">volume.volume_changes</span></code> with <code class="docutils literal notranslate"><span class="pre">is_continuous=False</span></code>, and control discontinuities in
+the series’ <code class="docutils literal notranslate"><span class="pre">jump_times</span></code>/<code class="docutils literal notranslate"><span class="pre">kink_times</span></code>. Listing a time in <code class="docutils literal notranslate"><span class="pre">other_discrete_events</span></code>
+changes no state; use it only for stops neither of those gives.
+<code class="docutils literal notranslate"><span class="pre">format_solver_stops(process)</span></code>
+summarizes the stops by source (up to five times each), and
+<code class="docutils literal notranslate"><span class="pre">hxf.mechanistic.solver_stops(process)</span></code> returns all of them.</p></li>
 </ul>
 </section>
 <section id="see-also">

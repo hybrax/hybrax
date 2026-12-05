@@ -342,6 +342,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../../autoapi/hybrax/train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../autoapi/hybrax/train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../autoapi/hybrax/train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../../autoapi/hybrax/train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../autoapi/hybrax/train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../autoapi/hybrax/train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../autoapi/hybrax/train/utils/index.html">hybrax.train.utils</a></li>
@@ -395,6 +396,11 @@ overview of what Hybrax can do, see the
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
 <span class="n">VALID_SIDES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"left"</span><span class="p">,</span> <span class="s2">"right"</span><span class="p">)</span>
+
+<span class="c1"># Relative tolerance of the break checks and the floor of the span they scale</span>
+<span class="c1"># with, relative to max|value|; see `break_tolerances`.</span>
+<span class="n">BREAK_RTOL</span> <span class="o">=</span> <span class="mf">1e-9</span>
+<span class="n">BREAK_SPAN_FLOOR</span> <span class="o">=</span> <span class="mf">1e-4</span>
 
 
 <div class="viewcode-block" id="validate_side">
@@ -692,6 +698,87 @@ overview of what Hybrax can do, see the
     <span class="k">if</span> <span class="n">out</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
         <span class="n">out</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">([</span><span class="mi">0</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int32</span><span class="p">),</span> <span class="n">out</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">out</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_piece_right_ends</span><span class="p">(</span>
+    <span class="n">breaks</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">coeffs</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Return each piece's value and slope at its right end."""</span>
+    <span class="n">h</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">diff</span><span class="p">(</span><span class="n">breaks</span><span class="p">)</span>
+    <span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">,</span> <span class="n">c</span><span class="p">,</span> <span class="n">d</span> <span class="o">=</span> <span class="n">coeffs</span><span class="o">.</span><span class="n">T</span>
+    <span class="n">value</span> <span class="o">=</span> <span class="n">a</span> <span class="o">+</span> <span class="n">h</span> <span class="o">*</span> <span class="p">(</span><span class="n">b</span> <span class="o">+</span> <span class="n">h</span> <span class="o">*</span> <span class="p">(</span><span class="n">c</span> <span class="o">+</span> <span class="n">h</span> <span class="o">*</span> <span class="n">d</span><span class="p">))</span>
+    <span class="n">slope</span> <span class="o">=</span> <span class="n">b</span> <span class="o">+</span> <span class="n">h</span> <span class="o">*</span> <span class="p">(</span><span class="mf">2.0</span> <span class="o">*</span> <span class="n">c</span> <span class="o">+</span> <span class="n">h</span> <span class="o">*</span> <span class="mf">3.0</span> <span class="o">*</span> <span class="n">d</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">value</span><span class="p">,</span> <span class="n">slope</span>
+
+
+<div class="viewcode-block" id="break_tolerances">
+<a class="viewcode-back" href="../../../../autoapi/hybrax/format/time_series/spline_ops/index.html#hybrax.format.time_series.spline_ops.break_tolerances">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">break_tolerances</span><span class="p">(</span>
+    <span class="n">breaks</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">coeffs</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">values</span><span class="p">:</span> <span class="n">Any</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Return the `(value_tol, slope_tol)` for break checks on one spline.</span>
+
+<span class="sd">    Use these for every roundoff check of a stored spline's value or slope</span>
+<span class="sd">    (break checks, cumulative direction), so the same quantity is compared</span>
+<span class="sd">    with the same tolerance everywhere:</span>
+
+<span class="sd">    - `value_tol = BREAK_RTOL * span`</span>
+<span class="sd">    - `slope_tol = BREAK_RTOL * span / duration`</span>
+
+<span class="sd">    `span = max(ptp(v), BREAK_SPAN_FLOOR * max|v|)`, or 1 if that is 0, where</span>
+<span class="sd">    `v` are the sampled `values` if given and non-empty, else the spline's</span>
+<span class="sd">    values at the breaks (both sides). The floor keeps a near-constant trace</span>
+<span class="sd">    with a large offset from getting a tolerance below its evaluation</span>
+<span class="sd">    roundoff, which scales with `|v|`. `duration` is `breaks[-1] - breaks[0]`.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        ValueError: If `breaks`, `values` or `coeffs`, or the pieces' values</span>
+<span class="sd">            and slopes at their right ends, are not finite. The piece ends can</span>
+<span class="sd">            overflow for finite coefficients; the break checks evaluate them.</span>
+<span class="sd">    """</span>
+    <span class="n">breaks</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">breaks</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+    <span class="n">coeffs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">coeffs</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+    <span class="k">with</span> <span class="n">np</span><span class="o">.</span><span class="n">errstate</span><span class="p">(</span><span class="n">over</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">,</span> <span class="n">invalid</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">):</span>
+        <span class="n">right_value</span><span class="p">,</span> <span class="n">right_slope</span> <span class="o">=</span> <span class="n">_piece_right_ends</span><span class="p">(</span><span class="n">breaks</span><span class="p">,</span> <span class="n">coeffs</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">values</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">np</span><span class="o">.</span><span class="n">size</span><span class="p">(</span><span class="n">values</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">coeffs</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">right_value</span><span class="p">])</span>
+    <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+    <span class="n">arrays</span> <span class="o">=</span> <span class="p">(</span><span class="n">breaks</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="n">coeffs</span><span class="p">,</span> <span class="n">right_value</span><span class="p">,</span> <span class="n">right_slope</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">a</span><span class="p">))</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">arrays</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="s2">"break_tolerances needs finite breaks, values, coeffs and piece ends."</span>
+        <span class="p">)</span>
+    <span class="n">span</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ptp</span><span class="p">(</span><span class="n">values</span><span class="p">)),</span> <span class="n">BREAK_SPAN_FLOOR</span> <span class="o">*</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">values</span><span class="p">))))</span>
+    <span class="n">span</span> <span class="o">=</span> <span class="n">span</span> <span class="ow">or</span> <span class="mf">1.0</span>
+    <span class="n">duration</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">breaks</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">breaks</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+    <span class="k">return</span> <span class="n">BREAK_RTOL</span> <span class="o">*</span> <span class="n">span</span><span class="p">,</span> <span class="n">BREAK_RTOL</span> <span class="o">*</span> <span class="n">span</span> <span class="o">/</span> <span class="n">duration</span></div>
+
+
+
+<div class="viewcode-block" id="classify_breaks">
+<a class="viewcode-back" href="../../../../autoapi/hybrax/format/time_series/spline_ops/index.html#hybrax.format.time_series.spline_ops.classify_breaks">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">classify_breaks</span><span class="p">(</span>
+    <span class="n">breaks</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">coeffs</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">value_tol</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">slope_tol</span><span class="p">:</span> <span class="nb">float</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Flag the value and slope steps at a spline's interior breaks.</span>
+
+<span class="sd">    Compares each piece's value and first derivative at its right end with the</span>
+<span class="sd">    next piece's value and slope at its left end, i.e. its constant and linear</span>
+<span class="sd">    power-basis coefficients (`coeffs[:, 0]`, `coeffs[:, 1]`). Plain numpy, so</span>
+<span class="sd">    call it outside `jax.jit`; get the tolerances from `break_tolerances`.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Boolean arrays `(value_step, slope_step)`, one entry per interior break</span>
+<span class="sd">        `breaks[1:-1]`. An entry is True where the step exceeds the tolerance.</span>
+<span class="sd">        The two are independent: a jump usually flags both.</span>
+<span class="sd">    """</span>
+    <span class="n">breaks</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">breaks</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+    <span class="n">coeffs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">coeffs</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+    <span class="n">right_value</span><span class="p">,</span> <span class="n">right_slope</span> <span class="o">=</span> <span class="n">_piece_right_ends</span><span class="p">(</span><span class="n">breaks</span><span class="p">,</span> <span class="n">coeffs</span><span class="p">)</span>
+    <span class="n">value_step</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">coeffs</span><span class="p">[</span><span class="mi">1</span><span class="p">:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="n">right_value</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span> <span class="o">&gt;</span> <span class="n">value_tol</span>
+    <span class="n">slope_step</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">coeffs</span><span class="p">[</span><span class="mi">1</span><span class="p">:,</span> <span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">right_slope</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span> <span class="o">&gt;</span> <span class="n">slope_tol</span>
+    <span class="k">return</span> <span class="n">value_step</span><span class="p">,</span> <span class="n">slope_step</span></div>
 
 </pre></div>
         </article>

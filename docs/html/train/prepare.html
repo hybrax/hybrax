@@ -343,6 +343,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/utils/index.html">hybrax.train.utils</a></li>
@@ -422,11 +423,13 @@ comparisons between them meaningful.</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>prepared/
 ├── prepared.json                     the artifact: the only thing training reads
 ├── prepare_config.json               exactly what produced it
-├── prepare_diagnostics/
+├── prepare_diagnostics/              if prepare.diagnostics (default) and controls exist
 │   └── &lt;process&gt;_controls.png        how each control was interpreted
 └── augmented-data.png                only if augmentation is configured
 </pre></div>
 </div>
+<p>Each process with at least one control gets a diagnostics PNG. If drawing the control
+diagnostics fails, prepare logs a warning and still succeeds.</p>
 <p><strong>Look at the diagnostics the first time you prepare your own data.</strong> They show the
 fitted control traces against the raw points: a feed spline that overshoots, or a
 smoothing setting that flattened a real step change, is obvious there and invisible

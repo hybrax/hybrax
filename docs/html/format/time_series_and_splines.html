@@ -343,6 +343,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/utils/index.html">hybrax.train.utils</a></li>
@@ -474,7 +475,8 @@ going to differentiate the result and noise differentiates badly.</p>
 only move in one direction. Its derivative is the rate the ODE sees, so a fit that wiggles
 backwards would feed a negative rate into the model. <code class="docutils literal notranslate"><span class="pre">fit_smoothing_spline</span></code> with
 <code class="docutils literal notranslate"><span class="pre">monotone=&quot;increasing&quot;</span></code> (or <code class="docutils literal notranslate"><span class="pre">&quot;decreasing&quot;</span></code>) fits a smooth spline whose derivative never
-changes sign (up to roundoff on flat stretches, which training tolerates). Instead of a smoothing parameter you give an error budget <code class="docutils literal notranslate"><span class="pre">s</span></code>, the total
+changes sign (up to roundoff on flat stretches, which validation and training
+tolerate). Instead of a smoothing parameter you give an error budget <code class="docutils literal notranslate"><span class="pre">s</span></code>, the total
 sum of squared residuals in the units of the values squared, and it places knots where
 the data need them:</p>
 <div class="cell docutils container">
@@ -531,8 +533,59 @@ then; check the data and requested direction.</p>
 <p>Between two samples the fit only knows that the curve rises from one reading to the
 next, not when within that interval the pump actually delivered. A large step between
 two adjacent readings therefore becomes a smooth rise across that interval and its
-neighbours. A real step, such as a bolus, belongs in the series’ <code class="docutils literal notranslate"><span class="pre">jump_times</span></code>: the fit
-then jumps there, and each segment between jumps gets its own direction.</p>
+neighbours.</p>
+</section>
+<section id="jumps-and-kinks">
+<h3>Jumps and kinks<a class="headerlink" href="#jumps-and-kinks" title="Link to this heading">¶</a></h3>
+<p>Where you know that a trace changes abruptly, declare it on the series. Both lists
+describe the stored trace itself, not a quantity derived from it:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">jump_times</span></code>: the value steps. Each jump starts a new spline segment, and the fit
+treats the two sides independently, each with its own direction.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">kink_times</span></code>: the value is continuous but the slope steps. A kink in a cumulative
+feed is a step in its rate, like the pump above changing speed at t=2 and t=6.</p></li>
+</ul>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">with_kinks</span> <span class="o">=</span> <span class="n">hxf</span><span class="o">.</span><span class="n">TimeSeries</span><span class="p">(</span><span class="n">times</span><span class="o">=</span><span class="n">t</span><span class="p">,</span> <span class="n">values</span><span class="o">=</span><span class="n">cumulative</span><span class="o">.</span><span class="n">values</span><span class="p">,</span> <span class="n">kink_times</span><span class="o">=</span><span class="p">[</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">6.0</span><span class="p">])</span>
+<span class="n">feed</span> <span class="o">=</span> <span class="n">fit_smoothing_spline</span><span class="p">(</span>
+    <span class="n">with_kinks</span><span class="p">,</span> <span class="n">s</span><span class="o">=</span><span class="n">t</span><span class="o">.</span><span class="n">size</span> <span class="o">*</span> <span class="n">rms_tol</span><span class="o">**</span><span class="mi">2</span><span class="p">,</span> <span class="n">monotone</span><span class="o">=</span><span class="s2">"increasing"</span><span class="p">,</span> <span class="n">pin_endpoints</span><span class="o">=</span><span class="kc">True</span>
+<span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"interior knots:"</span><span class="p">,</span> <span class="n">feed</span><span class="o">.</span><span class="n">metadata</span><span class="p">[</span><span class="s2">"smoothing_fit"</span><span class="p">][</span><span class="s2">"interior_knots"</span><span class="p">])</span>
+<span class="n">rate</span> <span class="o">=</span> <span class="n">feed</span><span class="o">.</span><span class="n">deriv</span><span class="p">()</span>
+<span class="n">rates</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">rate</span><span class="o">.</span><span class="n">evaluate_many</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">4.0</span><span class="p">,</span> <span class="mf">8.0</span><span class="p">])))</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"fitted rate at t=1, 4, 8:"</span><span class="p">,</span> <span class="n">rates</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"rate jumps:"</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">rate</span><span class="o">.</span><span class="n">jump_times</span><span class="p">))</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>interior knots: 0
+fitted rate at t=1, 4, 8: [0.002 0.022 0.05 ]
+rate jumps: [2. 6.]
+</pre></div>
+</div>
+</div>
+</div>
+<p>With the two kinks the fit needs no interior knots, and the rate steps exactly there
+instead of being rounded off. <code class="docutils literal notranslate"><span class="pre">fit_smoothing_spline</span></code> reads both lists from the input
+series and keeps them on the result. The samples must still pin down what the curvature
+penalty leaves free, a straight line with corners at the kinks in each segment between
+jumps: every segment needs two samples, and a kink next to a jump or another kink with
+no sample between them can leave a value undetermined. The fit then raises and names
+the times. A degree-1 fit (<code class="docutils literal notranslate"><span class="pre">degree=1</span></code>) has a corner at every knot, so its result lists
+every interior knot that is not a jump in <code class="docutils literal notranslate"><span class="pre">kink_times</span></code>; to refit it with another budget,
+start from the original series.</p>
+<p><code class="docutils literal notranslate"><span class="pre">deriv()</span></code> keeps the metadata right: the feed’s kinks become the rate’s <code class="docutils literal notranslate"><span class="pre">jump_times</span></code>, and
+the rate lists its own kinks. It needs concrete values to classify the breaks, so call
+it outside <code class="docutils literal notranslate"><span class="pre">jax.jit</span></code> and evaluate its result inside.</p>
+<p>A cumulative feed must not jump. The solver integrates only its rate, so the volume in
+a step would be lost, and <code class="docutils literal notranslate"><span class="pre">validate_breaks</span></code> rejects <code class="docutils literal notranslate"><span class="pre">jump_times</span></code> on a continuous
+<code class="docutils literal notranslate"><span class="pre">Inflow</span></code> or <code class="docutils literal notranslate"><span class="pre">Outflow</span></code>. Record a bolus as a discrete <code class="docutils literal notranslate"><span class="pre">Inflow</span></code> instead (see <a class="reference internal" href="volume_feeds_events.html"><span class="std std-doc">Volume, feeds and
+events</span></a>). <code class="docutils literal notranslate"><span class="pre">validate_breaks</span></code> also checks every stored spline
+against its lists: a value step must be a jump, and a slope step a jump or a kink. The
+solver stops at the jumps and kinks of every control (see <a class="reference internal" href="validate_and_inspect.html"><span class="std std-doc">Validating and
+inspecting</span></a>).</p>
 <div class="note admonition">
 <p class="admonition-title">Why power-basis polynomials</p>
 <p>Splines are stored as piecewise cubics in power basis: <code class="docutils literal notranslate"><span class="pre">c₀h³</span> <span class="pre">+</span> <span class="pre">c₁h²</span> <span class="pre">+</span> <span class="pre">c₂h</span> <span class="pre">+</span> <span class="pre">c₃</span></code> with
@@ -547,8 +600,9 @@ does not.</p>
 <p>A real fed-batch trace is not smooth: a bolus makes it jump. Fitting one polynomial
 across a discontinuity produces a spline that is wrong on both sides.</p>
 <p>So when you pass explicit <code class="docutils literal notranslate"><span class="pre">boundaries=</span></code> to <code class="docutils literal notranslate"><span class="pre">fit_timeseries_spline</span></code>, it fits <strong>per
-segment</strong>. The helpers <code class="docutils literal notranslate"><span class="pre">detect_discrete_state_events</span></code>, <code class="docutils literal notranslate"><span class="pre">make_segment_boundaries</span></code> and
-<code class="docutils literal notranslate"><span class="pre">split_timeseries</span></code> build such boundaries from the process’s own volume changes. The
+segment</strong> and lists the interior boundaries in the result’s <code class="docutils literal notranslate"><span class="pre">jump_times</span></code>. The helpers
+<code class="docutils literal notranslate"><span class="pre">detect_discrete_state_events</span></code>, <code class="docutils literal notranslate"><span class="pre">make_segment_boundaries</span></code> and <code class="docutils literal notranslate"><span class="pre">split_timeseries</span></code> build
+such boundaries from the process’s own volume changes. The
 pseudobatch path does not segment: it transforms the measurements so the jump is
 removed, then fits one spline to all of them, and the backtransform restores the jump.</p>
 </section>
@@ -632,6 +686,7 @@ built on the spline machinery above.</p></li>
 <li><a class="reference internal" href="#evaluating">Evaluating</a></li>
 <li><a class="reference internal" href="#fitting-one">Fitting one</a></li>
 <li><a class="reference internal" href="#monotone-fits-for-cumulative-signals">Monotone fits for cumulative signals</a></li>
+<li><a class="reference internal" href="#jumps-and-kinks">Jumps and kinks</a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#segmentation-at-events">Segmentation at events</a></li>

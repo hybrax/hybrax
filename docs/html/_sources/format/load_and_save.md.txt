@@ -91,13 +91,17 @@ The loader is deliberately lenient about **absent** keys and strict about **malf
 present** ones.
 
 Absent and defaulted: `process_variables`, `volume_changes`, `reaction_ode`,
-`discrete_events`, `bounds`. A minimal file can omit all of them.
+`other_discrete_events`, `bounds`. A minimal file can omit all of them.
 
 Rejected outright:
 
 - a `volume_changes` entry with no `"type"`: feed and sample cannot be guessed;
 - a partially written `pseudobatch_transform`;
 - legacy payloads that no longer exist, such as a stray `interpolator` sibling;
+- the removed process key `discrete_events`, even when empty: bolus and sampling times
+  come from the discrete volume changes, control discontinuities from the series'
+  `jump_times`/`kink_times`; list any other solver stop times under
+  `other_discrete_events`;
 - a component whose concentration is already the transformed `pseudobatch_concentration`:
   the loader will not accept a transformed carrier where a raw one belongs.
 

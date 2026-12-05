@@ -343,6 +343,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/utils/index.html">hybrax.train.utils</a></li>
@@ -422,7 +423,7 @@ overview of what Hybrax can do, see the
 <td><p>Descriptive information about the run, ignored by the solver and training.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.dataclasses.DiscreteEvents" title="hybrax.format.dataclasses.DiscreteEvents"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DiscreteEvents</span></code></a></p></td>
-<td><p>Discrete event times: bolus feeds, sampling, volume jumps, and similar.</p></td>
+<td><p>Sorted, unique event times with optional labels and metadata.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.dataclasses.FeedMedium" title="hybrax.format.dataclasses.FeedMedium"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FeedMedium</span></code></a></p></td>
 <td><p>Feed medium definition for ODE RHS calculations.</p></td>
@@ -510,15 +511,16 @@ parent is held out.</p>
 <dd><p>Single experimental bioprocess run: time axis, volume, media, and variables.</p>
 <p><code class="docutils literal notranslate"><span class="pre">reaction_ode</span></code> auto-generates from <code class="docutils literal notranslate"><span class="pre">reactor_medium</span></code>/
 <code class="docutils literal notranslate"><span class="pre">process_variables</span></code> if not supplied; see
-<code class="docutils literal notranslate"><span class="pre">_auto_generate_reaction_ode</span></code>.</p>
-<dl class="py attribute">
-<dt class="sig sig-object py" id="hybrax.format.dataclasses.BioProcess.discrete_events">
-<span class="sig-name descname"><span class="pre">discrete_events</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="#hybrax.format.dataclasses.DiscreteEvents" title="hybrax.format.dataclasses.DiscreteEvents"><span class="pre">DiscreteEvents</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#hybrax.format.dataclasses.BioProcess.discrete_events" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
-
+<code class="docutils literal notranslate"><span class="pre">_auto_generate_reaction_ode</span></code>. <code class="docutils literal notranslate"><span class="pre">other_discrete_events</span></code> lists extra
+solver stop times; see <code class="code docutils literal notranslate"><span class="pre">DiscreteEvents</span></code> for what belongs there.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="hybrax.format.dataclasses.BioProcess.metadata">
 <span class="sig-name descname"><span class="pre">metadata</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="#hybrax.format.dataclasses.BioProcessMetadata" title="hybrax.format.dataclasses.BioProcessMetadata"><span class="pre">BioProcessMetadata</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#hybrax.format.dataclasses.BioProcess.metadata" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="hybrax.format.dataclasses.BioProcess.other_discrete_events">
+<span class="sig-name descname"><span class="pre">other_discrete_events</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="#hybrax.format.dataclasses.DiscreteEvents" title="hybrax.format.dataclasses.DiscreteEvents"><span class="pre">DiscreteEvents</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#hybrax.format.dataclasses.BioProcess.other_discrete_events" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute">
@@ -598,7 +600,8 @@ your choosing, for example
 <code class="code docutils literal notranslate"><span class="pre">{&quot;operator&quot;:</span> <span class="pre">&quot;AB&quot;,</span> <span class="pre">&quot;events&quot;:</span> <span class="pre">[{&quot;time&quot;:</span> <span class="pre">12.0,</span> <span class="pre">&quot;label&quot;:</span> <span class="pre">&quot;induction&quot;}]}</span></code>. Write
 times in the process’s <code class="code docutils literal notranslate"><span class="pre">time_axis</span></code>. An entry has no effect on the hybrid model:
 an event that changes the dynamics, such as induction, also needs a
-<code class="code docutils literal notranslate"><span class="pre">ProcessVariable</span></code> and a <code class="code docutils literal notranslate"><span class="pre">discrete_events</span></code> time for the discontinuity.</p>
+<code class="code docutils literal notranslate"><span class="pre">ProcessVariable</span></code> whose trace declares the discontinuity in its <code class="code docutils literal notranslate"><span class="pre">jump_times</span></code>
+or <code class="code docutils literal notranslate"><span class="pre">kink_times</span></code>.</p>
 <p><code class="code docutils literal notranslate"><span class="pre">extra</span></code> supports JSON types and boolean, integer and float arrays. Most other
 values raise <code class="code docutils literal notranslate"><span class="pre">TypeError</span></code> on save. Arrays load as JAX arrays, tuples as lists, and
 non-finite floats as <code class="code docutils literal notranslate"><span class="pre">None</span></code>, or as NaN inside float arrays. The key
@@ -630,7 +633,12 @@ stops runs trained on that collection from being reconstructed.</p>
 <dl class="py class">
 <dt class="sig sig-object py" id="hybrax.format.dataclasses.DiscreteEvents">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">hybrax.format.dataclasses.</span></span><span class="sig-name descname"><span class="pre">DiscreteEvents</span></span><a class="reference internal" href="../../../../_modules/hybrax/format/dataclasses.html#DiscreteEvents"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.format.dataclasses.DiscreteEvents" title="Link to this definition">¶</a></dt>
-<dd><p>Discrete event times: bolus feeds, sampling, volume jumps, and similar.</p>
+<dd><p>Sorted, unique event times with optional labels and metadata.</p>
+<p>As <code class="code docutils literal notranslate"><span class="pre">BioProcess.other_discrete_events</span></code>, the times are extra stops for the
+adaptive solver. List only stops that neither a discrete volume change nor a
+control’s <code class="code docutils literal notranslate"><span class="pre">jump_times</span></code>/<code class="code docutils literal notranslate"><span class="pre">kink_times</span></code> already gives: bolus and sampling times
+come from the discrete volume changes, which the solve applies as state jumps,
+and control discontinuities come from the series’ <code class="code docutils literal notranslate"><span class="pre">jump_times</span></code>/<code class="code docutils literal notranslate"><span class="pre">kink_times</span></code>.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="hybrax.format.dataclasses.DiscreteEvents.labels">
 <span class="sig-name descname"><span class="pre">labels</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">list</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#hybrax.format.dataclasses.DiscreteEvents.labels" title="Link to this definition">¶</a></dt>
@@ -1154,8 +1162,8 @@ notice would otherwise repeat once per dataset.</p>
 </ul>
 </li>
 <li><a class="reference internal" href="#hybrax.format.dataclasses.BioProcess"><code class="docutils literal notranslate"><span class="pre">BioProcess</span></code></a><ul>
-<li><a class="reference internal" href="#hybrax.format.dataclasses.BioProcess.discrete_events"><code class="docutils literal notranslate"><span class="pre">BioProcess.discrete_events</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.dataclasses.BioProcess.metadata"><code class="docutils literal notranslate"><span class="pre">BioProcess.metadata</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.format.dataclasses.BioProcess.other_discrete_events"><code class="docutils literal notranslate"><span class="pre">BioProcess.other_discrete_events</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.dataclasses.BioProcess.process_variables"><code class="docutils literal notranslate"><span class="pre">BioProcess.process_variables</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.dataclasses.BioProcess.pseudobatch_transform"><code class="docutils literal notranslate"><span class="pre">BioProcess.pseudobatch_transform</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.dataclasses.BioProcess.reaction_ode"><code class="docutils literal notranslate"><span class="pre">BioProcess.reaction_ode</span></code></a></li>

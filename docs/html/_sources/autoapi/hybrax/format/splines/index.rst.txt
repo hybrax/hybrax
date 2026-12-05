@@ -255,13 +255,18 @@ Module Contents
 
 .. py:function:: fit_smoothing_spline(ts, *, s, degree = 3, monotone = None, max_knots = None, min_samples_for_adaptive_knots = _DEFAULT_MIN_SAMPLES_FOR_ADAPTIVE_KNOTS, pin_endpoints = False)
 
-   Fit a smoothing spline with fixed jumps to a series' samples.
+   Fit a smoothing spline with fixed jumps and kinks to a series' samples.
 
    Thin `TimeSeries` wrapper around `hybrax.format.smoothing.fit_smoothing`,
    which documents the model, the arguments and the knot selection. The samples
-   are `ts.times`/`ts.values` and the jumps are `ts.jump_times` (value and
-   derivatives jump there). `s` is the total sum of squared residuals over all
-   samples, about `n * sigma**2` for noise standard deviation `sigma`.
+   are `ts.times`/`ts.values`, the jumps are `ts.jump_times` (value and
+   derivatives jump there) and the kinks are `ts.kink_times` (value continuous,
+   slope steps there). To fit with other jumps or kinks, set them on the input
+   series. A degree-1 fit lists every interior knot that is not a jump as a
+   kink too, so refitting its result keeps all those corners: to change the
+   budget, refit the original series (or clear `kink_times`). `s` is the
+   total sum of squared residuals over all samples, about `n * sigma**2` for
+   noise standard deviation `sigma`.
 
    Example::
 
@@ -269,10 +274,10 @@ Module Contents
        rate = fitted.deriv()
 
    :returns: A new TimeSeries with the same samples, jumps and `derived` flag, the
-             fitted spline (continuity side `"right"`, one segment per jump) and the
-             fit details under the `"smoothing_fit"` metadata key: `s`, `ssr`,
-             `interior_knots`, `degree`, `monotone` and `pin_endpoints`. Input
-             metadata is discarded.
+             fit's kinks (`SmoothingFit.kink_times`), the fitted spline (continuity
+             side `"right"`, one segment per jump) and the fit details under the
+             `"smoothing_fit"` metadata key: `s`, `ssr`, `interior_knots`,
+             `degree`, `monotone` and `pin_endpoints`. Input metadata is discarded.
 
    :raises ValueError: For invalid input, a monotone budget below the isotonic
        lower bound (see `fit_smoothing`), or if `ts.continuity_side` is
@@ -290,6 +295,10 @@ Module Contents
    path. ``smoothing_s=0`` makes that path exact/interpolating. Shorter
    segments fall back to an interpolating natural CubicSpline because cubic
    smoothing B-splines require at least four samples.
+
+   Each segment is fitted on its own, so the value can step at the interior
+   ``boundaries``; the result lists them as ``jump_times``. The input's
+   ``jump_times`` and ``kink_times`` are not used.
 
 
 .. py:function:: make_constant_spline(value, t_min, t_max)

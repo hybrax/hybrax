@@ -14,6 +14,8 @@ Attributes
 
 .. autoapisummary::
 
+   hybrax.format.time_series.spline_ops.BREAK_RTOL
+   hybrax.format.time_series.spline_ops.BREAK_SPAN_FLOOR
    hybrax.format.time_series.spline_ops.VALID_SIDES
 
 
@@ -22,6 +24,8 @@ Functions
 
 .. autoapisummary::
 
+   hybrax.format.time_series.spline_ops.break_tolerances
+   hybrax.format.time_series.spline_ops.classify_breaks
    hybrax.format.time_series.spline_ops.derivative_coeffs
    hybrax.format.time_series.spline_ops.evaluate_many
    hybrax.format.time_series.spline_ops.evaluate_piece
@@ -39,6 +43,42 @@ Functions
 
 Module Contents
 ---------------
+
+.. py:function:: break_tolerances(breaks, coeffs, values = None)
+
+   Return the `(value_tol, slope_tol)` for break checks on one spline.
+
+   Use these for every roundoff check of a stored spline's value or slope
+   (break checks, cumulative direction), so the same quantity is compared
+   with the same tolerance everywhere:
+
+   - `value_tol = BREAK_RTOL * span`
+   - `slope_tol = BREAK_RTOL * span / duration`
+
+   `span = max(ptp(v), BREAK_SPAN_FLOOR * max|v|)`, or 1 if that is 0, where
+   `v` are the sampled `values` if given and non-empty, else the spline's
+   values at the breaks (both sides). The floor keeps a near-constant trace
+   with a large offset from getting a tolerance below its evaluation
+   roundoff, which scales with `|v|`. `duration` is `breaks[-1] - breaks[0]`.
+
+   :raises ValueError: If `breaks`, `values` or `coeffs`, or the pieces' values
+       and slopes at their right ends, are not finite. The piece ends can
+       overflow for finite coefficients; the break checks evaluate them.
+
+
+.. py:function:: classify_breaks(breaks, coeffs, value_tol, slope_tol)
+
+   Flag the value and slope steps at a spline's interior breaks.
+
+   Compares each piece's value and first derivative at its right end with the
+   next piece's value and slope at its left end, i.e. its constant and linear
+   power-basis coefficients (`coeffs[:, 0]`, `coeffs[:, 1]`). Plain numpy, so
+   call it outside `jax.jit`; get the tolerances from `break_tolerances`.
+
+   :returns: Boolean arrays `(value_step, slope_step)`, one entry per interior break
+             `breaks[1:-1]`. An entry is True where the step exceeds the tolerance.
+             The two are independent: a jump usually flags both.
+
 
 .. py:function:: derivative_coeffs(coeffs, order = 1)
 
@@ -113,6 +153,14 @@ Module Contents
 .. py:function:: validate_side(side, *, name = 'side')
 
    Raise ``ValueError`` unless ``side`` is ``'left'`` or ``'right'``.
+
+
+.. py:data:: BREAK_RTOL
+   :value: 1e-09
+
+
+.. py:data:: BREAK_SPAN_FLOOR
+   :value: 0.0001
 
 
 .. py:data:: VALID_SIDES

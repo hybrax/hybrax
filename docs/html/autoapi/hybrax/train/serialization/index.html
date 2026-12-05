@@ -3,7 +3,7 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="../../../../genindex.html"><link rel="search" title="Search" href="../../../../search.html"><link rel="next" title="hybrax.train.trainer" href="../trainer/index.html"><link rel="prev" title="hybrax.train.runtime_context" href="../runtime_context/index.html">
+<link rel="index" title="Index" href="../../../../genindex.html"><link rel="search" title="Search" href="../../../../search.html"><link rel="next" title="hybrax.train.sweep" href="../sweep/index.html"><link rel="prev" title="hybrax.train.runtime_context" href="../runtime_context/index.html">
         <link rel="prefetch" href="../../../../_static/hybrax_logo.png" as="image">
 
     <link rel="shortcut icon" href="../../../../_static/favicon.png"><!-- Generated with Sphinx 9.1.0 and Furo 2025.12.19 -->
@@ -343,6 +343,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2 current current-page"><a class="current reference internal" href="#">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../utils/index.html">hybrax.train.utils</a></li>
@@ -454,61 +455,64 @@ swaps trainable leaves.</p></li>
 <tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.serialization.environment_versions" title="hybrax.train.serialization.environment_versions"><code class="xref py py-obj docutils literal notranslate"><span class="pre">environment_versions</span></code></a>()</p></td>
 <td><p>Best-effort package versions for a run / prepare provenance block.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.serialization.file_hash" title="hybrax.train.serialization.file_hash"><code class="xref py py-obj docutils literal notranslate"><span class="pre">file_hash</span></code></a>(path)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.serialization.expand_model_dir" title="hybrax.train.serialization.expand_model_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">expand_model_dir</span></code></a>(path, checkpoint)</p></td>
+<td><p>Expand one <code class="docutils literal notranslate"><span class="pre">forward</span></code> model reference into <code class="docutils literal notranslate"><span class="pre">(name</span> <span class="pre">suffix,</span> <span class="pre">path)</span></code> members.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.serialization.file_hash" title="hybrax.train.serialization.file_hash"><code class="xref py py-obj docutils literal notranslate"><span class="pre">file_hash</span></code></a>(path)</p></td>
 <td><p>Exact-bytes sha256 of a file, prefixed <code class="docutils literal notranslate"><span class="pre">sha256:</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.serialization.load_opt_state" title="hybrax.train.serialization.load_opt_state"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load_opt_state</span></code></a>(path, *, template)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.serialization.load_opt_state" title="hybrax.train.serialization.load_opt_state"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load_opt_state</span></code></a>(path, *, template)</p></td>
 <td><p>Deserialise optimizer state into an optimizer-state <code class="docutils literal notranslate"><span class="pre">template</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.serialization.load_trained_wrapper" title="hybrax.train.serialization.load_trained_wrapper"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load_trained_wrapper</span></code></a>(path, *, template)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.serialization.load_trained_wrapper" title="hybrax.train.serialization.load_trained_wrapper"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load_trained_wrapper</span></code></a>(path, *, template)</p></td>
 <td><p>Load trainable leaves from disk into <code class="docutils literal notranslate"><span class="pre">template</span></code>'s structure.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.serialization.model_load" title="hybrax.train.serialization.model_load"><code class="xref py py-obj docutils literal notranslate"><span class="pre">model_load</span></code></a>(path)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.serialization.model_load" title="hybrax.train.serialization.model_load"><code class="xref py py-obj docutils literal notranslate"><span class="pre">model_load</span></code></a>(path)</p></td>
 <td><p>Load a trained model and the run config it was trained under.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.serialization.model_reload" title="hybrax.train.serialization.model_reload"><code class="xref py py-obj docutils literal notranslate"><span class="pre">model_reload</span></code></a>(path, trained_wrapper)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.serialization.model_reload" title="hybrax.train.serialization.model_reload"><code class="xref py py-obj docutils literal notranslate"><span class="pre">model_reload</span></code></a>(path, trained_wrapper)</p></td>
 <td><p>Refresh <strong>only</strong> the trainable leaves from <code class="docutils literal notranslate"><span class="pre">path</span></code> into an existing wrapper.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.serialization.raw_hash" title="hybrax.train.serialization.raw_hash"><code class="xref py py-obj docutils literal notranslate"><span class="pre">raw_hash</span></code></a>(path)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.serialization.raw_hash" title="hybrax.train.serialization.raw_hash"><code class="xref py py-obj docutils literal notranslate"><span class="pre">raw_hash</span></code></a>(path)</p></td>
 <td><p>sha256 of a prepared file's JSON bytes, prefixed <code class="docutils literal notranslate"><span class="pre">sha256:</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.serialization.read_initial_checkpoint" title="hybrax.train.serialization.read_initial_checkpoint"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_initial_checkpoint</span></code></a>(path, *[, output_dir])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.serialization.read_initial_checkpoint" title="hybrax.train.serialization.read_initial_checkpoint"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_initial_checkpoint</span></code></a>(path, *[, output_dir])</p></td>
 <td><p>Resolve starting weights and metadata without reconstructing the model.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.serialization.read_json" title="hybrax.train.serialization.read_json"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_json</span></code></a>(path)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.serialization.read_json" title="hybrax.train.serialization.read_json"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_json</span></code></a>(path)</p></td>
 <td><p>Read and parse a JSON file; see <code class="docutils literal notranslate"><span class="pre">hybrax.format.json_io.load_json</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.serialization.read_run_config_json" title="hybrax.train.serialization.read_run_config_json"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_run_config_json</span></code></a>(path)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.serialization.read_run_config_json" title="hybrax.train.serialization.read_run_config_json"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_run_config_json</span></code></a>(path)</p></td>
 <td><p>Parse a run-dir <code class="docutils literal notranslate"><span class="pre">config.json</span></code> → (RunConfig, full document).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.serialization.reconstruct_training" title="hybrax.train.serialization.reconstruct_training"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reconstruct_training</span></code></a>(run_dir[, config, document, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.serialization.reconstruct_training" title="hybrax.train.serialization.reconstruct_training"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reconstruct_training</span></code></a>(run_dir[, config, document, ...])</p></td>
 <td><p>THE shared reconstruction path — model loading, forward, and ensembles.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.serialization.resolve_custom_py" title="hybrax.train.serialization.resolve_custom_py"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_custom_py</span></code></a>(run_dir, config, document)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.serialization.resolve_custom_py" title="hybrax.train.serialization.resolve_custom_py"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_custom_py</span></code></a>(run_dir, config, document)</p></td>
 <td><p>The <code class="docutils literal notranslate"><span class="pre">custom.py</span></code> a run was trained with, checked against its recorded hash.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.serialization.resolve_forward_model_path" title="hybrax.train.serialization.resolve_forward_model_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_forward_model_path</span></code></a>(path)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.serialization.resolve_forward_model_path" title="hybrax.train.serialization.resolve_forward_model_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_forward_model_path</span></code></a>(path)</p></td>
 <td><p>Resolve permissive forward weights and their owning run directory.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.serialization.resolve_model_path" title="hybrax.train.serialization.resolve_model_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_model_path</span></code></a>(path)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.serialization.resolve_model_path" title="hybrax.train.serialization.resolve_model_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_model_path</span></code></a>(path)</p></td>
 <td><p>Resolve a model reference to <code class="docutils literal notranslate"><span class="pre">(run_dir,</span> <span class="pre">params_path)</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.serialization.resolve_run_dir" title="hybrax.train.serialization.resolve_run_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_run_dir</span></code></a>(path, *[, max_levels])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.serialization.resolve_run_dir" title="hybrax.train.serialization.resolve_run_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_run_dir</span></code></a>(path, *[, max_levels])</p></td>
 <td><p>Nearest directory at/above <code class="docutils literal notranslate"><span class="pre">path</span></code> that holds a <code class="docutils literal notranslate"><span class="pre">config.json</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.serialization.run_config_to_jsonable" title="hybrax.train.serialization.run_config_to_jsonable"><code class="xref py py-obj docutils literal notranslate"><span class="pre">run_config_to_jsonable</span></code></a>(config)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.serialization.run_config_to_jsonable" title="hybrax.train.serialization.run_config_to_jsonable"><code class="xref py py-obj docutils literal notranslate"><span class="pre">run_config_to_jsonable</span></code></a>(config)</p></td>
 <td><p>RunConfig → JSON-native dict (Paths → str, tuples → lists).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.serialization.save_model" title="hybrax.train.serialization.save_model"><code class="xref py py-obj docutils literal notranslate"><span class="pre">save_model</span></code></a>(wrapper, path)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.serialization.save_model" title="hybrax.train.serialization.save_model"><code class="xref py py-obj docutils literal notranslate"><span class="pre">save_model</span></code></a>(wrapper, path)</p></td>
 <td><p>Serialise the <strong>trainable</strong> leaves of a wrapper to disk.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.serialization.save_opt_state" title="hybrax.train.serialization.save_opt_state"><code class="xref py py-obj docutils literal notranslate"><span class="pre">save_opt_state</span></code></a>(opt_state, path)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.serialization.save_opt_state" title="hybrax.train.serialization.save_opt_state"><code class="xref py py-obj docutils literal notranslate"><span class="pre">save_opt_state</span></code></a>(opt_state, path)</p></td>
 <td><p>Serialise optimizer state leaf-by-leaf.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.serialization.update_json" title="hybrax.train.serialization.update_json"><code class="xref py py-obj docutils literal notranslate"><span class="pre">update_json</span></code></a>(path, **fields)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.serialization.update_json" title="hybrax.train.serialization.update_json"><code class="xref py py-obj docutils literal notranslate"><span class="pre">update_json</span></code></a>(path, **fields)</p></td>
 <td><p>Shallow-merge fields into an existing JSON object and publish it.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.serialization.write_json" title="hybrax.train.serialization.write_json"><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_json</span></code></a>(path, document, *[, indent])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.serialization.write_json" title="hybrax.train.serialization.write_json"><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_json</span></code></a>(path, document, *[, indent])</p></td>
 <td><p>Atomically publish a normalized JSON document.</p></td>
 </tr>
 </tbody>
@@ -724,6 +728,32 @@ change it.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>dict[str, str]</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="hybrax.train.serialization.expand_model_dir">
+<span class="sig-prename descclassname"><span class="pre">hybrax.train.serialization.</span></span><span class="sig-name descname"><span class="pre">expand_model_dir</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">checkpoint</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/serialization.html#expand_model_dir"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.serialization.expand_model_dir" title="Link to this definition">¶</a></dt>
+<dd><p>Expand one <code class="docutils literal notranslate"><span class="pre">forward</span></code> model reference into <code class="docutils literal notranslate"><span class="pre">(name</span> <span class="pre">suffix,</span> <span class="pre">path)</span></code> members.</p>
+<p>A LOO run directory (it holds <code class="docutils literal notranslate"><span class="pre">loo-config.json</span></code>) expands to one member per
+fold, a seed sweep directory (its <code class="docutils literal notranslate"><span class="pre">config.json</span></code> holds a list <code class="docutils literal notranslate"><span class="pre">train.seed</span></code>)
+to one member per seed, a LOO seed sweep to one per seed and fold, and one
+seed’s directory of a LOO seed sweep to one per fold of that seed. The run or
+sweep must be complete; its folds are the ones its <code class="docutils literal notranslate"><span class="pre">loo_summary.csv</span></code>
+records. <code class="docutils literal notranslate"><span class="pre">checkpoint</span></code> (<code class="docutils literal notranslate"><span class="pre">&quot;latest&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;best&quot;</span></code>) is required and picks
+each run’s checkpoint weights. The suffixes (<code class="docutils literal notranslate"><span class="pre">seed_&lt;s&gt;</span></code>, the fold slug, or
+both joined by <code class="docutils literal notranslate"><span class="pre">_</span></code>) name the members. Any other path is one member,
+<code class="docutils literal notranslate"><span class="pre">(None,</span> <span class="pre">path)</span></code>, and takes no <code class="docutils literal notranslate"><span class="pre">checkpoint</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>path</strong> (<em>str</em><em> | </em><em>pathlib.Path</em>)</p></li>
+<li><p><strong>checkpoint</strong> (<em>str</em><em> | </em><em>None</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>tuple[tuple[str | None, pathlib.Path], …]</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1111,12 +1141,12 @@ scales, <code class="docutils literal notranslate"><span class="pre">rhs_ode</sp
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="../trainer/index.html">
+          <a class="next-page" href="../sweep/index.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">hybrax.train.trainer</div>
+                <div class="title">hybrax.train.sweep</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
@@ -1190,6 +1220,7 @@ scales, <code class="docutils literal notranslate"><span class="pre">rhs_ode</sp
 <li><a class="reference internal" href="#hybrax.train.serialization.content_hash"><code class="docutils literal notranslate"><span class="pre">content_hash()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.serialization.dumps_json"><code class="docutils literal notranslate"><span class="pre">dumps_json()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.serialization.environment_versions"><code class="docutils literal notranslate"><span class="pre">environment_versions()</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.serialization.expand_model_dir"><code class="docutils literal notranslate"><span class="pre">expand_model_dir()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.serialization.file_hash"><code class="docutils literal notranslate"><span class="pre">file_hash()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.serialization.load_opt_state"><code class="docutils literal notranslate"><span class="pre">load_opt_state()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.serialization.load_trained_wrapper"><code class="docutils literal notranslate"><span class="pre">load_trained_wrapper()</span></code></a></li>

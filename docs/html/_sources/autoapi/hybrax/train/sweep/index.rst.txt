@@ -1,0 +1,76 @@
+hybrax.train.sweep
+==================
+
+.. py:module:: hybrax.train.sweep
+
+.. autoapi-nested-parse::
+
+   Run training jobs side by side, one computer process each.
+
+   ``hybrax loo`` (one job per fold, times the seeds of a seed sweep) and ``hybrax
+   train`` on a seed sweep (one job per seed) both hand their jobs to
+   :func:`run_job_pool`. Every job is a ``python -m hybrax.train.cli ...``
+   subprocess, so a crashing job cannot take the others down, and
+   :func:`compute_parallel_runs` sizes the pool from ``parallel.runs`` and the CPU
+   count.
+
+
+
+Classes
+-------
+
+.. autoapisummary::
+
+   hybrax.train.sweep.Job
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   hybrax.train.sweep.compute_parallel_runs
+   hybrax.train.sweep.run_job_pool
+   hybrax.train.sweep.worker_env
+
+
+Module Contents
+---------------
+
+.. py:class:: Job
+
+   One subprocess of a job pool: a label for error messages and its command.
+
+
+   .. py:attribute:: cmd
+      :type:  list[str]
+
+
+   .. py:attribute:: label
+      :type:  str
+
+
+.. py:function:: compute_parallel_runs(n_jobs, n_cpu, runs, workers_per_run)
+
+   Return how many jobs train at once.
+
+   That is the requested ``runs``, capped at the job count and reduced until
+   ``runs * workers_per_run <= n_cpu`` (but never below one job).
+
+
+.. py:function:: run_job_pool(jobs, parallel)
+
+   Run ``jobs`` with at most ``parallel`` at once.
+
+   A failed job does not stop the others. Raises ``RuntimeError`` naming every
+   failed job once all jobs have finished.
+
+
+.. py:function:: worker_env()
+
+   The environment of every job: the caller's, with JAX on the CPU by default.
+
+   Several jobs on one accelerator would compete for its memory, so jobs use the
+   CPU unless ``JAX_PLATFORMS`` is already set.
+
+

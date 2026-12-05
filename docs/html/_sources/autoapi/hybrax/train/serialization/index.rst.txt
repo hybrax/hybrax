@@ -55,6 +55,7 @@ Functions
    hybrax.train.serialization.content_hash
    hybrax.train.serialization.dumps_json
    hybrax.train.serialization.environment_versions
+   hybrax.train.serialization.expand_model_dir
    hybrax.train.serialization.file_hash
    hybrax.train.serialization.load_opt_state
    hybrax.train.serialization.load_trained_wrapper
@@ -207,6 +208,21 @@ Module Contents
 .. py:function:: environment_versions()
 
    Best-effort package versions for a run / prepare provenance block.
+
+
+.. py:function:: expand_model_dir(path, checkpoint)
+
+   Expand one ``forward`` model reference into ``(name suffix, path)`` members.
+
+   A LOO run directory (it holds ``loo-config.json``) expands to one member per
+   fold, a seed sweep directory (its ``config.json`` holds a list ``train.seed``)
+   to one member per seed, a LOO seed sweep to one per seed and fold, and one
+   seed's directory of a LOO seed sweep to one per fold of that seed. The run or
+   sweep must be complete; its folds are the ones its ``loo_summary.csv``
+   records. ``checkpoint`` (``"latest"`` or ``"best"``) is required and picks
+   each run's checkpoint weights. The suffixes (``seed_<s>``, the fold slug, or
+   both joined by ``_``) name the members. Any other path is one member,
+   ``(None, path)``, and takes no ``checkpoint``.
 
 
 .. py:function:: file_hash(path)

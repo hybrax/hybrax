@@ -343,6 +343,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/utils/index.html">hybrax.train.utils</a></li>
@@ -396,22 +397,25 @@ overview of what Hybrax can do, see the
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.inspect.plot_collection" title="hybrax.format.inspect.plot_collection"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plot_collection</span></code></a>(collection[, figsize_per_panel, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.inspect.format_solver_stops" title="hybrax.format.inspect.format_solver_stops"><code class="xref py py-obj docutils literal notranslate"><span class="pre">format_solver_stops</span></code></a>(process)</p></td>
+<td><p>Describe a process's solver stops and where each comes from.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.inspect.plot_collection" title="hybrax.format.inspect.plot_collection"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plot_collection</span></code></a>(collection[, figsize_per_panel, ...])</p></td>
 <td><p>Plot all dynamic and static variables for every process in a BioProcessCollection.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.inspect.plot_process" title="hybrax.format.inspect.plot_process"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plot_process</span></code></a>(process[, figsize_per_panel, save_path, show])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.inspect.plot_process" title="hybrax.format.inspect.plot_process"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plot_process</span></code></a>(process[, figsize_per_panel, save_path, show])</p></td>
 <td><p>Plot all dynamic and static variables of a BioProcess in a two-column figure.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.inspect.plot_timeseries" title="hybrax.format.inspect.plot_timeseries"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plot_timeseries</span></code></a>(ts[, figsize, save_path, show])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.inspect.plot_timeseries" title="hybrax.format.inspect.plot_timeseries"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plot_timeseries</span></code></a>(ts[, figsize, save_path, show])</p></td>
 <td><p>Plot one TimeSeries's discrete samples as a line.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.inspect.print_collection_structure" title="hybrax.format.inspect.print_collection_structure"><code class="xref py py-obj docutils literal notranslate"><span class="pre">print_collection_structure</span></code></a>(collection[, verbosity])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.inspect.print_collection_structure" title="hybrax.format.inspect.print_collection_structure"><code class="xref py py-obj docutils literal notranslate"><span class="pre">print_collection_structure</span></code></a>(collection[, verbosity])</p></td>
 <td><p>Print a hierarchical view of a BioProcessCollection.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.inspect.print_process_structure" title="hybrax.format.inspect.print_process_structure"><code class="xref py py-obj docutils literal notranslate"><span class="pre">print_process_structure</span></code></a>(process[, verbosity])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.inspect.print_process_structure" title="hybrax.format.inspect.print_process_structure"><code class="xref py py-obj docutils literal notranslate"><span class="pre">print_process_structure</span></code></a>(process[, verbosity])</p></td>
 <td><p>Print a hierarchical view of the BioProcess object structure.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.inspect.print_rhs_ode" title="hybrax.format.inspect.print_rhs_ode"><code class="xref py py-obj docutils literal notranslate"><span class="pre">print_rhs_ode</span></code></a>(target[, ordering])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.inspect.print_rhs_ode" title="hybrax.format.inspect.print_rhs_ode"><code class="xref py py-obj docutils literal notranslate"><span class="pre">print_rhs_ode</span></code></a>(target[, ordering])</p></td>
 <td><p>Print the mechanistic ODE structure as a single ASCII box with up to</p></td>
 </tr>
 </tbody>
@@ -420,6 +424,31 @@ overview of what Hybrax can do, see the
 </section>
 <section id="module-contents">
 <h2>Module Contents<a class="headerlink" href="#module-contents" title="Link to this heading">¶</a></h2>
+<dl class="py function">
+<dt class="sig sig-object py" id="hybrax.format.inspect.format_solver_stops">
+<span class="sig-prename descclassname"><span class="pre">hybrax.format.inspect.</span></span><span class="sig-name descname"><span class="pre">format_solver_stops</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">process</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/format/inspect.html#format_solver_stops"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.format.inspect.format_solver_stops" title="Link to this definition">¶</a></dt>
+<dd><p>Describe a process’s solver stops and where each comes from.</p>
+<p>One header line with the number of stops, then one line per source: the
+control trace and whether the times are its jumps or kinks, or
+<code class="code docutils literal notranslate"><span class="pre">other_discrete_events</span></code>. Each line shows at most five of its times; for
+all of them use <a class="reference internal" href="../mechanistic/index.html#hybrax.format.mechanistic.solver_stops" title="hybrax.format.mechanistic.solver_stops"><code class="xref py py-func docutils literal notranslate"><span class="pre">hybrax.format.mechanistic.solver_stops()</span></code></a>, which
+<code class="code docutils literal notranslate"><span class="pre">hybrax.train</span></code> uses as the solver’s <code class="code docutils literal notranslate"><span class="pre">jump_ts</span></code>.</p>
+<p>Example output:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">Solver</span> <span class="n">stops</span> <span class="p">(</span><span class="n">jump_ts</span><span class="p">):</span> <span class="mi">3</span>
+  <span class="n">base</span> <span class="p">(</span><span class="n">kink</span><span class="p">):</span> <span class="mi">2</span> <span class="n">at</span> <span class="n">t</span><span class="o">=</span><span class="p">[</span><span class="mf">10.0</span><span class="p">,</span> <span class="mf">20.0</span><span class="p">]</span>
+  <span class="n">other_discrete_events</span> <span class="p">(</span><span class="n">event</span><span class="p">):</span> <span class="mi">2</span> <span class="n">at</span> <span class="n">t</span><span class="o">=</span><span class="p">[</span><span class="mf">5.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">]</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>process</strong> (<a class="reference internal" href="../dataclasses/index.html#hybrax.format.dataclasses.BioProcess" title="hybrax.format.dataclasses.BioProcess"><em>hybrax.format.dataclasses.BioProcess</em></a>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>str</p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py function">
 <dt class="sig sig-object py" id="hybrax.format.inspect.plot_collection">
 <span class="sig-prename descclassname"><span class="pre">hybrax.format.inspect.</span></span><span class="sig-name descname"><span class="pre">plot_collection</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">collection</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">figsize_per_panel</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(5,</span> <span class="pre">3)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">save_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">show</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/format/inspect.html#plot_collection"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.format.inspect.plot_collection" title="Link to this definition">¶</a></dt>
@@ -638,6 +667,7 @@ equivalent <code class="code docutils literal notranslate"><span class="pre">rea
 <li><a class="reference internal" href="#">hybrax.format.inspect</a><ul>
 <li><a class="reference internal" href="#functions">Functions</a></li>
 <li><a class="reference internal" href="#module-contents">Module Contents</a><ul>
+<li><a class="reference internal" href="#hybrax.format.inspect.format_solver_stops"><code class="docutils literal notranslate"><span class="pre">format_solver_stops()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.inspect.plot_collection"><code class="docutils literal notranslate"><span class="pre">plot_collection()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.inspect.plot_process"><code class="docutils literal notranslate"><span class="pre">plot_process()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.inspect.plot_timeseries"><code class="docutils literal notranslate"><span class="pre">plot_timeseries()</span></code></a></li>

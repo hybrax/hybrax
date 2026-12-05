@@ -135,8 +135,10 @@ artifact** with a record of how it was made. Training never touches the raw file
 so a prepared artifact is a reproducible starting point. Which measurements to fit is
 chosen later, by `train`.
 
-It also drops diagnostic plots in `prepared/prepare_diagnostics/` showing how it read
-each run's controls. Worth a look the first time you prepare your own data.
+For data with controls (continuous controlled feeds or outflows, controlled process
+variables), it also drops diagnostic plots in `prepared/prepare_diagnostics/` showing
+how it read each run's controls. The batch demo has none, so there are no plots here;
+look at them the first time you prepare your own data.
 
 ## 3. Train
 
@@ -226,7 +228,7 @@ for path in sorted((WORK / "run").rglob("*")):
 
 | File | What it is |
 |---|---|
-| `config.json`, `custom.py` | Exactly what was run. Every run directory is self-contained. |
+| `config.json`, `prepared.json.gz` | Exactly what was run, and the data it ran on. Every run directory is self-contained. |
 | `metrics.csv` | Per-step loss and gradient norm. |
 | `loss_curve.png`, `grad_norm_curve.png` | The same, plotted when training finishes. `hybrax plot run/` draws them mid-run. |
 | `model/params.eqx` | The trained parameters: only the trainable ones. |

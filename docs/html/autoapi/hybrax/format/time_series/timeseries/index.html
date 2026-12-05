@@ -343,6 +343,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../train/utils/index.html">hybrax.train.utils</a></li>
@@ -408,12 +409,23 @@ overview of what Hybrax can do, see the
 <h2>Module Contents<a class="headerlink" href="#module-contents" title="Link to this heading">¶</a></h2>
 <dl class="py class">
 <dt class="sig sig-object py" id="hybrax.format.time_series.timeseries.TimeSeries">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">hybrax.format.time_series.timeseries.</span></span><span class="sig-name descname"><span class="pre">TimeSeries</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">times</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">values</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">derived</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">jump_times</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">poly</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">breaks</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">coeffs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">segment_start_piece_idx</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">continuity_side</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'right'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">metadata</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/hybrax/format/time_series/timeseries.html#TimeSeries"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.format.time_series.timeseries.TimeSeries" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">hybrax.format.time_series.timeseries.</span></span><span class="sig-name descname"><span class="pre">TimeSeries</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">times</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">values</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">derived</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">jump_times</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kink_times</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">poly</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">breaks</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">coeffs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">segment_start_piece_idx</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">continuity_side</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'right'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">metadata</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/hybrax/format/time_series/timeseries.html#TimeSeries"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.format.time_series.timeseries.TimeSeries" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <code class="xref py py-obj docutils literal notranslate"><span class="pre">equinox.Module</span></code></p>
 <p>Scalar-valued time series with optional samples and/or spline state.</p>
-<p>All floating-point array fields (<code class="code docutils literal notranslate"><span class="pre">times</span></code>, <code class="code docutils literal notranslate"><span class="pre">values</span></code>, <code class="code docutils literal notranslate"><span class="pre">jump_times</span></code>, <code class="code docutils literal notranslate"><span class="pre">breaks</span></code>,
-<code class="code docutils literal notranslate"><span class="pre">coeffs</span></code>) are float64 (JAX x64 is enabled package-wide). The read-only
-<code class="code docutils literal notranslate"><span class="pre">dtype</span></code> property reports that dtype.</p>
+<p>All floating-point array fields (<code class="code docutils literal notranslate"><span class="pre">times</span></code>, <code class="code docutils literal notranslate"><span class="pre">values</span></code>, <code class="code docutils literal notranslate"><span class="pre">jump_times</span></code>,
+<code class="code docutils literal notranslate"><span class="pre">kink_times</span></code>, <code class="code docutils literal notranslate"><span class="pre">breaks</span></code>, <code class="code docutils literal notranslate"><span class="pre">coeffs</span></code>) are float64 (JAX x64 is enabled
+package-wide). The read-only <code class="code docutils literal notranslate"><span class="pre">dtype</span></code> property reports that dtype.</p>
+<p><code class="code docutils literal notranslate"><span class="pre">jump_times</span></code> and <code class="code docutils literal notranslate"><span class="pre">kink_times</span></code> describe the stored trace itself, not a
+quantity derived from it. For a stored, non-derived spline series:</p>
+<ul class="simple">
+<li><p>a <em>jump</em> is a time where the value is discontinuous. Each jump starts a
+spline segment (<code class="code docutils literal notranslate"><span class="pre">breaks[segment_start_piece_idx[1:]]</span></code>).</p></li>
+<li><p>a <em>kink</em> is a time where the value is continuous but the first
+derivative is discontinuous, such as a cumulative feed whose rate steps.
+A kink in a cumulative feed is a jump in its rate. Kinks are breaks but
+do not start segments.</p></li>
+</ul>
+<p>Both default to empty.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -421,6 +433,7 @@ overview of what Hybrax can do, see the
 <li><p><strong>values</strong> (<em>Any</em><em> | </em><em>None</em>)</p></li>
 <li><p><strong>derived</strong> (<em>bool</em>)</p></li>
 <li><p><strong>jump_times</strong> (<em>Any</em><em> | </em><em>None</em>)</p></li>
+<li><p><strong>kink_times</strong> (<em>Any</em><em> | </em><em>None</em>)</p></li>
 <li><p><strong>poly</strong> (<a class="reference internal" href="../ppoly/index.html#hybrax.format.time_series.ppoly.PPoly" title="hybrax.format.time_series.ppoly.PPoly"><em>hybrax.format.time_series.ppoly.PPoly</em></a><em> | </em><em>None</em>)</p></li>
 <li><p><strong>breaks</strong> (<em>Any</em><em> | </em><em>None</em>)</p></li>
 <li><p><strong>coeffs</strong> (<em>Any</em><em> | </em><em>None</em>)</p></li>
@@ -434,7 +447,30 @@ overview of what Hybrax can do, see the
 <dt class="sig sig-object py" id="hybrax.format.time_series.timeseries.TimeSeries.deriv">
 <span class="sig-name descname"><span class="pre">deriv</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">order</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/hybrax/format/time_series/timeseries.html#TimeSeries.deriv"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.format.time_series.timeseries.TimeSeries.deriv" title="Link to this definition">¶</a></dt>
 <dd><p>Return a derived TimeSeries holding the spline derivative of the
-given order.</p>
+given order (&gt;= 1).</p>
+<p>The result keeps the breaks, <code class="code docutils literal notranslate"><span class="pre">continuity_side</span></code> and metadata, has no
+samples, and describes its own discontinuities (see the class
+docstring). One differentiation maps:</p>
+<ul class="simple">
+<li><p><code class="code docutils literal notranslate"><span class="pre">jump_times</span></code> to the original’s jumps and kinks: a kink of a trace
+(e.g. a cumulative feed) is a jump of its rate;</p></li>
+<li><p><code class="code docutils literal notranslate"><span class="pre">segment_start_piece_idx</span></code> to the original’s segment starts plus the
+former kinks. If the original’s jumps start segments and its kinks
+are breaks (as <code class="code docutils literal notranslate"><span class="pre">validate_breaks</span></code> requires of stored series), every
+jump of the result starts a segment;</p></li>
+<li><p><code class="code docutils literal notranslate"><span class="pre">kink_times</span></code> to the interior breaks where the derivative’s value is
+continuous but its slope steps, other than its jumps
+(<code class="code docutils literal notranslate"><span class="pre">spline_ops.classify_breaks</span></code>).</p></li>
+</ul>
+<p>Higher orders repeat this step. The tolerances come from the original
+(<code class="code docutils literal notranslate"><span class="pre">spline_ops.break_tolerances</span></code>, on its samples if it has any): at order
+<code class="code docutils literal notranslate"><span class="pre">k</span></code> the value tolerance is <code class="code docutils literal notranslate"><span class="pre">slope_tol</span> <span class="pre">/</span> <span class="pre">T**(k</span> <span class="pre">-</span> <span class="pre">1)</span></code> and the slope
+tolerance <code class="code docutils literal notranslate"><span class="pre">slope_tol</span> <span class="pre">/</span> <span class="pre">T**k</span></code>, with <code class="code docutils literal notranslate"><span class="pre">T</span></code> the spline’s duration. So the
+derivative’s value step is checked with the same formula as the
+original’s slope step. From order 2 on, roundoff in the higher
+derivatives can exceed the slope tolerance and list spurious kinks.</p>
+<p>Host-side only: the classification needs concrete values, so do not
+call this under <code class="code docutils literal notranslate"><span class="pre">jax.jit</span></code> or <code class="code docutils literal notranslate"><span class="pre">vmap</span></code>. Evaluate the result there instead.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>order</strong> (<em>int</em>)</p>
@@ -511,6 +547,11 @@ given order.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="hybrax.format.time_series.timeseries.TimeSeries.jump_times">
 <span class="sig-name descname"><span class="pre">jump_times</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">jax.numpy.ndarray</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#hybrax.format.time_series.timeseries.TimeSeries.jump_times" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="hybrax.format.time_series.timeseries.TimeSeries.kink_times">
+<span class="sig-name descname"><span class="pre">kink_times</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">jax.numpy.ndarray</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#hybrax.format.time_series.timeseries.TimeSeries.kink_times" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute">
@@ -622,6 +663,7 @@ given order.</p>
 <li><a class="reference internal" href="#hybrax.format.time_series.timeseries.TimeSeries.derived"><code class="docutils literal notranslate"><span class="pre">TimeSeries.derived</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.time_series.timeseries.TimeSeries.dtype"><code class="docutils literal notranslate"><span class="pre">TimeSeries.dtype</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.time_series.timeseries.TimeSeries.jump_times"><code class="docutils literal notranslate"><span class="pre">TimeSeries.jump_times</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.format.time_series.timeseries.TimeSeries.kink_times"><code class="docutils literal notranslate"><span class="pre">TimeSeries.kink_times</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.time_series.timeseries.TimeSeries.metadata"><code class="docutils literal notranslate"><span class="pre">TimeSeries.metadata</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.time_series.timeseries.TimeSeries.poly"><code class="docutils literal notranslate"><span class="pre">TimeSeries.poly</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.time_series.timeseries.TimeSeries.segment_start_piece_idx"><code class="docutils literal notranslate"><span class="pre">TimeSeries.segment_start_piece_idx</span></code></a></li>

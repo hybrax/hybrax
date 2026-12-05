@@ -3,7 +3,7 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="../../../../genindex.html"><link rel="search" title="Search" href="../../../../search.html"><link rel="next" title="hybrax.train.training_data" href="../training_data/index.html"><link rel="prev" title="hybrax.train.serialization" href="../serialization/index.html">
+<link rel="index" title="Index" href="../../../../genindex.html"><link rel="search" title="Search" href="../../../../search.html"><link rel="next" title="hybrax.train.training_data" href="../training_data/index.html"><link rel="prev" title="hybrax.train.sweep" href="../sweep/index.html">
         <link rel="prefetch" href="../../../../_static/hybrax_logo.png" as="image">
 
     <link rel="shortcut icon" href="../../../../_static/favicon.png"><!-- Generated with Sphinx 9.1.0 and Furo 2025.12.19 -->
@@ -343,6 +343,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2 current current-page"><a class="current reference internal" href="#">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../utils/index.html">hybrax.train.utils</a></li>
@@ -413,13 +414,10 @@ overview of what Hybrax can do, see the
 <td><p>Build the batched loss fn that evaluates <code class="docutils literal notranslate"><span class="pre">wrapper.loss_module</span></code>.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.trainer.clamp_padded_time_rows" title="hybrax.train.trainer.clamp_padded_time_rows"><code class="xref py py-obj docutils literal notranslate"><span class="pre">clamp_padded_time_rows</span></code></a>(times, lengths)</p></td>
-<td><p>Right-clamp padded rows to avoid NaNs in padded tails.</p></td>
+<td><p>Right-clamp padded rows (e.g. measurement times) to their last active time.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.trainer.evaluate_sample_with_loss_module" title="hybrax.train.trainer.evaluate_sample_with_loss_module"><code class="xref py py-obj docutils literal notranslate"><span class="pre">evaluate_sample_with_loss_module</span></code></a>(wrapper, *, ...[, ...])</p></td>
 <td><p>Solve once, build <code class="docutils literal notranslate"><span class="pre">LossInputs</span></code>, and evaluate <code class="docutils literal notranslate"><span class="pre">wrapper.loss_module</span></code>.</p></td>
-</tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.trainer.simulate_measurement_states" title="hybrax.train.trainer.simulate_measurement_states"><code class="xref py py-obj docutils literal notranslate"><span class="pre">simulate_measurement_states</span></code></a>(wrapper, process_data, *)</p></td>
-<td><p>RAW physical state trajectories at the active measurement timestamps.</p></td>
 </tr>
 </tbody>
 </table>
@@ -509,7 +507,7 @@ limits execution width without changing the process mean.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="hybrax.train.trainer.clamp_padded_time_rows">
 <span class="sig-prename descclassname"><span class="pre">hybrax.train.trainer.</span></span><span class="sig-name descname"><span class="pre">clamp_padded_time_rows</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">times</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">lengths</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/trainer.html#clamp_padded_time_rows"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.trainer.clamp_padded_time_rows" title="Link to this definition">¶</a></dt>
-<dd><p>Right-clamp padded rows to avoid NaNs in padded tails.</p>
+<dd><p>Right-clamp padded rows (e.g. measurement times) to their last active time.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -560,38 +558,6 @@ wrapper). <code class="docutils literal notranslate"><span class="pre">RAW_y0_me
 </dl>
 </dd></dl>
 
-<dl class="py function">
-<dt class="sig sig-object py" id="hybrax.train.trainer.simulate_measurement_states">
-<span class="sig-prename descclassname"><span class="pre">hybrax.train.trainer.</span></span><span class="sig-name descname"><span class="pre">simulate_measurement_states</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">wrapper</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">process_data</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_steps</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">100000</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rtol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-05</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">atol</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-07</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">solver</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">DEFAULT_SOLVER</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/trainer.html#simulate_measurement_states"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.trainer.simulate_measurement_states" title="Link to this definition">¶</a></dt>
-<dd><p>RAW physical state trajectories at the active measurement timestamps.</p>
-<p>Convenience entry point for forward/export/plotting and tests: it points the
-wrapper at <code class="docutils literal notranslate"><span class="pre">process_data</span></code>’s per-process controls and integrates from
-<code class="docutils literal notranslate"><span class="pre">process_data.y0_measured</span></code> with the discrete-jump callbacks solve
-(<code class="xref py py-func docutils literal notranslate"><span class="pre">physical_solve.solve_physical_states()</span></code>). Returns RAW states
-<code class="code docutils literal notranslate"><span class="pre">[modeled_RMCs</span> <span class="pre">|</span> <span class="pre">modeled_PVs</span> <span class="pre">|</span> <span class="pre">V</span> <span class="pre">|</span> <span class="pre">modeled</span> <span class="pre">cumulative</span> <span class="pre">flows]</span></code> at the active
-measurement times. Bolus and sample jumps are segment boundaries. This helper
-passes no <code class="code docutils literal notranslate"><span class="pre">jump_ts</span></code>, so <code class="code docutils literal notranslate"><span class="pre">discrete_events</span></code> kinks are not given to the step-size
-controller as they are in training.</p>
-<p>For a stateful model the returned width is the full integrated <code class="docutils literal notranslate"><span class="pre">n_state</span></code>
-(physical columns followed by the trailing latent block); slice physical
-columns by index rather than assuming the physical-only width.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>wrapper</strong> (<a class="reference internal" href="../wrapper/index.html#hybrax.train.wrapper.HybridOdeWrapper" title="hybrax.train.wrapper.HybridOdeWrapper"><em>hybrax.train.wrapper.HybridOdeWrapper</em></a>)</p></li>
-<li><p><strong>process_data</strong> (<a class="reference internal" href="../training_data/index.html#hybrax.train.training_data.PerProcessTrainingData" title="hybrax.train.training_data.PerProcessTrainingData"><em>hybrax.train.training_data.PerProcessTrainingData</em></a>)</p></li>
-<li><p><strong>max_steps</strong> (<em>int</em>)</p></li>
-<li><p><strong>rtol</strong> (<em>float</em>)</p></li>
-<li><p><strong>atol</strong> (<em>float</em>)</p></li>
-<li><p><strong>solver</strong> (<em>diffrax.AbstractSolver</em>)</p></li>
-</ul>
-</dd>
-<dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p>jax.Array</p>
-</dd>
-</dl>
-</dd></dl>
-
 </section>
 </section>
 
@@ -609,14 +575,14 @@ columns by index rather than assuming the physical-only width.</p>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
-          <a class="prev-page" href="../serialization/index.html">
+          <a class="prev-page" href="../sweep/index.html">
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
               <div class="page-info">
                 <div class="context">
                   <span>Previous</span>
                 </div>
                 
-                <div class="title">hybrax.train.serialization</div>
+                <div class="title">hybrax.train.sweep</div>
                 
               </div>
             </a>
@@ -671,7 +637,6 @@ columns by index rather than assuming the physical-only width.</p>
 <li><a class="reference internal" href="#hybrax.train.trainer.build_batched_loss_fn"><code class="docutils literal notranslate"><span class="pre">build_batched_loss_fn()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.trainer.clamp_padded_time_rows"><code class="docutils literal notranslate"><span class="pre">clamp_padded_time_rows()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.trainer.evaluate_sample_with_loss_module"><code class="docutils literal notranslate"><span class="pre">evaluate_sample_with_loss_module()</span></code></a></li>
-<li><a class="reference internal" href="#hybrax.train.trainer.simulate_measurement_states"><code class="docutils literal notranslate"><span class="pre">simulate_measurement_states()</span></code></a></li>
 </ul>
 </li>
 </ul>

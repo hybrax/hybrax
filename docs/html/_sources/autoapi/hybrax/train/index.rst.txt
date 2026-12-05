@@ -41,6 +41,7 @@ Submodules
    /autoapi/hybrax/train/runtime_artifact/index
    /autoapi/hybrax/train/runtime_context/index
    /autoapi/hybrax/train/serialization/index
+   /autoapi/hybrax/train/sweep/index
    /autoapi/hybrax/train/trainer/index
    /autoapi/hybrax/train/training_data/index
    /autoapi/hybrax/train/utils/index

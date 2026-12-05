@@ -28,11 +28,13 @@ A typical layout, one command's output per directory:
 prepared/                prepare's output
 ├── prepared.json
 ├── prepare_config.json
-└── prepare_diagnostics/
+├── prepare_diagnostics/ if diagnostics are on and there are controls
+└── augmented-data.png   if augmentation is configured
 
 run/                     train's output
 ├── config.json
-├── custom.py
+├── custom.py            if custom_py is configured
+├── prepared.json.gz
 ├── metrics.csv
 ├── losses.csv
 ├── model/
@@ -40,13 +42,15 @@ run/                     train's output
 
 loo_run/                 loo's output
 ├── loo-config.json
-├── folds/<slug>/        one run/ per fold
-└── loo_summary.csv
+├── folds/<slug>/        one training run per fold, without model/
+├── loo_summary.csv
+└── loo_aggregate.json
 
 forward/                 forward's output
 ├── losses.csv
 ├── predictions.csv
-└── plots/
+├── plots/
+└── models/<name>/
 ```
 
 Full listings are on each stage's own page: [Prepare](prepare.md#what-it-writes),

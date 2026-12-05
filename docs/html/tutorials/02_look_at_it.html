@@ -343,6 +343,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/utils/index.html">hybrax.train.utils</a></li>
@@ -425,13 +426,15 @@ object type to either validator raises <code class="docutils literal notranslate
 </div>
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>ok: True
-  (True, 'SKIP discrete_events: process.discrete_events is None: timing/label checks skipped')
+  (True, 'SKIP other_discrete_events: process.other_discrete_events is None: timing/label checks skipped')
   (True, "PASS timeseries_shape: TimeSeries 'biomass': 1-D, equal-length, strictly increasing times")
   (True, "PASS timeseries_shape: TimeSeries 'glucose': 1-D, equal-length, strictly increasing times")
   (True, "PASS timeseries_shape: TimeSeries 'product': 1-D, equal-length, strictly increasing times")
   (True, 'PASS time_axis: [0.0, 14.0] h')
   (True, 'PASS timestamp_bounds: all timestamps within [0.0, 14.0] h')
   (True, "PASS volume_units: volume changes use volume unit 'L'")
+  (True, 'PASS breaks: stored splines are continuous in value and slope except at their jump_times and kink_times')
+  (True, 'PASS cumulative_direction: continuous Inflows never decrease and Outflows never increase')
   (True, "PASS biomass_in_reactor_medium: biomass found in reactor medium as 'biomass'")
   (True, 'PASS initial_state_alignment: all dynamic reactor-medium components and process variables have a measurement at time_axis.start=0, consistent with volume.initial_volume')
   (True, 'SKIP measurement_sampling_alignment: no sampling events found')

@@ -342,6 +342,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../../autoapi/hybrax/train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../autoapi/hybrax/train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../autoapi/hybrax/train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../../autoapi/hybrax/train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../autoapi/hybrax/train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../autoapi/hybrax/train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../autoapi/hybrax/train/utils/index.html">hybrax.train.utils</a></li>
@@ -408,6 +409,7 @@ overview of what Hybrax can do, see the
         <span class="s2">"values"</span><span class="p">:</span> <span class="n">_array_to_list</span><span class="p">(</span><span class="n">series</span><span class="o">.</span><span class="n">values</span><span class="p">),</span>
         <span class="s2">"derived"</span><span class="p">:</span> <span class="nb">bool</span><span class="p">(</span><span class="n">series</span><span class="o">.</span><span class="n">derived</span><span class="p">),</span>
         <span class="s2">"jump_times"</span><span class="p">:</span> <span class="n">_array_to_list</span><span class="p">(</span><span class="n">series</span><span class="o">.</span><span class="n">jump_times</span><span class="p">),</span>
+        <span class="s2">"kink_times"</span><span class="p">:</span> <span class="n">_array_to_list</span><span class="p">(</span><span class="n">series</span><span class="o">.</span><span class="n">kink_times</span><span class="p">),</span>
         <span class="s2">"breaks"</span><span class="p">:</span> <span class="n">_array_to_list</span><span class="p">(</span><span class="n">series</span><span class="o">.</span><span class="n">breaks</span><span class="p">),</span>
         <span class="s2">"coeffs"</span><span class="p">:</span> <span class="n">_array_to_list</span><span class="p">(</span><span class="n">series</span><span class="o">.</span><span class="n">coeffs</span><span class="p">),</span>
         <span class="s2">"segment_start_piece_idx"</span><span class="p">:</span> <span class="n">_array_to_list</span><span class="p">(</span><span class="n">series</span><span class="o">.</span><span class="n">segment_start_piece_idx</span><span class="p">),</span>
@@ -430,6 +432,7 @@ overview of what Hybrax can do, see the
         <span class="s2">"values"</span><span class="p">:</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"values"</span><span class="p">),</span>
         <span class="s2">"derived"</span><span class="p">:</span> <span class="nb">bool</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"derived"</span><span class="p">,</span> <span class="kc">False</span><span class="p">)),</span>
         <span class="s2">"jump_times"</span><span class="p">:</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"jump_times"</span><span class="p">),</span>
+        <span class="s2">"kink_times"</span><span class="p">:</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kink_times"</span><span class="p">),</span>
         <span class="s2">"breaks"</span><span class="p">:</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"breaks"</span><span class="p">),</span>
         <span class="s2">"coeffs"</span><span class="p">:</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"coeffs"</span><span class="p">),</span>
         <span class="s2">"segment_start_piece_idx"</span><span class="p">:</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"segment_start_piece_idx"</span><span class="p">),</span>

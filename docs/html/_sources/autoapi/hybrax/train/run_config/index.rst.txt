@@ -63,6 +63,9 @@ Functions
    hybrax.train.run_config.load_train_config
    hybrax.train.run_config.reresolve_custom
    hybrax.train.run_config.resolve_prepared_path
+   hybrax.train.run_config.run_seeds
+   hybrax.train.run_config.seed_dir
+   hybrax.train.run_config.sweep_member
 
 
 Module Contents
@@ -325,15 +328,15 @@ Module Contents
    Output settings for ``forward``.
 
    ``dir`` (optional) is the directory forward writes directly into —
-   ``losses.csv``, ``models/``, and optionally ``predictions.csv`` /
-   ``plots/`` all land there, with no intermediate subdirectory; defaults to
-   ``<first model>/forward``. ``predictions`` (default ``"none"``) mirrors
-   ``OutputConfig.predictions`` and controls whether ``predictions.csv`` is
-   written. ``plots`` (default ``False``) additionally renders one figure
-   per process into ``plots/<process>.png``, best-effort (a rendering
-   failure is logged, not raised); it requires ``predictions`` to be
-   ``"parents"`` or ``"all"`` — a validator rejects ``plots=True`` with
-   ``predictions="none"``.
+   ``models/``, ``losses.csv`` (single model only), and optionally
+   ``predictions.csv`` / ``plots/`` all land there, with no intermediate
+   subdirectory; defaults to ``<first model>/forward``. ``predictions``
+   (default ``"none"``) mirrors ``OutputConfig.predictions`` and controls
+   whether ``predictions.csv`` is written. ``plots`` (default ``False``)
+   additionally renders one figure per process into ``plots/<process>.png``,
+   best-effort (a rendering failure is logged, not raised); it requires
+   ``predictions`` to be ``"parents"`` or ``"all"`` — a validator rejects
+   ``plots=True`` with ``predictions="none"``.
 
 
    .. py:attribute:: dir
@@ -486,6 +489,18 @@ Module Contents
    One ``models`` entry: a self-contained run/checkpoint dir. ``name`` defaults
    to the basename of the bundle's ``config.output.dir`` (resolved later).
 
+   ``path`` may also be a LOO run directory or a seed sweep directory, which
+   expands to one model per fold (and seed); see
+   :func:`~hybrax.train.serialization.expand_model_dir`. Such an entry must set
+   ``checkpoint``, and only such an entry may: ``"latest"`` (each run's last
+   checkpoint) or ``"best"`` (each run's best retained checkpoint).
+
+
+   .. py:attribute:: checkpoint
+      :type:  Literal['latest', 'best'] | None
+      :value: None
+
+
 
    .. py:attribute:: name
       :type:  str | None
@@ -531,8 +546,9 @@ Module Contents
    How a ``train`` or ``loo`` command spreads its work over computer processes.
 
    ``runs`` (default 1) is how many training runs execute at once, each in its
-   own subprocess. Today only LOO uses it: every fold is one run. It is
-   capped at the fold count and reduced until ``runs * workers_per_run``
+   own subprocess: every LOO fold is one run, and so is every seed of a seed
+   sweep (times its folds for a LOO sweep); a plain ``train`` run ignores it.
+   It is capped at the number of runs and reduced until ``runs * workers_per_run``
    fits the CPU count. Set it from what your RAM holds: there is no
    automatic RAM sizing.
 
@@ -729,12 +745,18 @@ Module Contents
    ``1e-5``/``1e-7``) are diffrax's adaptive-step relative/absolute
    tolerances. ``jump_ts`` (default ``True``) tells the step-size
    controller about the process's own known vector-field discontinuity
-   times (from ``BioProcess.discrete_events``, e.g. discrete control
-   steps), so it anticipates them instead of discovering them by trial and
-   error; turning it off makes the controller behave like a plain
-   ``PIDController(rtol, atol)``. This is independent of bolus/sample state
-   jumps, which are always applied through a separate event mechanism
-   regardless of this flag.
+   times, so it steps onto them instead of discovering them by trial and
+   error. These are the controls' ``jump_times`` and ``kink_times`` plus the
+   ``BioProcess.other_discrete_events`` times; see
+   :func:`hybrax.format.mechanistic.solver_stops`. A control stored as raw
+   samples adds only its declared times, not its samples, although its linear
+   interpolation can change the rate at every sample: fit it, or declare its
+   critical times (``kink_times`` of a cumulative flow or
+   ``jump_times``/``kink_times`` of a process variable). Turning ``jump_ts``
+   off makes the controller
+   behave like a plain ``PIDController(rtol, atol)``. This is independent of
+   bolus/sample state jumps, which are always applied through a separate
+   event mechanism regardless of this flag.
 
 
    .. py:attribute:: atol
@@ -770,13 +792,17 @@ Module Contents
 
    ``epochs`` (default 5) is how many passes over the selected process set
    to run; ``--epochs`` on the CLI overrides this, since it is the one knob
-   meant to change constantly while iterating. ``seed`` is the base random
-   seed, handed to the ``build_reaction_module``/``build_loss_module`` hooks
-   for parameter initialization and, unless ``batch_seed`` is set, to the
-   batch-shuffling RNG too. ``optimizer`` selects the optax base transform
-   (``"adam"`` or ``"sgd"``); ``learning_rate`` is its base rate (a custom
-   ``build_learning_rate`` hook can turn it into a schedule instead of a
-   constant). ``grad_clip_norm`` (default 1000, effectively off) clips the
+   meant to change constantly while iterating. ``seed`` (default 0) is the
+   random seed, handed to the ``build_reaction_module``/
+   ``build_loss_module`` hooks for parameter initialization and to the
+   batch-shuffling RNG. A list of unique seeds ``>= 0`` (e.g. ``[0, 1, 2]``)
+   makes the run a
+   seed sweep: ``train`` and ``loo`` run the same config once per seed, each
+   into ``<output.dir>/seed_<s>/`` (see :func:`run_seeds`). The list type
+   decides, so a one-element list is a sweep too. ``optimizer`` selects the
+   optax base transform (``"adam"`` or ``"sgd"``); ``learning_rate`` is its
+   base rate (a custom ``build_learning_rate`` hook can turn it into a schedule
+   instead of a constant). ``grad_clip_norm`` (default 1000, effectively off) clips the
    raw, pre-optimizer gradient by global norm before every update — check
    ``grad_norm_curve.png``, which plots the pre-clip norm, to pick a real
    value once scales are right. ``batch_size`` (default ``None``) is how
@@ -785,8 +811,7 @@ Module Contents
    together, while preserving that batch mean and one optimizer update. It
    requires ``parallel.workers_per_run=1``. A width at least as
    large as the batch uses unsplit execution. ``shuffle``
-   (default ``True``) reshuffles the process order every epoch;
-   ``batch_seed`` (optional) seeds that shuffling independently of ``seed``.
+   (default ``True``) reshuffles the process order every epoch.
    ``allow_stateful_models``
    (default ``False``) is the required opt-in
    for reaction modules with a nonzero latent state: training raises before
@@ -807,12 +832,6 @@ Module Contents
    .. py:attribute:: allow_stateful_models
       :type:  bool
       :value: False
-
-
-
-   .. py:attribute:: batch_seed
-      :type:  int | None
-      :value: None
 
 
 
@@ -871,7 +890,7 @@ Module Contents
 
 
    .. py:attribute:: seed
-      :type:  int
+      :type:  int | tuple[pydantic.NonNegativeInt, ...]
       :value: 0
 
 
@@ -963,6 +982,27 @@ Module Contents
    (``<dir>/prepared.json``). Accept either that directory (resolve the bundled
    ``prepared.json[.gz]`` inside) or a plain prepared.json file, so ``train`` /
    ``forward`` / ``loo`` can point at the prepare output-dir directly.
+
+
+.. py:function:: run_seeds(cfg)
+
+   Return the seeds of a seed sweep, or ``None`` for a single-seed run.
+
+   A list ``train.seed`` makes ``train`` and ``loo`` run the config once per
+   seed, each run into :func:`seed_dir` under ``output.dir``.
+
+
+.. py:function:: seed_dir(root, seed)
+
+   The directory of one seed's run inside a seed sweep's output directory.
+
+
+.. py:function:: sweep_member(cfg, seed, custom_module)
+
+   Return the single-seed config of one member of the seed sweep ``cfg``.
+
+   ``load_run_config`` leaves a sweep's ``custom`` section raw; this resolves it
+   against the member's config, as for a plain run with that seed.
 
 
 .. py:data:: InitialValueSource

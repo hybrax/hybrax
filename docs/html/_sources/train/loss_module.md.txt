@@ -88,7 +88,7 @@ targets are comparable; physical penalties belong in RAW, where the units mean s
 | `t_measured`, `n_measured` | Times, and the unpadded row count. |
 | `reaction_module` | The scales, via `inputs.reaction_module.SCALE_*`. |
 | `step` | Training step, or −1 outside training. For annealing. |
-| `jump_ts` | Control-discontinuity times, for masking near events. |
+| `jump_ts` | The solver's stops (the controls' jumps and kinks and `other_discrete_events`), for masking near them. Padded slots hold `+inf`, which the dense-mask helpers ignore. |
 | `auxiliary` | Whatever the reaction module passed along. |
 
 ### The masks are not optional

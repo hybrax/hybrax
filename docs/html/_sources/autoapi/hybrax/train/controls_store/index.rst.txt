@@ -417,8 +417,9 @@ Module Contents
    solve, such as scale setup in a `custom.py`.
    Discrete bolus/sample events are NOT controls here;
    the callbacks solve applies them as state jumps from the `*_event_*`
-   arrays. `jump_ts` carries genuine vector-field discontinuity times
-   (`BioProcess.discrete_events`) for the adaptive solver.
+   arrays. `jump_ts` carries the vector-field discontinuity times for the
+   adaptive solver, from :func:`hybrax.format.mechanistic.solver_stops`: the
+   controls' `jump_times`/`kink_times` and `BioProcess.other_discrete_events`.
 
    All non-array fields are ``eqx.field(static=True)`` so they live in
    the pytree treedef rather than as dynamic leaves.

@@ -342,6 +342,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/utils/index.html">hybrax.train.utils</a></li>
@@ -424,7 +425,7 @@ overview of what Hybrax can do, see the
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.training_data</span><span class="w"> </span><span class="kn">import</span> <span class="n">TrainingDataStore</span>
 
-<span class="n">FORMAT_VERSION</span> <span class="o">=</span> <span class="mi">5</span>
+<span class="n">FORMAT_VERSION</span> <span class="o">=</span> <span class="mi">7</span>
 <span class="n">_FLOW_SIGN_VALIDATION_VERSION</span> <span class="o">=</span> <span class="mi">1</span>
 <span class="n">_CONTROL_ARRAYS</span> <span class="o">=</span> <span class="p">(</span>
     <span class="s2">"spline_breaks"</span><span class="p">,</span>
@@ -498,13 +499,12 @@ overview of what Hybrax can do, see the
 <a class="viewcode-back" href="../../../autoapi/hybrax/train/runtime_artifact/index.html#hybrax.train.runtime_artifact.RuntimeArtifactFold">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">RuntimeArtifactFold</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""One LOO fold's identity: its index, test/train process sets, slug, and seed."""</span>
+<span class="w">    </span><span class="sd">"""One LOO fold's identity: its index, test/train process sets, and slug."""</span>
 
     <span class="n">idx</span><span class="p">:</span> <span class="nb">int</span>
     <span class="n">test</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
     <span class="n">train</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
-    <span class="n">slug</span><span class="p">:</span> <span class="nb">str</span>
-    <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span></div>
+    <span class="n">slug</span><span class="p">:</span> <span class="nb">str</span></div>
 
 
 
@@ -714,7 +714,6 @@ overview of what Hybrax can do, see the
     <span class="k">if</span> <span class="p">(</span>
         <span class="nb">type</span><span class="p">(</span><span class="n">fold</span><span class="o">.</span><span class="n">idx</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="nb">int</span>
         <span class="ow">or</span> <span class="n">fold</span><span class="o">.</span><span class="n">idx</span> <span class="o">&lt;</span> <span class="mi">0</span>
-        <span class="ow">or</span> <span class="nb">type</span><span class="p">(</span><span class="n">fold</span><span class="o">.</span><span class="n">seed</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="nb">int</span>
         <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">fold</span><span class="o">.</span><span class="n">slug</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span>
         <span class="ow">or</span> <span class="ow">not</span> <span class="n">fold</span><span class="o">.</span><span class="n">slug</span>
         <span class="ow">or</span> <span class="n">fold</span><span class="o">.</span><span class="n">slug</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"."</span><span class="p">,</span> <span class="s2">".."</span><span class="p">}</span>
@@ -1323,7 +1322,6 @@ overview of what Hybrax can do, see the
             <span class="s2">"test"</span><span class="p">,</span>
             <span class="s2">"train"</span><span class="p">,</span>
             <span class="s2">"slug"</span><span class="p">,</span>
-            <span class="s2">"seed"</span><span class="p">,</span>
         <span class="p">}:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">raw</span><span class="p">[</span><span class="s2">"test"</span><span class="p">],</span> <span class="nb">list</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">raw</span><span class="p">[</span><span class="s2">"train"</span><span class="p">],</span> <span class="nb">list</span><span class="p">):</span>
@@ -1333,7 +1331,6 @@ overview of what Hybrax can do, see the
             <span class="nb">tuple</span><span class="p">(</span><span class="n">raw</span><span class="p">[</span><span class="s2">"test"</span><span class="p">]),</span>
             <span class="nb">tuple</span><span class="p">(</span><span class="n">raw</span><span class="p">[</span><span class="s2">"train"</span><span class="p">]),</span>
             <span class="n">raw</span><span class="p">[</span><span class="s2">"slug"</span><span class="p">],</span>
-            <span class="n">raw</span><span class="p">[</span><span class="s2">"seed"</span><span class="p">],</span>
         <span class="p">)</span>
         <span class="n">_validate_fold</span><span class="p">(</span><span class="n">fold</span><span class="p">,</span> <span class="n">process_order</span><span class="p">,</span> <span class="n">augmentation_parents</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">fold</span>
@@ -1644,7 +1641,8 @@ overview of what Hybrax can do, see the
     <span class="k">if</span> <span class="nb">any</span><span class="p">(</span>
         <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">validated_controls</span><span class="p">[</span><span class="n">name</span><span class="p">]))</span>
         <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">float_arrays</span>
-        <span class="k">if</span> <span class="n">name</span> <span class="o">!=</span> <span class="s2">"spline_breaks"</span>
+        <span class="c1"># Padded with +inf; checked per row below.</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"spline_breaks"</span><span class="p">,</span> <span class="s2">"jump_ts"</span><span class="p">)</span>
     <span class="p">):</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"runtime controls contain non-finite values"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">validated_controls</span><span class="p">[</span><span class="s2">"min_V"</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">):</span>
@@ -1699,8 +1697,11 @@ overview of what Hybrax can do, see the
         <span class="n">active_jumps</span> <span class="o">=</span> <span class="n">jump_ts</span><span class="p">[</span><span class="n">row</span><span class="p">,</span> <span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">jump_lengths</span><span class="p">[</span><span class="n">row</span><span class="p">])]</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">_strictly_increasing</span><span class="p">(</span><span class="n">active_grid</span><span class="p">):</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"shared.controls.linear_grid: invalid active time axis"</span><span class="p">)</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">_strictly_increasing</span><span class="p">(</span><span class="n">active_jumps</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_outside_time_window</span><span class="p">(</span>
-            <span class="n">active_jumps</span><span class="p">,</span> <span class="n">start</span><span class="p">,</span> <span class="n">end</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">active_jumps</span><span class="p">))</span>
+            <span class="ow">or</span> <span class="ow">not</span> <span class="n">_strictly_increasing</span><span class="p">(</span><span class="n">active_jumps</span><span class="p">)</span>
+            <span class="ow">or</span> <span class="n">_outside_time_window</span><span class="p">(</span><span class="n">active_jumps</span><span class="p">,</span> <span class="n">start</span><span class="p">,</span> <span class="n">end</span><span class="p">)</span>
+            <span class="ow">or</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isposinf</span><span class="p">(</span><span class="n">jump_ts</span><span class="p">[</span><span class="n">row</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">jump_lengths</span><span class="p">[</span><span class="n">row</span><span class="p">])</span> <span class="p">:]))</span>
         <span class="p">):</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"shared.controls.jump_ts: invalid active time axis"</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">kind</span><span class="p">,</span> <span class="n">times</span><span class="p">,</span> <span class="n">strict_end</span> <span class="ow">in</span> <span class="p">(</span>

@@ -343,6 +343,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/utils/index.html">hybrax.train.utils</a></li>
@@ -400,19 +401,22 @@ directories portable, and what makes one loading function dangerous.</p>
 <section id="what-is-on-disk">
 <h2>What is on disk<a class="headerlink" href="#what-is-on-disk" title="Link to this heading">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">save_model</span></code> writes <strong>only the trainable partition</strong> to <code class="docutils literal notranslate"><span class="pre">params.eqx</span></code>. The static half (the controls store, the assembled <code class="docutils literal notranslate"><span class="pre">RhsOde</span></code>, the index tables, every <code class="docutils literal notranslate"><span class="pre">SCALE_*</span></code>) is
-<strong>always rebuilt</strong> at load time from the <code class="docutils literal notranslate"><span class="pre">prepared.json.gz</span></code> and <code class="docutils literal notranslate"><span class="pre">custom.py</span></code> bundled
-alongside.</p>
+<strong>always rebuilt</strong> at load time from the <code class="docutils literal notranslate"><span class="pre">prepared.json.gz</span></code> and (if the run configured
+one) the <code class="docutils literal notranslate"><span class="pre">custom.py</span></code> bundled alongside.</p>
 <p>Three consequences worth knowing:</p>
 <ul class="simple">
 <li><p>Checkpoints are small.</p></li>
 <li><p>A change in the controls store cannot cause a shape mismatch on load.</p></li>
 <li><p><strong>The <code class="docutils literal notranslate"><span class="pre">custom.py</span></code> is part of the model.</strong> Reconstruction runs your hooks again, so a run
-directory without it cannot be loaded.</p></li>
+that configured <code class="docutils literal notranslate"><span class="pre">custom_py</span></code> cannot be loaded without it.</p></li>
 </ul>
-<p>Every run, and by default every checkpoint directory, is self-contained:</p>
+<p>Every <code class="docutils literal notranslate"><span class="pre">train</span></code> run, and by default every checkpoint directory, is self-contained. A
+<a class="reference internal" href="loo.html#what-it-produces"><span class="std std-ref">LOO fold directory</span></a> is not: it reads the LOO root’s prepared
+data.</p>
+<p>A <code class="docutils literal notranslate"><span class="pre">train</span></code> run directory:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>run/
 ├── config.json          exactly what was run
-├── custom.py            your hooks, frozen
+├── custom.py            your hooks, frozen, if custom_py is configured
 ├── prepared.json.gz     the data, frozen
 ├── metrics.csv          per-step loss and timing
 ├── losses.csv           final per-process, per-target loss
@@ -421,14 +425,21 @@ directory without it cannot be loaded.</p></li>
 ├── grad_norm_curve.png  drawn at the end
 ├── model/
 │   ├── params.eqx       trainable parameters only
-│   └── opt_state.eqx    optimizer state, for resuming
+│   └── opt_state.eqx    optimizer state, for your own restoration code
 └── checkpoints/
-    ├── step_NNNNN/      checkpoint params, optimizer, config, custom.py, data,
-    │                   train_state.json, and optional holdout_predictions.csv
-    ├── latest          points to the newest written checkpoint (copy if no symlinks)
-    └── retention.json  best checkpoint ranking, when retention is enabled
+    ├── step_NNNNN/
+    │   ├── config.json
+    │   ├── params.eqx
+    │   ├── opt_state.eqx
+    │   ├── train_state.json
+    │   ├── custom.py                if custom_py is configured
+    │   ├── prepared.json.gz         if checkpoint.bundle_prepared (default true)
+    │   └── holdout_predictions.csv  if the holdout includes original processes
+    ├── latest           points to the newest written checkpoint (copy if no symlinks)
+    └── retention.json   best checkpoint ranking, when retention is enabled
 </pre></div>
 </div>
+<p>If drawing a PNG fails, training logs the error and skips it.</p>
 <p>You can copy a run directory to another machine and load it, provided Hybrax is
 installed.</p>
 </section>
@@ -521,7 +532,8 @@ To get a wrapper before training, use
 <section id="gotchas">
 <h2>Gotchas<a class="headerlink" href="#gotchas" title="Link to this heading">¶</a></h2>
 <ul class="simple">
-<li><p><strong>A run directory without its <code class="docutils literal notranslate"><span class="pre">custom.py</span></code> cannot be loaded.</strong> Reconstruction needs it.</p></li>
+<li><p><strong>A run that configured <code class="docutils literal notranslate"><span class="pre">custom_py</span></code> cannot be loaded without its <code class="docutils literal notranslate"><span class="pre">custom.py</span></code>.</strong>
+Reconstruction needs it.</p></li>
 <li><p><strong>Checkpoint directories work anywhere a run directory does</strong>: including as <code class="docutils literal notranslate"><span class="pre">models</span></code>
 entries for <code class="docutils literal notranslate"><span class="pre">forward</span></code>.</p></li>
 <li><p><strong>Loading resolves paths in a fixed order</strong>, preferring the directory’s own bundled

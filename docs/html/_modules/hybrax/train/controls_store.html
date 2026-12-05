@@ -342,6 +342,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/utils/index.html">hybrax.train.utils</a></li>
@@ -423,7 +424,7 @@ overview of what Hybrax can do, see the
     <span class="n">BioProcess</span><span class="p">,</span>
     <span class="n">BioProcessCollection</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.mechanistic</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_process_ordering</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.mechanistic</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_process_ordering</span><span class="p">,</span> <span class="n">solver_stops</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.serialization</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_process_collection</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.time_series.spline_ops</span><span class="w"> </span><span class="kn">import</span> <span class="n">rebase_piece</span>
 
@@ -564,20 +565,6 @@ overview of what Hybrax can do, see the
                 <span class="n">measurements_per_gap</span><span class="p">,</span> <span class="nb">int</span><span class="p">(((</span><span class="n">padded</span> <span class="o">&gt;</span> <span class="n">lo</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">padded</span> <span class="o">&lt;=</span> <span class="n">hi</span><span class="p">))</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span>
             <span class="p">)</span>
     <span class="k">return</span> <span class="n">gap_fraction</span><span class="p">,</span> <span class="n">measurements_per_gap</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">_discrete_event_jump_ts</span><span class="p">(</span><span class="n">process</span><span class="p">:</span> <span class="n">BioProcess</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">float</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""Sorted unique vector-field discontinuity times from ``discrete_events``.</span>
-
-<span class="sd">    These are genuine jumps in the controls/vector field (e.g. discrete steps in</span>
-<span class="sd">    controlled process variables) wired to ``PIDController(jump_ts=...)`` — NOT</span>
-<span class="sd">    the bolus/sample state-jump events, which the callbacks solve handles via its</span>
-<span class="sd">    own ``*_event_*`` arrays. Empty when the process declares no discrete events.</span>
-<span class="sd">    """</span>
-    <span class="n">de</span> <span class="o">=</span> <span class="n">process</span><span class="o">.</span><span class="n">discrete_events</span>
-    <span class="k">if</span> <span class="n">de</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">de</span><span class="o">.</span><span class="n">times</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">return</span> <span class="p">[]</span>
-    <span class="k">return</span> <span class="nb">sorted</span><span class="p">({</span><span class="nb">float</span><span class="p">(</span><span class="n">t</span><span class="p">)</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">de</span><span class="o">.</span><span class="n">times</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">()})</span>
 
 
 <span class="n">_DEFAULT_CONTINUITY_SIDE</span> <span class="o">=</span> <span class="s2">"right"</span>
@@ -895,8 +882,9 @@ overview of what Hybrax can do, see the
 <span class="sd">    solve, such as scale setup in a `custom.py`.</span>
 <span class="sd">    Discrete bolus/sample events are NOT controls here;</span>
 <span class="sd">    the callbacks solve applies them as state jumps from the `*_event_*`</span>
-<span class="sd">    arrays. `jump_ts` carries genuine vector-field discontinuity times</span>
-<span class="sd">    (`BioProcess.discrete_events`) for the adaptive solver.</span>
+<span class="sd">    arrays. `jump_ts` carries the vector-field discontinuity times for the</span>
+<span class="sd">    adaptive solver, from :func:`hybrax.format.mechanistic.solver_stops`: the</span>
+<span class="sd">    controls' `jump_times`/`kink_times` and `BioProcess.other_discrete_events`.</span>
 
 <span class="sd">    All non-array fields are ``eqx.field(static=True)`` so they live in</span>
 <span class="sd">    the pytree treedef rather than as dynamic leaves.</span>
@@ -1317,7 +1305,8 @@ overview of what Hybrax can do, see the
     <span class="n">control_values</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span>
     <span class="c1"># Stacked right-clamped control derivatives, same shape as `control_values`.</span>
     <span class="n">control_derivatives</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span>
-    <span class="c1"># Stacked padded jump-time arrays, shape `[n_processes, max_jump_ts_length]`.</span>
+    <span class="c1"># Stacked jump-time arrays padded with +inf, shape</span>
+    <span class="c1"># `[n_processes, max_jump_ts_length]`.</span>
     <span class="n">jump_ts</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span>
     <span class="c1"># Active linear-grid lengths per process.</span>
     <span class="n">grid_lengths</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span>
@@ -1514,7 +1503,7 @@ overview of what Hybrax can do, see the
         <span class="n">event_metadata_by_process</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="n">linear_payloads</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="n">spline_payloads</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
-        <span class="n">jump_ts_by_process</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="n">jump_ts_by_process</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="n">max_grid_length</span> <span class="o">=</span> <span class="mi">0</span>
         <span class="n">max_spline_breaks</span> <span class="o">=</span> <span class="mi">0</span>
         <span class="n">max_jump_ts_length</span> <span class="o">=</span> <span class="mi">0</span>
@@ -1540,7 +1529,7 @@ overview of what Hybrax can do, see the
             <span class="n">spline_payload</span> <span class="o">=</span> <span class="n">build_spline_payload</span><span class="p">(</span>
                 <span class="p">[</span><span class="n">bundle</span><span class="o">.</span><span class="n">sources_by_name</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">spline_names</span><span class="p">]</span>
             <span class="p">)</span>
-            <span class="n">jump_ts</span> <span class="o">=</span> <span class="n">_discrete_event_jump_ts</span><span class="p">(</span><span class="n">process</span><span class="p">)</span>
+            <span class="n">jump_ts</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">solver_stops</span><span class="p">(</span><span class="n">process</span><span class="p">)</span>
             <span class="n">event_metadata_by_process</span><span class="p">[</span><span class="n">process_name</span><span class="p">]</span> <span class="o">=</span> <span class="n">event_md</span>
             <span class="n">linear_payloads</span><span class="p">[</span><span class="n">process_name</span><span class="p">]</span> <span class="o">=</span> <span class="n">payload</span>
             <span class="n">spline_payloads</span><span class="p">[</span><span class="n">process_name</span><span class="p">]</span> <span class="o">=</span> <span class="n">spline_payload</span>
@@ -1565,7 +1554,9 @@ overview of what Hybrax can do, see the
             <span class="p">(</span><span class="n">n_processes</span><span class="p">,</span> <span class="n">max_grid_length</span><span class="p">,</span> <span class="n">n_linear</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span>
         <span class="p">)</span>
         <span class="n">control_derivative_rows</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">control_value_rows</span><span class="p">)</span>
-        <span class="n">jump_ts_rows</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">n_processes</span><span class="p">,</span> <span class="n">max_jump_ts_length</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+        <span class="c1"># Padded with +inf, which the solver's controller and the dense masks</span>
+        <span class="c1"># ignore, so the rows are used as they are.</span>
+        <span class="n">jump_ts_rows</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">((</span><span class="n">n_processes</span><span class="p">,</span> <span class="n">max_jump_ts_length</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">)</span>
         <span class="n">grid_lengths</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="n">n_processes</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span>
         <span class="n">jump_ts_lengths</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="n">n_processes</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span>
         <span class="n">min_V_rows</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="n">n_processes</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>

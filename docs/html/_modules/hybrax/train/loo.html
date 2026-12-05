@@ -342,6 +342,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/utils/index.html">hybrax.train.utils</a></li>
@@ -387,12 +388,14 @@ overview of what Hybrax can do, see the
 
 <span class="sd">Config-driven, mirroring ``train``: a ``loo`` section in the run config defines</span>
 <span class="sd">the folds (:class:`~hybrax.train.run_config.HoldoutSet` entries in</span>
-<span class="sd">``per_fold_holdout_sets``, or classic leave-one-out when omitted) and the</span>
-<span class="sd">fold-level parallelism.</span>
+<span class="sd">``per_fold_holdout_sets``, or classic leave-one-out when omitted); the</span>
+<span class="sd">``parallel`` section sets how many folds train at once.</span>
 
-<span class="sd">Each fold trains in its own subprocess for isolation and CPU leasing.</span>
-<span class="sd">The orchestrator limits the concurrent folds to the CPU budget,</span>
-<span class="sd">then aggregates on-disk losses into ``loo_summary.csv`` / ``loo_aggregate.json``.</span>
+<span class="sd">Each fold trains in its own subprocess for isolation. The orchestrator limits</span>
+<span class="sd">the concurrent folds to the CPU budget, then aggregates on-disk losses into</span>
+<span class="sd">``loo_summary.csv`` / ``loo_aggregate.json``. Every fold trains with</span>
+<span class="sd">``train.seed``. A seed list (a seed sweep) repeats the whole LOO run once per</span>
+<span class="sd">seed in ``seed_&lt;seed&gt;/``; all seeds share one runtime artifact and one job pool.</span>
 <span class="sd">``run_loo_cv(resume=True)`` skips identity-matched complete folds.</span>
 
 <span class="sd">This module stays a thin orchestrator on top of the harness preparation,</span>
@@ -412,7 +415,6 @@ overview of what Hybrax can do, see the
 <span class="kn">import</span><span class="w"> </span><span class="nn">statistics</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">concurrent.futures</span><span class="w"> </span><span class="kn">import</span> <span class="n">ThreadPoolExecutor</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
@@ -437,7 +439,14 @@ overview of what Hybrax can do, see the
     <span class="n">train_harness_config_from_run_config</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.postprocessing</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_cross_fold_loss_curves</span><span class="p">,</span> <span class="n">save_model_metadata</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.run_config</span><span class="w"> </span><span class="kn">import</span> <span class="n">LooConfig</span><span class="p">,</span> <span class="n">PredictionScope</span><span class="p">,</span> <span class="n">RunConfig</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.run_config</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">LooConfig</span><span class="p">,</span>
+    <span class="n">PredictionScope</span><span class="p">,</span>
+    <span class="n">RunConfig</span><span class="p">,</span>
+    <span class="n">run_seeds</span><span class="p">,</span>
+    <span class="n">seed_dir</span><span class="p">,</span>
+    <span class="n">sweep_member</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.runtime_artifact</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">FORMAT_VERSION</span><span class="p">,</span>
     <span class="n">RhsNames</span><span class="p">,</span>
@@ -462,6 +471,7 @@ overview of what Hybrax can do, see the
     <span class="n">update_json</span><span class="p">,</span>
     <span class="n">write_json</span><span class="p">,</span>
 <span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.sweep</span><span class="w"> </span><span class="kn">import</span> <span class="n">Job</span><span class="p">,</span> <span class="n">compute_parallel_runs</span><span class="p">,</span> <span class="n">run_job_pool</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.training_data</span><span class="w"> </span><span class="kn">import</span> <span class="n">TrainingDataStore</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.validate</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">ensure_prepared_training_semantics</span><span class="p">,</span>
@@ -493,8 +503,7 @@ overview of what Hybrax can do, see the
     <span class="n">idx</span><span class="p">:</span> <span class="nb">int</span>
     <span class="n">test</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
     <span class="n">train</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
-    <span class="n">slug</span><span class="p">:</span> <span class="nb">str</span>
-    <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span></div>
+    <span class="n">slug</span><span class="p">:</span> <span class="nb">str</span></div>
 
 
 
@@ -505,7 +514,6 @@ overview of what Hybrax can do, see the
 <span class="w">    </span><span class="sd">"""Outputs of a single executed fold (returned by :func:`run_single_fold`)."""</span>
 
     <span class="n">fold</span><span class="p">:</span> <span class="n">Fold</span>
-    <span class="n">fold_seed</span><span class="p">:</span> <span class="nb">int</span>
     <span class="n">train_result</span><span class="p">:</span> <span class="n">TrainHarnessResult</span>
     <span class="n">forward_result</span><span class="p">:</span> <span class="n">ForwardResult</span>
     <span class="n">fold_dir</span><span class="p">:</span> <span class="n">Path</span></div>
@@ -516,14 +524,23 @@ overview of what Hybrax can do, see the
 <a class="viewcode-back" href="../../../autoapi/hybrax/train/loo/index.html#hybrax.train.loo.LOOResult">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">LOOResult</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Outputs of a full LOO sweep (returned by :func:`run_loo_cv`)."""</span>
+<span class="w">    </span><span class="sd">"""Outputs of a full LOO run (returned by :func:`run_loo_cv`).</span>
 
+<span class="sd">    ``run_dirs`` holds one LOO run directory, or one ``seed_&lt;seed&gt;/`` directory</span>
+<span class="sd">    per seed of a seed sweep (``seeds``, ``None`` for a plain run). Each holds</span>
+<span class="sd">    ``folds/&lt;slug&gt;/``, ``loo_summary.csv`` and ``loo_aggregate.json``;</span>
+<span class="sd">    ``aggregates`` are those aggregates, in the same order. ``fold_dirs`` lists</span>
+<span class="sd">    every fold directory, seed by seed. ``runs`` is how many</span>
+<span class="sd">    folds trained at once, each with ``workers_per_run`` gradient workers.</span>
+<span class="sd">    """</span>
+
+    <span class="n">run_dirs</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Path</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
+    <span class="n">seeds</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
     <span class="n">fold_dirs</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Path</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
+    <span class="n">n_folds</span><span class="p">:</span> <span class="nb">int</span>
     <span class="n">runs</span><span class="p">:</span> <span class="nb">int</span>
     <span class="n">workers_per_run</span><span class="p">:</span> <span class="nb">int</span>
-    <span class="n">summary_csv_path</span><span class="p">:</span> <span class="n">Path</span>
-    <span class="n">aggregate_json_path</span><span class="p">:</span> <span class="n">Path</span>
-    <span class="n">aggregate</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span></div>
+    <span class="n">aggregates</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="o">...</span><span class="p">]</span></div>
 
 
 
@@ -533,7 +550,6 @@ overview of what Hybrax can do, see the
         <span class="n">test</span><span class="o">=</span><span class="n">fold</span><span class="o">.</span><span class="n">test</span><span class="p">,</span>
         <span class="n">train</span><span class="o">=</span><span class="n">fold</span><span class="o">.</span><span class="n">train</span><span class="p">,</span>
         <span class="n">slug</span><span class="o">=</span><span class="n">fold</span><span class="o">.</span><span class="n">slug</span><span class="p">,</span>
-        <span class="n">seed</span><span class="o">=</span><span class="n">fold</span><span class="o">.</span><span class="n">seed</span><span class="p">,</span>
     <span class="p">)</span>
 
 
@@ -778,7 +794,6 @@ overview of what Hybrax can do, see the
 <span class="k">def</span><span class="w"> </span><span class="nf">resolve_folds</span><span class="p">(</span>
     <span class="n">collection</span><span class="p">:</span> <span class="n">BioProcessCollection</span><span class="p">,</span>
     <span class="n">loo_cfg</span><span class="p">:</span> <span class="n">LooConfig</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">base_seed</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">data_processes</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Fold</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
@@ -856,7 +871,6 @@ overview of what Hybrax can do, see the
                     <span class="c1"># No length cap, unlike _fold_slug: names that were</span>
                     <span class="c1"># already safe keep their directory, so resume still works.</span>
                     <span class="n">slug</span><span class="o">=</span><span class="n">_safe_slug_chars</span><span class="p">(</span><span class="n">parent</span><span class="p">),</span>
-                    <span class="n">seed</span><span class="o">=</span><span class="n">base_seed</span> <span class="o">+</span> <span class="n">idx</span><span class="p">,</span>
                 <span class="p">)</span>
             <span class="p">)</span>
         <span class="n">_check_unique_slugs</span><span class="p">(</span><span class="n">folds</span><span class="p">)</span>
@@ -885,36 +899,9 @@ overview of what Hybrax can do, see the
                 <span class="sa">f</span><span class="s2">"loo fold </span><span class="si">{</span><span class="n">idx</span><span class="si">}</span><span class="s2"> (test=</span><span class="si">{</span><span class="nb">list</span><span class="p">(</span><span class="n">test</span><span class="p">)</span><span class="si">}</span><span class="s2">) has no train processes"</span>
             <span class="p">)</span>
         <span class="n">slug</span> <span class="o">=</span> <span class="n">_slug_from_name</span><span class="p">(</span><span class="n">hs</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">idx</span><span class="p">)</span> <span class="k">if</span> <span class="n">hs</span><span class="o">.</span><span class="n">name</span> <span class="k">else</span> <span class="n">_fold_slug</span><span class="p">(</span><span class="n">test</span><span class="p">,</span> <span class="n">idx</span><span class="p">)</span>
-        <span class="n">folds</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-            <span class="n">Fold</span><span class="p">(</span>
-                <span class="n">idx</span><span class="o">=</span><span class="n">idx</span><span class="p">,</span>
-                <span class="n">test</span><span class="o">=</span><span class="n">test</span><span class="p">,</span>
-                <span class="n">train</span><span class="o">=</span><span class="n">train</span><span class="p">,</span>
-                <span class="n">slug</span><span class="o">=</span><span class="n">slug</span><span class="p">,</span>
-                <span class="n">seed</span><span class="o">=</span><span class="n">base_seed</span> <span class="o">+</span> <span class="n">idx</span><span class="p">,</span>
-            <span class="p">)</span>
-        <span class="p">)</span>
+        <span class="n">folds</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">Fold</span><span class="p">(</span><span class="n">idx</span><span class="o">=</span><span class="n">idx</span><span class="p">,</span> <span class="n">test</span><span class="o">=</span><span class="n">test</span><span class="p">,</span> <span class="n">train</span><span class="o">=</span><span class="n">train</span><span class="p">,</span> <span class="n">slug</span><span class="o">=</span><span class="n">slug</span><span class="p">))</span>
     <span class="n">_check_unique_slugs</span><span class="p">(</span><span class="n">folds</span><span class="p">)</span>
     <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">folds</span><span class="p">)</span></div>
-
-
-
-<span class="c1"># ---------------------------------------------------------------------------</span>
-<span class="c1"># Parallelism sizing</span>
-<span class="c1"># ---------------------------------------------------------------------------</span>
-
-
-<div class="viewcode-block" id="compute_parallel_folds">
-<a class="viewcode-back" href="../../../autoapi/hybrax/train/loo/index.html#hybrax.train.loo.compute_parallel_folds">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">compute_parallel_folds</span><span class="p">(</span>
-    <span class="n">n_folds</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">n_cpu</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">runs</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">workers_per_run</span><span class="p">:</span> <span class="nb">int</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Return how many folds train at once.</span>
-
-<span class="sd">    That is the requested ``runs``, capped at the fold count and reduced until</span>
-<span class="sd">    ``runs * workers_per_run &lt;= n_cpu`` (but never below one fold).</span>
-<span class="sd">    """</span>
-    <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">min</span><span class="p">(</span><span class="n">runs</span><span class="p">,</span> <span class="n">n_folds</span><span class="p">,</span> <span class="n">n_cpu</span> <span class="o">//</span> <span class="n">workers_per_run</span><span class="p">))</span></div>
 
 
 
@@ -938,9 +925,13 @@ overview of what Hybrax can do, see the
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_worker_cmd</span><span class="p">(</span>
-    <span class="n">config_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">artifact_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">fold_idx</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="n">config_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="n">artifact_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="n">fold_idx</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-    <span class="k">return</span> <span class="p">[</span>
+    <span class="n">cmd</span> <span class="o">=</span> <span class="p">[</span>
         <span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="p">,</span>
         <span class="s2">"-m"</span><span class="p">,</span>
         <span class="s2">"hybrax.train.cli"</span><span class="p">,</span>
@@ -954,12 +945,7 @@ overview of what Hybrax can do, see the
         <span class="s2">"--fold"</span><span class="p">,</span>
         <span class="nb">str</span><span class="p">(</span><span class="n">fold_idx</span><span class="p">),</span>
     <span class="p">]</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">_worker_env</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
-    <span class="n">env</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">)</span>
-    <span class="n">env</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">"JAX_PLATFORMS"</span><span class="p">,</span> <span class="s2">"cpu"</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">env</span>
+    <span class="k">return</span> <span class="n">cmd</span> <span class="k">if</span> <span class="n">seed</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">[</span><span class="o">*</span><span class="n">cmd</span><span class="p">,</span> <span class="s2">"--seed"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">seed</span><span class="p">)]</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_dispatch_producer</span><span class="p">(</span><span class="n">config_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
@@ -967,46 +953,6 @@ overview of what Hybrax can do, see the
     <span class="k">return</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
         <span class="n">_producer_cmd</span><span class="p">(</span><span class="n">config_path</span><span class="p">,</span> <span class="n">output_dir</span><span class="p">),</span> <span class="n">check</span><span class="o">=</span><span class="kc">False</span>
     <span class="p">)</span><span class="o">.</span><span class="n">returncode</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">_dispatch_worker</span><span class="p">(</span>
-    <span class="n">config_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
-    <span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
-    <span class="n">artifact_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
-    <span class="n">fold_idx</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Run one fold subprocess. Returns its exit code."""</span>
-    <span class="n">proc</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">Popen</span><span class="p">(</span>
-        <span class="n">_worker_cmd</span><span class="p">(</span><span class="n">config_path</span><span class="p">,</span> <span class="n">output_dir</span><span class="p">,</span> <span class="n">artifact_path</span><span class="p">,</span> <span class="n">fold_idx</span><span class="p">),</span>
-        <span class="n">env</span><span class="o">=</span><span class="n">_worker_env</span><span class="p">(),</span>
-    <span class="p">)</span>
-    <span class="k">return</span> <span class="n">proc</span><span class="o">.</span><span class="n">wait</span><span class="p">()</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">_dispatch_pool</span><span class="p">(</span>
-    <span class="n">config_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
-    <span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
-    <span class="n">artifact_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
-    <span class="n">folds</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Fold</span><span class="p">],</span>
-    <span class="n">parallel</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Run ``folds`` in a pool of ``parallel`` worker subprocesses."""</span>
-    <span class="n">failures</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">_run</span><span class="p">(</span><span class="n">fold</span><span class="p">:</span> <span class="n">Fold</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">try</span><span class="p">:</span>
-            <span class="n">rc</span> <span class="o">=</span> <span class="n">_dispatch_worker</span><span class="p">(</span><span class="n">config_path</span><span class="p">,</span> <span class="n">output_dir</span><span class="p">,</span> <span class="n">artifact_path</span><span class="p">,</span> <span class="n">fold</span><span class="o">.</span><span class="n">idx</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">rc</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
-                <span class="n">failures</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">fold</span><span class="o">.</span><span class="n">slug</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"exit </span><span class="si">{</span><span class="n">rc</span><span class="si">}</span><span class="s2">"</span><span class="p">))</span>
-        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 - record, don't abort other folds</span>
-            <span class="n">failures</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">fold</span><span class="o">.</span><span class="n">slug</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">))</span>
-
-    <span class="k">with</span> <span class="n">ThreadPoolExecutor</span><span class="p">(</span><span class="n">max_workers</span><span class="o">=</span><span class="n">parallel</span><span class="p">)</span> <span class="k">as</span> <span class="n">pool</span><span class="p">:</span>
-        <span class="nb">list</span><span class="p">(</span><span class="n">pool</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">_run</span><span class="p">,</span> <span class="n">folds</span><span class="p">))</span>
-
-    <span class="k">if</span> <span class="n">failures</span><span class="p">:</span>
-        <span class="n">detail</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">slug</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">why</span><span class="si">}</span><span class="s2">)"</span> <span class="k">for</span> <span class="n">slug</span><span class="p">,</span> <span class="n">why</span> <span class="ow">in</span> <span class="n">failures</span><span class="p">)</span>
-        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"LOO fold(s) failed: </span><span class="si">{</span><span class="n">detail</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
 
 <span class="c1"># ---------------------------------------------------------------------------</span>
@@ -1021,7 +967,6 @@ overview of what Hybrax can do, see the
 <span class="w">    </span><span class="sd">"""Collection-free inputs for one fold's training."""</span>
 
     <span class="n">fold</span><span class="p">:</span> <span class="n">Fold</span>
-    <span class="n">fold_seed</span><span class="p">:</span> <span class="nb">int</span>
     <span class="n">fold_dir</span><span class="p">:</span> <span class="n">Path</span>
     <span class="n">fold_custom</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span>
     <span class="n">config_json</span><span class="p">:</span> <span class="n">Path</span>
@@ -1037,7 +982,6 @@ overview of what Hybrax can do, see the
 <span class="w">    </span><span class="sd">"""Lean inputs retained for one fold's final evaluation."""</span>
 
     <span class="n">fold</span><span class="p">:</span> <span class="n">Fold</span>
-    <span class="n">fold_seed</span><span class="p">:</span> <span class="nb">int</span>
     <span class="n">fold_dir</span><span class="p">:</span> <span class="n">Path</span>
     <span class="n">config_json</span><span class="p">:</span> <span class="n">Path</span>
     <span class="n">config</span><span class="p">:</span> <span class="n">TrainHarnessConfig</span>
@@ -1062,7 +1006,6 @@ overview of what Hybrax can do, see the
     <span class="n">effective_cfg</span> <span class="o">=</span> <span class="n">cfg</span><span class="o">.</span><span class="n">model_copy</span><span class="p">(</span>
         <span class="n">update</span><span class="o">=</span><span class="p">{</span>
             <span class="s2">"data"</span><span class="p">:</span> <span class="n">cfg</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">model_copy</span><span class="p">(</span><span class="n">update</span><span class="o">=</span><span class="p">{</span><span class="s2">"processes"</span><span class="p">:</span> <span class="n">fold</span><span class="o">.</span><span class="n">train</span><span class="p">}),</span>
-            <span class="s2">"train"</span><span class="p">:</span> <span class="n">cfg</span><span class="o">.</span><span class="n">train</span><span class="o">.</span><span class="n">model_copy</span><span class="p">(</span><span class="n">update</span><span class="o">=</span><span class="p">{</span><span class="s2">"seed"</span><span class="p">:</span> <span class="n">fold</span><span class="o">.</span><span class="n">seed</span><span class="p">}),</span>
             <span class="s2">"output"</span><span class="p">:</span> <span class="n">cfg</span><span class="o">.</span><span class="n">output</span><span class="o">.</span><span class="n">model_copy</span><span class="p">(</span><span class="n">update</span><span class="o">=</span><span class="p">{</span><span class="s2">"dir"</span><span class="p">:</span> <span class="n">fold_dir</span><span class="o">.</span><span class="n">resolve</span><span class="p">()}),</span>
             <span class="s2">"custom_py"</span><span class="p">:</span> <span class="n">fold_custom</span><span class="p">,</span>
         <span class="p">}</span>
@@ -1075,9 +1018,17 @@ overview of what Hybrax can do, see the
 <span class="k">def</span><span class="w"> </span><span class="nf">produce_runtime_artifact</span><span class="p">(</span>
     <span class="o">*</span><span class="p">,</span> <span class="n">cfg</span><span class="p">:</span> <span class="n">RunConfig</span><span class="p">,</span> <span class="n">custom_module</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">bundle_path</span><span class="p">:</span> <span class="n">Path</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Collection-owning, short-lived producer for all fold runtime inputs."""</span>
+<span class="w">    </span><span class="sd">"""Collection-owning, short-lived producer for all fold runtime inputs.</span>
+
+<span class="sd">    A seed sweep writes one artifact for all of its seeds. Its scales come from</span>
+<span class="sd">    the first seed's config, so ``estimate_all_scales`` must not depend on</span>
+<span class="sd">    ``train.seed``.</span>
+<span class="sd">    """</span>
     <span class="k">if</span> <span class="n">cfg</span><span class="o">.</span><span class="n">data</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"LOO requires data"</span><span class="p">)</span>
+    <span class="n">seeds</span> <span class="o">=</span> <span class="n">run_seeds</span><span class="p">(</span><span class="n">cfg</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">seeds</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">cfg</span> <span class="o">=</span> <span class="n">sweep_member</span><span class="p">(</span><span class="n">cfg</span><span class="p">,</span> <span class="n">seeds</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">custom_module</span><span class="p">)</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.serialization</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_process_collection</span>
 
     <span class="n">collection</span> <span class="o">=</span> <span class="n">load_process_collection</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">prepared</span><span class="p">)</span>
@@ -1091,12 +1042,7 @@ overview of what Hybrax can do, see the
         <span class="p">)</span>
     <span class="c1"># prepared.json may not come from `prepare`, so check every name again.</span>
     <span class="n">ensure_valid_process_file_names</span><span class="p">(</span><span class="n">collection</span><span class="p">)</span>
-    <span class="n">folds</span> <span class="o">=</span> <span class="n">resolve_folds</span><span class="p">(</span>
-        <span class="n">collection</span><span class="p">,</span>
-        <span class="n">cfg</span><span class="o">.</span><span class="n">loo</span><span class="p">,</span>
-        <span class="nb">int</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">train</span><span class="o">.</span><span class="n">seed</span><span class="p">),</span>
-        <span class="n">data_processes</span><span class="o">=</span><span class="n">cfg</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">processes</span><span class="p">,</span>
-    <span class="p">)</span>
+    <span class="n">folds</span> <span class="o">=</span> <span class="n">resolve_folds</span><span class="p">(</span><span class="n">collection</span><span class="p">,</span> <span class="n">cfg</span><span class="o">.</span><span class="n">loo</span><span class="p">,</span> <span class="n">data_processes</span><span class="o">=</span><span class="n">cfg</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">processes</span><span class="p">)</span>
     <span class="n">store</span> <span class="o">=</span> <span class="n">TrainingDataStore</span><span class="o">.</span><span class="n">from_collection</span><span class="p">(</span>
         <span class="n">collection</span><span class="p">,</span>
         <span class="n">target_variable_order</span><span class="o">=</span><span class="n">cfg</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">targets</span><span class="p">,</span>
@@ -1141,8 +1087,24 @@ overview of what Hybrax can do, see the
 
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_seed_run</span><span class="p">(</span>
+    <span class="n">cfg</span><span class="p">:</span> <span class="n">RunConfig</span><span class="p">,</span> <span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">custom_module</span><span class="p">:</span> <span class="n">Any</span> <span class="o">|</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">RunConfig</span><span class="p">,</span> <span class="n">Path</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Return the single-seed config and run directory of one LOO job.</span>
+
+<span class="sd">    A plain LOO run is its own run directory. A seed sweep runs each seed as a</span>
+<span class="sd">    LOO run in ``seed_&lt;seed&gt;/`` under ``output_dir``.</span>
+<span class="sd">    """</span>
+    <span class="n">seeds</span> <span class="o">=</span> <span class="n">run_seeds</span><span class="p">(</span><span class="n">cfg</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">seeds</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">seed</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">cfg</span><span class="p">,</span> <span class="n">output_dir</span>
+    <span class="k">if</span> <span class="n">seeds</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">seed</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">seeds</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"LOO fold seed </span><span class="si">{</span><span class="n">seed</span><span class="si">}</span><span class="s2"> does not match train.seed </span><span class="si">{</span><span class="n">seeds</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">sweep_member</span><span class="p">(</span><span class="n">cfg</span><span class="p">,</span> <span class="n">seed</span><span class="p">,</span> <span class="n">custom_module</span><span class="p">),</span> <span class="n">seed_dir</span><span class="p">(</span><span class="n">output_dir</span><span class="p">,</span> <span class="n">seed</span><span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_fold_from_record</span><span class="p">(</span><span class="n">fold</span><span class="p">:</span> <span class="n">RuntimeArtifactFold</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Fold</span><span class="p">:</span>
-    <span class="k">return</span> <span class="n">Fold</span><span class="p">(</span><span class="n">fold</span><span class="o">.</span><span class="n">idx</span><span class="p">,</span> <span class="n">fold</span><span class="o">.</span><span class="n">test</span><span class="p">,</span> <span class="n">fold</span><span class="o">.</span><span class="n">train</span><span class="p">,</span> <span class="n">fold</span><span class="o">.</span><span class="n">slug</span><span class="p">,</span> <span class="n">fold</span><span class="o">.</span><span class="n">seed</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">Fold</span><span class="p">(</span><span class="n">fold</span><span class="o">.</span><span class="n">idx</span><span class="p">,</span> <span class="n">fold</span><span class="o">.</span><span class="n">test</span><span class="p">,</span> <span class="n">fold</span><span class="o">.</span><span class="n">train</span><span class="p">,</span> <span class="n">fold</span><span class="o">.</span><span class="n">slug</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_fold_harness_config</span><span class="p">(</span><span class="n">effective_cfg</span><span class="p">:</span> <span class="n">RunConfig</span><span class="p">,</span> <span class="n">fold</span><span class="p">:</span> <span class="n">Fold</span><span class="p">,</span> <span class="n">fold_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">):</span>
@@ -1210,8 +1172,14 @@ overview of what Hybrax can do, see the
     <span class="n">bundle_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
     <span class="n">artifact_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
     <span class="n">fold_idx</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PreparedFold</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Prepare one fold solely from its validated runtime artifact."""</span>
+<span class="w">    </span><span class="sd">"""Prepare one fold solely from its validated runtime artifact.</span>
+
+<span class="sd">    In a seed sweep, ``seed`` selects the sweep member: the fold trains with that</span>
+<span class="sd">    seed into ``seed_&lt;seed&gt;/folds/&lt;slug&gt;`` under ``output_dir``.</span>
+<span class="sd">    """</span>
+    <span class="n">cfg</span><span class="p">,</span> <span class="n">run_dir</span> <span class="o">=</span> <span class="n">_seed_run</span><span class="p">(</span><span class="n">cfg</span><span class="p">,</span> <span class="n">output_dir</span><span class="p">,</span> <span class="n">seed</span><span class="p">,</span> <span class="n">custom_module</span><span class="p">)</span>
     <span class="n">expected_path</span><span class="p">,</span> <span class="n">metadata</span> <span class="o">=</span> <span class="n">_runtime_metadata</span><span class="p">(</span>
         <span class="n">output_dir</span><span class="p">,</span> <span class="n">bundle_path</span><span class="o">=</span><span class="n">bundle_path</span><span class="p">,</span> <span class="n">custom_path</span><span class="o">=</span><span class="n">cfg</span><span class="o">.</span><span class="n">custom_py</span>
     <span class="p">)</span>
@@ -1226,7 +1194,7 @@ overview of what Hybrax can do, see the
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"runtime artifact selected fold does not match manifest"</span><span class="p">)</span>
     <span class="n">fold</span> <span class="o">=</span> <span class="n">_fold_from_record</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
     <span class="n">effective_cfg</span><span class="p">,</span> <span class="n">fold_dir</span><span class="p">,</span> <span class="n">fold_custom</span> <span class="o">=</span> <span class="n">_effective_fold_config</span><span class="p">(</span>
-        <span class="n">cfg</span><span class="p">,</span> <span class="n">fold</span><span class="p">,</span> <span class="n">output_dir</span><span class="p">,</span> <span class="n">cfg</span><span class="o">.</span><span class="n">custom_py</span>
+        <span class="n">cfg</span><span class="p">,</span> <span class="n">fold</span><span class="p">,</span> <span class="n">run_dir</span><span class="p">,</span> <span class="n">cfg</span><span class="o">.</span><span class="n">custom_py</span>
     <span class="p">)</span>
     <span class="n">fold_dir</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">fold_custom</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -1247,7 +1215,6 @@ overview of what Hybrax can do, see the
     <span class="p">)</span>
     <span class="k">return</span> <span class="n">PreparedFold</span><span class="p">(</span>
         <span class="n">fold</span><span class="o">=</span><span class="n">fold</span><span class="p">,</span>
-        <span class="n">fold_seed</span><span class="o">=</span><span class="n">record</span><span class="o">.</span><span class="n">seed</span><span class="p">,</span>
         <span class="n">fold_dir</span><span class="o">=</span><span class="n">fold_dir</span><span class="p">,</span>
         <span class="n">fold_custom</span><span class="o">=</span><span class="n">fold_custom</span><span class="p">,</span>
         <span class="n">config_json</span><span class="o">=</span><span class="n">config_json</span><span class="p">,</span>
@@ -1274,18 +1241,12 @@ overview of what Hybrax can do, see the
     <span class="n">custom_py</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PreparedFold</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Resolve and prepare one fold without starting its training."""</span>
-    <span class="n">folds</span> <span class="o">=</span> <span class="n">resolve_folds</span><span class="p">(</span>
-        <span class="n">collection</span><span class="p">,</span>
-        <span class="n">cfg</span><span class="o">.</span><span class="n">loo</span><span class="p">,</span>
-        <span class="nb">int</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">train</span><span class="o">.</span><span class="n">seed</span><span class="p">),</span>
-        <span class="n">data_processes</span><span class="o">=</span><span class="n">cfg</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">processes</span><span class="p">,</span>
-    <span class="p">)</span>
+    <span class="n">folds</span> <span class="o">=</span> <span class="n">resolve_folds</span><span class="p">(</span><span class="n">collection</span><span class="p">,</span> <span class="n">cfg</span><span class="o">.</span><span class="n">loo</span><span class="p">,</span> <span class="n">data_processes</span><span class="o">=</span><span class="n">cfg</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">processes</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">fold_idx</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">folds</span><span class="p">):</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"--fold </span><span class="si">{</span><span class="n">fold_idx</span><span class="si">}</span><span class="s2"> out of range; </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">folds</span><span class="p">)</span><span class="si">}</span><span class="s2"> fold(s) resolved"</span>
         <span class="p">)</span>
     <span class="n">fold</span> <span class="o">=</span> <span class="n">folds</span><span class="p">[</span><span class="n">fold_idx</span><span class="p">]</span>
-    <span class="n">fold_seed</span> <span class="o">=</span> <span class="n">fold</span><span class="o">.</span><span class="n">seed</span>
     <span class="n">effective_cfg</span><span class="p">,</span> <span class="n">fold_dir</span><span class="p">,</span> <span class="n">fold_custom</span> <span class="o">=</span> <span class="n">_effective_fold_config</span><span class="p">(</span>
         <span class="n">cfg</span><span class="p">,</span> <span class="n">fold</span><span class="p">,</span> <span class="n">Path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">),</span> <span class="n">Path</span><span class="p">(</span><span class="n">custom_py</span><span class="p">)</span> <span class="k">if</span> <span class="n">custom_py</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
     <span class="p">)</span>
@@ -1308,7 +1269,7 @@ overview of what Hybrax can do, see the
         <span class="n">fold</span><span class="o">.</span><span class="n">slug</span><span class="p">,</span>
         <span class="nb">list</span><span class="p">(</span><span class="n">fold</span><span class="o">.</span><span class="n">test</span><span class="p">),</span>
         <span class="nb">len</span><span class="p">(</span><span class="n">fold</span><span class="o">.</span><span class="n">train</span><span class="p">),</span>
-        <span class="n">fold_seed</span><span class="p">,</span>
+        <span class="n">effective_cfg</span><span class="o">.</span><span class="n">train</span><span class="o">.</span><span class="n">seed</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="n">training</span> <span class="o">=</span> <span class="n">prepare_training</span><span class="p">(</span>
         <span class="n">collection</span><span class="p">,</span>
@@ -1318,7 +1279,6 @@ overview of what Hybrax can do, see the
     <span class="p">)</span>
     <span class="k">return</span> <span class="n">PreparedFold</span><span class="p">(</span>
         <span class="n">fold</span><span class="o">=</span><span class="n">fold</span><span class="p">,</span>
-        <span class="n">fold_seed</span><span class="o">=</span><span class="n">fold_seed</span><span class="p">,</span>
         <span class="n">fold_dir</span><span class="o">=</span><span class="n">fold_dir</span><span class="p">,</span>
         <span class="n">fold_custom</span><span class="o">=</span><span class="n">fold_custom</span><span class="p">,</span>
         <span class="n">config_json</span><span class="o">=</span><span class="n">config_json</span><span class="p">,</span>
@@ -1333,7 +1293,6 @@ overview of what Hybrax can do, see the
 <span class="k">def</span><span class="w"> </span><span class="nf">train_prepared_fold</span><span class="p">(</span><span class="n">prepared</span><span class="p">:</span> <span class="n">PreparedFold</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">TrainedFold</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Train one prepared fold and retain only final-evaluation inputs."""</span>
     <span class="n">fold</span> <span class="o">=</span> <span class="n">prepared</span><span class="o">.</span><span class="n">fold</span>
-    <span class="n">fold_seed</span> <span class="o">=</span> <span class="n">prepared</span><span class="o">.</span><span class="n">fold_seed</span>
     <span class="n">fold_dir</span> <span class="o">=</span> <span class="n">prepared</span><span class="o">.</span><span class="n">fold_dir</span>
     <span class="n">harness_cfg</span> <span class="o">=</span> <span class="n">prepared</span><span class="o">.</span><span class="n">training</span><span class="o">.</span><span class="n">config</span>
     <span class="n">store</span> <span class="o">=</span> <span class="n">prepared</span><span class="o">.</span><span class="n">training</span><span class="o">.</span><span class="n">store</span>
@@ -1361,7 +1320,6 @@ overview of what Hybrax can do, see the
         <span class="s2">"test"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">fold</span><span class="o">.</span><span class="n">test</span><span class="p">),</span>
         <span class="s2">"train"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">fold</span><span class="o">.</span><span class="n">train</span><span class="p">),</span>
         <span class="s2">"fold_idx"</span><span class="p">:</span> <span class="n">fold</span><span class="o">.</span><span class="n">idx</span><span class="p">,</span>
-        <span class="s2">"fold_seed"</span><span class="p">:</span> <span class="n">fold_seed</span><span class="p">,</span>
         <span class="s2">"targets"</span><span class="p">:</span> <span class="p">(</span>
             <span class="nb">list</span><span class="p">(</span><span class="n">harness_cfg</span><span class="o">.</span><span class="n">target_variable_order</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">harness_cfg</span><span class="o">.</span><span class="n">target_variable_order</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
@@ -1379,14 +1337,13 @@ overview of what Hybrax can do, see the
         <span class="s2">"training"</span><span class="p">:</span> <span class="p">{</span>
             <span class="s2">"epochs"</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">harness_cfg</span><span class="o">.</span><span class="n">epochs</span><span class="p">),</span>
             <span class="s2">"batch_size"</span><span class="p">:</span> <span class="n">harness_cfg</span><span class="o">.</span><span class="n">batch_size</span><span class="p">,</span>
-            <span class="s2">"seed"</span><span class="p">:</span> <span class="n">fold_seed</span><span class="p">,</span>
+            <span class="s2">"seed"</span><span class="p">:</span> <span class="n">harness_cfg</span><span class="o">.</span><span class="n">seed</span><span class="p">,</span>
             <span class="s2">"final_mean_loss"</span><span class="p">:</span> <span class="n">last_loss</span><span class="p">,</span>
         <span class="p">},</span>
     <span class="p">}</span>
     <span class="n">save_model_metadata</span><span class="p">(</span><span class="n">fold_dir</span> <span class="o">/</span> <span class="s2">"trained_wrapper.meta.json"</span><span class="p">,</span> <span class="n">meta</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">TrainedFold</span><span class="p">(</span>
         <span class="n">fold</span><span class="o">=</span><span class="n">fold</span><span class="p">,</span>
-        <span class="n">fold_seed</span><span class="o">=</span><span class="n">fold_seed</span><span class="p">,</span>
         <span class="n">fold_dir</span><span class="o">=</span><span class="n">fold_dir</span><span class="p">,</span>
         <span class="n">config_json</span><span class="o">=</span><span class="n">prepared</span><span class="o">.</span><span class="n">config_json</span><span class="p">,</span>
         <span class="n">config</span><span class="o">=</span><span class="n">harness_cfg</span><span class="p">,</span>
@@ -1447,7 +1404,6 @@ overview of what Hybrax can do, see the
     <span class="p">)</span>
     <span class="k">return</span> <span class="n">FoldResult</span><span class="p">(</span>
         <span class="n">fold</span><span class="o">=</span><span class="n">fold</span><span class="p">,</span>
-        <span class="n">fold_seed</span><span class="o">=</span><span class="n">trained</span><span class="o">.</span><span class="n">fold_seed</span><span class="p">,</span>
         <span class="n">train_result</span><span class="o">=</span><span class="n">trained</span><span class="o">.</span><span class="n">train_result</span><span class="p">,</span>
         <span class="n">forward_result</span><span class="o">=</span><span class="n">forward_result</span><span class="p">,</span>
         <span class="n">fold_dir</span><span class="o">=</span><span class="n">trained</span><span class="o">.</span><span class="n">fold_dir</span><span class="p">,</span>
@@ -1493,7 +1449,7 @@ overview of what Hybrax can do, see the
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_fold_complete</span><span class="p">(</span>
-    <span class="n">fold_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">artifact_identity</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">fold</span><span class="p">:</span> <span class="n">RuntimeArtifactFold</span>
+    <span class="n">fold_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">artifact_identity</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">fold</span><span class="p">:</span> <span class="n">RuntimeArtifactFold</span><span class="p">,</span> <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
     <span class="n">config_path</span> <span class="o">=</span> <span class="n">fold_dir</span> <span class="o">/</span> <span class="s2">"config.json"</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">config_path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
@@ -1518,6 +1474,8 @@ overview of what Hybrax can do, see the
         <span class="ow">or</span> <span class="n">runtime</span> <span class="o">!=</span> <span class="n">expected</span>
     <span class="p">):</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"fold runtime identity does not match manifest: </span><span class="si">{</span><span class="n">fold</span><span class="o">.</span><span class="n">slug</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">document</span><span class="p">[</span><span class="s2">"config"</span><span class="p">][</span><span class="s2">"train"</span><span class="p">][</span><span class="s2">"seed"</span><span class="p">]</span> <span class="o">!=</span> <span class="n">seed</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"fold </span><span class="si">{</span><span class="n">fold_dir</span><span class="si">}</span><span class="s2"> was not trained with seed </span><span class="si">{</span><span class="n">seed</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">document</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"complete"</span> <span class="ow">and</span> <span class="p">(</span><span class="n">fold_dir</span> <span class="o">/</span> <span class="s2">"losses.csv"</span><span class="p">)</span><span class="o">.</span><span class="n">is_file</span><span class="p">()</span>
 
 
@@ -1530,14 +1488,25 @@ overview of what Hybrax can do, see the
     <span class="n">output_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
     <span class="n">resume</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">LOOResult</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Dispatch artifact-backed workers and aggregate their fold outputs."""</span>
+<span class="w">    </span><span class="sd">"""Dispatch artifact-backed workers and aggregate their fold outputs.</span>
+
+<span class="sd">    A seed sweep runs every (seed, fold) pair as one job of the same pool and</span>
+<span class="sd">    aggregates each seed's folds into its own ``seed_&lt;seed&gt;/`` LOO run.</span>
+<span class="sd">    """</span>
     <span class="n">output_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">)</span>
     <span class="n">config_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">config_path</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
     <span class="n">artifact_path</span><span class="p">,</span> <span class="n">metadata</span> <span class="o">=</span> <span class="n">_runtime_metadata</span><span class="p">(</span>
         <span class="n">output_dir</span><span class="p">,</span> <span class="n">bundle_path</span><span class="o">=</span><span class="n">config_path</span><span class="p">,</span> <span class="n">custom_path</span><span class="o">=</span><span class="n">cfg</span><span class="o">.</span><span class="n">custom_py</span>
     <span class="p">)</span>
     <span class="n">folds</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">_fold_from_record</span><span class="p">(</span><span class="n">fold</span><span class="p">)</span> <span class="k">for</span> <span class="n">fold</span> <span class="ow">in</span> <span class="n">metadata</span><span class="o">.</span><span class="n">folds</span><span class="p">)</span>
-    <span class="n">n_folds</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">folds</span><span class="p">)</span>
+    <span class="n">records</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">folds</span><span class="p">,</span> <span class="n">metadata</span><span class="o">.</span><span class="n">folds</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+    <span class="n">seeds</span> <span class="o">=</span> <span class="n">run_seeds</span><span class="p">(</span><span class="n">cfg</span><span class="p">)</span>
+    <span class="n">runs</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="p">((</span><span class="kc">None</span><span class="p">,</span> <span class="n">output_dir</span><span class="p">),)</span>
+        <span class="k">if</span> <span class="n">seeds</span> <span class="ow">is</span> <span class="kc">None</span>
+        <span class="k">else</span> <span class="nb">tuple</span><span class="p">((</span><span class="n">seed</span><span class="p">,</span> <span class="n">seed_dir</span><span class="p">(</span><span class="n">output_dir</span><span class="p">,</span> <span class="n">seed</span><span class="p">))</span> <span class="k">for</span> <span class="n">seed</span> <span class="ow">in</span> <span class="n">seeds</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="n">jobs</span> <span class="o">=</span> <span class="p">[(</span><span class="n">seed</span><span class="p">,</span> <span class="n">run_dir</span><span class="p">,</span> <span class="n">fold</span><span class="p">)</span> <span class="k">for</span> <span class="n">seed</span><span class="p">,</span> <span class="n">run_dir</span> <span class="ow">in</span> <span class="n">runs</span> <span class="k">for</span> <span class="n">fold</span> <span class="ow">in</span> <span class="n">folds</span><span class="p">]</span>
     <span class="n">n_cpu</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">cpu_count</span><span class="p">()</span> <span class="ow">or</span> <span class="mi">1</span>
     <span class="c1"># Training starts at most one worker per batch process, so reserve CPUs for</span>
     <span class="c1"># no more than that.</span>
@@ -1545,66 +1514,77 @@ overview of what Hybrax can do, see the
         <span class="n">cfg</span><span class="o">.</span><span class="n">parallel</span><span class="o">.</span><span class="n">workers_per_run</span><span class="p">,</span>
         <span class="nb">max</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">train</span><span class="o">.</span><span class="n">batch_size</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">fold</span><span class="o">.</span><span class="n">train</span><span class="p">)</span> <span class="k">for</span> <span class="n">fold</span> <span class="ow">in</span> <span class="n">folds</span><span class="p">),</span>
     <span class="p">)</span>
-    <span class="n">parallel</span> <span class="o">=</span> <span class="n">compute_parallel_folds</span><span class="p">(</span><span class="n">n_folds</span><span class="p">,</span> <span class="n">n_cpu</span><span class="p">,</span> <span class="n">cfg</span><span class="o">.</span><span class="n">parallel</span><span class="o">.</span><span class="n">runs</span><span class="p">,</span> <span class="n">workers</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">cfg</span><span class="o">.</span><span class="n">parallel</span><span class="o">.</span><span class="n">runs</span> <span class="o">&gt;</span> <span class="n">n_folds</span><span class="p">:</span>
+    <span class="n">parallel</span> <span class="o">=</span> <span class="n">compute_parallel_runs</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">jobs</span><span class="p">),</span> <span class="n">n_cpu</span><span class="p">,</span> <span class="n">cfg</span><span class="o">.</span><span class="n">parallel</span><span class="o">.</span><span class="n">runs</span><span class="p">,</span> <span class="n">workers</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">cfg</span><span class="o">.</span><span class="n">parallel</span><span class="o">.</span><span class="n">runs</span> <span class="o">&gt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">jobs</span><span class="p">):</span>
         <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
-            <span class="s2">"LOO: parallel.runs=</span><span class="si">%d</span><span class="s2"> exceeds the </span><span class="si">%d</span><span class="s2"> resolved fold(s); clamped to </span><span class="si">%d</span><span class="s2">."</span><span class="p">,</span>
+            <span class="s2">"LOO: parallel.runs=</span><span class="si">%d</span><span class="s2"> exceeds the </span><span class="si">%d</span><span class="s2"> fold run(s); clamped to </span><span class="si">%d</span><span class="s2">."</span><span class="p">,</span>
             <span class="n">cfg</span><span class="o">.</span><span class="n">parallel</span><span class="o">.</span><span class="n">runs</span><span class="p">,</span>
-            <span class="n">n_folds</span><span class="p">,</span>
+            <span class="nb">len</span><span class="p">(</span><span class="n">jobs</span><span class="p">),</span>
             <span class="n">parallel</span><span class="p">,</span>
         <span class="p">)</span>
     <span class="k">if</span> <span class="n">resume</span><span class="p">:</span>
         <span class="n">complete</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
-            <span class="n">_fold_complete</span><span class="p">(</span><span class="n">output_dir</span> <span class="o">/</span> <span class="s2">"folds"</span> <span class="o">/</span> <span class="n">fold</span><span class="o">.</span><span class="n">slug</span><span class="p">,</span> <span class="n">metadata</span><span class="o">.</span><span class="n">identity</span><span class="p">,</span> <span class="n">record</span><span class="p">)</span>
-            <span class="k">for</span> <span class="n">fold</span><span class="p">,</span> <span class="n">record</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">folds</span><span class="p">,</span> <span class="n">metadata</span><span class="o">.</span><span class="n">folds</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="n">_fold_complete</span><span class="p">(</span>
+                <span class="n">run_dir</span> <span class="o">/</span> <span class="s2">"folds"</span> <span class="o">/</span> <span class="n">fold</span><span class="o">.</span><span class="n">slug</span><span class="p">,</span>
+                <span class="n">metadata</span><span class="o">.</span><span class="n">identity</span><span class="p">,</span>
+                <span class="n">records</span><span class="p">[</span><span class="n">fold</span><span class="p">],</span>
+                <span class="n">cfg</span><span class="o">.</span><span class="n">train</span><span class="o">.</span><span class="n">seed</span> <span class="k">if</span> <span class="n">seed</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">seed</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="k">for</span> <span class="n">seed</span><span class="p">,</span> <span class="n">run_dir</span><span class="p">,</span> <span class="n">fold</span> <span class="ow">in</span> <span class="n">jobs</span>
         <span class="p">)</span>
-        <span class="n">pending</span> <span class="o">=</span> <span class="p">[</span><span class="n">fold</span> <span class="k">for</span> <span class="n">fold</span><span class="p">,</span> <span class="n">done</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">folds</span><span class="p">,</span> <span class="n">complete</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">done</span><span class="p">]</span>
-        <span class="k">for</span> <span class="n">fold</span> <span class="ow">in</span> <span class="n">pending</span><span class="p">:</span>
-            <span class="n">fold_dir</span> <span class="o">=</span> <span class="n">output_dir</span> <span class="o">/</span> <span class="s2">"folds"</span> <span class="o">/</span> <span class="n">fold</span><span class="o">.</span><span class="n">slug</span>
+        <span class="n">pending</span> <span class="o">=</span> <span class="p">[</span><span class="n">job</span> <span class="k">for</span> <span class="n">job</span><span class="p">,</span> <span class="n">done</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">jobs</span><span class="p">,</span> <span class="n">complete</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">done</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">_seed</span><span class="p">,</span> <span class="n">run_dir</span><span class="p">,</span> <span class="n">fold</span> <span class="ow">in</span> <span class="n">pending</span><span class="p">:</span>
+            <span class="n">fold_dir</span> <span class="o">=</span> <span class="n">run_dir</span> <span class="o">/</span> <span class="s2">"folds"</span> <span class="o">/</span> <span class="n">fold</span><span class="o">.</span><span class="n">slug</span>
             <span class="k">if</span> <span class="n">fold_dir</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
                 <span class="n">shutil</span><span class="o">.</span><span class="n">rmtree</span><span class="p">(</span><span class="n">fold_dir</span><span class="p">)</span>
         <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
-            <span class="s2">"LOO resume: </span><span class="si">%d</span><span class="s2">/</span><span class="si">%d</span><span class="s2"> fold(s) already complete, running </span><span class="si">%d</span><span class="s2"> remaining"</span><span class="p">,</span>
-            <span class="n">n_folds</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">pending</span><span class="p">),</span>
-            <span class="n">n_folds</span><span class="p">,</span>
+            <span class="s2">"LOO resume: </span><span class="si">%d</span><span class="s2">/</span><span class="si">%d</span><span class="s2"> fold run(s) already complete, running </span><span class="si">%d</span><span class="s2"> remaining"</span><span class="p">,</span>
+            <span class="nb">len</span><span class="p">(</span><span class="n">jobs</span><span class="p">)</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">pending</span><span class="p">),</span>
+            <span class="nb">len</span><span class="p">(</span><span class="n">jobs</span><span class="p">),</span>
             <span class="nb">len</span><span class="p">(</span><span class="n">pending</span><span class="p">),</span>
         <span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
-        <span class="n">pending</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">folds</span><span class="p">)</span>
+        <span class="n">pending</span> <span class="o">=</span> <span class="n">jobs</span>
 
     <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
-        <span class="s2">"LOO: </span><span class="si">%d</span><span class="s2"> fold(s), </span><span class="si">%d</span><span class="s2"> cpu(s) -&gt; </span><span class="si">%d</span><span class="s2"> parallel fold(s) x </span><span class="si">%d</span><span class="s2"> worker(s) each"</span><span class="p">,</span>
-        <span class="n">n_folds</span><span class="p">,</span>
+        <span class="s2">"LOO: </span><span class="si">%d</span><span class="s2"> fold run(s), </span><span class="si">%d</span><span class="s2"> cpu(s) -&gt; </span><span class="si">%d</span><span class="s2"> parallel run(s) x </span><span class="si">%d</span><span class="s2"> worker(s) each"</span><span class="p">,</span>
+        <span class="nb">len</span><span class="p">(</span><span class="n">jobs</span><span class="p">),</span>
         <span class="n">n_cpu</span><span class="p">,</span>
         <span class="n">parallel</span><span class="p">,</span>
         <span class="n">workers</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="k">if</span> <span class="n">pending</span><span class="p">:</span>
-        <span class="n">_dispatch_pool</span><span class="p">(</span>
-            <span class="n">config_path</span><span class="p">,</span>
-            <span class="n">output_dir</span><span class="p">,</span>
-            <span class="n">artifact_path</span><span class="p">,</span>
-            <span class="n">pending</span><span class="p">,</span>
+        <span class="n">run_job_pool</span><span class="p">(</span>
+            <span class="p">[</span>
+                <span class="n">Job</span><span class="p">(</span>
+                    <span class="nb">str</span><span class="p">((</span><span class="n">run_dir</span> <span class="o">/</span> <span class="s2">"folds"</span> <span class="o">/</span> <span class="n">fold</span><span class="o">.</span><span class="n">slug</span><span class="p">)</span><span class="o">.</span><span class="n">relative_to</span><span class="p">(</span><span class="n">output_dir</span><span class="p">)),</span>
+                    <span class="n">_worker_cmd</span><span class="p">(</span><span class="n">config_path</span><span class="p">,</span> <span class="n">output_dir</span><span class="p">,</span> <span class="n">artifact_path</span><span class="p">,</span> <span class="n">fold</span><span class="o">.</span><span class="n">idx</span><span class="p">,</span> <span class="n">seed</span><span class="p">),</span>
+                <span class="p">)</span>
+                <span class="k">for</span> <span class="n">seed</span><span class="p">,</span> <span class="n">run_dir</span><span class="p">,</span> <span class="n">fold</span> <span class="ow">in</span> <span class="n">pending</span>
+            <span class="p">],</span>
             <span class="n">parallel</span><span class="p">,</span>
         <span class="p">)</span>
 
-    <span class="n">summary_csv_path</span> <span class="o">=</span> <span class="n">output_dir</span> <span class="o">/</span> <span class="s2">"loo_summary.csv"</span>
-    <span class="n">aggregate_json_path</span> <span class="o">=</span> <span class="n">output_dir</span> <span class="o">/</span> <span class="s2">"loo_aggregate.json"</span>
-    <span class="n">aggregate</span> <span class="o">=</span> <span class="n">_write_summary_and_aggregate</span><span class="p">(</span>
-        <span class="n">folds</span><span class="o">=</span><span class="n">folds</span><span class="p">,</span>
-        <span class="n">output_dir</span><span class="o">=</span><span class="n">output_dir</span><span class="p">,</span>
-        <span class="n">summary_csv_path</span><span class="o">=</span><span class="n">summary_csv_path</span><span class="p">,</span>
-        <span class="n">aggregate_json_path</span><span class="o">=</span><span class="n">aggregate_json_path</span><span class="p">,</span>
-        <span class="n">base_seed</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">train</span><span class="o">.</span><span class="n">seed</span><span class="p">),</span>
-    <span class="p">)</span>
-    <span class="n">_plot_cross_fold_losses</span><span class="p">(</span><span class="n">folds</span><span class="o">=</span><span class="n">folds</span><span class="p">,</span> <span class="n">output_dir</span><span class="o">=</span><span class="n">output_dir</span><span class="p">)</span>
+    <span class="n">aggregates</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">seed</span><span class="p">,</span> <span class="n">run_dir</span> <span class="ow">in</span> <span class="n">runs</span><span class="p">:</span>
+        <span class="n">aggregates</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="n">_write_summary_and_aggregate</span><span class="p">(</span>
+                <span class="n">folds</span><span class="o">=</span><span class="n">folds</span><span class="p">,</span>
+                <span class="n">output_dir</span><span class="o">=</span><span class="n">run_dir</span><span class="p">,</span>
+                <span class="n">summary_csv_path</span><span class="o">=</span><span class="n">run_dir</span> <span class="o">/</span> <span class="s2">"loo_summary.csv"</span><span class="p">,</span>
+                <span class="n">aggregate_json_path</span><span class="o">=</span><span class="n">run_dir</span> <span class="o">/</span> <span class="s2">"loo_aggregate.json"</span><span class="p">,</span>
+                <span class="n">seed</span><span class="o">=</span><span class="n">cfg</span><span class="o">.</span><span class="n">train</span><span class="o">.</span><span class="n">seed</span> <span class="k">if</span> <span class="n">seed</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">seed</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="p">)</span>
+        <span class="n">_plot_cross_fold_losses</span><span class="p">(</span><span class="n">folds</span><span class="o">=</span><span class="n">folds</span><span class="p">,</span> <span class="n">output_dir</span><span class="o">=</span><span class="n">run_dir</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">LOOResult</span><span class="p">(</span>
-        <span class="n">fold_dirs</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">output_dir</span> <span class="o">/</span> <span class="s2">"folds"</span> <span class="o">/</span> <span class="n">fold</span><span class="o">.</span><span class="n">slug</span> <span class="k">for</span> <span class="n">fold</span> <span class="ow">in</span> <span class="n">folds</span><span class="p">),</span>
+        <span class="n">run_dirs</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">run_dir</span> <span class="k">for</span> <span class="n">_seed</span><span class="p">,</span> <span class="n">run_dir</span> <span class="ow">in</span> <span class="n">runs</span><span class="p">),</span>
+        <span class="n">seeds</span><span class="o">=</span><span class="n">seeds</span><span class="p">,</span>
+        <span class="n">fold_dirs</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">run_dir</span> <span class="o">/</span> <span class="s2">"folds"</span> <span class="o">/</span> <span class="n">fold</span><span class="o">.</span><span class="n">slug</span> <span class="k">for</span> <span class="n">_s</span><span class="p">,</span> <span class="n">run_dir</span><span class="p">,</span> <span class="n">fold</span> <span class="ow">in</span> <span class="n">jobs</span><span class="p">),</span>
+        <span class="n">n_folds</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">folds</span><span class="p">),</span>
         <span class="n">runs</span><span class="o">=</span><span class="n">parallel</span><span class="p">,</span>
         <span class="n">workers_per_run</span><span class="o">=</span><span class="n">workers</span><span class="p">,</span>
-        <span class="n">summary_csv_path</span><span class="o">=</span><span class="n">summary_csv_path</span><span class="p">,</span>
-        <span class="n">aggregate_json_path</span><span class="o">=</span><span class="n">aggregate_json_path</span><span class="p">,</span>
-        <span class="n">aggregate</span><span class="o">=</span><span class="n">aggregate</span><span class="p">,</span>
+        <span class="n">aggregates</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">aggregates</span><span class="p">),</span>
     <span class="p">)</span></div>
 
 
@@ -1716,7 +1696,7 @@ overview of what Hybrax can do, see the
     <span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
     <span class="n">summary_csv_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
     <span class="n">aggregate_json_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
-    <span class="n">base_seed</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Write ``loo_summary.csv`` + ``loo_aggregate.json`` from on-disk fold losses.</span>
 
@@ -1755,7 +1735,6 @@ overview of what Hybrax can do, see the
             <span class="s2">"fold_idx"</span><span class="p">:</span> <span class="n">fold</span><span class="o">.</span><span class="n">idx</span><span class="p">,</span>
             <span class="s2">"fold_slug"</span><span class="p">:</span> <span class="n">fold</span><span class="o">.</span><span class="n">slug</span><span class="p">,</span>
             <span class="s2">"test"</span><span class="p">:</span> <span class="s2">";"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">fold</span><span class="o">.</span><span class="n">test</span><span class="p">),</span>
-            <span class="s2">"fold_seed"</span><span class="p">:</span> <span class="n">fold</span><span class="o">.</span><span class="n">seed</span><span class="p">,</span>
             <span class="s2">"holdout_total"</span><span class="p">:</span> <span class="n">holdout_total</span><span class="p">,</span>
         <span class="p">}</span>
         <span class="k">for</span> <span class="n">tname</span> <span class="ow">in</span> <span class="n">target_names</span><span class="p">:</span>
@@ -1777,7 +1756,7 @@ overview of what Hybrax can do, see the
             <span class="n">nan_folds</span><span class="p">,</span>
         <span class="p">)</span>
     <span class="n">aggregate</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
-        <span class="s2">"base_seed"</span><span class="p">:</span> <span class="n">base_seed</span><span class="p">,</span>
+        <span class="s2">"seed"</span><span class="p">:</span> <span class="n">seed</span><span class="p">,</span>
         <span class="s2">"n_folds"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">folds</span><span class="p">),</span>
         <span class="s2">"holdout_total_mean"</span><span class="p">:</span> <span class="n">_mean</span><span class="p">(</span><span class="n">holdout_totals</span><span class="p">),</span>
         <span class="s2">"holdout_total_std"</span><span class="p">:</span> <span class="n">_std</span><span class="p">(</span><span class="n">holdout_totals</span><span class="p">),</span>
@@ -1793,7 +1772,6 @@ overview of what Hybrax can do, see the
         <span class="s2">"fold_idx"</span><span class="p">:</span> <span class="s2">"mean"</span><span class="p">,</span>
         <span class="s2">"fold_slug"</span><span class="p">:</span> <span class="s2">"mean"</span><span class="p">,</span>
         <span class="s2">"test"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
-        <span class="s2">"fold_seed"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
         <span class="s2">"holdout_total"</span><span class="p">:</span> <span class="n">aggregate</span><span class="p">[</span><span class="s2">"holdout_total_mean"</span><span class="p">],</span>
     <span class="p">}</span>
     <span class="k">for</span> <span class="n">tname</span> <span class="ow">in</span> <span class="n">target_names</span><span class="p">:</span>

@@ -342,6 +342,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/utils/index.html">hybrax.train.utils</a></li>
@@ -739,9 +740,10 @@ overview of what Hybrax can do, see the
 
     <span class="n">result</span><span class="p">[</span><span class="s2">"volume"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_volume_to_dict</span><span class="p">(</span><span class="n">process</span><span class="o">.</span><span class="n">volume</span><span class="p">)</span>
 
-    <span class="c1"># Add discrete events if present</span>
-    <span class="k">if</span> <span class="n">process</span><span class="o">.</span><span class="n">discrete_events</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">result</span><span class="p">[</span><span class="s2">"discrete_events"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_discrete_events_to_dict</span><span class="p">(</span><span class="n">process</span><span class="o">.</span><span class="n">discrete_events</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">process</span><span class="o">.</span><span class="n">other_discrete_events</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">result</span><span class="p">[</span><span class="s2">"other_discrete_events"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_discrete_events_to_dict</span><span class="p">(</span>
+            <span class="n">process</span><span class="o">.</span><span class="n">other_discrete_events</span>
+        <span class="p">)</span>
 
     <span class="k">if</span> <span class="n">process</span><span class="o">.</span><span class="n">reaction_ode</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">result</span><span class="p">[</span><span class="s2">"reaction_ode"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_reaction_ode_to_dict</span><span class="p">(</span><span class="n">process</span><span class="o">.</span><span class="n">reaction_ode</span><span class="p">)</span>
@@ -856,6 +858,8 @@ overview of what Hybrax can do, see the
         <span class="n">payload</span><span class="p">[</span><span class="s2">"derived"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">value</span><span class="o">.</span><span class="n">derived</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">"jump_times"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">payload</span><span class="p">[</span><span class="s2">"jump_times"</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span><span class="o">.</span><span class="n">jump_times</span>
+    <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">"kink_times"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">payload</span><span class="p">[</span><span class="s2">"kink_times"</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span><span class="o">.</span><span class="n">kink_times</span>
     <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">"breaks"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">payload</span><span class="p">[</span><span class="s2">"breaks"</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span><span class="o">.</span><span class="n">breaks</span>
     <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">"coeffs"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -963,6 +967,14 @@ overview of what Hybrax can do, see the
     <span class="p">)</span>
 
 
+<span class="n">_REMOVED_DISCRETE_EVENTS_MESSAGE</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"BioProcess key 'discrete_events' was removed. Bolus and sampling times come "</span>
+    <span class="s2">"from the discrete volume changes, control discontinuities from the series' "</span>
+    <span class="s2">"'jump_times'/'kink_times'. List any other solver stop times under "</span>
+    <span class="s2">"'other_discrete_events'."</span>
+<span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_dict_to_process</span><span class="p">(</span><span class="n">p_data</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">BioProcess</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Reconstruct BioProcess from dictionary."""</span>
     <span class="c1"># Reconstruct metadata</span>
@@ -1002,10 +1014,13 @@ overview of what Hybrax can do, see the
     <span class="k">if</span> <span class="n">p_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"volume"</span><span class="p">):</span>
         <span class="n">volume</span> <span class="o">=</span> <span class="n">_dict_to_volume</span><span class="p">(</span><span class="n">p_data</span><span class="p">[</span><span class="s2">"volume"</span><span class="p">])</span>
 
-    <span class="c1"># Reconstruct discrete events</span>
-    <span class="n">discrete_events</span> <span class="o">=</span> <span class="kc">None</span>
-    <span class="k">if</span> <span class="n">p_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"discrete_events"</span><span class="p">):</span>
-        <span class="n">discrete_events</span> <span class="o">=</span> <span class="n">_dict_to_discrete_events</span><span class="p">(</span><span class="n">p_data</span><span class="p">[</span><span class="s2">"discrete_events"</span><span class="p">])</span>
+    <span class="k">if</span> <span class="s2">"discrete_events"</span> <span class="ow">in</span> <span class="n">p_data</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">_REMOVED_DISCRETE_EVENTS_MESSAGE</span><span class="p">)</span>
+    <span class="n">other_discrete_events</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">p_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"other_discrete_events"</span><span class="p">):</span>
+        <span class="n">other_discrete_events</span> <span class="o">=</span> <span class="n">_dict_to_discrete_events</span><span class="p">(</span>
+            <span class="n">p_data</span><span class="p">[</span><span class="s2">"other_discrete_events"</span><span class="p">]</span>
+        <span class="p">)</span>
 
     <span class="n">reaction_ode</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="k">if</span> <span class="n">p_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"reaction_ode"</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -1031,7 +1046,7 @@ overview of what Hybrax can do, see the
             <span class="n">volume</span><span class="o">=</span><span class="n">volume</span><span class="p">,</span>
             <span class="n">reactor_medium</span><span class="o">=</span><span class="n">reactor_medium</span><span class="p">,</span>
             <span class="n">process_variables</span><span class="o">=</span><span class="n">process_variables</span><span class="p">,</span>
-            <span class="n">discrete_events</span><span class="o">=</span><span class="n">discrete_events</span><span class="p">,</span>
+            <span class="n">other_discrete_events</span><span class="o">=</span><span class="n">other_discrete_events</span><span class="p">,</span>
             <span class="n">reaction_ode</span><span class="o">=</span><span class="n">reaction_ode</span><span class="p">,</span>
             <span class="n">pseudobatch_transform</span><span class="o">=</span><span class="n">pseudobatch_transform</span><span class="p">,</span>
             <span class="n">parent_process</span><span class="o">=</span><span class="n">parent</span><span class="p">,</span>
@@ -1043,7 +1058,7 @@ overview of what Hybrax can do, see the
         <span class="n">volume</span><span class="o">=</span><span class="n">volume</span><span class="p">,</span>
         <span class="n">reactor_medium</span><span class="o">=</span><span class="n">reactor_medium</span><span class="p">,</span>
         <span class="n">process_variables</span><span class="o">=</span><span class="n">process_variables</span><span class="p">,</span>
-        <span class="n">discrete_events</span><span class="o">=</span><span class="n">discrete_events</span><span class="p">,</span>
+        <span class="n">other_discrete_events</span><span class="o">=</span><span class="n">other_discrete_events</span><span class="p">,</span>
         <span class="n">reaction_ode</span><span class="o">=</span><span class="n">reaction_ode</span><span class="p">,</span>
         <span class="n">pseudobatch_transform</span><span class="o">=</span><span class="n">pseudobatch_transform</span><span class="p">,</span>
     <span class="p">)</span>
@@ -1186,6 +1201,8 @@ overview of what Hybrax can do, see the
         <span class="n">kwargs</span><span class="p">[</span><span class="s2">"derived"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">value_data</span><span class="p">[</span><span class="s2">"derived"</span><span class="p">])</span>
     <span class="k">if</span> <span class="s2">"jump_times"</span> <span class="ow">in</span> <span class="n">value_data</span><span class="p">:</span>
         <span class="n">kwargs</span><span class="p">[</span><span class="s2">"jump_times"</span><span class="p">]</span> <span class="o">=</span> <span class="n">value_data</span><span class="p">[</span><span class="s2">"jump_times"</span><span class="p">]</span>
+    <span class="k">if</span> <span class="s2">"kink_times"</span> <span class="ow">in</span> <span class="n">value_data</span><span class="p">:</span>
+        <span class="n">kwargs</span><span class="p">[</span><span class="s2">"kink_times"</span><span class="p">]</span> <span class="o">=</span> <span class="n">value_data</span><span class="p">[</span><span class="s2">"kink_times"</span><span class="p">]</span>
     <span class="k">if</span> <span class="s2">"breaks"</span> <span class="ow">in</span> <span class="n">value_data</span><span class="p">:</span>
         <span class="n">kwargs</span><span class="p">[</span><span class="s2">"breaks"</span><span class="p">]</span> <span class="o">=</span> <span class="n">value_data</span><span class="p">[</span><span class="s2">"breaks"</span><span class="p">]</span>
     <span class="k">if</span> <span class="s2">"coeffs"</span> <span class="ow">in</span> <span class="n">value_data</span><span class="p">:</span>

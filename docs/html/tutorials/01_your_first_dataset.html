@@ -343,6 +343,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/utils/index.html">hybrax.train.utils</a></li>
@@ -483,7 +484,7 @@ run_1,4.0,0.6045,9.4939,0.0465
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>TimeSeries(times=f64[15], values=f64[15], jump_times=f64[0])
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>TimeSeries(times=f64[15], values=f64[15], jump_times=f64[0], kink_times=f64[0])
 </pre></div>
 </div>
 </div>
@@ -494,9 +495,13 @@ run_1,4.0,0.6045,9.4939,0.0465
 <ul class="simple">
 <li><p>Each measured species is its own <code class="docutils literal notranslate"><span class="pre">TimeSeries</span></code> naturally enabling irregular sampling.</p></li>
 <li><p>The <code class="docutils literal notranslate"><span class="pre">times</span></code> vector must be <strong>strictly increasing</strong>.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">jump_times</span></code> (optional) records where this series is discontinuous. It is
-metadata only: interpolation and spline fitting do not split at it. Bolus
-feeds and sampling are declared on <code class="docutils literal notranslate"><span class="pre">Volume.volume_changes</span></code> instead; see
+<li><p><code class="docutils literal notranslate"><span class="pre">jump_times</span></code> (optional) records where this series is discontinuous, and
+<code class="docutils literal notranslate"><span class="pre">kink_times</span></code> (optional) where only its slope steps. Smoothing-spline fitting
+(<code class="docutils literal notranslate"><span class="pre">hybrax.format.splines.fit_smoothing_spline</span></code>) splits at jumps and puts
+corners at kinks (at a corner the fitted value stays continuous, but its
+first derivative may step). Validation checks a stored spline against both,
+and for a control they become solver stop times. Bolus feeds and sampling
+are declared on <code class="docutils literal notranslate"><span class="pre">Volume.volume_changes</span></code> instead; see
 <a class="reference internal" href="../format/volume_feeds_events.html"><span class="std std-doc">Volume, feeds and events</span></a>.</p></li>
 <li><p>For a quantity that genuinely does not change, use <code class="docutils literal notranslate"><span class="pre">hxf.StaticVariable(value)</span></code> instead.</p></li>
 </ul>
@@ -538,17 +543,17 @@ consistent.</p>
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>{'biomass': ReactorMediumComponent(name='biomass',
                                    unit='g/L',
-                                   concentration=TimeSeries(times=f64[15], values=f64[15], jump_times=f64[0]),
+                                   concentration=TimeSeries(times=f64[15], values=f64[15], jump_times=f64[0], kink_times=f64[0]),
                                    pseudobatch_concentration=None,
                                    bounds=(0.0, None)),
  'glucose': ReactorMediumComponent(name='glucose',
                                    unit='g/L',
-                                   concentration=TimeSeries(times=f64[15], values=f64[15], jump_times=f64[0]),
+                                   concentration=TimeSeries(times=f64[15], values=f64[15], jump_times=f64[0], kink_times=f64[0]),
                                    pseudobatch_concentration=None,
                                    bounds=(0.0, None)),
  'product': ReactorMediumComponent(name='product',
                                    unit='g/L',
-                                   concentration=TimeSeries(times=f64[15], values=f64[15], jump_times=f64[0]),
+                                   concentration=TimeSeries(times=f64[15], values=f64[15], jump_times=f64[0], kink_times=f64[0]),
                                    pseudobatch_concentration=None,
                                    bounds=(0.0, None))}
 </pre></div>
@@ -743,6 +748,10 @@ container either way.</p>
 <span class="w">                </span><span class="nt">"__ndarray__"</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
 <span class="w">                </span><span class="nt">"dtype"</span><span class="p">:</span><span class="w"> </span><span class="s2">"float64"</span>
 <span class="w">              </span><span class="p">},</span>
+<span class="w">              </span><span class="nt">"kink_times"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nt">"__ndarray__"</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">                </span><span class="nt">"dtype"</span><span class="p">:</span><span class="w"> </span><span class="s2">"float64"</span>
+<span class="w">              </span><span class="p">},</span>
 <span class="w">              </span><span class="nt">"continuity_side"</span><span class="p">:</span><span class="w"> </span><span class="s2">"right"</span>
 <span class="w">            </span><span class="p">}</span>
 <span class="w">          </span><span class="p">},</span>
@@ -796,6 +805,10 @@ container either way.</p>
 <span class="w">                </span><span class="nt">"__ndarray__"</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
 <span class="w">                </span><span class="nt">"dtype"</span><span class="p">:</span><span class="w"> </span><span class="s2">"float64"</span>
 <span class="w">              </span><span class="p">},</span>
+<span class="w">              </span><span class="nt">"kink_times"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nt">"__ndarray__"</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">                </span><span class="nt">"dtype"</span><span class="p">:</span><span class="w"> </span><span class="s2">"float64"</span>
+<span class="w">              </span><span class="p">},</span>
 <span class="w">              </span><span class="nt">"continuity_side"</span><span class="p">:</span><span class="w"> </span><span class="s2">"right"</span>
 <span class="w">            </span><span class="p">}</span>
 <span class="w">          </span><span class="p">},</span>
@@ -846,6 +859,10 @@ container either way.</p>
 <span class="w">              </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"TimeSeries"</span><span class="p">,</span>
 <span class="w">              </span><span class="nt">"derived"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
 <span class="w">              </span><span class="nt">"jump_times"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nt">"__ndarray__"</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">                </span><span class="nt">"dtype"</span><span class="p">:</span><span class="w"> </span><span class="s2">"float64"</span>
+<span class="w">              </span><span class="p">},</span>
+<span class="w">              </span><span class="nt">"kink_times"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">                </span><span class="nt">"__ndarray__"</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
 <span class="w">                </span><span class="nt">"dtype"</span><span class="p">:</span><span class="w"> </span><span class="s2">"float64"</span>
 <span class="w">              </span><span class="p">},</span>

@@ -342,6 +342,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/utils/index.html">hybrax.train.utils</a></li>
@@ -418,6 +419,7 @@ overview of what Hybrax can do, see the
     <span class="n">with_initial_parameters</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.loo</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">LOOResult</span><span class="p">,</span>
     <span class="n">_dispatch_producer</span><span class="p">,</span>
     <span class="n">_runtime_metadata</span><span class="p">,</span>
     <span class="n">_validated_runtime_metadata</span><span class="p">,</span>
@@ -435,6 +437,7 @@ overview of what Hybrax can do, see the
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.prepare</span><span class="w"> </span><span class="kn">import</span> <span class="n">prepare_artifact</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.run_config</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">LoadedRunConfig</span><span class="p">,</span>
     <span class="n">ModelRef</span><span class="p">,</span>
     <span class="n">PredictionScope</span><span class="p">,</span>
     <span class="n">RunConfig</span><span class="p">,</span>
@@ -443,12 +446,16 @@ overview of what Hybrax can do, see the
     <span class="n">load_prepare_config</span><span class="p">,</span>
     <span class="n">load_train_config</span><span class="p">,</span>
     <span class="n">resolve_prepared_path</span><span class="p">,</span>
+    <span class="n">run_seeds</span><span class="p">,</span>
+    <span class="n">seed_dir</span><span class="p">,</span>
+    <span class="n">sweep_member</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.runtime_artifact</span><span class="w"> </span><span class="kn">import</span> <span class="n">FORMAT_VERSION</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.runtime_context</span><span class="w"> </span><span class="kn">import</span> <span class="n">original_parent_processes</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.serialization</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">PreparedInputCache</span><span class="p">,</span>
     <span class="n">content_hash</span><span class="p">,</span>
+    <span class="n">expand_model_dir</span><span class="p">,</span>
     <span class="n">file_hash</span><span class="p">,</span>
     <span class="n">raw_hash</span><span class="p">,</span>
     <span class="n">read_initial_checkpoint</span><span class="p">,</span>
@@ -464,12 +471,20 @@ overview of what Hybrax can do, see the
 <span class="kn">from</span><span class="w"> </span><span class="nn">.serialization</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">environment_versions</span> <span class="k">as</span> <span class="n">_environment_versions</span><span class="p">,</span>
 <span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.sweep</span><span class="w"> </span><span class="kn">import</span> <span class="n">Job</span><span class="p">,</span> <span class="n">compute_parallel_runs</span><span class="p">,</span> <span class="n">run_job_pool</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.training_data</span><span class="w"> </span><span class="kn">import</span> <span class="n">TARGET_SOURCE_AUTO</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_custom_module</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_now_iso</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
     <span class="k">return</span> <span class="n">time</span><span class="o">.</span><span class="n">strftime</span><span class="p">(</span><span class="s2">"%Y-%m-</span><span class="si">%d</span><span class="s2">T%H:%M:%S%z"</span><span class="p">,</span> <span class="n">time</span><span class="o">.</span><span class="n">localtime</span><span class="p">())</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_positive_int</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+    <span class="n">number</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">number</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">argparse</span><span class="o">.</span><span class="n">ArgumentTypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"must be a positive integer, got </span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">number</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_build_parser</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">argparse</span><span class="o">.</span><span class="n">ArgumentParser</span><span class="p">:</span>
@@ -519,8 +534,21 @@ overview of what Hybrax can do, see the
     <span class="n">train_parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
         <span class="s2">"--config"</span><span class="p">,</span>
         <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-        <span class="n">help</span><span class="o">=</span><span class="s2">"Path to train run config JSON."</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">"Path to train run config JSON. A list `train.seed` trains one run per "</span>
+            <span class="s2">"seed into &lt;output.dir&gt;/seed_&lt;seed&gt;/ (a seed sweep)."</span>
+        <span class="p">),</span>
     <span class="p">)</span>
+    <span class="n">train_parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"--resume"</span><span class="p">,</span>
+        <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">"Resume an interrupted seed sweep from its output directory: reload its "</span>
+            <span class="s2">"bundled train-config.json and rerun every seed whose run did not "</span>
+            <span class="s2">"complete, from the start. Takes no other options except --log-level."</span>
+        <span class="p">),</span>
+    <span class="p">)</span>
+    <span class="n">train_parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s2">"--seed"</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="nb">int</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="n">argparse</span><span class="o">.</span><span class="n">SUPPRESS</span><span class="p">)</span>
     <span class="n">train_parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
         <span class="s2">"--output-dir"</span><span class="p">,</span>
         <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
@@ -550,7 +578,7 @@ overview of what Hybrax can do, see the
     <span class="p">)</span>
     <span class="n">train_parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
         <span class="s2">"--epochs"</span><span class="p">,</span>
-        <span class="nb">type</span><span class="o">=</span><span class="nb">int</span><span class="p">,</span>
+        <span class="nb">type</span><span class="o">=</span><span class="n">_positive_int</span><span class="p">,</span>
         <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="n">help</span><span class="o">=</span><span class="s2">"Override train.epochs."</span><span class="p">,</span>
     <span class="p">)</span>
@@ -659,6 +687,7 @@ overview of what Hybrax can do, see the
         <span class="s2">"--runtime-artifact"</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="n">argparse</span><span class="o">.</span><span class="n">SUPPRESS</span>
     <span class="p">)</span>
     <span class="n">loo_parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s2">"--fold"</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="nb">int</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="n">argparse</span><span class="o">.</span><span class="n">SUPPRESS</span><span class="p">)</span>
+    <span class="n">loo_parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s2">"--seed"</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="nb">int</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="n">argparse</span><span class="o">.</span><span class="n">SUPPRESS</span><span class="p">)</span>
     <span class="n">loo_parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
         <span class="s2">"--log-level"</span><span class="p">,</span>
         <span class="n">default</span><span class="o">=</span><span class="s2">"INFO"</span><span class="p">,</span>
@@ -886,20 +915,35 @@ overview of what Hybrax can do, see the
     <span class="n">_configure_logging</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">log_level</span><span class="p">)</span>
     <span class="n">log</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 
+    <span class="k">if</span> <span class="n">args</span><span class="o">.</span><span class="n">resume</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_resume_train_sweep</span><span class="p">(</span><span class="n">args</span><span class="p">)</span>
+
     <span class="c1"># ---- Fresh run ----</span>
     <span class="k">if</span> <span class="n">args</span><span class="o">.</span><span class="n">config</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">log</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">"train requires --config"</span><span class="p">)</span>
+        <span class="n">log</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">"train requires --config (or --resume &lt;sweep_dir&gt; to continue)"</span><span class="p">)</span>
         <span class="k">return</span> <span class="mi">1</span>
     <span class="n">loaded</span> <span class="o">=</span> <span class="n">load_train_config</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">config</span><span class="p">)</span>
     <span class="n">cfg</span> <span class="o">=</span> <span class="n">_apply_train_cli_overrides</span><span class="p">(</span><span class="n">loaded</span><span class="o">.</span><span class="n">config</span><span class="p">,</span> <span class="n">args</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">cfg</span><span class="o">.</span><span class="n">data</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"train command requires a data config section"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">args</span><span class="o">.</span><span class="n">seed</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">args</span><span class="o">.</span><span class="n">seed</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="n">run_seeds</span><span class="p">(</span><span class="n">cfg</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()):</span>
+            <span class="n">log</span><span class="o">.</span><span class="n">error</span><span class="p">(</span>
+                <span class="s2">"--seed is internal to seed sweeps; set the seed in train.seed "</span>
+                <span class="s2">"(a list of seeds makes a seed sweep)"</span>
+            <span class="p">)</span>
+            <span class="k">return</span> <span class="mi">1</span>
+        <span class="n">cfg</span> <span class="o">=</span> <span class="n">_train_sweep_member</span><span class="p">(</span><span class="n">cfg</span><span class="p">,</span> <span class="n">args</span><span class="o">.</span><span class="n">seed</span><span class="p">,</span> <span class="n">loaded</span><span class="o">.</span><span class="n">custom_module</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="n">run_seeds</span><span class="p">(</span><span class="n">cfg</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">args</span><span class="o">.</span><span class="n">dry_run</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_start_train_sweep</span><span class="p">(</span><span class="n">args</span><span class="p">,</span> <span class="n">loaded</span><span class="p">,</span> <span class="n">cfg</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">args</span><span class="o">.</span><span class="n">dry_run</span><span class="p">:</span>
         <span class="c1"># Before the re-run guard: checking an edited custom.py against a</span>
         <span class="c1"># finished run's config is the common case.</span>
         <span class="k">if</span> <span class="n">args</span><span class="o">.</span><span class="n">init_from</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">args</span><span class="o">.</span><span class="n">overwrite</span><span class="p">:</span>
             <span class="n">log</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">"--dry-run cannot be combined with --init-from or --overwrite"</span><span class="p">)</span>
             <span class="k">return</span> <span class="mi">1</span>
+        <span class="k">if</span> <span class="n">run_seeds</span><span class="p">(</span><span class="n">cfg</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"seed sweep: showing the model of seed </span><span class="si">%d</span><span class="s2">"</span><span class="p">,</span> <span class="n">run_seeds</span><span class="p">(</span><span class="n">cfg</span><span class="p">)[</span><span class="mi">0</span><span class="p">])</span>
         <span class="n">print_model_tables</span><span class="p">(</span><span class="n">untrained_wrapper_for_run</span><span class="p">(</span><span class="n">cfg</span><span class="p">,</span> <span class="n">loaded</span><span class="o">.</span><span class="n">custom_module</span><span class="p">))</span>
         <span class="k">return</span> <span class="mi">0</span>
     <span class="n">run_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">output</span><span class="o">.</span><span class="n">dir</span><span class="p">)</span>
@@ -1084,6 +1128,250 @@ overview of what Hybrax can do, see the
     <span class="k">return</span> <span class="mi">0</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_train_sweep_member</span><span class="p">(</span>
+    <span class="n">cfg</span><span class="p">:</span> <span class="n">RunConfig</span><span class="p">,</span> <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">custom_module</span><span class="p">:</span> <span class="n">Any</span> <span class="o">|</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">RunConfig</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return the config of one seed's run in a train seed sweep.</span>
+
+<span class="sd">    The output dir is set first, so ``get_custom_config`` sees the config the</span>
+<span class="sd">    run records and reloads with.</span>
+<span class="sd">    """</span>
+    <span class="n">run_dir</span> <span class="o">=</span> <span class="n">seed_dir</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">output</span><span class="o">.</span><span class="n">dir</span><span class="p">,</span> <span class="n">seed</span><span class="p">)</span>
+    <span class="n">cfg</span> <span class="o">=</span> <span class="n">cfg</span><span class="o">.</span><span class="n">model_copy</span><span class="p">(</span>
+        <span class="n">update</span><span class="o">=</span><span class="p">{</span><span class="s2">"output"</span><span class="p">:</span> <span class="n">cfg</span><span class="o">.</span><span class="n">output</span><span class="o">.</span><span class="n">model_copy</span><span class="p">(</span><span class="n">update</span><span class="o">=</span><span class="p">{</span><span class="s2">"dir"</span><span class="p">:</span> <span class="n">run_dir</span><span class="p">})}</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">sweep_member</span><span class="p">(</span><span class="n">cfg</span><span class="p">,</span> <span class="n">seed</span><span class="p">,</span> <span class="n">custom_module</span><span class="p">)</span>
+
+
+<span class="n">_SWEEP_INIT_DIR</span> <span class="o">=</span> <span class="s2">"init-checkpoint"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_start_train_sweep</span><span class="p">(</span>
+    <span class="n">args</span><span class="p">:</span> <span class="n">argparse</span><span class="o">.</span><span class="n">Namespace</span><span class="p">,</span> <span class="n">loaded</span><span class="p">:</span> <span class="n">LoadedRunConfig</span><span class="p">,</span> <span class="n">cfg</span><span class="p">:</span> <span class="n">RunConfig</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Start a train seed sweep: bundle its inputs, record it, run every seed.</span>
+
+<span class="sd">    The sweep directory holds its run record ``config.json``, the bundled</span>
+<span class="sd">    ``train-config.json`` with copies of ``custom.py``, the prepared data and an</span>
+<span class="sd">    ``--init-from`` checkpoint (as a LOO run directory bundles its inputs), and</span>
+<span class="sd">    one ordinary train run per seed in ``seed_&lt;seed&gt;/``. Each seed trains in its</span>
+<span class="sd">    own ``hybrax train`` subprocess, ``parallel.runs`` at a time, from the</span>
+<span class="sd">    bundled copies, so later edits to the originals cannot reach any seed.</span>
+<span class="sd">    """</span>
+    <span class="n">log</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+    <span class="n">root</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">output</span><span class="o">.</span><span class="n">dir</span><span class="p">)</span>
+    <span class="n">seeds</span> <span class="o">=</span> <span class="n">run_seeds</span><span class="p">(</span><span class="n">cfg</span><span class="p">)</span>
+    <span class="c1"># Load the prepared data before --overwrite can delete anything, as a single</span>
+    <span class="c1"># run does (loading the config already resolved every seed's `custom`).</span>
+    <span class="n">collection</span> <span class="o">=</span> <span class="n">load_process_collection</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">prepared</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">args</span><span class="o">.</span><span class="n">init_from</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="c1"># Every seed's run validates the bundled copy again.</span>
+        <span class="n">params_path</span><span class="p">,</span> <span class="n">source_config</span><span class="p">,</span> <span class="n">source_document</span> <span class="o">=</span> <span class="n">read_initial_checkpoint</span><span class="p">(</span>
+            <span class="n">args</span><span class="o">.</span><span class="n">init_from</span><span class="p">,</span> <span class="n">output_dir</span><span class="o">=</span><span class="n">root</span>
+        <span class="p">)</span>
+        <span class="n">prepared</span> <span class="o">=</span> <span class="n">prepare_training_for_run</span><span class="p">(</span>
+            <span class="n">collection</span><span class="p">,</span>
+            <span class="n">_train_sweep_member</span><span class="p">(</span><span class="n">cfg</span><span class="p">,</span> <span class="n">seeds</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">loaded</span><span class="o">.</span><span class="n">custom_module</span><span class="p">),</span>
+            <span class="n">loaded</span><span class="o">.</span><span class="n">custom_module</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">validate_initial_checkpoint</span><span class="p">(</span>
+            <span class="n">prepared</span><span class="p">,</span> <span class="n">source_config</span><span class="p">,</span> <span class="n">source_document</span><span class="p">,</span> <span class="n">content_hash</span><span class="p">(</span><span class="n">collection</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="n">with_initial_parameters</span><span class="p">(</span><span class="n">prepared</span><span class="p">,</span> <span class="n">params_path</span><span class="p">)</span>
+        <span class="k">del</span> <span class="n">prepared</span>
+    <span class="k">del</span> <span class="n">collection</span>
+    <span class="k">if</span> <span class="n">args</span><span class="o">.</span><span class="n">overwrite</span><span class="p">:</span>
+        <span class="n">_clear_output_dir_for_overwrite</span><span class="p">(</span>
+            <span class="n">root</span><span class="p">,</span> <span class="n">input_paths</span><span class="o">=</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">config</span><span class="p">,</span> <span class="n">cfg</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">prepared</span><span class="p">,</span> <span class="n">cfg</span><span class="o">.</span><span class="n">custom_py</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">root</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+            <span class="n">root</span><span class="o">.</span><span class="n">rmdir</span><span class="p">()</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">root</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">FileExistsError</span><span class="p">:</span>
+        <span class="n">log</span><span class="o">.</span><span class="n">error</span><span class="p">(</span>
+            <span class="s2">"seed sweep output dir </span><span class="si">%s</span><span class="s2"> already exists; pass --overwrite to replace "</span>
+            <span class="s2">"it or --resume to continue it"</span><span class="p">,</span>
+            <span class="n">root</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="mi">1</span>
+
+    <span class="n">bundle</span> <span class="o">=</span> <span class="n">_bundle_run_dir</span><span class="p">(</span>
+        <span class="n">raw_config_path</span><span class="o">=</span><span class="n">args</span><span class="o">.</span><span class="n">config</span><span class="p">,</span>
+        <span class="n">cfg</span><span class="o">=</span><span class="n">cfg</span><span class="p">,</span>
+        <span class="n">output_dir</span><span class="o">=</span><span class="n">root</span><span class="p">,</span>
+        <span class="n">bundle_name</span><span class="o">=</span><span class="s2">"train-config.json"</span><span class="p">,</span>
+        <span class="n">epochs</span><span class="o">=</span><span class="n">cfg</span><span class="o">.</span><span class="n">train</span><span class="o">.</span><span class="n">epochs</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">inputs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"prepared_input"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"path"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">prepared</span><span class="p">)},</span>
+        <span class="s2">"custom_py"</span><span class="p">:</span> <span class="p">{</span>
+            <span class="s2">"bundled"</span><span class="p">:</span> <span class="s2">"custom.py"</span> <span class="k">if</span> <span class="n">cfg</span><span class="o">.</span><span class="n">custom_py</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="s2">"file_hash"</span><span class="p">:</span> <span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"sha256:</span><span class="si">{</span><span class="n">loaded</span><span class="o">.</span><span class="n">custom_py_sha256</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">loaded</span><span class="o">.</span><span class="n">custom_py_sha256</span> <span class="k">else</span> <span class="kc">None</span>
+            <span class="p">),</span>
+        <span class="p">},</span>
+    <span class="p">}</span>
+    <span class="k">if</span> <span class="n">args</span><span class="o">.</span><span class="n">init_from</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">init_dir</span> <span class="o">=</span> <span class="n">root</span> <span class="o">/</span> <span class="n">_SWEEP_INIT_DIR</span>
+        <span class="n">init_dir</span><span class="o">.</span><span class="n">mkdir</span><span class="p">()</span>
+        <span class="n">shutil</span><span class="o">.</span><span class="n">copyfile</span><span class="p">(</span><span class="n">params_path</span><span class="p">,</span> <span class="n">init_dir</span> <span class="o">/</span> <span class="s2">"params.eqx"</span><span class="p">)</span>
+        <span class="n">write_json</span><span class="p">(</span><span class="n">init_dir</span> <span class="o">/</span> <span class="s2">"config.json"</span><span class="p">,</span> <span class="n">source_document</span><span class="p">)</span>
+        <span class="c1"># A step checkpoint records its step here, not in its config.json.</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">params_path</span><span class="o">.</span><span class="n">parent</span> <span class="o">/</span> <span class="s2">"train_state.json"</span><span class="p">)</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+            <span class="n">shutil</span><span class="o">.</span><span class="n">copyfile</span><span class="p">(</span>
+                <span class="n">params_path</span><span class="o">.</span><span class="n">parent</span> <span class="o">/</span> <span class="s2">"train_state.json"</span><span class="p">,</span> <span class="n">init_dir</span> <span class="o">/</span> <span class="s2">"train_state.json"</span>
+            <span class="p">)</span>
+        <span class="n">inputs</span><span class="p">[</span><span class="s2">"init_checkpoint"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"path"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">params_path</span><span class="p">),</span>
+            <span class="s2">"params_hash"</span><span class="p">:</span> <span class="n">file_hash</span><span class="p">(</span><span class="n">init_dir</span> <span class="o">/</span> <span class="s2">"params.eqx"</span><span class="p">),</span>
+            <span class="s2">"bundled"</span><span class="p">:</span> <span class="n">_SWEEP_INIT_DIR</span><span class="p">,</span>
+        <span class="p">}</span>
+    <span class="n">inputs</span><span class="p">[</span><span class="s2">"bundle_hashes"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_sweep_bundle_hashes</span><span class="p">(</span><span class="n">root</span><span class="p">)</span>
+    <span class="n">write_json</span><span class="p">(</span>
+        <span class="n">root</span> <span class="o">/</span> <span class="s2">"config.json"</span><span class="p">,</span>
+        <span class="p">{</span>
+            <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"running"</span><span class="p">,</span>
+            <span class="s2">"started_at"</span><span class="p">:</span> <span class="n">_now_iso</span><span class="p">(),</span>
+            <span class="s2">"cli_argv"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">sys</span><span class="o">.</span><span class="n">argv</span><span class="p">),</span>
+            <span class="s2">"config"</span><span class="p">:</span> <span class="n">run_config_to_jsonable</span><span class="p">(</span><span class="n">cfg</span><span class="p">),</span>
+            <span class="s2">"inputs"</span><span class="p">:</span> <span class="n">inputs</span><span class="p">,</span>
+            <span class="s2">"environment"</span><span class="p">:</span> <span class="n">_environment_versions</span><span class="p">(),</span>
+        <span class="p">},</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">_run_train_sweep</span><span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="n">bundle</span><span class="p">,</span> <span class="n">cfg</span><span class="p">,</span> <span class="n">seeds</span><span class="p">,</span> <span class="n">args</span><span class="o">.</span><span class="n">log_level</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_sweep_bundle_hashes</span><span class="p">(</span><span class="n">root</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Hash every bundled input of a train seed sweep, keyed by relative path."""</span>
+    <span class="n">files</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"train-config.json"</span><span class="p">,</span> <span class="s2">"prepared.json.gz"</span><span class="p">,</span> <span class="s2">"custom.py"</span><span class="p">]</span>
+    <span class="n">files</span> <span class="o">+=</span> <span class="p">[</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_SWEEP_INIT_DIR</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span>
+        <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"params.eqx"</span><span class="p">,</span> <span class="s2">"config.json"</span><span class="p">,</span> <span class="s2">"train_state.json"</span><span class="p">)</span>
+    <span class="p">]</span>
+    <span class="k">return</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">file_hash</span><span class="p">(</span><span class="n">root</span> <span class="o">/</span> <span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">files</span> <span class="k">if</span> <span class="p">(</span><span class="n">root</span> <span class="o">/</span> <span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">is_file</span><span class="p">()}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_resume_train_sweep</span><span class="p">(</span><span class="n">args</span><span class="p">:</span> <span class="n">argparse</span><span class="o">.</span><span class="n">Namespace</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Rerun every seed of a train seed sweep whose run did not complete."""</span>
+    <span class="n">log</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+    <span class="k">if</span> <span class="p">(</span>
+        <span class="n">args</span><span class="o">.</span><span class="n">config</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="ow">or</span> <span class="n">args</span><span class="o">.</span><span class="n">output_dir</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="ow">or</span> <span class="n">args</span><span class="o">.</span><span class="n">epochs</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="ow">or</span> <span class="n">args</span><span class="o">.</span><span class="n">init_from</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="ow">or</span> <span class="n">args</span><span class="o">.</span><span class="n">seed</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="ow">or</span> <span class="n">args</span><span class="o">.</span><span class="n">overwrite</span>
+        <span class="ow">or</span> <span class="n">args</span><span class="o">.</span><span class="n">dry_run</span>
+    <span class="p">):</span>
+        <span class="n">log</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">"train --resume takes no other options than --log-level"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mi">1</span>
+    <span class="n">root</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">resume</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
+    <span class="n">bundle</span> <span class="o">=</span> <span class="n">root</span> <span class="o">/</span> <span class="s2">"train-config.json"</span>
+    <span class="n">config_json</span> <span class="o">=</span> <span class="n">root</span> <span class="o">/</span> <span class="s2">"config.json"</span>
+    <span class="n">hashes</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">read_json</span><span class="p">(</span><span class="n">config_json</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"inputs"</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"bundle_hashes"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">bundle</span><span class="o">.</span><span class="n">is_file</span><span class="p">()</span> <span class="ow">and</span> <span class="n">config_json</span><span class="o">.</span><span class="n">is_file</span><span class="p">()</span>
+        <span class="k">else</span> <span class="kc">None</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">hashes</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">log</span><span class="o">.</span><span class="n">error</span><span class="p">(</span>
+            <span class="s2">"train --resume: </span><span class="si">%s</span><span class="s2"> is not a seed sweep (it needs a train-config.json "</span>
+            <span class="s2">"and a config.json with bundled inputs); only seed sweeps can be "</span>
+            <span class="s2">"resumed"</span><span class="p">,</span>
+            <span class="n">root</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="mi">1</span>
+    <span class="c1"># Before loading the bundle, which imports its custom.py and runs hooks.</span>
+    <span class="k">if</span> <span class="n">_sweep_bundle_hashes</span><span class="p">(</span><span class="n">root</span><span class="p">)</span> <span class="o">!=</span> <span class="n">hashes</span><span class="p">:</span>
+        <span class="n">log</span><span class="o">.</span><span class="n">error</span><span class="p">(</span>
+            <span class="s2">"train --resume: the bundled inputs in </span><span class="si">%s</span><span class="s2"> changed since the sweep "</span>
+            <span class="s2">"started; start a fresh sweep instead"</span><span class="p">,</span>
+            <span class="n">root</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="mi">1</span>
+    <span class="n">cfg</span> <span class="o">=</span> <span class="n">load_train_config</span><span class="p">(</span><span class="n">bundle</span><span class="p">)</span><span class="o">.</span><span class="n">config</span>
+    <span class="n">seeds</span> <span class="o">=</span> <span class="n">run_seeds</span><span class="p">(</span><span class="n">cfg</span><span class="p">)</span>
+    <span class="n">pending</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">seed</span> <span class="ow">in</span> <span class="n">seeds</span><span class="p">:</span>
+        <span class="n">run_dir</span> <span class="o">=</span> <span class="n">seed_dir</span><span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="n">seed</span><span class="p">)</span>
+        <span class="n">run_json</span> <span class="o">=</span> <span class="n">run_dir</span> <span class="o">/</span> <span class="s2">"config.json"</span>
+        <span class="k">if</span> <span class="n">run_json</span><span class="o">.</span><span class="n">is_file</span><span class="p">()</span> <span class="ow">and</span> <span class="n">read_json</span><span class="p">(</span><span class="n">run_json</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"complete"</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">run_dir</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+            <span class="n">shutil</span><span class="o">.</span><span class="n">rmtree</span><span class="p">(</span><span class="n">run_dir</span><span class="p">)</span>
+        <span class="n">pending</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
+    <span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
+        <span class="s2">"train resume: </span><span class="si">%d</span><span class="s2">/</span><span class="si">%d</span><span class="s2"> seed(s) already complete, running </span><span class="si">%d</span><span class="s2"> remaining"</span><span class="p">,</span>
+        <span class="nb">len</span><span class="p">(</span><span class="n">seeds</span><span class="p">)</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">pending</span><span class="p">),</span>
+        <span class="nb">len</span><span class="p">(</span><span class="n">seeds</span><span class="p">),</span>
+        <span class="nb">len</span><span class="p">(</span><span class="n">pending</span><span class="p">),</span>
+    <span class="p">)</span>
+    <span class="n">update_json</span><span class="p">(</span><span class="n">config_json</span><span class="p">,</span> <span class="n">status</span><span class="o">=</span><span class="s2">"running"</span><span class="p">,</span> <span class="n">resumed_at</span><span class="o">=</span><span class="n">_now_iso</span><span class="p">(),</span> <span class="n">error</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_run_train_sweep</span><span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="n">bundle</span><span class="p">,</span> <span class="n">cfg</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">pending</span><span class="p">),</span> <span class="n">args</span><span class="o">.</span><span class="n">log_level</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_run_train_sweep</span><span class="p">(</span>
+    <span class="n">root</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="n">bundle</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="n">cfg</span><span class="p">:</span> <span class="n">RunConfig</span><span class="p">,</span>
+    <span class="n">seeds</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span>
+    <span class="n">log_level</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Train ``seeds`` of a sweep in a job pool and record the outcome."""</span>
+    <span class="n">log</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+    <span class="c1"># Training starts at most one worker per batch process.</span>
+    <span class="n">workers</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">parallel</span><span class="o">.</span><span class="n">workers_per_run</span><span class="p">,</span> <span class="n">cfg</span><span class="o">.</span><span class="n">train</span><span class="o">.</span><span class="n">batch_size</span> <span class="ow">or</span> <span class="n">sys</span><span class="o">.</span><span class="n">maxsize</span><span class="p">)</span>
+    <span class="n">n_cpu</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">cpu_count</span><span class="p">()</span> <span class="ow">or</span> <span class="mi">1</span>
+    <span class="n">parallel</span> <span class="o">=</span> <span class="n">compute_parallel_runs</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">seeds</span><span class="p">),</span> <span class="n">n_cpu</span><span class="p">,</span> <span class="n">cfg</span><span class="o">.</span><span class="n">parallel</span><span class="o">.</span><span class="n">runs</span><span class="p">,</span> <span class="n">workers</span><span class="p">)</span>
+    <span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
+        <span class="s2">"seed sweep: </span><span class="si">%d</span><span class="s2"> seed run(s), </span><span class="si">%d</span><span class="s2"> cpu(s) -&gt; </span><span class="si">%d</span><span class="s2"> parallel run(s) x </span><span class="si">%d</span><span class="s2"> "</span>
+        <span class="s2">"worker(s) each"</span><span class="p">,</span>
+        <span class="nb">len</span><span class="p">(</span><span class="n">seeds</span><span class="p">),</span>
+        <span class="n">n_cpu</span><span class="p">,</span>
+        <span class="n">parallel</span><span class="p">,</span>
+        <span class="n">workers</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">jobs</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">seed</span> <span class="ow">in</span> <span class="n">seeds</span><span class="p">:</span>
+        <span class="n">cmd</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="p">,</span>
+            <span class="s2">"-m"</span><span class="p">,</span>
+            <span class="s2">"hybrax.train.cli"</span><span class="p">,</span>
+            <span class="s2">"train"</span><span class="p">,</span>
+            <span class="s2">"--config"</span><span class="p">,</span>
+            <span class="nb">str</span><span class="p">(</span><span class="n">bundle</span><span class="p">),</span>
+            <span class="s2">"--seed"</span><span class="p">,</span>
+            <span class="nb">str</span><span class="p">(</span><span class="n">seed</span><span class="p">),</span>
+            <span class="s2">"--log-level"</span><span class="p">,</span>
+            <span class="n">log_level</span><span class="p">,</span>
+        <span class="p">]</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">root</span> <span class="o">/</span> <span class="n">_SWEEP_INIT_DIR</span><span class="p">)</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
+            <span class="n">cmd</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--init-from"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">root</span> <span class="o">/</span> <span class="n">_SWEEP_INIT_DIR</span><span class="p">)]</span>
+        <span class="n">jobs</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">Job</span><span class="p">(</span><span class="n">seed_dir</span><span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="n">seed</span><span class="p">)</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">cmd</span><span class="p">))</span>
+    <span class="n">config_json</span> <span class="o">=</span> <span class="n">root</span> <span class="o">/</span> <span class="s2">"config.json"</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">jobs</span><span class="p">:</span>
+            <span class="n">run_job_pool</span><span class="p">(</span><span class="n">jobs</span><span class="p">,</span> <span class="n">parallel</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># record failure, then re-raise</span>
+        <span class="n">update_json</span><span class="p">(</span>
+            <span class="n">config_json</span><span class="p">,</span>
+            <span class="n">status</span><span class="o">=</span><span class="s2">"failed"</span><span class="p">,</span>
+            <span class="n">error</span><span class="o">=</span><span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">,</span> <span class="s2">"message"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)},</span>
+            <span class="n">finished_at</span><span class="o">=</span><span class="n">_now_iso</span><span class="p">(),</span>
+        <span class="p">)</span>
+        <span class="k">raise</span>
+    <span class="n">update_json</span><span class="p">(</span>
+        <span class="n">config_json</span><span class="p">,</span>
+        <span class="n">status</span><span class="o">=</span><span class="s2">"complete"</span><span class="p">,</span>
+        <span class="n">finished_at</span><span class="o">=</span><span class="n">_now_iso</span><span class="p">(),</span>
+        <span class="n">runs</span><span class="o">=</span><span class="n">parallel</span><span class="p">,</span>
+        <span class="n">workers_per_run</span><span class="o">=</span><span class="n">workers</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"seed sweep complete: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">root</span><span class="p">)</span>
+    <span class="k">return</span> <span class="mi">0</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_format_loss_table</span><span class="p">(</span><span class="n">result</span><span class="p">:</span> <span class="n">ForwardResult</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]:</span>
 <span class="w">    </span><span class="sd">"""Render a processes × (total + per-target) loss table.</span>
 
@@ -1235,6 +1523,23 @@ overview of what Hybrax can do, see the
     <span class="k">return</span> <span class="n">out</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_expand_model_refs</span><span class="p">(</span><span class="n">models</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">ModelRef</span><span class="p">,</span> <span class="o">...</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">ModelRef</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Replace each LOO run or seed sweep entry by one entry per fold (x seed).</span>
+
+<span class="sd">    Expanded members are named ``&lt;entry name or directory name&gt;_&lt;suffix&gt;``; see</span>
+<span class="sd">    :func:`~hybrax.train.serialization.expand_model_dir`.</span>
+<span class="sd">    """</span>
+    <span class="n">expanded</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">ref</span> <span class="ow">in</span> <span class="n">models</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">suffix</span><span class="p">,</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">expand_model_dir</span><span class="p">(</span><span class="n">ref</span><span class="o">.</span><span class="n">path</span><span class="p">,</span> <span class="n">ref</span><span class="o">.</span><span class="n">checkpoint</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">suffix</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">expanded</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">ModelRef</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="n">ref</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">path</span><span class="o">=</span><span class="n">path</span><span class="p">))</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">base</span> <span class="o">=</span> <span class="n">ref</span><span class="o">.</span><span class="n">name</span> <span class="ow">or</span> <span class="n">Path</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="n">ref</span><span class="o">.</span><span class="n">path</span><span class="p">))</span><span class="o">.</span><span class="n">name</span>
+                <span class="n">expanded</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">ModelRef</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">base</span><span class="si">}</span><span class="s2">_</span><span class="si">{</span><span class="n">suffix</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">path</span><span class="o">=</span><span class="n">path</span><span class="p">))</span>
+    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">expanded</span><span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_handle_forward</span><span class="p">(</span><span class="n">args</span><span class="p">:</span> <span class="n">argparse</span><span class="o">.</span><span class="n">Namespace</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
     <span class="n">_configure_logging</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">log_level</span><span class="p">)</span>
     <span class="n">log</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
@@ -1242,7 +1547,11 @@ overview of what Hybrax can do, see the
     <span class="c1"># --- Build the forward config (models + data + output all from the file) ---</span>
     <span class="n">fcfg</span> <span class="o">=</span> <span class="n">load_forward_config</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">config</span><span class="p">)</span>
 
-    <span class="n">models</span> <span class="o">=</span> <span class="n">fcfg</span><span class="o">.</span><span class="n">models</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">models</span> <span class="o">=</span> <span class="n">_expand_model_refs</span><span class="p">(</span><span class="n">fcfg</span><span class="o">.</span><span class="n">models</span><span class="p">)</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+        <span class="n">log</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">"forward: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">exc</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mi">1</span>
     <span class="n">shared_prepared</span> <span class="o">=</span> <span class="n">fcfg</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">prepared</span> <span class="k">if</span> <span class="n">fcfg</span><span class="o">.</span><span class="n">data</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
     <span class="n">config_processes</span> <span class="o">=</span> <span class="n">fcfg</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">processes</span> <span class="k">if</span> <span class="n">fcfg</span><span class="o">.</span><span class="n">data</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
 
@@ -1287,10 +1596,15 @@ overview of what Hybrax can do, see the
         <span class="n">output_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">output_dir</span><span class="p">)</span>
     <span class="k">elif</span> <span class="n">fcfg</span><span class="o">.</span><span class="n">output</span><span class="o">.</span><span class="n">dir</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">output_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">fcfg</span><span class="o">.</span><span class="n">output</span><span class="o">.</span><span class="n">dir</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="n">fcfg</span><span class="o">.</span><span class="n">models</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">checkpoint</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="c1"># A LOO run or seed sweep: write next to its members, not inside the</span>
+        <span class="c1"># first member's checkpoint directory.</span>
+        <span class="n">output_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">fcfg</span><span class="o">.</span><span class="n">models</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">path</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"forward"</span>
     <span class="k">else</span><span class="p">:</span>
         <span class="n">output_dir</span> <span class="o">=</span> <span class="n">bundles</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span> <span class="o">/</span> <span class="s2">"forward"</span>
-    <span class="n">losses_path</span> <span class="o">=</span> <span class="n">output_dir</span> <span class="o">/</span> <span class="s2">"losses.csv"</span>
-    <span class="k">if</span> <span class="n">losses_path</span><span class="o">.</span><span class="n">is_file</span><span class="p">()</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">args</span><span class="o">.</span><span class="n">overwrite</span><span class="p">:</span>
+    <span class="c1"># An ensemble writes no top-level losses.csv, but every forward writes models/.</span>
+    <span class="n">existing</span> <span class="o">=</span> <span class="p">(</span><span class="n">output_dir</span> <span class="o">/</span> <span class="s2">"losses.csv"</span><span class="p">)</span><span class="o">.</span><span class="n">is_file</span><span class="p">()</span> <span class="ow">or</span> <span class="p">(</span><span class="n">output_dir</span> <span class="o">/</span> <span class="s2">"models"</span><span class="p">)</span><span class="o">.</span><span class="n">is_dir</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">existing</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">args</span><span class="o">.</span><span class="n">overwrite</span><span class="p">:</span>
         <span class="n">log</span><span class="o">.</span><span class="n">error</span><span class="p">(</span>
             <span class="s2">"forward results already exist at </span><span class="si">%s</span><span class="s2">; pass --overwrite to replace them"</span><span class="p">,</span>
             <span class="n">output_dir</span><span class="p">,</span>
@@ -1465,6 +1779,11 @@ overview of what Hybrax can do, see the
             <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
                 <span class="n">log</span><span class="o">.</span><span class="n">exception</span><span class="p">(</span><span class="s2">"failed to create forward prediction plots"</span><span class="p">)</span>
 
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">per_model</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="c1"># No one loss table describes an ensemble (each member has its own</span>
+        <span class="c1"># train/holdout split); the members' tables are under models/.</span>
+        <span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"ensemble of </span><span class="si">%d</span><span class="s2"> models: losses in models/&lt;name&gt;/"</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">per_model</span><span class="p">))</span>
+        <span class="k">return</span>
     <span class="n">table_str</span><span class="p">,</span> <span class="n">csv_rows</span> <span class="o">=</span> <span class="n">_format_loss_table</span><span class="p">(</span><span class="n">per_model</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">1</span><span class="p">])</span>
     <span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">table_str</span><span class="p">)</span>
     <span class="n">_write_loss_csv</span><span class="p">(</span><span class="n">csv_rows</span><span class="p">,</span> <span class="n">output_dir</span> <span class="o">/</span> <span class="s2">"losses.csv"</span><span class="p">)</span>
@@ -1524,8 +1843,8 @@ overview of what Hybrax can do, see the
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"LOO command requires a data config section"</span><span class="p">)</span>
         <span class="n">output_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">output</span><span class="o">.</span><span class="n">dir</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">args</span><span class="o">.</span><span class="n">produce_runtime</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">args</span><span class="o">.</span><span class="n">fold</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="n">log</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">"--produce-runtime cannot select a fold"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">args</span><span class="o">.</span><span class="n">fold</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">args</span><span class="o">.</span><span class="n">seed</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">log</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">"--produce-runtime cannot select a fold or seed"</span><span class="p">)</span>
                 <span class="k">return</span> <span class="mi">1</span>
             <span class="n">produce_runtime_artifact</span><span class="p">(</span>
                 <span class="n">cfg</span><span class="o">=</span><span class="n">cfg</span><span class="p">,</span>
@@ -1544,6 +1863,7 @@ overview of what Hybrax can do, see the
             <span class="n">bundle_path</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">config</span><span class="p">),</span>
             <span class="n">artifact_path</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">runtime_artifact</span><span class="p">),</span>
             <span class="n">fold_idx</span><span class="o">=</span><span class="n">args</span><span class="o">.</span><span class="n">fold</span><span class="p">,</span>
+            <span class="n">seed</span><span class="o">=</span><span class="n">args</span><span class="o">.</span><span class="n">seed</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="n">trained_fold</span> <span class="o">=</span> <span class="n">train_prepared_fold</span><span class="p">(</span><span class="n">prepared_fold</span><span class="p">)</span>
         <span class="k">del</span> <span class="n">prepared_fold</span>
@@ -1594,20 +1914,8 @@ overview of what Hybrax can do, see the
                 <span class="n">finished_at</span><span class="o">=</span><span class="n">_now_iso</span><span class="p">(),</span>
             <span class="p">)</span>
             <span class="k">raise</span>
-        <span class="n">update_json</span><span class="p">(</span>
-            <span class="n">config_json</span><span class="p">,</span>
-            <span class="n">status</span><span class="o">=</span><span class="s2">"complete"</span><span class="p">,</span>
-            <span class="n">finished_at</span><span class="o">=</span><span class="n">_now_iso</span><span class="p">(),</span>
-            <span class="n">n_folds</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">fold_dirs</span><span class="p">),</span>
-            <span class="n">runs</span><span class="o">=</span><span class="n">result</span><span class="o">.</span><span class="n">runs</span><span class="p">,</span>
-            <span class="n">workers_per_run</span><span class="o">=</span><span class="n">result</span><span class="o">.</span><span class="n">workers_per_run</span><span class="p">,</span>
-            <span class="n">aggregate</span><span class="o">=</span><span class="n">result</span><span class="o">.</span><span class="n">aggregate</span><span class="p">,</span>
-        <span class="p">)</span>
-        <span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
-            <span class="s2">"LOO resume complete: </span><span class="si">%d</span><span class="s2"> fold(s); aggregate=</span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span>
-            <span class="nb">len</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">fold_dirs</span><span class="p">),</span>
-            <span class="n">result</span><span class="o">.</span><span class="n">aggregate</span><span class="p">,</span>
-        <span class="p">)</span>
+        <span class="n">update_json</span><span class="p">(</span><span class="n">config_json</span><span class="p">,</span> <span class="o">**</span><span class="n">_loo_completion</span><span class="p">(</span><span class="n">result</span><span class="p">))</span>
+        <span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"LOO resume complete: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">_loo_summary_line</span><span class="p">(</span><span class="n">result</span><span class="p">))</span>
         <span class="k">return</span> <span class="mi">0</span>
 
     <span class="k">if</span> <span class="n">args</span><span class="o">.</span><span class="n">config</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -1638,7 +1946,7 @@ overview of what Hybrax can do, see the
         <span class="p">)</span>
         <span class="k">return</span> <span class="mi">1</span>
 
-    <span class="n">bundle_path</span> <span class="o">=</span> <span class="n">_bundle_loo_run_dir</span><span class="p">(</span>
+    <span class="n">bundle_path</span> <span class="o">=</span> <span class="n">_bundle_run_dir</span><span class="p">(</span>
         <span class="n">raw_config_path</span><span class="o">=</span><span class="n">args</span><span class="o">.</span><span class="n">config</span><span class="p">,</span> <span class="n">cfg</span><span class="o">=</span><span class="n">cfg</span><span class="p">,</span> <span class="n">output_dir</span><span class="o">=</span><span class="n">output_dir</span>
     <span class="p">)</span>
     <span class="c1"># Reload the bundle so every child and the parent use the same relative,</span>
@@ -1697,23 +2005,48 @@ overview of what Hybrax can do, see the
         <span class="p">)</span>
         <span class="k">raise</span>
 
-    <span class="n">update_json</span><span class="p">(</span>
-        <span class="n">config_json</span><span class="p">,</span>
-        <span class="n">status</span><span class="o">=</span><span class="s2">"complete"</span><span class="p">,</span>
-        <span class="n">finished_at</span><span class="o">=</span><span class="n">_now_iso</span><span class="p">(),</span>
-        <span class="n">n_folds</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">fold_dirs</span><span class="p">),</span>
-        <span class="n">runs</span><span class="o">=</span><span class="n">result</span><span class="o">.</span><span class="n">runs</span><span class="p">,</span>
-        <span class="n">workers_per_run</span><span class="o">=</span><span class="n">result</span><span class="o">.</span><span class="n">workers_per_run</span><span class="p">,</span>
-        <span class="n">aggregate</span><span class="o">=</span><span class="n">result</span><span class="o">.</span><span class="n">aggregate</span><span class="p">,</span>
-    <span class="p">)</span>
+    <span class="n">update_json</span><span class="p">(</span><span class="n">config_json</span><span class="p">,</span> <span class="o">**</span><span class="n">_loo_completion</span><span class="p">(</span><span class="n">result</span><span class="p">))</span>
     <span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
-        <span class="s2">"LOO complete: </span><span class="si">%d</span><span class="s2"> fold(s) (</span><span class="si">%d</span><span class="s2"> parallel x </span><span class="si">%d</span><span class="s2"> worker(s) each); aggregate=</span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span>
-        <span class="nb">len</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">fold_dirs</span><span class="p">),</span>
+        <span class="s2">"LOO complete: </span><span class="si">%s</span><span class="s2"> (</span><span class="si">%d</span><span class="s2"> parallel x </span><span class="si">%d</span><span class="s2"> worker(s) each)"</span><span class="p">,</span>
+        <span class="n">_loo_summary_line</span><span class="p">(</span><span class="n">result</span><span class="p">),</span>
         <span class="n">result</span><span class="o">.</span><span class="n">runs</span><span class="p">,</span>
         <span class="n">result</span><span class="o">.</span><span class="n">workers_per_run</span><span class="p">,</span>
-        <span class="n">result</span><span class="o">.</span><span class="n">aggregate</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="k">return</span> <span class="mi">0</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_loo_completion</span><span class="p">(</span><span class="n">result</span><span class="p">:</span> <span class="n">LOOResult</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Fields a finished LOO run adds to its ``config.json`` record.</span>
+
+<span class="sd">    A plain run records its aggregate; a seed sweep records each seed's aggregate</span>
+<span class="sd">    under its ``seed_&lt;seed&gt;`` directory name.</span>
+<span class="sd">    """</span>
+    <span class="n">fields</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"complete"</span><span class="p">,</span>
+        <span class="s2">"finished_at"</span><span class="p">:</span> <span class="n">_now_iso</span><span class="p">(),</span>
+        <span class="s2">"n_folds"</span><span class="p">:</span> <span class="n">result</span><span class="o">.</span><span class="n">n_folds</span><span class="p">,</span>
+        <span class="s2">"runs"</span><span class="p">:</span> <span class="n">result</span><span class="o">.</span><span class="n">runs</span><span class="p">,</span>
+        <span class="s2">"workers_per_run"</span><span class="p">:</span> <span class="n">result</span><span class="o">.</span><span class="n">workers_per_run</span><span class="p">,</span>
+    <span class="p">}</span>
+    <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">seeds</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">fields</span><span class="p">[</span><span class="s2">"aggregate"</span><span class="p">]</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">aggregates</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">fields</span><span class="p">[</span><span class="s2">"aggregates"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="n">run_dir</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="n">aggregate</span>
+            <span class="k">for</span> <span class="n">run_dir</span><span class="p">,</span> <span class="n">aggregate</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span>
+                <span class="n">result</span><span class="o">.</span><span class="n">run_dirs</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">aggregates</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span>
+            <span class="p">)</span>
+        <span class="p">}</span>
+    <span class="k">return</span> <span class="n">fields</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_loo_summary_line</span><span class="p">(</span><span class="n">result</span><span class="p">:</span> <span class="n">LOOResult</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">seeds</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">n_folds</span><span class="si">}</span><span class="s2"> fold(s); aggregate=</span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">aggregates</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">seeds</span><span class="p">)</span><span class="si">}</span><span class="s2"> seed(s) x </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">n_folds</span><span class="si">}</span><span class="s2"> fold(s); per-seed "</span>
+        <span class="s2">"aggregates in seed_&lt;seed&gt;/loo_aggregate.json"</span>
+    <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_handle_plot</span><span class="p">(</span><span class="n">args</span><span class="p">:</span> <span class="n">argparse</span><span class="o">.</span><span class="n">Namespace</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
@@ -1730,17 +2063,24 @@ overview of what Hybrax can do, see the
     <span class="k">return</span> <span class="mi">0</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_bundle_loo_run_dir</span><span class="p">(</span>
-    <span class="o">*</span><span class="p">,</span> <span class="n">raw_config_path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">cfg</span><span class="p">:</span> <span class="n">RunConfig</span><span class="p">,</span> <span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_bundle_run_dir</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">raw_config_path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">cfg</span><span class="p">:</span> <span class="n">RunConfig</span><span class="p">,</span>
+    <span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="n">bundle_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"loo-config.json"</span><span class="p">,</span>
+    <span class="n">epochs</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Materialise a self-contained LOO run dir.</span>
+<span class="w">    </span><span class="sd">"""Materialise a self-contained LOO run or seed sweep dir.</span>
 
 <span class="sd">    Copies ``custom.py`` and compressed prepared data into ``output_dir`` and</span>
-<span class="sd">    writes a loadable ``loo-config.json`` whose ``custom_py``, ``data.prepared``</span>
+<span class="sd">    writes a loadable ``bundle_name`` whose ``custom_py``, ``data.prepared``</span>
 <span class="sd">    and ``output.dir`` are RELATIVE to the run dir (so it stays valid even if the</span>
 <span class="sd">    whole dir is moved). Folds inherit ``data.prepared``, so their checkpoints</span>
-<span class="sd">    copy this file instead of compressing it again. Returns the bundled config</span>
-<span class="sd">    path.</span>
+<span class="sd">    copy this file instead of compressing it again. Every job of the run reads</span>
+<span class="sd">    these copies, so editing the original inputs mid-run or before ``--resume``</span>
+<span class="sd">    cannot change what later jobs train on. ``epochs`` (``--epochs``) overrides</span>
+<span class="sd">    ``train.epochs``. Returns the bundled config path.</span>
 <span class="sd">    """</span>
     <span class="k">assert</span> <span class="n">cfg</span><span class="o">.</span><span class="n">data</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
     <span class="n">prepared_name</span> <span class="o">=</span> <span class="s2">"prepared.json.gz"</span>
@@ -1758,8 +2098,10 @@ overview of what Hybrax can do, see the
     <span class="k">else</span><span class="p">:</span>
         <span class="n">raw</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"custom_py"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="n">raw</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">"output"</span><span class="p">,</span> <span class="p">{})[</span><span class="s2">"dir"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"."</span>
+    <span class="k">if</span> <span class="n">epochs</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">raw</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">"train"</span><span class="p">,</span> <span class="p">{})[</span><span class="s2">"epochs"</span><span class="p">]</span> <span class="o">=</span> <span class="n">epochs</span>
 
-    <span class="n">bundle_path</span> <span class="o">=</span> <span class="n">output_dir</span> <span class="o">/</span> <span class="s2">"loo-config.json"</span>
+    <span class="n">bundle_path</span> <span class="o">=</span> <span class="n">output_dir</span> <span class="o">/</span> <span class="n">bundle_name</span>
     <span class="n">write_json</span><span class="p">(</span><span class="n">bundle_path</span><span class="p">,</span> <span class="n">raw</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">bundle_path</span>
 

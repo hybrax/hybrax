@@ -25,7 +25,6 @@ Functions
    hybrax.train.trainer.build_batched_loss_fn
    hybrax.train.trainer.clamp_padded_time_rows
    hybrax.train.trainer.evaluate_sample_with_loss_module
-   hybrax.train.trainer.simulate_measurement_states
 
 
 Module Contents
@@ -103,7 +102,7 @@ Module Contents
 
 .. py:function:: clamp_padded_time_rows(times, lengths)
 
-   Right-clamp padded rows to avoid NaNs in padded tails.
+   Right-clamp padded rows (e.g. measurement times) to their last active time.
 
 
 .. py:function:: evaluate_sample_with_loss_module(wrapper, *, t_measured, SCL_target_measured, mask_measured, n_measured, RAW_y0_measured, jump_ts, max_solver_steps, solver_rtol, solver_atol, ode_solver = DEFAULT_SOLVER, step = None, prediction_grid_n = None)
@@ -120,23 +119,5 @@ Module Contents
    ``SCL_target_measured`` is the measurement matrix already divided by
    ``module.SCALE_state[target_state_indices]`` (pre-scaled by the batched
    wrapper). ``RAW_y0_measured`` is the full physical initial state.
-
-
-.. py:function:: simulate_measurement_states(wrapper, process_data, *, max_steps = 100000, rtol = 1e-05, atol = 1e-07, solver = DEFAULT_SOLVER)
-
-   RAW physical state trajectories at the active measurement timestamps.
-
-   Convenience entry point for forward/export/plotting and tests: it points the
-   wrapper at ``process_data``'s per-process controls and integrates from
-   ``process_data.y0_measured`` with the discrete-jump callbacks solve
-   (:func:`physical_solve.solve_physical_states`). Returns RAW states
-   `[modeled_RMCs | modeled_PVs | V | modeled cumulative flows]` at the active
-   measurement times. Bolus and sample jumps are segment boundaries. This helper
-   passes no `jump_ts`, so `discrete_events` kinks are not given to the step-size
-   controller as they are in training.
-
-   For a stateful model the returned width is the full integrated ``n_state``
-   (physical columns followed by the trailing latent block); slice physical
-   columns by index rather than assuming the physical-only width.
 
 

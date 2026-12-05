@@ -343,6 +343,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/utils/index.html">hybrax.train.utils</a></li>
@@ -399,6 +400,7 @@ overview of what Hybrax can do, see the
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>hybrax<span class="w"> </span>prepare<span class="w"> </span>--config<span class="w"> </span>prepare-config.json<span class="w"> </span><span class="o">[</span>--output-dir<span class="w"> </span>DIR<span class="o">]</span><span class="w"> </span><span class="o">[</span>--overwrite<span class="o">]</span>
 hybrax<span class="w"> </span>train<span class="w">   </span>--config<span class="w"> </span>train-config.json<span class="w"> </span><span class="o">[</span>--output-dir<span class="w"> </span>DIR<span class="o">]</span><span class="w"> </span><span class="o">[</span>--overwrite<span class="o">]</span>
 <span class="w">                 </span><span class="o">[</span>--epochs<span class="w"> </span>N<span class="o">]</span><span class="w"> </span><span class="o">[</span>--log-level<span class="w"> </span>LEVEL<span class="o">]</span>
+hybrax<span class="w"> </span>train<span class="w">   </span>--resume<span class="w"> </span>SWEEP_DIR<span class="w">      </span><span class="c1"># seed sweeps only</span>
 hybrax<span class="w"> </span>forward<span class="w"> </span>--config<span class="w"> </span>forward-config.json<span class="w"> </span><span class="o">[</span>--output-dir<span class="w"> </span>DIR<span class="o">]</span><span class="w"> </span><span class="o">[</span>--overwrite<span class="o">]</span>
 hybrax<span class="w"> </span>loo<span class="w">     </span>--config<span class="w"> </span>loo-config.json<span class="w"> </span><span class="o">[</span>--output-dir<span class="w"> </span>DIR<span class="o">]</span><span class="w"> </span><span class="o">[</span>--overwrite<span class="o">]</span>
 hybrax<span class="w"> </span>loo<span class="w">     </span>--resume<span class="w"> </span>RUN_DIR<span class="w">        </span><span class="c1"># mutually exclusive with --config</span>
@@ -623,19 +625,20 @@ for defaults you do not want to repeat in every config file.</p>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">--overwrite</span></code> is required to reuse an output directory in some cases.</strong> <code class="docutils literal notranslate"><span class="pre">train</span></code>
 refuses a completed run (and an incomplete one with checkpoints when retention is
 enabled), <code class="docutils literal notranslate"><span class="pre">forward</span></code> refuses existing forward results, <code class="docutils literal notranslate"><span class="pre">prepare</span></code> refuses an existing
-<code class="docutils literal notranslate"><span class="pre">prepared.json</span></code>, and <code class="docutils literal notranslate"><span class="pre">loo</span></code> refuses any existing output directory unless you pass
-<code class="docutils literal notranslate"><span class="pre">--resume</span></code>. You will meet this on your
+<code class="docutils literal notranslate"><span class="pre">prepared.json</span></code>, <code class="docutils literal notranslate"><span class="pre">loo</span></code> refuses any existing output directory unless you pass
+<code class="docutils literal notranslate"><span class="pre">--resume</span></code>, and so does a <code class="docutils literal notranslate"><span class="pre">train</span></code> seed sweep. You will meet this on your
 second run. It is deliberate.</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">--overwrite</span></code> deletes everything already in <code class="docutils literal notranslate"><span class="pre">--output-dir</span></code></strong>, regardless of what put it
 there, before writing fresh output, on every one of <code class="docutils literal notranslate"><span class="pre">prepare</span></code>/<code class="docutils literal notranslate"><span class="pre">train</span></code>/<code class="docutils literal notranslate"><span class="pre">forward</span></code>/<code class="docutils literal notranslate"><span class="pre">loo</span></code>.
 There is no partial or selective overwrite.</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">--config</span></code> and <code class="docutils literal notranslate"><span class="pre">--resume</span></code> are mutually exclusive</strong> on <code class="docutils literal notranslate"><span class="pre">loo</span></code>.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">--resume</span></code> takes no <code class="docutils literal notranslate"><span class="pre">--config</span></code></strong> on <code class="docutils literal notranslate"><span class="pre">loo</span></code> and <code class="docutils literal notranslate"><span class="pre">train</span></code>; on <code class="docutils literal notranslate"><span class="pre">train</span></code> it continues seed
+sweeps only.</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">prepare</span></code> fails rather than clobbering</strong> an existing <code class="docutils literal notranslate"><span class="pre">prepared.json</span></code> without
 <code class="docutils literal notranslate"><span class="pre">--overwrite</span></code>.</p></li>
 <li><p><strong>A missing <code class="docutils literal notranslate"><span class="pre">custom_py</span></code> path is a <code class="docutils literal notranslate"><span class="pre">FileNotFoundError</span></code></strong>, but a missing <em>hook inside</em> a
 present file is silent. Different failure modes, and only one of them is loud.</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">hybrax</span> <span class="pre">loo</span></code> has a hidden <code class="docutils literal notranslate"><span class="pre">--fold</span></code> flag.</strong> It is internal fold dispatch. Do not
-use it.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">hybrax</span> <span class="pre">loo</span></code> has hidden <code class="docutils literal notranslate"><span class="pre">--fold</span></code> and <code class="docutils literal notranslate"><span class="pre">--seed</span></code> flags, <code class="docutils literal notranslate"><span class="pre">hybrax</span> <span class="pre">train</span></code> a hidden
+<code class="docutils literal notranslate"><span class="pre">--seed</span></code> flag.</strong> They are internal dispatch. Do not use them.</p></li>
 </ul>
 </section>
 <section id="parallel-execution">
@@ -647,8 +650,10 @@ processes and threads:</p>
 </div>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">runs</span></code> (default 1) is how many training runs execute at once, each in its own
-computer process. Only <code class="docutils literal notranslate"><span class="pre">loo</span></code> uses it today: every fold is one run. LOO caps it at
-the fold count and lowers it until <code class="docutils literal notranslate"><span class="pre">runs</span> <span class="pre">*</span> <span class="pre">workers_per_run</span></code> fits the CPU count.
+computer process. Every LOO fold is one run, and so is every seed of a
+<a class="reference internal" href="train.html#repeat-a-run-with-several-seeds"><span class="std std-ref">seed sweep</span></a>. It is capped at the number
+of runs and lowered until <code class="docutils literal notranslate"><span class="pre">runs</span> <span class="pre">*</span> <span class="pre">workers_per_run</span></code> fits the CPU count. A plain
+<code class="docutils literal notranslate"><span class="pre">train</span></code> run ignores it.
 Each run holds its own data and compiled model, so choose it from what your RAM
 holds.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">workers_per_run</span></code> (default 1) spreads the per-process solves of each training

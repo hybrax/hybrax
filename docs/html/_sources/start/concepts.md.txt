@@ -131,7 +131,7 @@ See [The pseudobatch transform](../format/pseudobatch_transform.md) for details.
 | **`target_source`** | Which measurements become targets: `reactor_components`, `process_variables`, `combined`, or `auto`. |
 | **reaction module** | The object that predicts rates inside the ODE solve. Neural, mechanistic, or hybrid. Yours to write. |
 | **loss module** | The object that turns a solved trajectory into a dict of **named scalar losses**. The total is their **mean**, not their sum. |
-| **run directory** | Everything one training run produced, and it is self-contained: it bundles the config, the `custom.py`, and the prepared data, so it can be re-run later. |
+| **run directory** | Everything one training run produced, and it is self-contained: it bundles the config, the `custom.py` (if one is configured), and the prepared data, so it can be re-run later. |
 | **checkpoint** | A snapshot inside the run directory. Also self-contained. |
 | **`custom.py`** | One optional file where you define hooks. A missing hook falls back to a default. |
 | **hook** | A named function Hybrax looks for in your `custom.py`: see [the cheat sheet](../train/hooks_cheatsheet.md). |

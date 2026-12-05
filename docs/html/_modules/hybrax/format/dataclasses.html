@@ -342,6 +342,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/utils/index.html">hybrax.train.utils</a></li>
@@ -511,7 +512,14 @@ overview of what Hybrax can do, see the
 <a class="viewcode-back" href="../../../autoapi/hybrax/format/dataclasses/index.html#hybrax.format.dataclasses.DiscreteEvents">[docs]</a>
 <span class="nd">@dataclass</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">DiscreteEvents</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Discrete event times: bolus feeds, sampling, volume jumps, and similar."""</span>
+<span class="w">    </span><span class="sd">"""Sorted, unique event times with optional labels and metadata.</span>
+
+<span class="sd">    As `BioProcess.other_discrete_events`, the times are extra stops for the</span>
+<span class="sd">    adaptive solver. List only stops that neither a discrete volume change nor a</span>
+<span class="sd">    control's `jump_times`/`kink_times` already gives: bolus and sampling times</span>
+<span class="sd">    come from the discrete volume changes, which the solve applies as state jumps,</span>
+<span class="sd">    and control discontinuities come from the series' `jump_times`/`kink_times`.</span>
+<span class="sd">    """</span>
 
     <span class="n">times</span><span class="p">:</span> <span class="n">jnp</span><span class="o">.</span><span class="n">ndarray</span>  <span class="c1"># sorted, unique event times</span>
     <span class="n">labels</span><span class="p">:</span> <span class="nb">list</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
@@ -656,7 +664,8 @@ overview of what Hybrax can do, see the
 <span class="sd">    `{"operator": "AB", "events": [{"time": 12.0, "label": "induction"}]}`. Write</span>
 <span class="sd">    times in the process's `time_axis`. An entry has no effect on the hybrid model:</span>
 <span class="sd">    an event that changes the dynamics, such as induction, also needs a</span>
-<span class="sd">    `ProcessVariable` and a `discrete_events` time for the discontinuity.</span>
+<span class="sd">    `ProcessVariable` whose trace declares the discontinuity in its `jump_times`</span>
+<span class="sd">    or `kink_times`.</span>
 
 <span class="sd">    `extra` supports JSON types and boolean, integer and float arrays. Most other</span>
 <span class="sd">    values raise `TypeError` on save. Arrays load as JAX arrays, tuples as lists, and</span>
@@ -978,7 +987,8 @@ overview of what Hybrax can do, see the
 
 <span class="sd">    ``reaction_ode`` auto-generates from ``reactor_medium``/</span>
 <span class="sd">    ``process_variables`` if not supplied; see</span>
-<span class="sd">    ``_auto_generate_reaction_ode``.</span>
+<span class="sd">    ``_auto_generate_reaction_ode``. ``other_discrete_events`` lists extra</span>
+<span class="sd">    solver stop times; see `DiscreteEvents` for what belongs there.</span>
 <span class="sd">    """</span>
 
     <span class="n">metadata</span><span class="p">:</span> <span class="n">BioProcessMetadata</span> <span class="o">|</span> <span class="kc">None</span>
@@ -986,7 +996,7 @@ overview of what Hybrax can do, see the
     <span class="n">volume</span><span class="p">:</span> <span class="n">Volume</span>
     <span class="n">reactor_medium</span><span class="p">:</span> <span class="n">ReactorMedium</span>
     <span class="n">process_variables</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">ProcessVariable</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
-    <span class="n">discrete_events</span><span class="p">:</span> <span class="n">DiscreteEvents</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">other_discrete_events</span><span class="p">:</span> <span class="n">DiscreteEvents</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">reaction_ode</span><span class="p">:</span> <span class="n">ReactionOde</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">pseudobatch_transform</span><span class="p">:</span> <span class="n">PseudobatchTransform</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 

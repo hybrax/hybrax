@@ -343,6 +343,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/utils/index.html">hybrax.train.utils</a></li>
@@ -437,6 +438,7 @@ fold’s output directory and summary row; without it, the directory is derived 
 test process names. <code class="docutils literal notranslate"><span class="pre">train</span></code> (optional) pins the exact training set; omitted, it means
 every process not in <code class="docutils literal notranslate"><span class="pre">test</span></code>. See <a class="reference internal" href="../gallery/loo.html"><span class="std std-doc">Cross-validation, worked</span></a> for a
 full run of this.</p>
+<p>Every fold trains with <code class="docutils literal notranslate"><span class="pre">train.seed</span></code>, so the folds differ only in their data.</p>
 <p>Do not set <code class="docutils literal notranslate"><span class="pre">train.holdout_processes</span></code> in a LOO config: the folds define their own
 holdouts. <a class="reference internal" href="train.html#checkpoints-and-retention"><span class="std std-ref">Checkpoint retention</span></a> applies
 independently to each fold. Selecting a best checkpoint by <code class="docutils literal notranslate"><span class="pre">holdout_loss</span></code> uses
@@ -445,23 +447,59 @@ the fold’s test data; reported LOO results still use the final model.</p>
 <section id="what-it-produces">
 <h2>What it produces<a class="headerlink" href="#what-it-produces" title="Link to this heading">¶</a></h2>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>loo_run/
-├── config.json          run status and provenance, updated as folds complete
-├── loo-config.json      bundled verbatim: this is what --resume reads
-├── custom.py
+├── config.json              run status and provenance, updated when the run ends
+├── loo-config.json          bundled config with relative paths: what --resume reads
+├── custom.py                if custom_py is configured
 ├── prepared.json.gz
-├── runtime-artifact/    shared runtime state every fold worker reads
+├── runtime-artifact/        shared runtime state every fold worker reads
 ├── folds/
-│   └── &lt;slug&gt;/          a complete run directory per fold
-│       ├── model/ metrics.csv losses.csv predictions.csv (if output.predictions is set) …
-├── loo_summary.csv      one row per fold
-└── loo_aggregate.json   metrics across folds
+│   └── &lt;slug&gt;/              one per fold
+│       ├── config.json
+│       ├── custom.py        if custom_py is configured
+│       ├── trained_wrapper.eqx
+│       ├── trained_wrapper.meta.json
+│       ├── metrics.csv
+│       ├── losses.csv
+│       ├── predictions.csv  if output.predictions selects any
+│       ├── loss_curve.png
+│       ├── grad_norm_curve.png
+│       └── checkpoints/
+├── loo_summary.csv          one row per fold, plus a mean row
+├── loo_aggregate.json       mean, std and median of the held-out losses
+└── loo_loss_curves.png      every fold's loss curves in one figure
 </pre></div>
 </div>
-<p>Each fold is a full run directory, so anything you can do to a training run (<code class="docutils literal notranslate"><span class="pre">forward</span></code>,
-<code class="docutils literal notranslate"><span class="pre">model_load</span></code>, plotting) you can do to a fold.</p>
-<p>Aggregate metrics include R², NMAE, MAE and RMSE on the held-out processes. Read the
-<strong>spread across folds</strong>, not just the mean: one fold much worse than the others usually
-means that run is different in a way your model does not capture, which is more
+<p><code class="docutils literal notranslate"><span class="pre">&lt;slug&gt;</span></code> names the fold. In every case below, characters other than letters, digits,
+<code class="docutils literal notranslate"><span class="pre">+</span></code>, <code class="docutils literal notranslate"><span class="pre">-</span></code>, <code class="docutils literal notranslate"><span class="pre">_</span></code> and <code class="docutils literal notranslate"><span class="pre">.</span></code> become <code class="docutils literal notranslate"><span class="pre">_</span></code>, and <code class="docutils literal notranslate"><span class="pre">NNN</span></code> is the fold’s zero-based index:</p>
+<ul class="simple">
+<li><p><strong>Classic leave-one-out:</strong> the held-out parent process’s name. Its augmented
+children are held out in the same fold.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">per_fold_holdout_sets</span></code> with a <code class="docutils literal notranslate"><span class="pre">name</span></code>:</strong> that name, with runs of <code class="docutils literal notranslate"><span class="pre">_</span></code> collapsed and
+leading or trailing <code class="docutils literal notranslate"><span class="pre">_</span></code> removed. A name left empty falls back to <code class="docutils literal notranslate"><span class="pre">fold_NNN</span></code>.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">per_fold_holdout_sets</span></code> without a <code class="docutils literal notranslate"><span class="pre">name</span></code>:</strong> the <code class="docutils literal notranslate"><span class="pre">test</span></code> process names joined with
+<code class="docutils literal notranslate"><span class="pre">+</span></code>, or <code class="docutils literal notranslate"><span class="pre">fold_NNN</span></code> if that is longer than 80 characters.</p></li>
+</ul>
+<p>A fold is a training run without <code class="docutils literal notranslate"><span class="pre">model/</span></code> and without its own copy of the prepared
+data. Its final weights are <code class="docutils literal notranslate"><span class="pre">trained_wrapper.eqx</span></code>, and its last checkpoint holds the
+same weights. <code class="docutils literal notranslate"><span class="pre">forward</span></code>, <code class="docutils literal notranslate"><span class="pre">model_load</span></code> and <code class="docutils literal notranslate"><span class="pre">hybrax</span> <span class="pre">plot</span></code> take a fold directory like any
+run directory; <code class="docutils literal notranslate"><span class="pre">forward</span></code> and <code class="docutils literal notranslate"><span class="pre">model_load</span></code> load the weights of <code class="docutils literal notranslate"><span class="pre">checkpoints/latest</span></code>.
+<code class="docutils literal notranslate"><span class="pre">forward</span></code> also takes <code class="docutils literal notranslate"><span class="pre">trained_wrapper.eqx</span></code> itself, <code class="docutils literal notranslate"><span class="pre">model_load</span></code> does not.</p>
+<p>A fold’s <code class="docutils literal notranslate"><span class="pre">config.json</span></code> records the absolute path of the LOO root’s <code class="docutils literal notranslate"><span class="pre">prepared.json.gz</span></code>
+(also for a seed sweep), so the fold directory loads only while that file stays where it
+was. To take one fold’s model
+elsewhere, copy one of its numbered checkpoints, <code class="docutils literal notranslate"><span class="pre">checkpoints/step_NNNNN/</span></code>: with the
+default <code class="docutils literal notranslate"><span class="pre">checkpoint.bundle_prepared</span></code>, it holds its own copy of the prepared data.</p>
+<p><code class="docutils literal notranslate"><span class="pre">loo_aggregate.json</span></code> holds the mean, standard deviation and median of the held-out loss
+across folds, in total and per target. For R², NMAE, MAE and RMSE on the held-out
+processes, call <code class="docutils literal notranslate"><span class="pre">hybrax.train.loo_metrics.compute_loo_metrics(loo_run,</span> <span class="pre">prepared)</span></code>, where
+<code class="docutils literal notranslate"><span class="pre">prepared</span></code> is the path of the prepared data or the loaded collection. It scores each
+fold’s <code class="docutils literal notranslate"><span class="pre">predictions.csv</span></code> against the measurements, so the run needs
+<code class="docutils literal notranslate"><span class="pre">output.predictions</span></code> set to <code class="docutils literal notranslate"><span class="pre">&quot;parents&quot;</span></code> (scores the original held-out processes) or
+<code class="docutils literal notranslate"><span class="pre">&quot;all&quot;</span></code> (also scores augmented ones). It writes <code class="docutils literal notranslate"><span class="pre">loo_metrics.csv</span></code> and
+<code class="docutils literal notranslate"><span class="pre">loo_metrics_aggregate.json</span></code> into <code class="docutils literal notranslate"><span class="pre">loo_run/</span></code>. For a seed sweep, call it once per
+<code class="docutils literal notranslate"><span class="pre">seed_&lt;s&gt;/</span></code> directory.</p>
+<p>Read the <strong>spread across folds</strong>, not just the mean: one fold much worse than the others
+usually means that run is different in a way your model does not capture, which is more
 informative than the average.</p>
 </section>
 <section id="parallelism">
@@ -490,13 +528,46 @@ fold:</p>
 Larger execution widths are capped by that fold’s batch size. A
 <code class="docutils literal notranslate"><span class="pre">workers_per_run</span></code> above one is a config validation error.</p>
 </section>
+<section id="repeat-the-cross-validation-with-several-seeds">
+<h2>Repeat the cross-validation with several seeds<a class="headerlink" href="#repeat-the-cross-validation-with-several-seeds" title="Link to this heading">¶</a></h2>
+<p>A fold’s result depends on its seed as well as on its data. To see how much, give
+<code class="docutils literal notranslate"><span class="pre">train.seed</span></code> a list:</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="w"> </span><span class="nt">"train"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"seed"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">]</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="nt">"parallel"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"runs"</span><span class="p">:</span><span class="w"> </span><span class="mi">6</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
+</pre></div>
+</div>
+<p>This <strong>seed sweep</strong> runs the whole cross-validation once per seed. Every fold of seed
+<code class="docutils literal notranslate"><span class="pre">s</span></code> trains with <code class="docutils literal notranslate"><span class="pre">s</span></code>, and each seed gets its own fold results and summary:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>loo_sweep/
+├── config.json          sweep status and provenance; each seed's aggregate
+├── loo-config.json      bundled config (seed list included): what --resume reads
+├── custom.py            if custom_py is configured
+├── prepared.json.gz
+├── runtime-artifact/    shared by all seeds
+├── seed_0/
+│   ├── folds/&lt;slug&gt;/    one directory per fold, as above
+│   ├── loo_summary.csv
+│   ├── loo_aggregate.json
+│   └── loo_loss_curves.png
+├── seed_1/
+└── …
+</pre></div>
+</div>
+<p>All folds of all seeds share one pool of <code class="docutils literal notranslate"><span class="pre">parallel.runs</span></code> computer processes, so three
+seeds of four folds with <code class="docutils literal notranslate"><span class="pre">&quot;runs&quot;:</span> <span class="pre">6</span></code> keep six folds training until all twelve are
+done. A one-element list is a sweep as well. Hybrax writes no statistics across seeds:
+compare the <code class="docutils literal notranslate"><span class="pre">loo_aggregate.json</span></code> files of the seeds, or average the fold models of every
+seed with <a class="reference internal" href="forward.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">forward</span></code></span></a>.</p>
+<p>The scales are estimated once per fold and shared by all seeds, so
+<a class="reference internal" href="scaling.html#the-hook"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">estimate_all_scales</span></code></span></a> must not depend on <code class="docutils literal notranslate"><span class="pre">train.seed</span></code>.</p>
+</section>
 <section id="resuming">
 <h2>Resuming<a class="headerlink" href="#resuming" title="Link to this heading">¶</a></h2>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>hybrax<span class="w"> </span>loo<span class="w"> </span>--resume<span class="w"> </span>loo_run
 </pre></div>
 </div>
-<p>Reloads the bundled <code class="docutils literal notranslate"><span class="pre">loo-config.json</span></code> verbatim (<strong>no overrides</strong>) and re-runs only the
-folds that have no <code class="docutils literal notranslate"><span class="pre">losses.csv</span></code>. That is what the self-contained run directory buys you:
+<p>Reloads the bundled <code class="docutils literal notranslate"><span class="pre">loo-config.json</span></code> verbatim (<strong>no overrides</strong>) and re-runs every
+fold that did not complete, from the start; for a seed sweep, every unfinished fold of
+every seed. That is what the self-contained run directory buys you:
 an interrupted twelve-hour cross-validation picks up where it stopped. A run whose
 bundled config still sets a removed key (<code class="docutils literal notranslate"><span class="pre">loo.parallel_folds</span></code>, <code class="docutils literal notranslate"><span class="pre">loo.workers_per_fold</span></code>,
 <code class="docutils literal notranslate"><span class="pre">loo.cpus_per_fold</span></code> or <code class="docutils literal notranslate"><span class="pre">train.workers</span></code>) fails validation and cannot be resumed.</p>
@@ -524,8 +595,10 @@ the CLI labels each process <code class="docutils literal notranslate"><span cla
 <ul class="simple">
 <li><p><strong>N folds means N trainings.</strong> Get a single run converging first; LOO multiplies
 everything, including your mistakes.</p></li>
-<li><p><strong>The hidden <code class="docutils literal notranslate"><span class="pre">--fold</span></code> flag is internal</strong> worker dispatch. Do not use it.</p></li>
-<li><p><strong>Fold directories are named by slug</strong>, derived from the held-out process names.</p></li>
+<li><p><strong>The hidden <code class="docutils literal notranslate"><span class="pre">--fold</span></code> and <code class="docutils literal notranslate"><span class="pre">--seed</span></code> flags are internal</strong> worker dispatch. Do not use
+them.</p></li>
+<li><p><strong>Fold directories are named by slug.</strong> See <a class="reference internal" href="#what-it-produces">What it produces</a>
+for the rules.</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">--resume</span></code> ignores config changes.</strong> If you edited the config, you want a fresh run,
 not a resume.</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">--overwrite</span></code> is required</strong> to reuse an output directory, and deletes everything
@@ -602,6 +675,7 @@ already there, regardless of what put it there, before writing fresh output.</p>
 <li><a class="reference internal" href="#configuration">Configuration</a></li>
 <li><a class="reference internal" href="#what-it-produces">What it produces</a></li>
 <li><a class="reference internal" href="#parallelism">Parallelism</a></li>
+<li><a class="reference internal" href="#repeat-the-cross-validation-with-several-seeds">Repeat the cross-validation with several seeds</a></li>
 <li><a class="reference internal" href="#resuming">Resuming</a></li>
 <li><a class="reference internal" href="#augmented-data">Augmented data</a></li>
 <li><a class="reference internal" href="#holdout-without-cross-validation">Holdout without cross-validation</a></li>

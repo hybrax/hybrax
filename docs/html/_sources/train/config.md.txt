@@ -8,6 +8,7 @@
 hybrax prepare --config prepare-config.json [--output-dir DIR] [--overwrite]
 hybrax train   --config train-config.json [--output-dir DIR] [--overwrite]
                  [--epochs N] [--log-level LEVEL]
+hybrax train   --resume SWEEP_DIR      # seed sweeps only
 hybrax forward --config forward-config.json [--output-dir DIR] [--overwrite]
 hybrax loo     --config loo-config.json [--output-dir DIR] [--overwrite]
 hybrax loo     --resume RUN_DIR        # mutually exclusive with --config
@@ -190,19 +191,20 @@ for defaults you do not want to repeat in every config file.
 - **`--overwrite` is required to reuse an output directory in some cases.** `train`
   refuses a completed run (and an incomplete one with checkpoints when retention is
   enabled), `forward` refuses existing forward results, `prepare` refuses an existing
-  `prepared.json`, and `loo` refuses any existing output directory unless you pass
-  `--resume`. You will meet this on your
+  `prepared.json`, `loo` refuses any existing output directory unless you pass
+  `--resume`, and so does a `train` seed sweep. You will meet this on your
   second run. It is deliberate.
 - **`--overwrite` deletes everything already in `--output-dir`**, regardless of what put it
   there, before writing fresh output, on every one of `prepare`/`train`/`forward`/`loo`.
   There is no partial or selective overwrite.
-- **`--config` and `--resume` are mutually exclusive** on `loo`.
+- **`--resume` takes no `--config`** on `loo` and `train`; on `train` it continues seed
+  sweeps only.
 - **`prepare` fails rather than clobbering** an existing `prepared.json` without
   `--overwrite`.
 - **A missing `custom_py` path is a `FileNotFoundError`**, but a missing *hook inside* a
   present file is silent. Different failure modes, and only one of them is loud.
-- **`hybrax loo` has a hidden `--fold` flag.** It is internal fold dispatch. Do not
-  use it.
+- **`hybrax loo` has hidden `--fold` and `--seed` flags, `hybrax train` a hidden
+  `--seed` flag.** They are internal dispatch. Do not use them.
 
 ## Parallel execution
 
@@ -214,8 +216,10 @@ processes and threads:
 ```
 
 - `runs` (default 1) is how many training runs execute at once, each in its own
-  computer process. Only `loo` uses it today: every fold is one run. LOO caps it at
-  the fold count and lowers it until `runs * workers_per_run` fits the CPU count.
+  computer process. Every LOO fold is one run, and so is every seed of a
+  [seed sweep](train.md#repeat-a-run-with-several-seeds). It is capped at the number
+  of runs and lowered until `runs * workers_per_run` fits the CPU count. A plain
+  `train` run ignores it.
   Each run holds its own data and compiled model, so choose it from what your RAM
   holds.
 - `workers_per_run` (default 1) spreads the per-process solves of each training

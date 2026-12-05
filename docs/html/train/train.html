@@ -343,6 +343,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/utils/index.html">hybrax.train.utils</a></li>
@@ -397,6 +398,7 @@ core.</p>
 </div></blockquote>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>hybrax<span class="w"> </span>train<span class="w"> </span>--config<span class="w"> </span>train-config.json<span class="w"> </span><span class="o">[</span>--overwrite<span class="o">]</span><span class="w"> </span><span class="o">[</span>--epochs<span class="w"> </span>N<span class="o">]</span><span class="w"> </span><span class="o">[</span>--init-from<span class="w"> </span>PATH<span class="o">]</span>
 hybrax<span class="w"> </span>train<span class="w"> </span>--config<span class="w"> </span>train-config.json<span class="w"> </span>--dry-run
+hybrax<span class="w"> </span>train<span class="w"> </span>--resume<span class="w"> </span>SWEEP_DIR
 </pre></div>
 </div>
 <section id="setup-in-order">
@@ -437,11 +439,24 @@ flows, boluses, samples, and peaks between measurement times.</p></li>
 <p>Both settings must be finite and positive and are independent of solver
 tolerances. A pulse at or below the floor can pass even if the solver misses
 it entirely. For trace or concentrated feeds, lower the volume fraction and
-add pulse boundaries to <code class="docutils literal notranslate"><span class="pre">discrete_events</span></code> with <code class="docutils literal notranslate"><span class="pre">solver.jump_ts</span></code> enabled.
+make the solver stop at the pulse boundaries, with <code class="docutils literal notranslate"><span class="pre">solver.jump_ts</span></code> enabled: fit
+the cumulative feed with kinks there.
 Process variables only shape the steps. A mismatch or solver failure stops
 training with the process and flow names.
 Passing does not certify the coupled model’s integration accuracy, because that
 solve also adapts its steps to the state dynamics.</p>
+<p>The jump times (<code class="docutils literal notranslate"><span class="pre">solver.jump_ts</span></code>, on by default) are the times where a control
+steps or bends, so the solver stops exactly there instead of stepping across
+them. Hybrax takes them from the controls’ <code class="docutils literal notranslate"><span class="pre">jump_times</span></code> and <code class="docutils literal notranslate"><span class="pre">kink_times</span></code> and
+from <code class="docutils literal notranslate"><span class="pre">other_discrete_events</span></code>. A kink in a cumulative feed is a step in its rate,
+so it counts. Ordinary spline knots do not. A control stored as raw samples adds
+only the times it declares, not its samples, although linear interpolation can
+change its rate at every sample: fit such a control, or declare its critical times as
+<code class="docutils literal notranslate"><span class="pre">kink_times</span></code> of a cumulative feed (which must have no <code class="docutils literal notranslate"><span class="pre">jump_times</span></code>) or as
+<code class="docutils literal notranslate"><span class="pre">jump_times</span></code>/<code class="docutils literal notranslate"><span class="pre">kink_times</span></code> of a process variable.
+<code class="docutils literal notranslate"><span class="pre">hxf.format_solver_stops(process)</span></code> summarizes the jump times of a process by source
+(up to five times each), and <code class="docutils literal notranslate"><span class="pre">hxf.print_process_structure(process)</span></code> shows that
+summary too. <code class="docutils literal notranslate"><span class="pre">hxf.mechanistic.solver_stops(process)</span></code> returns all of them.</p>
 <section id="check-the-setup-without-training">
 <h3>Check the setup without training<a class="headerlink" href="#check-the-setup-without-training" title="Link to this heading">¶</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">--dry-run</span></code> runs everything above except the flow check, prints the tables training
@@ -613,6 +628,50 @@ from <code class="docutils literal notranslate"><span class="pre">custom.py</spa
 run as <code class="docutils literal notranslate"><span class="pre">__main__</span></code>, in a notebook or inside a function raise an error.</p></li>
 </ul>
 </section>
+<section id="repeat-a-run-with-several-seeds">
+<h2>Repeat a run with several seeds<a class="headerlink" href="#repeat-a-run-with-several-seeds" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">train.seed</span></code> seeds both the initial parameters (it is handed to
+<code class="docutils literal notranslate"><span class="pre">build_reaction_module</span></code> and <code class="docutils literal notranslate"><span class="pre">build_loss_module</span></code>) and the batch order. Neural ODE fits on
+sparse bioprocess data often depend on it, so it pays to train the same config under a
+few seeds and compare. Give <code class="docutils literal notranslate"><span class="pre">train.seed</span></code> a list to do that in one command:</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="w"> </span><span class="nt">"train"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"seed"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">]</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="nt">"parallel"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"runs"</span><span class="p">:</span><span class="w"> </span><span class="mi">4</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
+</pre></div>
+</div>
+<p>This is a <strong>seed sweep</strong>: <code class="docutils literal notranslate"><span class="pre">hybrax</span> <span class="pre">train</span></code> trains one ordinary run per seed, each into
+its own directory, <code class="docutils literal notranslate"><span class="pre">parallel.runs</span></code> of them at once:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>sweep/                   output.dir
+├── config.json          sweep status and provenance
+├── train-config.json    bundled config (seed list included): what --resume reads
+├── custom.py            copy of your hooks, if custom_py is configured
+├── prepared.json.gz     copy of the data; every seed trains on these copies
+├── init-checkpoint/     starting weights and source config from --init-from, if given
+├── seed_0/              a complete training run, trained with train.seed = 0
+├── seed_1/
+└── …
+</pre></div>
+</div>
+<p>Each <code class="docutils literal notranslate"><span class="pre">seed_&lt;s&gt;/</span></code> is a normal run directory, so <code class="docutils literal notranslate"><span class="pre">forward</span></code>, <code class="docutils literal notranslate"><span class="pre">model_load</span></code> and plotting work
+on it as on any other run. A one-element list is a sweep as well; a plain number is a
+single run. The flags apply to every seed: <code class="docutils literal notranslate"><span class="pre">--epochs</span></code> sets the epochs of each run,
+<code class="docutils literal notranslate"><span class="pre">--init-from</span></code> starts every run from the same trainable weights (so the seeds then
+differ only in the batch order and in anything else your hooks derive from the seed),
+<code class="docutils literal notranslate"><span class="pre">--output-dir</span></code> names the sweep directory, and <code class="docutils literal notranslate"><span class="pre">--dry-run</span></code> builds and prints the first
+seed’s model. A sweep needs a new output directory; <code class="docutils literal notranslate"><span class="pre">--overwrite</span></code> replaces an existing
+one.</p>
+<p>Every seed trains in its own computer process. These processes use the CPU unless the
+<code class="docutils literal notranslate"><span class="pre">JAX_PLATFORMS</span></code> environment variable says otherwise, because several of them on one
+accelerator would compete for its memory. <code class="docutils literal notranslate"><span class="pre">parallel.runs</span></code> is lowered until
+<code class="docutils literal notranslate"><span class="pre">runs</span> <span class="pre">*</span> <span class="pre">workers_per_run</span></code> fits the CPU count.</p>
+<p>If a sweep is interrupted, continue it with</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>hybrax<span class="w"> </span>train<span class="w"> </span>--resume<span class="w"> </span>sweep
+</pre></div>
+</div>
+<p>This reloads <code class="docutils literal notranslate"><span class="pre">train-config.json</span></code> and the bundled inputs verbatim (<strong>no overrides</strong>, and
+edits to your original <code class="docutils literal notranslate"><span class="pre">custom.py</span></code>, prepared data or checkpoint have no effect) and
+trains every seed whose run did not complete again, from the start. It refuses to run
+if the bundled copies in the sweep directory changed. <code class="docutils literal notranslate"><span class="pre">--resume</span></code> works only on seed
+sweeps and takes no other options except <code class="docutils literal notranslate"><span class="pre">--log-level</span></code>.</p>
+</section>
 <section id="checkpoints-and-retention">
 <h2>Checkpoints and retention<a class="headerlink" href="#checkpoints-and-retention" title="Link to this heading">¶</a></h2>
 <div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
@@ -630,8 +689,8 @@ checks. Omit it or use <code class="docutils literal notranslate"><span class="p
 and at most 20 checkpoints. Use <code class="docutils literal notranslate"><span class="pre">0</span></code> to disable periodic writes. The final step
 always writes a checkpoint, even when it is also a periodic boundary.</p>
 <p>Each checkpoint directory is self-contained: parameters, optimizer state,
-config, <code class="docutils literal notranslate"><span class="pre">custom.py</span></code>, and prepared data. Set <code class="docutils literal notranslate"><span class="pre">bundle_prepared:</span> <span class="pre">false</span></code> to omit
-prepared data from checkpoints. Checkpoints also contain measurement-grid
+config, <code class="docutils literal notranslate"><span class="pre">custom.py</span></code> (if configured), and prepared data. Set <code class="docutils literal notranslate"><span class="pre">bundle_prepared:</span> <span class="pre">false</span></code>
+to omit prepared data from checkpoints. Checkpoints also contain measurement-grid
 holdout predictions when original holdout processes are available. Use <code class="docutils literal notranslate"><span class="pre">forward</span></code>
 for additional predictions or plots.</p>
 <section id="limit-disk-use">
@@ -776,9 +835,10 @@ hybrax<span class="w"> </span>plot<span class="w"> </span>run/<span class="w"> <
 </pre></div>
 </div>
 <p>This writes the same files next to <code class="docutils literal notranslate"><span class="pre">metrics.csv</span></code> and does not interrupt training.</p>
-<p>Trajectories, rates and per-process figures are not part of <code class="docutils literal notranslate"><span class="pre">train</span></code>’s own output:
-point <a class="reference internal" href="forward.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">forward</span></code></span></a> at the run directory (<code class="docutils literal notranslate"><span class="pre">output.predictions</span></code> and
-<code class="docutils literal notranslate"><span class="pre">output.plots</span></code>) to get those. <strong>Judge the fit by the rates</strong>, not only the
+<p>With <code class="docutils literal notranslate"><span class="pre">output.predictions</span></code> selecting any processes, <code class="docutils literal notranslate"><span class="pre">train</span></code> writes their dense
+trajectories and rates to the run’s <code class="docutils literal notranslate"><span class="pre">predictions.csv</span></code>. For per-process figures, or to
+evaluate on other data, point <a class="reference internal" href="forward.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">forward</span></code></span></a> at the run directory
+(<code class="docutils literal notranslate"><span class="pre">output.predictions</span></code> and <code class="docutils literal notranslate"><span class="pre">output.plots</span></code>). <strong>Judge the fit by the rates</strong>, not only the
 trajectories, once you have them: a model can match concentrations beautifully with
 rates that are physically impossible: growth and death both far too high, or uptake
 compensating for a transport error. Compensating errors are invisible in the
@@ -873,6 +933,7 @@ the previous output before starting fresh.</p></li>
 <li><a class="reference internal" href="#hook-build-learning-rate">Hook: <code class="docutils literal notranslate"><span class="pre">build_learning_rate</span></code></a></li>
 <li><a class="reference internal" href="#hook-build-optimizer">Hook: <code class="docutils literal notranslate"><span class="pre">build_optimizer</span></code></a></li>
 <li><a class="reference internal" href="#running-on-more-than-one-core">Running on more than one core</a></li>
+<li><a class="reference internal" href="#repeat-a-run-with-several-seeds">Repeat a run with several seeds</a></li>
 <li><a class="reference internal" href="#checkpoints-and-retention">Checkpoints and retention</a><ul>
 <li><a class="reference internal" href="#limit-disk-use">Limit disk use</a></li>
 <li><a class="reference internal" href="#start-a-new-phase-from-checkpoint-weights">Start a new phase from checkpoint weights</a></li>

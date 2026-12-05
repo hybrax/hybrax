@@ -343,6 +343,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/utils/index.html">hybrax.train.utils</a></li>
@@ -724,7 +725,7 @@ hybrax<span class="w"> </span>train<span class="w"> </span>--config<span class="
 </div>
 <div class="cell tag_remove-input docutils container">
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>INFO __main__: training complete: first_mean_loss=0.0877368 last_mean_loss=0.00562614 delta=-0.0821107
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>INFO __main__: training complete: first_mean_loss=0.0877369 last_mean_loss=0.00537855 delta=-0.0823584
 Run directory: docs/source/_data/out/runs/gallery_optfed_ffnn/run/
 </pre></div>
 </div>
@@ -742,11 +743,11 @@ the lowest predicted concentration, which shows whether any prediction dips
 below zero.</p>
 <div class="cell tag_remove-input docutils container">
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Selected checkpoint: step_00470
-biomass    R2 = 0.9113
-glycerol   R2 = 0.9894
-product    R2 = 0.8433
-P_X        R2 = 0.7243
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Selected checkpoint: step_00500
+biomass    R2 = 0.9205
+glycerol   R2 = 0.9921
+product    R2 = 0.8437
+P_X        R2 = 0.7256
 Lowest predicted concentration: 0 g/kg
 </pre></div>
 </div>
@@ -802,11 +803,11 @@ its eleven parameters and reaches similar results.</p>
     </tr>
     <tr>
       <th id="T_optfed_neural_comparison_level0_row1" class="row_heading level0 row1" >Neural kinetics</th>
-      <td id="T_optfed_neural_comparison_row1_col0" class="data row1 col0" >0.9</td>
-      <td id="T_optfed_neural_comparison_row1_col1" class="data row1 col1" >0.074</td>
-      <td id="T_optfed_neural_comparison_row1_col2" class="data row1 col2" >0.911</td>
-      <td id="T_optfed_neural_comparison_row1_col3" class="data row1 col3" >0.843</td>
-      <td id="T_optfed_neural_comparison_row1_col4" class="data row1 col4" >0.724</td>
+      <td id="T_optfed_neural_comparison_row1_col0" class="data row1 col0" >0.902</td>
+      <td id="T_optfed_neural_comparison_row1_col1" class="data row1 col1" >0.0729</td>
+      <td id="T_optfed_neural_comparison_row1_col2" class="data row1 col2" >0.921</td>
+      <td id="T_optfed_neural_comparison_row1_col3" class="data row1 col3" >0.844</td>
+      <td id="T_optfed_neural_comparison_row1_col4" class="data row1 col4" >0.726</td>
       <td id="T_optfed_neural_comparison_row1_col5" class="data row1 col5" >0.155</td>
     </tr>
   </tbody>
@@ -830,7 +831,7 @@ measurements. Original OptFed curves are semi-transparent solid lines; the
 network’s curves are dashed.</p>
 <div class="cell tag_remove-input docutils container">
 <div class="cell_output docutils container">
-<img alt="../_images/c9c1fc5d025cc4653a8568fe7eb13e108b309373142bc84e90abc0d1a5581205.png" src="../_images/c9c1fc5d025cc4653a8568fe7eb13e108b309373142bc84e90abc0d1a5581205.png" />
+<img alt="../_images/776b3eec3fd7b50abd9c4591abc18bf9f78add63c16e21ceb783d4bec45df899.png" src="../_images/776b3eec3fd7b50abd9c4591abc18bf9f78add63c16e21ceb783d4bec45df899.png" />
 </div>
 </div>
 </section>
@@ -845,7 +846,7 @@ directory:</p>
 <p>The bundled forward configuration loads <code class="docutils literal notranslate"><span class="pre">run</span></code>, which points to its latest
 checkpoint. After a refit, that is the final epoch. To simulate a specific
 checkpoint, set <code class="docutils literal notranslate"><span class="pre">models</span></code> to its directory, for example
-<code class="docutils literal notranslate"><span class="pre">[&quot;run/checkpoints/step_00470&quot;]</span></code>.</p>
+<code class="docutils literal notranslate"><span class="pre">[&quot;run/checkpoints/step_00500&quot;]</span></code>.</p>
 <p>The optional <code class="docutils literal notranslate"><span class="pre">run.py</span></code> script prepares, trains, selects the checkpoint with the
 lowest concentration NRMSE, and runs that checkpoint:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>run.py

@@ -343,6 +343,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../utils/index.html">hybrax.train.utils</a></li>
@@ -394,11 +395,13 @@ overview of what Hybrax can do, see the
 <p>Leave-one/some-process-out cross-validation for <code class="docutils literal notranslate"><span class="pre">hybrax.train</span></code>.</p>
 <p>Config-driven, mirroring <code class="docutils literal notranslate"><span class="pre">train</span></code>: a <code class="docutils literal notranslate"><span class="pre">loo</span></code> section in the run config defines
 the folds (<a class="reference internal" href="../run_config/index.html#hybrax.train.run_config.HoldoutSet" title="hybrax.train.run_config.HoldoutSet"><code class="xref py py-class docutils literal notranslate"><span class="pre">HoldoutSet</span></code></a> entries in
-<code class="docutils literal notranslate"><span class="pre">per_fold_holdout_sets</span></code>, or classic leave-one-out when omitted) and the
-fold-level parallelism.</p>
-<p>Each fold trains in its own subprocess for isolation and CPU leasing.
-The orchestrator limits the concurrent folds to the CPU budget,
-then aggregates on-disk losses into <code class="docutils literal notranslate"><span class="pre">loo_summary.csv</span></code> / <code class="docutils literal notranslate"><span class="pre">loo_aggregate.json</span></code>.
+<code class="docutils literal notranslate"><span class="pre">per_fold_holdout_sets</span></code>, or classic leave-one-out when omitted); the
+<code class="docutils literal notranslate"><span class="pre">parallel</span></code> section sets how many folds train at once.</p>
+<p>Each fold trains in its own subprocess for isolation. The orchestrator limits
+the concurrent folds to the CPU budget, then aggregates on-disk losses into
+<code class="docutils literal notranslate"><span class="pre">loo_summary.csv</span></code> / <code class="docutils literal notranslate"><span class="pre">loo_aggregate.json</span></code>. Every fold trains with
+<code class="docutils literal notranslate"><span class="pre">train.seed</span></code>. A seed list (a seed sweep) repeats the whole LOO run once per
+seed in <code class="docutils literal notranslate"><span class="pre">seed_&lt;seed&gt;/</span></code>; all seeds share one runtime artifact and one job pool.
 <code class="docutils literal notranslate"><span class="pre">run_loo_cv(resume=True)</span></code> skips identity-matched complete folds.</p>
 <p>This module stays a thin orchestrator on top of the harness preparation,
 training, and evaluation entry points; it does not reimplement batching or loss
@@ -430,7 +433,7 @@ calculation.</p>
 <td><p>Outputs of a single executed fold (returned by <a class="reference internal" href="#hybrax.train.loo.run_single_fold" title="hybrax.train.loo.run_single_fold"><code class="xref py py-func docutils literal notranslate"><span class="pre">run_single_fold()</span></code></a>).</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.loo.LOOResult" title="hybrax.train.loo.LOOResult"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LOOResult</span></code></a></p></td>
-<td><p>Outputs of a full LOO sweep (returned by <a class="reference internal" href="#hybrax.train.loo.run_loo_cv" title="hybrax.train.loo.run_loo_cv"><code class="xref py py-func docutils literal notranslate"><span class="pre">run_loo_cv()</span></code></a>).</p></td>
+<td><p>Outputs of a full LOO run (returned by <a class="reference internal" href="#hybrax.train.loo.run_loo_cv" title="hybrax.train.loo.run_loo_cv"><code class="xref py py-func docutils literal notranslate"><span class="pre">run_loo_cv()</span></code></a>).</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.loo.PreparedFold" title="hybrax.train.loo.PreparedFold"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PreparedFold</span></code></a></p></td>
 <td><p>Collection-free inputs for one fold's training.</p></td>
@@ -447,31 +450,28 @@ calculation.</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.loo.compute_parallel_folds" title="hybrax.train.loo.compute_parallel_folds"><code class="xref py py-obj docutils literal notranslate"><span class="pre">compute_parallel_folds</span></code></a>(n_folds, n_cpu, runs, ...)</p></td>
-<td><p>Return how many folds train at once.</p></td>
-</tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.loo.execute_trained_fold" title="hybrax.train.loo.execute_trained_fold"><code class="xref py py-obj docutils literal notranslate"><span class="pre">execute_trained_fold</span></code></a>(trained)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.loo.execute_trained_fold" title="hybrax.train.loo.execute_trained_fold"><code class="xref py py-obj docutils literal notranslate"><span class="pre">execute_trained_fold</span></code></a>(trained)</p></td>
 <td><p>Evaluate and write one trained fold from its lean runtime inputs.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.loo.prepare_single_fold" title="hybrax.train.loo.prepare_single_fold"><code class="xref py py-obj docutils literal notranslate"><span class="pre">prepare_single_fold</span></code></a>(collection, *, cfg, custom_module, ...)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.loo.prepare_single_fold" title="hybrax.train.loo.prepare_single_fold"><code class="xref py py-obj docutils literal notranslate"><span class="pre">prepare_single_fold</span></code></a>(collection, *, cfg, custom_module, ...)</p></td>
 <td><p>Resolve and prepare one fold without starting its training.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.loo.prepare_single_fold_from_runtime_artifact" title="hybrax.train.loo.prepare_single_fold_from_runtime_artifact"><code class="xref py py-obj docutils literal notranslate"><span class="pre">prepare_single_fold_from_runtime_artifact</span></code></a>(*, cfg, ...)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.loo.prepare_single_fold_from_runtime_artifact" title="hybrax.train.loo.prepare_single_fold_from_runtime_artifact"><code class="xref py py-obj docutils literal notranslate"><span class="pre">prepare_single_fold_from_runtime_artifact</span></code></a>(*, cfg, ...)</p></td>
 <td><p>Prepare one fold solely from its validated runtime artifact.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.loo.produce_runtime_artifact" title="hybrax.train.loo.produce_runtime_artifact"><code class="xref py py-obj docutils literal notranslate"><span class="pre">produce_runtime_artifact</span></code></a>(*, cfg, custom_module, ...)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.loo.produce_runtime_artifact" title="hybrax.train.loo.produce_runtime_artifact"><code class="xref py py-obj docutils literal notranslate"><span class="pre">produce_runtime_artifact</span></code></a>(*, cfg, custom_module, ...)</p></td>
 <td><p>Collection-owning, short-lived producer for all fold runtime inputs.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.loo.resolve_folds" title="hybrax.train.loo.resolve_folds"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_folds</span></code></a>(collection, loo_cfg, base_seed, *[, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.loo.resolve_folds" title="hybrax.train.loo.resolve_folds"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_folds</span></code></a>(collection, loo_cfg, *[, data_processes])</p></td>
 <td><p>Resolve config into concrete folds.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.loo.run_loo_cv" title="hybrax.train.loo.run_loo_cv"><code class="xref py py-obj docutils literal notranslate"><span class="pre">run_loo_cv</span></code></a>(*, cfg, config_path, output_dir[, resume])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.loo.run_loo_cv" title="hybrax.train.loo.run_loo_cv"><code class="xref py py-obj docutils literal notranslate"><span class="pre">run_loo_cv</span></code></a>(*, cfg, config_path, output_dir[, resume])</p></td>
 <td><p>Dispatch artifact-backed workers and aggregate their fold outputs.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.loo.run_single_fold" title="hybrax.train.loo.run_single_fold"><code class="xref py py-obj docutils literal notranslate"><span class="pre">run_single_fold</span></code></a>(collection, *, cfg, custom_module, ...)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.loo.run_single_fold" title="hybrax.train.loo.run_single_fold"><code class="xref py py-obj docutils literal notranslate"><span class="pre">run_single_fold</span></code></a>(collection, *, cfg, custom_module, ...)</p></td>
 <td><p>Prepare and execute one fold for direct Python callers.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.loo.train_prepared_fold" title="hybrax.train.loo.train_prepared_fold"><code class="xref py py-obj docutils literal notranslate"><span class="pre">train_prepared_fold</span></code></a>(prepared)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.loo.train_prepared_fold" title="hybrax.train.loo.train_prepared_fold"><code class="xref py py-obj docutils literal notranslate"><span class="pre">train_prepared_fold</span></code></a>(prepared)</p></td>
 <td><p>Train one prepared fold and retain only final-evaluation inputs.</p></td>
 </tr>
 </tbody>
@@ -490,11 +490,6 @@ directory name under <code class="docutils literal notranslate"><span class="pre
 <dl class="py attribute">
 <dt class="sig sig-object py" id="hybrax.train.loo.Fold.idx">
 <span class="sig-name descname"><span class="pre">idx</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><a class="headerlink" href="#hybrax.train.loo.Fold.idx" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
-
-<dl class="py attribute">
-<dt class="sig sig-object py" id="hybrax.train.loo.Fold.seed">
-<span class="sig-name descname"><span class="pre">seed</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><a class="headerlink" href="#hybrax.train.loo.Fold.seed" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute">
@@ -529,11 +524,6 @@ directory name under <code class="docutils literal notranslate"><span class="pre
 <dd></dd></dl>
 
 <dl class="py attribute">
-<dt class="sig sig-object py" id="hybrax.train.loo.FoldResult.fold_seed">
-<span class="sig-name descname"><span class="pre">fold_seed</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><a class="headerlink" href="#hybrax.train.loo.FoldResult.fold_seed" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
-
-<dl class="py attribute">
 <dt class="sig sig-object py" id="hybrax.train.loo.FoldResult.forward_result">
 <span class="sig-name descname"><span class="pre">forward_result</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="../harness/index.html#hybrax.train.harness.ForwardResult" title="hybrax.train.harness.ForwardResult"><span class="pre">hybrax.train.harness.ForwardResult</span></a></span><a class="headerlink" href="#hybrax.train.loo.FoldResult.forward_result" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
@@ -548,15 +538,16 @@ directory name under <code class="docutils literal notranslate"><span class="pre
 <dl class="py class">
 <dt class="sig sig-object py" id="hybrax.train.loo.LOOResult">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">hybrax.train.loo.</span></span><span class="sig-name descname"><span class="pre">LOOResult</span></span><a class="reference internal" href="../../../../_modules/hybrax/train/loo.html#LOOResult"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.loo.LOOResult" title="Link to this definition">¶</a></dt>
-<dd><p>Outputs of a full LOO sweep (returned by <a class="reference internal" href="#hybrax.train.loo.run_loo_cv" title="hybrax.train.loo.run_loo_cv"><code class="xref py py-func docutils literal notranslate"><span class="pre">run_loo_cv()</span></code></a>).</p>
+<dd><p>Outputs of a full LOO run (returned by <a class="reference internal" href="#hybrax.train.loo.run_loo_cv" title="hybrax.train.loo.run_loo_cv"><code class="xref py py-func docutils literal notranslate"><span class="pre">run_loo_cv()</span></code></a>).</p>
+<p><code class="docutils literal notranslate"><span class="pre">run_dirs</span></code> holds one LOO run directory, or one <code class="docutils literal notranslate"><span class="pre">seed_&lt;seed&gt;/</span></code> directory
+per seed of a seed sweep (<code class="docutils literal notranslate"><span class="pre">seeds</span></code>, <code class="docutils literal notranslate"><span class="pre">None</span></code> for a plain run). Each holds
+<code class="docutils literal notranslate"><span class="pre">folds/&lt;slug&gt;/</span></code>, <code class="docutils literal notranslate"><span class="pre">loo_summary.csv</span></code> and <code class="docutils literal notranslate"><span class="pre">loo_aggregate.json</span></code>;
+<code class="docutils literal notranslate"><span class="pre">aggregates</span></code> are those aggregates, in the same order. <code class="docutils literal notranslate"><span class="pre">fold_dirs</span></code> lists
+every fold directory, seed by seed. <code class="docutils literal notranslate"><span class="pre">runs</span></code> is how many
+folds trained at once, each with <code class="docutils literal notranslate"><span class="pre">workers_per_run</span></code> gradient workers.</p>
 <dl class="py attribute">
-<dt class="sig sig-object py" id="hybrax.train.loo.LOOResult.aggregate">
-<span class="sig-name descname"><span class="pre">aggregate</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#hybrax.train.loo.LOOResult.aggregate" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
-
-<dl class="py attribute">
-<dt class="sig sig-object py" id="hybrax.train.loo.LOOResult.aggregate_json_path">
-<span class="sig-name descname"><span class="pre">aggregate_json_path</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">pathlib.Path</span></span><a class="headerlink" href="#hybrax.train.loo.LOOResult.aggregate_json_path" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="hybrax.train.loo.LOOResult.aggregates">
+<span class="sig-name descname"><span class="pre">aggregates</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#hybrax.train.loo.LOOResult.aggregates" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute">
@@ -565,13 +556,23 @@ directory name under <code class="docutils literal notranslate"><span class="pre
 <dd></dd></dl>
 
 <dl class="py attribute">
+<dt class="sig sig-object py" id="hybrax.train.loo.LOOResult.n_folds">
+<span class="sig-name descname"><span class="pre">n_folds</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><a class="headerlink" href="#hybrax.train.loo.LOOResult.n_folds" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="hybrax.train.loo.LOOResult.run_dirs">
+<span class="sig-name descname"><span class="pre">run_dirs</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">pathlib.Path</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#hybrax.train.loo.LOOResult.run_dirs" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
 <dt class="sig sig-object py" id="hybrax.train.loo.LOOResult.runs">
 <span class="sig-name descname"><span class="pre">runs</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><a class="headerlink" href="#hybrax.train.loo.LOOResult.runs" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute">
-<dt class="sig sig-object py" id="hybrax.train.loo.LOOResult.summary_csv_path">
-<span class="sig-name descname"><span class="pre">summary_csv_path</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">pathlib.Path</span></span><a class="headerlink" href="#hybrax.train.loo.LOOResult.summary_csv_path" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="hybrax.train.loo.LOOResult.seeds">
+<span class="sig-name descname"><span class="pre">seeds</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#hybrax.train.loo.LOOResult.seeds" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute">
@@ -611,11 +612,6 @@ directory name under <code class="docutils literal notranslate"><span class="pre
 <dd></dd></dl>
 
 <dl class="py attribute">
-<dt class="sig sig-object py" id="hybrax.train.loo.PreparedFold.fold_seed">
-<span class="sig-name descname"><span class="pre">fold_seed</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><a class="headerlink" href="#hybrax.train.loo.PreparedFold.fold_seed" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
-
-<dl class="py attribute">
 <dt class="sig sig-object py" id="hybrax.train.loo.PreparedFold.training">
 <span class="sig-name descname"><span class="pre">training</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="../harness/index.html#hybrax.train.harness.PreparedTraining" title="hybrax.train.harness.PreparedTraining"><span class="pre">hybrax.train.harness.PreparedTraining</span></a></span><a class="headerlink" href="#hybrax.train.loo.PreparedFold.training" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
@@ -647,11 +643,6 @@ directory name under <code class="docutils literal notranslate"><span class="pre
 <dd></dd></dl>
 
 <dl class="py attribute">
-<dt class="sig sig-object py" id="hybrax.train.loo.TrainedFold.fold_seed">
-<span class="sig-name descname"><span class="pre">fold_seed</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><a class="headerlink" href="#hybrax.train.loo.TrainedFold.fold_seed" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
-
-<dl class="py attribute">
 <dt class="sig sig-object py" id="hybrax.train.loo.TrainedFold.output_predictions">
 <span class="sig-name descname"><span class="pre">output_predictions</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="../run_config/index.html#hybrax.train.run_config.PredictionScope" title="hybrax.train.run_config.PredictionScope"><span class="pre">hybrax.train.run_config.PredictionScope</span></a></span><a class="headerlink" href="#hybrax.train.loo.TrainedFold.output_predictions" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
@@ -676,27 +667,6 @@ directory name under <code class="docutils literal notranslate"><span class="pre
 <span class="sig-name descname"><span class="pre">train_result</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="../harness/index.html#hybrax.train.harness.TrainHarnessResult" title="hybrax.train.harness.TrainHarnessResult"><span class="pre">hybrax.train.harness.TrainHarnessResult</span></a></span><a class="headerlink" href="#hybrax.train.loo.TrainedFold.train_result" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
-</dd></dl>
-
-<dl class="py function">
-<dt class="sig sig-object py" id="hybrax.train.loo.compute_parallel_folds">
-<span class="sig-prename descclassname"><span class="pre">hybrax.train.loo.</span></span><span class="sig-name descname"><span class="pre">compute_parallel_folds</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">n_folds</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_cpu</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">runs</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">workers_per_run</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/loo.html#compute_parallel_folds"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.loo.compute_parallel_folds" title="Link to this definition">¶</a></dt>
-<dd><p>Return how many folds train at once.</p>
-<p>That is the requested <code class="docutils literal notranslate"><span class="pre">runs</span></code>, capped at the fold count and reduced until
-<code class="docutils literal notranslate"><span class="pre">runs</span> <span class="pre">*</span> <span class="pre">workers_per_run</span> <span class="pre">&lt;=</span> <span class="pre">n_cpu</span></code> (but never below one fold).</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>n_folds</strong> (<em>int</em>)</p></li>
-<li><p><strong>n_cpu</strong> (<em>int</em>)</p></li>
-<li><p><strong>runs</strong> (<em>int</em>)</p></li>
-<li><p><strong>workers_per_run</strong> (<em>int</em>)</p></li>
-</ul>
-</dd>
-<dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p>int</p>
-</dd>
-</dl>
 </dd></dl>
 
 <dl class="py function">
@@ -736,8 +706,10 @@ directory name under <code class="docutils literal notranslate"><span class="pre
 
 <dl class="py function">
 <dt class="sig sig-object py" id="hybrax.train.loo.prepare_single_fold_from_runtime_artifact">
-<span class="sig-prename descclassname"><span class="pre">hybrax.train.loo.</span></span><span class="sig-name descname"><span class="pre">prepare_single_fold_from_runtime_artifact</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">cfg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">custom_module</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">output_dir</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bundle_path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">artifact_path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fold_idx</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/loo.html#prepare_single_fold_from_runtime_artifact"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.loo.prepare_single_fold_from_runtime_artifact" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">hybrax.train.loo.</span></span><span class="sig-name descname"><span class="pre">prepare_single_fold_from_runtime_artifact</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">cfg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">custom_module</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">output_dir</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bundle_path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">artifact_path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fold_idx</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">seed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/loo.html#prepare_single_fold_from_runtime_artifact"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.loo.prepare_single_fold_from_runtime_artifact" title="Link to this definition">¶</a></dt>
 <dd><p>Prepare one fold solely from its validated runtime artifact.</p>
+<p>In a seed sweep, <code class="docutils literal notranslate"><span class="pre">seed</span></code> selects the sweep member: the fold trains with that
+seed into <code class="docutils literal notranslate"><span class="pre">seed_&lt;seed&gt;/folds/&lt;slug&gt;</span></code> under <code class="docutils literal notranslate"><span class="pre">output_dir</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -747,6 +719,7 @@ directory name under <code class="docutils literal notranslate"><span class="pre
 <li><p><strong>bundle_path</strong> (<em>pathlib.Path</em>)</p></li>
 <li><p><strong>artifact_path</strong> (<em>pathlib.Path</em>)</p></li>
 <li><p><strong>fold_idx</strong> (<em>int</em>)</p></li>
+<li><p><strong>seed</strong> (<em>int</em><em> | </em><em>None</em>)</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
@@ -759,6 +732,9 @@ directory name under <code class="docutils literal notranslate"><span class="pre
 <dt class="sig sig-object py" id="hybrax.train.loo.produce_runtime_artifact">
 <span class="sig-prename descclassname"><span class="pre">hybrax.train.loo.</span></span><span class="sig-name descname"><span class="pre">produce_runtime_artifact</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">cfg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">custom_module</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">output_dir</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bundle_path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/loo.html#produce_runtime_artifact"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.loo.produce_runtime_artifact" title="Link to this definition">¶</a></dt>
 <dd><p>Collection-owning, short-lived producer for all fold runtime inputs.</p>
+<p>A seed sweep writes one artifact for all of its seeds. Its scales come from
+the first seed’s config, so <code class="docutils literal notranslate"><span class="pre">estimate_all_scales</span></code> must not depend on
+<code class="docutils literal notranslate"><span class="pre">train.seed</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -776,7 +752,7 @@ directory name under <code class="docutils literal notranslate"><span class="pre
 
 <dl class="py function">
 <dt class="sig sig-object py" id="hybrax.train.loo.resolve_folds">
-<span class="sig-prename descclassname"><span class="pre">hybrax.train.loo.</span></span><span class="sig-name descname"><span class="pre">resolve_folds</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">collection</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">loo_cfg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">base_seed</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">data_processes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/loo.html#resolve_folds"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.loo.resolve_folds" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">hybrax.train.loo.</span></span><span class="sig-name descname"><span class="pre">resolve_folds</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">collection</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">loo_cfg</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">data_processes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/loo.html#resolve_folds"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.loo.resolve_folds" title="Link to this definition">¶</a></dt>
 <dd><p>Resolve config into concrete folds.</p>
 <p><code class="docutils literal notranslate"><span class="pre">per_fold_holdout_sets</span> <span class="pre">is</span> <span class="pre">None</span></code> → classic leave-one-out (one fold per
 parent group). Otherwise each <code class="xref py py-class docutils literal notranslate"><span class="pre">HoldoutSet</span></code> becomes a fold:
@@ -795,7 +771,6 @@ it.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>collection</strong> (<a class="reference internal" href="../../format/dataclasses/index.html#hybrax.format.dataclasses.BioProcessCollection" title="hybrax.format.dataclasses.BioProcessCollection"><em>hybrax.format.dataclasses.BioProcessCollection</em></a>)</p></li>
 <li><p><strong>loo_cfg</strong> (<a class="reference internal" href="../run_config/index.html#hybrax.train.run_config.LooConfig" title="hybrax.train.run_config.LooConfig"><em>hybrax.train.run_config.LooConfig</em></a><em> | </em><em>None</em>)</p></li>
-<li><p><strong>base_seed</strong> (<em>int</em>)</p></li>
 <li><p><strong>data_processes</strong> (<em>tuple</em><em>[</em><em>str</em><em>, </em><em>...</em><em>] </em><em>| </em><em>None</em>)</p></li>
 </ul>
 </dd>
@@ -809,6 +784,8 @@ it.</p>
 <dt class="sig sig-object py" id="hybrax.train.loo.run_loo_cv">
 <span class="sig-prename descclassname"><span class="pre">hybrax.train.loo.</span></span><span class="sig-name descname"><span class="pre">run_loo_cv</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">cfg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">config_path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">output_dir</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">resume</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/loo.html#run_loo_cv"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.loo.run_loo_cv" title="Link to this definition">¶</a></dt>
 <dd><p>Dispatch artifact-backed workers and aggregate their fold outputs.</p>
+<p>A seed sweep runs every (seed, fold) pair as one job of the same pool and
+aggregates each seed’s folds into its own <code class="docutils literal notranslate"><span class="pre">seed_&lt;seed&gt;/</span></code> LOO run.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -937,7 +914,6 @@ than the full augmented prepared collection.</p>
 <li><a class="reference internal" href="#module-contents">Module Contents</a><ul>
 <li><a class="reference internal" href="#hybrax.train.loo.Fold"><code class="docutils literal notranslate"><span class="pre">Fold</span></code></a><ul>
 <li><a class="reference internal" href="#hybrax.train.loo.Fold.idx"><code class="docutils literal notranslate"><span class="pre">Fold.idx</span></code></a></li>
-<li><a class="reference internal" href="#hybrax.train.loo.Fold.seed"><code class="docutils literal notranslate"><span class="pre">Fold.seed</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.loo.Fold.slug"><code class="docutils literal notranslate"><span class="pre">Fold.slug</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.loo.Fold.test"><code class="docutils literal notranslate"><span class="pre">Fold.test</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.loo.Fold.train"><code class="docutils literal notranslate"><span class="pre">Fold.train</span></code></a></li>
@@ -946,17 +922,17 @@ than the full augmented prepared collection.</p>
 <li><a class="reference internal" href="#hybrax.train.loo.FoldResult"><code class="docutils literal notranslate"><span class="pre">FoldResult</span></code></a><ul>
 <li><a class="reference internal" href="#hybrax.train.loo.FoldResult.fold"><code class="docutils literal notranslate"><span class="pre">FoldResult.fold</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.loo.FoldResult.fold_dir"><code class="docutils literal notranslate"><span class="pre">FoldResult.fold_dir</span></code></a></li>
-<li><a class="reference internal" href="#hybrax.train.loo.FoldResult.fold_seed"><code class="docutils literal notranslate"><span class="pre">FoldResult.fold_seed</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.loo.FoldResult.forward_result"><code class="docutils literal notranslate"><span class="pre">FoldResult.forward_result</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.loo.FoldResult.train_result"><code class="docutils literal notranslate"><span class="pre">FoldResult.train_result</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#hybrax.train.loo.LOOResult"><code class="docutils literal notranslate"><span class="pre">LOOResult</span></code></a><ul>
-<li><a class="reference internal" href="#hybrax.train.loo.LOOResult.aggregate"><code class="docutils literal notranslate"><span class="pre">LOOResult.aggregate</span></code></a></li>
-<li><a class="reference internal" href="#hybrax.train.loo.LOOResult.aggregate_json_path"><code class="docutils literal notranslate"><span class="pre">LOOResult.aggregate_json_path</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.loo.LOOResult.aggregates"><code class="docutils literal notranslate"><span class="pre">LOOResult.aggregates</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.loo.LOOResult.fold_dirs"><code class="docutils literal notranslate"><span class="pre">LOOResult.fold_dirs</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.loo.LOOResult.n_folds"><code class="docutils literal notranslate"><span class="pre">LOOResult.n_folds</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.loo.LOOResult.run_dirs"><code class="docutils literal notranslate"><span class="pre">LOOResult.run_dirs</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.loo.LOOResult.runs"><code class="docutils literal notranslate"><span class="pre">LOOResult.runs</span></code></a></li>
-<li><a class="reference internal" href="#hybrax.train.loo.LOOResult.summary_csv_path"><code class="docutils literal notranslate"><span class="pre">LOOResult.summary_csv_path</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.loo.LOOResult.seeds"><code class="docutils literal notranslate"><span class="pre">LOOResult.seeds</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.loo.LOOResult.workers_per_run"><code class="docutils literal notranslate"><span class="pre">LOOResult.workers_per_run</span></code></a></li>
 </ul>
 </li>
@@ -966,7 +942,6 @@ than the full augmented prepared collection.</p>
 <li><a class="reference internal" href="#hybrax.train.loo.PreparedFold.fold"><code class="docutils literal notranslate"><span class="pre">PreparedFold.fold</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.loo.PreparedFold.fold_custom"><code class="docutils literal notranslate"><span class="pre">PreparedFold.fold_custom</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.loo.PreparedFold.fold_dir"><code class="docutils literal notranslate"><span class="pre">PreparedFold.fold_dir</span></code></a></li>
-<li><a class="reference internal" href="#hybrax.train.loo.PreparedFold.fold_seed"><code class="docutils literal notranslate"><span class="pre">PreparedFold.fold_seed</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.loo.PreparedFold.training"><code class="docutils literal notranslate"><span class="pre">PreparedFold.training</span></code></a></li>
 </ul>
 </li>
@@ -975,7 +950,6 @@ than the full augmented prepared collection.</p>
 <li><a class="reference internal" href="#hybrax.train.loo.TrainedFold.config_json"><code class="docutils literal notranslate"><span class="pre">TrainedFold.config_json</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.loo.TrainedFold.fold"><code class="docutils literal notranslate"><span class="pre">TrainedFold.fold</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.loo.TrainedFold.fold_dir"><code class="docutils literal notranslate"><span class="pre">TrainedFold.fold_dir</span></code></a></li>
-<li><a class="reference internal" href="#hybrax.train.loo.TrainedFold.fold_seed"><code class="docutils literal notranslate"><span class="pre">TrainedFold.fold_seed</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.loo.TrainedFold.output_predictions"><code class="docutils literal notranslate"><span class="pre">TrainedFold.output_predictions</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.loo.TrainedFold.prediction_parent_process_names"><code class="docutils literal notranslate"><span class="pre">TrainedFold.prediction_parent_process_names</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.loo.TrainedFold.store"><code class="docutils literal notranslate"><span class="pre">TrainedFold.store</span></code></a></li>
@@ -983,7 +957,6 @@ than the full augmented prepared collection.</p>
 <li><a class="reference internal" href="#hybrax.train.loo.TrainedFold.train_result"><code class="docutils literal notranslate"><span class="pre">TrainedFold.train_result</span></code></a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#hybrax.train.loo.compute_parallel_folds"><code class="docutils literal notranslate"><span class="pre">compute_parallel_folds()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.loo.execute_trained_fold"><code class="docutils literal notranslate"><span class="pre">execute_trained_fold()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.loo.prepare_single_fold"><code class="docutils literal notranslate"><span class="pre">prepare_single_fold()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.loo.prepare_single_fold_from_runtime_artifact"><code class="docutils literal notranslate"><span class="pre">prepare_single_fold_from_runtime_artifact()</span></code></a></li>

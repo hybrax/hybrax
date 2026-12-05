@@ -14,15 +14,19 @@ Functions
 
 .. autoapisummary::
 
+   hybrax.format.validate.cumulative_direction_error
+   hybrax.format.validate.format_times
    hybrax.format.validate.validate_augmented_parent_refs
    hybrax.format.validate.validate_biomass_in_reactor_medium
    hybrax.format.validate.validate_bounds
    hybrax.format.validate.validate_bounds_against_data
+   hybrax.format.validate.validate_breaks
    hybrax.format.validate.validate_cross_process_consistency
-   hybrax.format.validate.validate_discrete_events
+   hybrax.format.validate.validate_cumulative_direction
    hybrax.format.validate.validate_for_publication
    hybrax.format.validate.validate_initial_state_alignment
    hybrax.format.validate.validate_measurement_sampling_alignment
+   hybrax.format.validate.validate_other_discrete_events
    hybrax.format.validate.validate_outflow_retention
    hybrax.format.validate.validate_process
    hybrax.format.validate.validate_reaction_ode
@@ -38,6 +42,25 @@ Functions
 
 Module Contents
 ---------------
+
+.. py:function:: cumulative_direction_error(name, flow, start, end)
+
+   Return why a continuous flow's cumulative trace runs the wrong way.
+
+   An Inflow's cumulative volume must not decrease and an Outflow's must not
+   increase. A spline is checked by its rate over the closed interval
+   `[start, end]`, which may have the wrong sign by the slope tolerance of
+   `break_tolerances` (fitted monotone splines keep roundoff-level rates of
+   the wrong sign on flat stretches). Raw samples are checked by their value
+   steps, exactly. Non-finite samples, coefficients or rates are an error.
+
+   :returns: An error message, or `None` if the direction holds.
+
+
+.. py:function:: format_times(times)
+
+   List up to `_MAX_LISTED_TIMES` times for a check message.
+
 
 .. py:function:: validate_augmented_parent_refs(container)
 
@@ -85,6 +108,24 @@ Module Contents
    (see ``validate_reaction_ode``'s tuple-only sanity check on rates).
 
 
+.. py:function:: validate_breaks(process)
+
+   Check that stored splines declare their discontinuities.
+
+   For every stored, non-`derived` `TimeSeries` with spline state (reactor
+   components and their pseudobatch concentrations, process variables,
+   volume changes, feed components and measured total volume; not the
+   `pseudobatch_transform` fields), see `_break_errors`. The value
+   and slope tolerances come from
+   `hybrax.format.time_series.spline_ops.break_tolerances`. Raw-sample series
+   are not checked.
+
+   Continuous Inflows and Outflows must have no `jump_times`: the solver
+   integrates only their rate, so the volume in a step of the cumulative
+   trace would be lost. Added or removed volume belongs in a discrete volume
+   change.
+
+
 .. py:function:: validate_cross_process_consistency(collection)
 
    Verify every process in *collection* shares identical structure.
@@ -108,9 +149,11 @@ Module Contents
    ``PASS`` entry when consistent.
 
 
-.. py:function:: validate_discrete_events(process)
+.. py:function:: validate_cumulative_direction(process)
 
-   Check event time shape, ordering, bounds, and label count.
+   Check that continuous flows' cumulative volumes run the right way.
+
+   See `cumulative_direction_error`; the interval is the process time axis.
 
 
 .. py:function:: validate_for_publication(collection)
@@ -170,6 +213,11 @@ Module Contents
    :returns: A tuple ``(is_valid, message)``.
 
 
+.. py:function:: validate_other_discrete_events(process)
+
+   Check event time shape, ordering, bounds, and label count.
+
+
 .. py:function:: validate_outflow_retention(process)
 
    For every Outflow's ``retention``, every key must be a declared
@@ -197,6 +245,10 @@ Module Contents
    - Every timestamp falls within the process time-axis bounds.
    - Every volume change uses the process volume unit.
    - Sign consistency for every volume change.
+   - Stored splines declare their discontinuities, and continuous flows have
+     no `jump_times` (:func:`validate_breaks`).
+   - Continuous flows' cumulative volumes run the right way
+     (:func:`validate_cumulative_direction`).
    - State-variable / feed-medium coverage for positive volume changes.
    - Outflow ``retention`` keys/values (:func:`validate_outflow_retention`).
    - Presence of a ``biomass`` component in the reactor medium.

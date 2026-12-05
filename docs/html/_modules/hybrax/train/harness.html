@@ -342,6 +342,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/utils/index.html">hybrax.train.utils</a></li>
@@ -469,7 +470,13 @@ overview of what Hybrax can do, see the
     <span class="n">dense_exports_from_save_outputs</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.preflight</span><span class="w"> </span><span class="kn">import</span> <span class="n">check_continuous_flow_integration</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.run_config</span><span class="w"> </span><span class="kn">import</span> <span class="n">CheckpointConfig</span><span class="p">,</span> <span class="n">RunConfig</span><span class="p">,</span> <span class="n">load_train_config</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.run_config</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">CheckpointConfig</span><span class="p">,</span>
+    <span class="n">RunConfig</span><span class="p">,</span>
+    <span class="n">load_train_config</span><span class="p">,</span>
+    <span class="n">run_seeds</span><span class="p">,</span>
+    <span class="n">sweep_member</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.runtime_artifact</span><span class="w"> </span><span class="kn">import</span> <span class="n">RuntimeArtifact</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.runtime_context</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">ProducerCollectionData</span><span class="p">,</span>
@@ -487,7 +494,6 @@ overview of what Hybrax can do, see the
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.trainer</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">build_batched_loss_fn</span><span class="p">,</span>
-    <span class="n">clamp_padded_time_rows</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.training_data</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">TARGET_SOURCE_AUTO</span><span class="p">,</span>
@@ -526,17 +532,6 @@ overview of what Hybrax can do, see the
     <span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_clamp_padded_time_rows_host</span><span class="p">(</span><span class="n">times</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">lengths</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""NumPy twin of `clamp_padded_time_rows`; selection only, so exact."""</span>
-    <span class="n">max_length</span> <span class="o">=</span> <span class="n">times</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
-    <span class="k">if</span> <span class="n">max_length</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">times</span>
-    <span class="n">last_index</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">lengths</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">max_length</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
-    <span class="n">last_values</span> <span class="o">=</span> <span class="n">times</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">times</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="n">last_index</span><span class="p">]</span>
-    <span class="n">tail_mask</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">max_length</span><span class="p">)[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:]</span> <span class="o">&gt;=</span> <span class="n">lengths</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span>
-    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">tail_mask</span><span class="p">,</span> <span class="n">last_values</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">],</span> <span class="n">times</span><span class="p">)</span>
-
-
 <span class="k">def</span><span class="w"> </span><span class="nf">_gather_evaluation_batch</span><span class="p">(</span>
     <span class="n">host_store</span><span class="p">:</span> <span class="n">TrainingDataStore</span><span class="p">,</span>
     <span class="n">indices</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
@@ -555,9 +550,7 @@ overview of what Hybrax can do, see the
     <span class="n">jump_ts_rows</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="k">if</span> <span class="n">solver_use_jump_ts</span><span class="p">:</span>
         <span class="n">controls</span> <span class="o">=</span> <span class="n">host_store</span><span class="o">.</span><span class="n">controls_store</span>
-        <span class="n">jump_ts_rows</span> <span class="o">=</span> <span class="n">_clamp_padded_time_rows_host</span><span class="p">(</span>
-            <span class="n">controls</span><span class="o">.</span><span class="n">jump_ts</span><span class="p">[</span><span class="n">indices</span><span class="p">],</span> <span class="n">controls</span><span class="o">.</span><span class="n">jump_ts_lengths</span><span class="p">[</span><span class="n">indices</span><span class="p">]</span>
-        <span class="p">)</span>
+        <span class="n">jump_ts_rows</span> <span class="o">=</span> <span class="n">controls</span><span class="o">.</span><span class="n">jump_ts</span><span class="p">[</span><span class="n">indices</span><span class="p">]</span>
     <span class="k">return</span> <span class="n">batch</span><span class="p">,</span> <span class="n">jump_ts_rows</span>
 
 
@@ -638,7 +631,7 @@ overview of what Hybrax can do, see the
 
 <span class="sd">    The single source of dense prediction trajectories for forward and final</span>
 <span class="sd">    training exports. The prediction grid is harvested from the same loss solve</span>
-<span class="sd">    (``BatchControls`` + ``discrete_events`` ``jump_ts``), so predictions match</span>
+<span class="sd">    (``BatchControls`` + the controls store's ``jump_ts``), so predictions match</span>
 <span class="sd">    training and there is no second simulation. Returns ``(per_sample_total,</span>
 <span class="sd">    per_sample_per_target, dense_exports)`` (loss arrays are ``np``, aligned with</span>
 <span class="sd">    ``process_names``)."""</span>
@@ -800,7 +793,6 @@ overview of what Hybrax can do, see the
     <span class="c1"># Worker processes computing per-process gradients; 1 trains in-process.</span>
     <span class="n">workers</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span>
     <span class="n">shuffle_batches</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
-    <span class="n">batch_seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">optimizer_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"adam"</span>
     <span class="n">learning_rate</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">optax</span><span class="o">.</span><span class="n">Schedule</span> <span class="o">=</span> <span class="mf">1e-3</span>
     <span class="n">grad_clip_norm</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1000.0</span>
@@ -1052,7 +1044,6 @@ overview of what Hybrax can do, see the
     <span class="n">epochs</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
     <span class="n">batch_size</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
     <span class="n">shuffle_batches</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
-    <span class="n">batch_seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
     <span class="n">selected_indices</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">selected_process_indices</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span>
@@ -1064,7 +1055,7 @@ overview of what Hybrax can do, see the
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"batch_size cannot exceed the selected process count"</span><span class="p">)</span>
     <span class="n">batches_per_epoch</span> <span class="o">=</span> <span class="n">selected_indices</span><span class="o">.</span><span class="n">size</span> <span class="o">//</span> <span class="n">batch_size</span>
     <span class="n">used</span> <span class="o">=</span> <span class="n">batches_per_epoch</span> <span class="o">*</span> <span class="n">batch_size</span>
-    <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span> <span class="k">if</span> <span class="n">batch_seed</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">int</span><span class="p">(</span><span class="n">batch_seed</span><span class="p">))</span>
+    <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">seed</span><span class="p">))</span>
     <span class="n">epochs_indices</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">epochs</span><span class="p">):</span>
         <span class="n">indices</span> <span class="o">=</span> <span class="p">(</span>
@@ -1436,10 +1427,7 @@ overview of what Hybrax can do, see the
         <span class="n">batch</span> <span class="o">=</span> <span class="n">current_store</span><span class="o">.</span><span class="n">_gather_batch_rows</span><span class="p">(</span><span class="n">batch_indices</span><span class="p">)</span>
         <span class="n">jump_ts_rows</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="n">solver</span><span class="p">[</span><span class="s2">"use_jump_ts"</span><span class="p">]:</span>
-            <span class="n">jump_ts_rows</span> <span class="o">=</span> <span class="n">clamp_padded_time_rows</span><span class="p">(</span>
-                <span class="n">current_store</span><span class="o">.</span><span class="n">controls_store</span><span class="o">.</span><span class="n">jump_ts</span><span class="p">[</span><span class="n">batch</span><span class="o">.</span><span class="n">process_indices</span><span class="p">],</span>
-                <span class="n">current_store</span><span class="o">.</span><span class="n">controls_store</span><span class="o">.</span><span class="n">jump_ts_lengths</span><span class="p">[</span><span class="n">batch</span><span class="o">.</span><span class="n">process_indices</span><span class="p">],</span>
-            <span class="p">)</span>
+            <span class="n">jump_ts_rows</span> <span class="o">=</span> <span class="n">current_store</span><span class="o">.</span><span class="n">controls_store</span><span class="o">.</span><span class="n">jump_ts</span><span class="p">[</span><span class="n">batch</span><span class="o">.</span><span class="n">process_indices</span><span class="p">]</span>
         <span class="n">wrapper</span> <span class="o">=</span> <span class="n">eqx</span><span class="o">.</span><span class="n">combine</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="n">trainable_static</span><span class="p">)</span>
         <span class="c1"># `*_pred` swallows the prediction outputs (unused in training); the</span>
         <span class="c1"># trailing element is the per-sample fail_time (see build_batched_loss_fn).</span>
@@ -1947,7 +1935,6 @@ overview of what Hybrax can do, see the
         <span class="n">epochs</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">epochs</span><span class="p">),</span>
         <span class="n">batch_size</span><span class="o">=</span><span class="n">effective_batch_size</span><span class="p">,</span>
         <span class="n">shuffle_batches</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">shuffle_batches</span><span class="p">),</span>
-        <span class="n">batch_seed</span><span class="o">=</span><span class="n">cfg</span><span class="o">.</span><span class="n">batch_seed</span><span class="p">,</span>
         <span class="n">seed</span><span class="o">=</span><span class="n">cfg</span><span class="o">.</span><span class="n">seed</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="k">if</span> <span class="n">cfg</span><span class="o">.</span><span class="n">solver_max_steps</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
@@ -2761,6 +2748,11 @@ overview of what Hybrax can do, see the
 <span class="sd">    and the data/train/solver/checkpoint/logging sections. Shared by the CLI train and</span>
 <span class="sd">    LOO paths.</span>
 <span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">run_seeds</span><span class="p">(</span><span class="n">cfg</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="s2">"train.seed is a list (a seed sweep); train each seed as its own run, "</span>
+            <span class="s2">"e.g. with `hybrax train` or `hybrax loo`"</span>
+        <span class="p">)</span>
     <span class="n">data</span> <span class="o">=</span> <span class="n">cfg</span><span class="o">.</span><span class="n">data</span>
     <span class="k">return</span> <span class="n">TrainHarnessConfig</span><span class="p">(</span>
         <span class="n">process_names</span><span class="o">=</span><span class="n">data</span><span class="o">.</span><span class="n">processes</span> <span class="k">if</span> <span class="n">data</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
@@ -2771,7 +2763,6 @@ overview of what Hybrax can do, see the
         <span class="n">microbatch_size</span><span class="o">=</span><span class="n">cfg</span><span class="o">.</span><span class="n">train</span><span class="o">.</span><span class="n">microbatch_size</span><span class="p">,</span>
         <span class="n">workers</span><span class="o">=</span><span class="n">cfg</span><span class="o">.</span><span class="n">parallel</span><span class="o">.</span><span class="n">workers_per_run</span><span class="p">,</span>
         <span class="n">shuffle_batches</span><span class="o">=</span><span class="n">cfg</span><span class="o">.</span><span class="n">train</span><span class="o">.</span><span class="n">shuffle</span><span class="p">,</span>
-        <span class="n">batch_seed</span><span class="o">=</span><span class="n">cfg</span><span class="o">.</span><span class="n">train</span><span class="o">.</span><span class="n">batch_seed</span><span class="p">,</span>
         <span class="n">optimizer_name</span><span class="o">=</span><span class="n">cfg</span><span class="o">.</span><span class="n">train</span><span class="o">.</span><span class="n">optimizer</span><span class="p">,</span>
         <span class="n">learning_rate</span><span class="o">=</span><span class="n">cfg</span><span class="o">.</span><span class="n">train</span><span class="o">.</span><span class="n">learning_rate</span><span class="p">,</span>
         <span class="n">grad_clip_norm</span><span class="o">=</span><span class="n">cfg</span><span class="o">.</span><span class="n">train</span><span class="o">.</span><span class="n">grad_clip_norm</span><span class="p">,</span>
@@ -2823,9 +2814,15 @@ overview of what Hybrax can do, see the
 <div class="viewcode-block" id="untrained_wrapper_for_run">
 <a class="viewcode-back" href="../../../autoapi/hybrax/train/harness/index.html#hybrax.train.harness.untrained_wrapper_for_run">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">untrained_wrapper_for_run</span><span class="p">(</span><span class="n">cfg</span><span class="p">:</span> <span class="n">RunConfig</span><span class="p">,</span> <span class="n">custom_module</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">HybridOdeWrapper</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Load ``cfg``'s prepared data and build the wrapper training starts from."""</span>
+<span class="w">    </span><span class="sd">"""Load ``cfg``'s prepared data and build the wrapper training starts from.</span>
+
+<span class="sd">    For a seed sweep this is the wrapper of its first seed.</span>
+<span class="sd">    """</span>
     <span class="k">if</span> <span class="n">cfg</span><span class="o">.</span><span class="n">data</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"train command requires a data config section"</span><span class="p">)</span>
+    <span class="n">seeds</span> <span class="o">=</span> <span class="n">run_seeds</span><span class="p">(</span><span class="n">cfg</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">seeds</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">cfg</span> <span class="o">=</span> <span class="n">sweep_member</span><span class="p">(</span><span class="n">cfg</span><span class="p">,</span> <span class="n">seeds</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">custom_module</span><span class="p">)</span>
     <span class="n">collection</span> <span class="o">=</span> <span class="n">load_process_collection</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">prepared</span><span class="p">)</span>
     <span class="n">prepared</span> <span class="o">=</span> <span class="n">prepare_training_for_run</span><span class="p">(</span><span class="n">collection</span><span class="p">,</span> <span class="n">cfg</span><span class="p">,</span> <span class="n">custom_module</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">_build_template_wrapper</span><span class="p">(</span>
@@ -2843,7 +2840,8 @@ overview of what Hybrax can do, see the
 <span class="w">    </span><span class="sd">"""Build the untrained wrapper ``hybrax train --config config`` starts from.</span>
 
 <span class="sd">    Runs the full training setup (all ``custom.py`` hooks, scale estimation,</span>
-<span class="sd">    process selection) but trains nothing and writes nothing. Use it to check</span>
+<span class="sd">    process selection) but trains nothing and writes nothing; for a seed sweep it</span>
+<span class="sd">    builds the first seed's wrapper. Use it to check</span>
 <span class="sd">    a model before a long run, e.g. with :func:`print_trainable_structure`,</span>
 <span class="sd">    :func:`print_reaction_schema` and :func:`print_scale_values`;</span>
 <span class="sd">    ``hybrax train --dry-run`` prints all of them.</span>

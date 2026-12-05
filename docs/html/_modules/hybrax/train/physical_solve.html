@@ -342,6 +342,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/utils/index.html">hybrax.train.utils</a></li>
@@ -462,7 +463,7 @@ overview of what Hybrax can do, see the
 <span class="sd">    ``fail_time`` is ``inf``, i.e. no failure). Post-failure points are the complement,</span>
 <span class="sd">    ``~within_fail_time``. Centralizes the ``fail_time + _FAIL_TIME_EPS`` boundary</span>
 <span class="sd">    tolerance so the measurement mask, the dense mask, the loss-facing finiteness</span>
-<span class="sd">    fallback and the export sentinel all use one identical cutoff."""</span>
+<span class="sd">    fallback all use one identical cutoff."""</span>
     <span class="k">return</span> <span class="n">t</span> <span class="o">&lt;=</span> <span class="n">fail_time</span> <span class="o">+</span> <span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">_FAIL_TIME_EPS</span><span class="p">,</span> <span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">t</span><span class="p">)</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span></div>
 
 
@@ -515,9 +516,10 @@ overview of what Hybrax can do, see the
     <span class="n">solver</span><span class="p">:</span> <span class="n">diffrax</span><span class="o">.</span><span class="n">AbstractSolver</span> <span class="o">=</span> <span class="n">DEFAULT_SOLVER</span><span class="p">,</span>
     <span class="n">jump_ts</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">n_linspace</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">return_fail_time</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">):</span>
-<span class="w">    </span><span class="sd">"""RAW physical states at each (padded) measurement time, ``[max_n_meas, n_state]``.</span>
+<span class="w">    </span><span class="sd">"""RAW physical states at each (padded) measurement time and the failure time.</span>
+
+<span class="sd">    Returns ``(states, fail_time)`` with ``states`` of shape ``[max_n_meas, n_state]``.</span>
 
 <span class="sd">    ``n_linspace`` is how many of ``t_eval``'s points come from evenly-spaced blocks</span>
 <span class="sd">    spliced in by :func:`dense.build_union_time_grid` (``dense_grid_n`` +</span>
@@ -529,16 +531,14 @@ overview of what Hybrax can do, see the
 
 <span class="sd">    ``fail_time`` is the scalar time of the first segment failure on this solve (``inf``</span>
 <span class="sd">    if none), i.e. the start of the failing segment == the last node it reached. Rows at</span>
-<span class="sd">    ``t &gt; fail_time`` are overwritten either way:</span>
-<span class="sd">    - ``return_fail_time=True`` (loss path) returns ``(states, fail_time)`` with those</span>
-<span class="sd">      rows set to a finite ``y0`` placeholder, so the ``penalty(state) * mask`` idiom</span>
-<span class="sd">      stays safe; the caller must still mask them out via ``fail_time``.</span>
-<span class="sd">    - ``return_fail_time=False`` (forward/export) returns ``states`` with those rows set</span>
-<span class="sd">      to ``inf``, so a failed forward is detectable and never reads back a stale value.</span>
+<span class="sd">    ``t &gt; fail_time`` are set to a finite ``y0`` placeholder, so the</span>
+<span class="sd">    ``penalty(state) * mask`` idiom stays safe; callers must mask them out via</span>
+<span class="sd">    ``fail_time`` (loss, and the dense export's validity mask).</span>
 
 <span class="sd">    Reactor-volume depletion is a fatal error, not a solver failure represented by</span>
-<span class="sd">    ``fail_time``. That guarantee requires Equinox runtime errors to remain enabled;</span>
-<span class="sd">    setting ``EQX_ON_ERROR=off`` deliberately disables it.</span>
+<span class="sd">    ``fail_time``, and so is a non-finite active row of a healthy solve (a solver</span>
+<span class="sd">    bug, never a prediction). These guarantees require Equinox runtime errors to</span>
+<span class="sd">    remain enabled; setting ``EQX_ON_ERROR=off`` deliberately disables them.</span>
 
 <span class="sd">    `max_steps` (from the run config's `solver.max_steps`) is the **budget for the whole</span>
 <span class="sd">    solve**: it bounds each segment's inner solve and the running sum across segments,</span>
@@ -584,8 +584,9 @@ overview of what Hybrax can do, see the
     <span class="c1"># TIER A — segment boundaries. Only bolus and sample events, because only they jump</span>
     <span class="c1"># the state (see ``affect_fn``). Output times are NOT here: they are read out with</span>
     <span class="c1"># ``SaveAt(ts=...)`` inside a segment, which is interpolation and costs no solver</span>
-    <span class="c1"># steps. Vector-field kinks (control-spline knots, ``discrete_events``) are handled</span>
-    <span class="c1"># by ``PIDController(jump_ts=...)`` below and were never boundaries either.</span>
+    <span class="c1"># steps. Vector-field discontinuities (control jumps and kinks,</span>
+    <span class="c1"># ``other_discrete_events``) are handled by ``PIDController(jump_ts=...)`` below</span>
+    <span class="c1"># and were never boundaries either.</span>
     <span class="c1"># Inactive/padded slots are parked past t1 so they never trigger.</span>
     <span class="n">BIG</span> <span class="o">=</span> <span class="n">t1</span> <span class="o">+</span> <span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="mf">1.0e6</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">)</span>
     <span class="n">bolus_times</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">bmask</span><span class="p">,</span> <span class="n">bt</span><span class="p">,</span> <span class="n">BIG</span><span class="p">)</span>
@@ -652,10 +653,11 @@ overview of what Hybrax can do, see the
         <span class="c1"># would otherwise skip the duplicate slots.</span>
         <span class="k">return</span> <span class="n">apply_events</span><span class="p">(</span><span class="n">y_scl</span><span class="p">,</span> <span class="n">t_node</span><span class="p">)</span>
 
-    <span class="c1"># ``jump_ts`` = genuine vector-field discontinuity times (from</span>
-    <span class="c1"># ``BioProcess.discrete_events``); ``None``/empty ⇒ the controller behaves</span>
-    <span class="c1"># exactly as a plain ``PIDController(rtol, atol)``. Bolus/sample STATE jumps</span>
-    <span class="c1"># are handled by `affect_fn` above, NOT here.</span>
+    <span class="c1"># ``jump_ts`` = vector-field discontinuity times (the controls' jumps and kinks</span>
+    <span class="c1"># plus ``other_discrete_events``, from ``hybrax.format.mechanistic.solver_stops``);</span>
+    <span class="c1"># ``None``/empty ⇒ the controller behaves exactly as a plain</span>
+    <span class="c1"># ``PIDController(rtol, atol)``. Bolus/sample STATE jumps are handled by</span>
+    <span class="c1"># `affect_fn` above, NOT here.</span>
     <span class="n">jump_ts_arg</span> <span class="o">=</span> <span class="n">jump_ts</span> <span class="k">if</span> <span class="n">jump_ts</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">jump_ts</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="kc">None</span>
 
     <span class="n">y0</span> <span class="o">=</span> <span class="n">wrapper</span><span class="o">.</span><span class="n">initial_physical_state_from_raw</span><span class="p">(</span><span class="n">RAW_y0</span><span class="p">)</span>
@@ -792,27 +794,32 @@ overview of what Hybrax can do, see the
         <span class="n">jnp</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">depleted</span><span class="p">),</span>
         <span class="s2">"trajectory reached minimum reactor volume at a requested output."</span><span class="p">,</span>
     <span class="p">)</span>
-    <span class="k">if</span> <span class="n">return_fail_time</span><span class="p">:</span>
-        <span class="c1"># LOSS-FACING path: replace post-failure rows with a finite ``y0`` placeholder</span>
-        <span class="c1"># so the ``penalty(state) * mask`` idiom stays safe (an inf left in makes</span>
-        <span class="c1"># ``0 * inf = nan`` poison the loss/gradient even for a masked row). The caller</span>
-        <span class="c1"># still EXCLUDES these rows via ``fail_time`` (measurement mask +</span>
-        <span class="c1"># ``dense_valid_time``); the placeholder only guarantees finiteness.</span>
-        <span class="c1">#</span>
-        <span class="c1"># The ``~isfinite`` arm is load-bearing, not defensive. ``within_fail_time``</span>
-        <span class="c1"># classifies rows up to ``fail_time + _FAIL_TIME_EPS`` as valid, while the solve</span>
-        <span class="c1"># writes ``inf`` for every slot it did not reach — so an output time inside that</span>
-        <span class="c1"># 1e-4 window is called valid AND is ``inf``. Time alone is therefore not a</span>
-        <span class="c1"># sufficient test for finiteness here.</span>
-        <span class="n">states</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">where</span><span class="p">(</span>
-            <span class="n">post_fail</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="o">~</span><span class="n">jnp</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">states</span><span class="p">),</span> <span class="n">y0</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:],</span> <span class="n">states</span>
-        <span class="p">)</span>
-        <span class="k">return</span> <span class="n">states</span><span class="p">,</span> <span class="n">fail_time</span>
-    <span class="c1"># FORWARD/EXPORT path (``simulate_measurement_states``, plotting): write an explicit</span>
-    <span class="c1"># non-finite sentinel so a failed forward is detectable and never reads back as a</span>
-    <span class="c1"># stale finite value silently presented as a real prediction.</span>
-    <span class="n">states</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">post_fail</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">],</span> <span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">inf</span><span class="p">,</span> <span class="n">states</span><span class="o">.</span><span class="n">dtype</span><span class="p">),</span> <span class="n">states</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">states</span></div>
+    <span class="c1"># A healthy solve writes every row it owns, so a non-finite active row there is a</span>
+    <span class="c1"># solver bug. Fail loudly rather than let the fallback below pass ``y0`` off as a</span>
+    <span class="c1"># prediction. Padded rows and rows of a failed solve are excluded.</span>
+    <span class="n">failed</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">fail_time</span><span class="p">)</span>
+    <span class="n">nonfinite</span> <span class="o">=</span> <span class="o">~</span><span class="n">jnp</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">states</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">states</span> <span class="o">=</span> <span class="n">eqx</span><span class="o">.</span><span class="n">error_if</span><span class="p">(</span>
+        <span class="n">states</span><span class="p">,</span>
+        <span class="n">jnp</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">meas_active</span> <span class="o">&amp;</span> <span class="n">nonfinite</span> <span class="o">&amp;</span> <span class="o">~</span><span class="n">failed</span><span class="p">),</span>
+        <span class="s2">"healthy solve left a non-finite output row."</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="c1"># Replace post-failure rows with a finite ``y0`` placeholder so the</span>
+    <span class="c1"># ``penalty(state) * mask`` idiom stays safe (an inf left in makes</span>
+    <span class="c1"># ``0 * inf = nan`` poison the loss/gradient even for a masked row). The caller</span>
+    <span class="c1"># still EXCLUDES these rows via ``fail_time`` (measurement mask +</span>
+    <span class="c1"># ``dense_valid_time``); the placeholder only guarantees finiteness.</span>
+    <span class="c1">#</span>
+    <span class="c1"># The ``~isfinite`` arm is load-bearing, not defensive. ``within_fail_time``</span>
+    <span class="c1"># classifies rows up to ``fail_time + _FAIL_TIME_EPS`` as valid, while the solve</span>
+    <span class="c1"># writes ``inf`` for every slot it did not reach — so an output time inside that</span>
+    <span class="c1"># 1e-4 window is called valid AND is ``inf``. Time alone is therefore not a</span>
+    <span class="c1"># sufficient test for finiteness here. The guard above has already raised for a</span>
+    <span class="c1"># non-finite active row of a healthy solve, so this arm only reaches rows of a</span>
+    <span class="c1"># failed solve and padding. Padding must stay finite too: the trainer evaluates</span>
+    <span class="c1"># every output row and the default loss squares residuals before masking.</span>
+    <span class="n">states</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">post_fail</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="o">~</span><span class="n">jnp</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">states</span><span class="p">),</span> <span class="n">y0</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:],</span> <span class="n">states</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">states</span><span class="p">,</span> <span class="n">fail_time</span></div>
 
 </pre></div>
         </article>

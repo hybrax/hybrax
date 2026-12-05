@@ -157,7 +157,11 @@ it before fitting anything.
 ## Gotchas
 
 - **Continuous feed values must be cumulative and non-decreasing.** A trace that dips
-  implies negative flow.
+  implies negative flow; `validate_cumulative_direction` flags it.
+- **A continuous feed must not jump.** The solver integrates only its rate, so a step in
+  the cumulative trace would be lost; `validate_breaks` rejects `jump_times` on it. A
+  sudden addition is a bolus. Where the rate changes, declare a kink instead (see [Jumps
+  and kinks](time_series_and_splines.md#jumps-and-kinks)).
 - **An `Inflow` with no `feed_medium`** raises when the process ordering is
   built.
 - **A feed naming a species that is not in `reactor_medium.components`** also raises: 

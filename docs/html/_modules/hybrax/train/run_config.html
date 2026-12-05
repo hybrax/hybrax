@@ -342,6 +342,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/utils/index.html">hybrax.train.utils</a></li>
@@ -394,6 +395,7 @@ overview of what Hybrax can do, see the
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">copy</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
@@ -402,7 +404,14 @@ overview of what Hybrax can do, see the
 <span class="kn">from</span><span class="w"> </span><span class="nn">types</span><span class="w"> </span><span class="kn">import</span> <span class="n">ModuleType</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Literal</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">pydantic</span><span class="w"> </span><span class="kn">import</span> <span class="n">BaseModel</span><span class="p">,</span> <span class="n">ConfigDict</span><span class="p">,</span> <span class="n">Field</span><span class="p">,</span> <span class="n">field_validator</span><span class="p">,</span> <span class="n">model_validator</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pydantic</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">BaseModel</span><span class="p">,</span>
+    <span class="n">ConfigDict</span><span class="p">,</span>
+    <span class="n">Field</span><span class="p">,</span>
+    <span class="n">NonNegativeInt</span><span class="p">,</span>
+    <span class="n">field_validator</span><span class="p">,</span>
+    <span class="n">model_validator</span><span class="p">,</span>
+<span class="p">)</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.json_io</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_json</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.train.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_custom_module</span>
@@ -514,13 +523,17 @@ overview of what Hybrax can do, see the
 
 <span class="sd">    ``epochs`` (default 5) is how many passes over the selected process set</span>
 <span class="sd">    to run; ``--epochs`` on the CLI overrides this, since it is the one knob</span>
-<span class="sd">    meant to change constantly while iterating. ``seed`` is the base random</span>
-<span class="sd">    seed, handed to the ``build_reaction_module``/``build_loss_module`` hooks</span>
-<span class="sd">    for parameter initialization and, unless ``batch_seed`` is set, to the</span>
-<span class="sd">    batch-shuffling RNG too. ``optimizer`` selects the optax base transform</span>
-<span class="sd">    (``"adam"`` or ``"sgd"``); ``learning_rate`` is its base rate (a custom</span>
-<span class="sd">    ``build_learning_rate`` hook can turn it into a schedule instead of a</span>
-<span class="sd">    constant). ``grad_clip_norm`` (default 1000, effectively off) clips the</span>
+<span class="sd">    meant to change constantly while iterating. ``seed`` (default 0) is the</span>
+<span class="sd">    random seed, handed to the ``build_reaction_module``/</span>
+<span class="sd">    ``build_loss_module`` hooks for parameter initialization and to the</span>
+<span class="sd">    batch-shuffling RNG. A list of unique seeds ``&gt;= 0`` (e.g. ``[0, 1, 2]``)</span>
+<span class="sd">    makes the run a</span>
+<span class="sd">    seed sweep: ``train`` and ``loo`` run the same config once per seed, each</span>
+<span class="sd">    into ``&lt;output.dir&gt;/seed_&lt;s&gt;/`` (see :func:`run_seeds`). The list type</span>
+<span class="sd">    decides, so a one-element list is a sweep too. ``optimizer`` selects the</span>
+<span class="sd">    optax base transform (``"adam"`` or ``"sgd"``); ``learning_rate`` is its</span>
+<span class="sd">    base rate (a custom ``build_learning_rate`` hook can turn it into a schedule</span>
+<span class="sd">    instead of a constant). ``grad_clip_norm`` (default 1000, effectively off) clips the</span>
 <span class="sd">    raw, pre-optimizer gradient by global norm before every update — check</span>
 <span class="sd">    ``grad_norm_curve.png``, which plots the pre-clip norm, to pick a real</span>
 <span class="sd">    value once scales are right. ``batch_size`` (default ``None``) is how</span>
@@ -529,8 +542,7 @@ overview of what Hybrax can do, see the
 <span class="sd">    together, while preserving that batch mean and one optimizer update. It</span>
 <span class="sd">    requires ``parallel.workers_per_run=1``. A width at least as</span>
 <span class="sd">    large as the batch uses unsplit execution. ``shuffle``</span>
-<span class="sd">    (default ``True``) reshuffles the process order every epoch;</span>
-<span class="sd">    ``batch_seed`` (optional) seeds that shuffling independently of ``seed``.</span>
+<span class="sd">    (default ``True``) reshuffles the process order every epoch.</span>
 <span class="sd">    ``allow_stateful_models``</span>
 <span class="sd">    (default ``False``) is the required opt-in</span>
 <span class="sd">    for reaction modules with a nonzero latent state: training raises before</span>
@@ -549,14 +561,13 @@ overview of what Hybrax can do, see the
 <span class="sd">    """</span>
 
     <span class="n">epochs</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="n">gt</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
-    <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">NonNegativeInt</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="mi">0</span>
     <span class="n">optimizer</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"adam"</span><span class="p">,</span> <span class="s2">"sgd"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"adam"</span>
     <span class="n">learning_rate</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="mf">1e-3</span><span class="p">,</span> <span class="n">gt</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
     <span class="n">grad_clip_norm</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="mf">1000.0</span><span class="p">,</span> <span class="n">ge</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
     <span class="n">batch_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">gt</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
     <span class="n">microbatch_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">gt</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
     <span class="n">shuffle</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
-    <span class="n">batch_seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">allow_stateful_models</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
     <span class="n">flow_integral_relative_tolerance</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
         <span class="n">DEFAULT_FLOW_INTEGRAL_RELATIVE_TOLERANCE</span><span class="p">,</span> <span class="n">gt</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">allow_inf_nan</span><span class="o">=</span><span class="kc">False</span>
@@ -573,6 +584,13 @@ overview of what Hybrax can do, see the
         <span class="c1"># Old saved configs carry devices; it affected execution, not the model.</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
             <span class="n">value</span> <span class="o">=</span> <span class="p">{</span><span class="n">key</span><span class="p">:</span> <span class="n">item</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">value</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">key</span> <span class="o">!=</span> <span class="s2">"devices"</span><span class="p">}</span>
+        <span class="k">return</span> <span class="n">value</span>
+
+    <span class="nd">@field_validator</span><span class="p">(</span><span class="s2">"seed"</span><span class="p">)</span>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_valid_seed_list</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">]):</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="ow">not</span> <span class="n">value</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">value</span><span class="p">))</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">value</span><span class="p">)):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"a train.seed list must be non-empty and unique"</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">value</span>
 
     <span class="nd">@field_validator</span><span class="p">(</span><span class="s2">"holdout_processes"</span><span class="p">)</span>
@@ -599,12 +617,18 @@ overview of what Hybrax can do, see the
 <span class="sd">    ``1e-5``/``1e-7``) are diffrax's adaptive-step relative/absolute</span>
 <span class="sd">    tolerances. ``jump_ts`` (default ``True``) tells the step-size</span>
 <span class="sd">    controller about the process's own known vector-field discontinuity</span>
-<span class="sd">    times (from ``BioProcess.discrete_events``, e.g. discrete control</span>
-<span class="sd">    steps), so it anticipates them instead of discovering them by trial and</span>
-<span class="sd">    error; turning it off makes the controller behave like a plain</span>
-<span class="sd">    ``PIDController(rtol, atol)``. This is independent of bolus/sample state</span>
-<span class="sd">    jumps, which are always applied through a separate event mechanism</span>
-<span class="sd">    regardless of this flag.</span>
+<span class="sd">    times, so it steps onto them instead of discovering them by trial and</span>
+<span class="sd">    error. These are the controls' ``jump_times`` and ``kink_times`` plus the</span>
+<span class="sd">    ``BioProcess.other_discrete_events`` times; see</span>
+<span class="sd">    :func:`hybrax.format.mechanistic.solver_stops`. A control stored as raw</span>
+<span class="sd">    samples adds only its declared times, not its samples, although its linear</span>
+<span class="sd">    interpolation can change the rate at every sample: fit it, or declare its</span>
+<span class="sd">    critical times (``kink_times`` of a cumulative flow or</span>
+<span class="sd">    ``jump_times``/``kink_times`` of a process variable). Turning ``jump_ts``</span>
+<span class="sd">    off makes the controller</span>
+<span class="sd">    behave like a plain ``PIDController(rtol, atol)``. This is independent of</span>
+<span class="sd">    bolus/sample state jumps, which are always applied through a separate</span>
+<span class="sd">    event mechanism regardless of this flag.</span>
 <span class="sd">    """</span>
 
     <span class="n">max_steps</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="mi">2048</span><span class="p">,</span> <span class="n">gt</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
@@ -861,8 +885,9 @@ overview of what Hybrax can do, see the
 <span class="w">    </span><span class="sd">"""How a ``train`` or ``loo`` command spreads its work over computer processes.</span>
 
 <span class="sd">    ``runs`` (default 1) is how many training runs execute at once, each in its</span>
-<span class="sd">    own subprocess. Today only LOO uses it: every fold is one run. It is</span>
-<span class="sd">    capped at the fold count and reduced until ``runs * workers_per_run``</span>
+<span class="sd">    own subprocess: every LOO fold is one run, and so is every seed of a seed</span>
+<span class="sd">    sweep (times its folds for a LOO sweep); a plain ``train`` run ignores it.</span>
+<span class="sd">    It is capped at the number of runs and reduced until ``runs * workers_per_run``</span>
 <span class="sd">    fits the CPU count. Set it from what your RAM holds: there is no</span>
 <span class="sd">    automatic RAM sizing.</span>
 
@@ -925,6 +950,49 @@ overview of what Hybrax can do, see the
 
 
 
+<div class="viewcode-block" id="run_seeds">
+<a class="viewcode-back" href="../../../autoapi/hybrax/train/run_config/index.html#hybrax.train.run_config.run_seeds">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">run_seeds</span><span class="p">(</span><span class="n">cfg</span><span class="p">:</span> <span class="n">RunConfig</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return the seeds of a seed sweep, or ``None`` for a single-seed run.</span>
+
+<span class="sd">    A list ``train.seed`` makes ``train`` and ``loo`` run the config once per</span>
+<span class="sd">    seed, each run into :func:`seed_dir` under ``output.dir``.</span>
+<span class="sd">    """</span>
+    <span class="n">seed</span> <span class="o">=</span> <span class="n">cfg</span><span class="o">.</span><span class="n">train</span><span class="o">.</span><span class="n">seed</span>
+    <span class="k">return</span> <span class="n">seed</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">seed</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span></div>
+
+
+
+<div class="viewcode-block" id="sweep_member">
+<a class="viewcode-back" href="../../../autoapi/hybrax/train/run_config/index.html#hybrax.train.run_config.sweep_member">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">sweep_member</span><span class="p">(</span>
+    <span class="n">cfg</span><span class="p">:</span> <span class="n">RunConfig</span><span class="p">,</span> <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">custom_module</span><span class="p">:</span> <span class="n">ModuleType</span> <span class="o">|</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">RunConfig</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return the single-seed config of one member of the seed sweep ``cfg``.</span>
+
+<span class="sd">    ``load_run_config`` leaves a sweep's ``custom`` section raw; this resolves it</span>
+<span class="sd">    against the member's config, as for a plain run with that seed.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">seed</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">run_seeds</span><span class="p">(</span><span class="n">cfg</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"seed </span><span class="si">{</span><span class="n">seed</span><span class="si">}</span><span class="s2"> is not one of train.seed </span><span class="si">{</span><span class="n">run_seeds</span><span class="p">(</span><span class="n">cfg</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">member</span> <span class="o">=</span> <span class="n">cfg</span><span class="o">.</span><span class="n">model_copy</span><span class="p">(</span>
+        <span class="n">update</span><span class="o">=</span><span class="p">{</span><span class="s2">"train"</span><span class="p">:</span> <span class="n">cfg</span><span class="o">.</span><span class="n">train</span><span class="o">.</span><span class="n">model_copy</span><span class="p">(</span><span class="n">update</span><span class="o">=</span><span class="p">{</span><span class="s2">"seed"</span><span class="p">:</span> <span class="n">seed</span><span class="p">})}</span>
+    <span class="p">)</span>
+    <span class="c1"># Each member gets its own copy: get_custom_config may edit the raw section</span>
+    <span class="c1"># in place, and a single run hands it a section no one else sees either.</span>
+    <span class="n">custom</span> <span class="o">=</span> <span class="n">_resolve_custom</span><span class="p">(</span><span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">custom</span><span class="p">),</span> <span class="n">member</span><span class="p">,</span> <span class="n">custom_module</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">member</span><span class="o">.</span><span class="n">model_copy</span><span class="p">(</span><span class="n">update</span><span class="o">=</span><span class="p">{</span><span class="s2">"custom"</span><span class="p">:</span> <span class="n">custom</span><span class="p">})</span></div>
+
+
+
+<div class="viewcode-block" id="seed_dir">
+<a class="viewcode-back" href="../../../autoapi/hybrax/train/run_config/index.html#hybrax.train.run_config.seed_dir">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">seed_dir</span><span class="p">(</span><span class="n">root</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The directory of one seed's run inside a seed sweep's output directory."""</span>
+    <span class="k">return</span> <span class="n">Path</span><span class="p">(</span><span class="n">root</span><span class="p">)</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"seed_</span><span class="si">{</span><span class="n">seed</span><span class="si">}</span><span class="s2">"</span></div>
+
+
+
 <div class="viewcode-block" id="DefaultCustomConfig">
 <a class="viewcode-back" href="../../../autoapi/hybrax/train/run_config/index.html#hybrax.train.run_config.DefaultCustomConfig">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">DefaultCustomConfig</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
@@ -969,10 +1037,18 @@ overview of what Hybrax can do, see the
 <a class="viewcode-back" href="../../../autoapi/hybrax/train/run_config/index.html#hybrax.train.run_config.ModelRef">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">ModelRef</span><span class="p">(</span><span class="n">ConfigBase</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""One ``models`` entry: a self-contained run/checkpoint dir. ``name`` defaults</span>
-<span class="sd">    to the basename of the bundle's ``config.output.dir`` (resolved later)."""</span>
+<span class="sd">    to the basename of the bundle's ``config.output.dir`` (resolved later).</span>
+
+<span class="sd">    ``path`` may also be a LOO run directory or a seed sweep directory, which</span>
+<span class="sd">    expands to one model per fold (and seed); see</span>
+<span class="sd">    :func:`~hybrax.train.serialization.expand_model_dir`. Such an entry must set</span>
+<span class="sd">    ``checkpoint``, and only such an entry may: ``"latest"`` (each run's last</span>
+<span class="sd">    checkpoint) or ``"best"`` (each run's best retained checkpoint).</span>
+<span class="sd">    """</span>
 
     <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-    <span class="n">path</span><span class="p">:</span> <span class="n">Path</span></div>
+    <span class="n">path</span><span class="p">:</span> <span class="n">Path</span>
+    <span class="n">checkpoint</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"latest"</span><span class="p">,</span> <span class="s2">"best"</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span></div>
 
 
 
@@ -982,15 +1058,15 @@ overview of what Hybrax can do, see the
 <span class="w">    </span><span class="sd">"""Output settings for ``forward``.</span>
 
 <span class="sd">    ``dir`` (optional) is the directory forward writes directly into —</span>
-<span class="sd">    ``losses.csv``, ``models/``, and optionally ``predictions.csv`` /</span>
-<span class="sd">    ``plots/`` all land there, with no intermediate subdirectory; defaults to</span>
-<span class="sd">    ``&lt;first model&gt;/forward``. ``predictions`` (default ``"none"``) mirrors</span>
-<span class="sd">    ``OutputConfig.predictions`` and controls whether ``predictions.csv`` is</span>
-<span class="sd">    written. ``plots`` (default ``False``) additionally renders one figure</span>
-<span class="sd">    per process into ``plots/&lt;process&gt;.png``, best-effort (a rendering</span>
-<span class="sd">    failure is logged, not raised); it requires ``predictions`` to be</span>
-<span class="sd">    ``"parents"`` or ``"all"`` — a validator rejects ``plots=True`` with</span>
-<span class="sd">    ``predictions="none"``.</span>
+<span class="sd">    ``models/``, ``losses.csv`` (single model only), and optionally</span>
+<span class="sd">    ``predictions.csv`` / ``plots/`` all land there, with no intermediate</span>
+<span class="sd">    subdirectory; defaults to ``&lt;first model&gt;/forward``. ``predictions``</span>
+<span class="sd">    (default ``"none"``) mirrors ``OutputConfig.predictions`` and controls</span>
+<span class="sd">    whether ``predictions.csv`` is written. ``plots`` (default ``False``)</span>
+<span class="sd">    additionally renders one figure per process into ``plots/&lt;process&gt;.png``,</span>
+<span class="sd">    best-effort (a rendering failure is logged, not raised); it requires</span>
+<span class="sd">    ``predictions`` to be ``"parents"`` or ``"all"`` — a validator rejects</span>
+<span class="sd">    ``plots=True`` with ``predictions="none"``.</span>
 <span class="sd">    """</span>
 
     <span class="nb">dir</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
@@ -1163,9 +1239,23 @@ overview of what Hybrax can do, see the
         <span class="n">resolve_output_symlinks</span><span class="o">=</span><span class="n">command</span> <span class="o">!=</span> <span class="s2">"loo"</span><span class="p">,</span>
     <span class="p">)</span>
 
+    <span class="c1"># Saved runs may hold a negative seed (it worked with the removed</span>
+    <span class="c1"># `batch_seed`), so only fresh configs reject one.</span>
+    <span class="n">seed</span> <span class="o">=</span> <span class="n">config</span><span class="o">.</span><span class="n">train</span><span class="o">.</span><span class="n">seed</span>
+    <span class="k">if</span> <span class="n">command</span> <span class="o">!=</span> <span class="s2">"prepare"</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">seed</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span> <span class="ow">and</span> <span class="n">seed</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"train.seed must be zero or positive"</span><span class="p">)</span>
     <span class="n">custom_module</span><span class="p">,</span> <span class="n">custom_py_sha256</span> <span class="o">=</span> <span class="n">_load_custom_module_and_hash</span><span class="p">(</span><span class="n">config</span><span class="o">.</span><span class="n">custom_py</span><span class="p">)</span>
-    <span class="n">resolved_custom</span> <span class="o">=</span> <span class="n">_resolve_custom</span><span class="p">(</span><span class="n">raw_custom</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="n">custom_module</span><span class="p">)</span>
-    <span class="n">config</span> <span class="o">=</span> <span class="n">config</span><span class="o">.</span><span class="n">model_copy</span><span class="p">(</span><span class="n">update</span><span class="o">=</span><span class="p">{</span><span class="s2">"custom"</span><span class="p">:</span> <span class="n">resolved_custom</span><span class="p">})</span>
+    <span class="k">if</span> <span class="n">run_seeds</span><span class="p">(</span><span class="n">config</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">resolved_custom</span> <span class="o">=</span> <span class="n">_resolve_custom</span><span class="p">(</span><span class="n">raw_custom</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="n">custom_module</span><span class="p">)</span>
+        <span class="n">config</span> <span class="o">=</span> <span class="n">config</span><span class="o">.</span><span class="n">model_copy</span><span class="p">(</span><span class="n">update</span><span class="o">=</span><span class="p">{</span><span class="s2">"custom"</span><span class="p">:</span> <span class="n">resolved_custom</span><span class="p">})</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="c1"># A sweep's `custom` stays raw: sweep_member resolves it for each seed,</span>
+        <span class="c1"># so get_custom_config sees the seed the member trains with. Resolve it</span>
+        <span class="c1"># for every seed here too, so a bad section fails before any output is</span>
+        <span class="c1"># written or overwritten, as it does for a single run.</span>
+        <span class="n">config</span> <span class="o">=</span> <span class="n">config</span><span class="o">.</span><span class="n">model_copy</span><span class="p">(</span><span class="n">update</span><span class="o">=</span><span class="p">{</span><span class="s2">"custom"</span><span class="p">:</span> <span class="n">raw_custom</span><span class="p">})</span>
+        <span class="k">for</span> <span class="n">seed</span> <span class="ow">in</span> <span class="n">run_seeds</span><span class="p">(</span><span class="n">config</span><span class="p">):</span>
+            <span class="n">sweep_member</span><span class="p">(</span><span class="n">config</span><span class="p">,</span> <span class="n">seed</span><span class="p">,</span> <span class="n">custom_module</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">LoadedRunConfig</span><span class="p">(</span>
         <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span>
         <span class="n">custom_module</span><span class="o">=</span><span class="n">custom_module</span><span class="p">,</span>

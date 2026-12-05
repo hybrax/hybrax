@@ -343,6 +343,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/utils/index.html">hybrax.train.utils</a></li>
@@ -419,7 +420,7 @@ otherwise.</p>
 </div>
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>ok: True
-  (True, 'SKIP discrete_events: process.discrete_events is None: timing/label checks skipped')
+  (True, 'SKIP other_discrete_events: process.other_discrete_events is None: timing/label checks skipped')
   (True, "PASS timeseries_shape: TimeSeries 'biomass': 1-D, equal-length, strictly increasing times")
   (True, "PASS timeseries_shape: TimeSeries 'glucose': 1-D, equal-length, strictly increasing times")
   (True, "PASS timeseries_shape: TimeSeries 'lactate': 1-D, equal-length, strictly increasing times")
@@ -431,6 +432,8 @@ otherwise.</p>
   (True, 'PASS time_axis: [0.0, 240.0] h')
   (True, 'PASS timestamp_bounds: all timestamps within [0.0, 240.0] h')
   (True, "PASS volume_units: volume changes use volume unit 'L'")
+  (True, 'PASS breaks: stored splines are continuous in value and slope except at their jump_times and kink_times')
+  (True, 'PASS cumulative_direction: continuous Inflows never decrease and Outflows never increase')
   (True, "PASS volume_change_sign: 'glucose_feed' (Inflow) has all non-negative values")
   (True, "PASS volume_change_sign: 'glucose_bolus' (Inflow) has all non-negative values")
   (True, "PASS volume_change_sign: 'sampling' (Outflow) has all non-positive values")
@@ -491,6 +494,12 @@ every run declares the same <code class="docutils literal notranslate"><span cla
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">validate_timeseries_shape</span></code></p></td>
 <td><p>Mismatched <code class="docutils literal notranslate"><span class="pre">times</span></code>/<code class="docutils literal notranslate"><span class="pre">values</span></code> lengths.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">validate_breaks</span></code></p></td>
+<td><p>A stored spline that steps or kinks where its <code class="docutils literal notranslate"><span class="pre">jump_times</span></code>/<code class="docutils literal notranslate"><span class="pre">kink_times</span></code> say it does not, or a continuous feed with a jump the solver would lose.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">validate_cumulative_direction</span></code></p></td>
+<td><p>A cumulative feed that decreases, or a cumulative outflow that increases.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">validate_reaction_ode</span></code></p></td>
 <td><p>A dynamic state with no derivative entry. Omission is rejected; write <code class="docutils literal notranslate"><span class="pre">&quot;0&quot;</span></code> if you mean no dynamics.</p></td>
@@ -571,8 +580,13 @@ Volume Changes: ['glucose_feed', 'glucose_bolus', 'sampling']
 </div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">verbosity</span></code> runs 1 to 3: 1 lists just the variable names, 2 adds data types and sizes,
-and 3 adds units, bounds and the time and value range of each series.
-<code class="docutils literal notranslate"><span class="pre">print_collection_structure</span></code> does the same across a whole collection.</p>
+and 3 adds units, bounds and the time and value range of each series, and the
+solver stops: the controls’ <code class="docutils literal notranslate"><span class="pre">jump_times</span></code> and <code class="docutils literal notranslate"><span class="pre">kink_times</span></code> and the
+<code class="docutils literal notranslate"><span class="pre">other_discrete_events</span></code> times, each with its source. <code class="docutils literal notranslate"><span class="pre">format_solver_stops(process)</span></code>
+returns just that part. It is a summary that shows up to five times per source;
+<code class="docutils literal notranslate"><span class="pre">hxf.mechanistic.solver_stops(process)</span></code> returns all of them.
+<code class="docutils literal notranslate"><span class="pre">print_collection_structure</span></code> summarizes a whole collection; it does not list solver
+stops.</p>
 </section>
 <section id="as-plots">
 <h3>As plots<a class="headerlink" href="#as-plots" title="Link to this heading">¶</a></h3>

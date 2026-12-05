@@ -342,6 +342,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/utils/index.html">hybrax.train.utils</a></li>
@@ -1733,10 +1734,12 @@ overview of what Hybrax can do, see the
     <span class="c1"># Training step; -1 in forward-eval contexts. For schedules / annealing.</span>
     <span class="n">step</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span>
 
-    <span class="c1"># Controls-discontinuity times for this sample (from</span>
-    <span class="c1"># ``controls.active_jump_ts``). ``None`` when the trainer ran without</span>
-    <span class="c1"># jump-ts. Useful for masking dense points near discontinuities; passed</span>
-    <span class="c1"># whether or not the dense grid is enabled.</span>
+    <span class="c1"># This sample's row of the padded ``ControlsStore.jump_ts`` batch: the</span>
+    <span class="c1"># vector-field discontinuity times (the controls' jumps and kinks plus</span>
+    <span class="c1"># ``other_discrete_events``), with padded slots holding ``+inf``. ``None``</span>
+    <span class="c1"># when the trainer ran without jump-ts. Useful for masking dense points near</span>
+    <span class="c1"># discontinuities (the dense-mask helpers ignore ``+inf``); passed whether or</span>
+    <span class="c1"># not the dense grid is enabled.</span>
     <span class="n">jump_ts</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 
     <span class="c1"># ---- Dense-grid view. Populated iff `UserLossModule.dense_grid_n` is not</span>

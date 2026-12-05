@@ -343,6 +343,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2 current current-page"><a class="current reference internal" href="#">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../utils/index.html">hybrax.train.utils</a></li>
@@ -416,7 +417,7 @@ overview of what Hybrax can do, see the
 <td><p>One fold's loaded runtime inputs.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.runtime_artifact.RuntimeArtifactFold" title="hybrax.train.runtime_artifact.RuntimeArtifactFold"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RuntimeArtifactFold</span></code></a></p></td>
-<td><p>One LOO fold's identity: its index, test/train process sets, slug, and seed.</p></td>
+<td><p>One LOO fold's identity: its index, test/train process sets, and slug.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.runtime_artifact.RuntimeArtifactMetadata" title="hybrax.train.runtime_artifact.RuntimeArtifactMetadata"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RuntimeArtifactMetadata</span></code></a></p></td>
 <td><p>Validated manifest data available without reading numeric arrays.</p></td>
@@ -552,15 +553,10 @@ the filtered collection’s own keys.</p>
 <dl class="py class">
 <dt class="sig sig-object py" id="hybrax.train.runtime_artifact.RuntimeArtifactFold">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">hybrax.train.runtime_artifact.</span></span><span class="sig-name descname"><span class="pre">RuntimeArtifactFold</span></span><a class="reference internal" href="../../../../_modules/hybrax/train/runtime_artifact.html#RuntimeArtifactFold"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.runtime_artifact.RuntimeArtifactFold" title="Link to this definition">¶</a></dt>
-<dd><p>One LOO fold’s identity: its index, test/train process sets, slug, and seed.</p>
+<dd><p>One LOO fold’s identity: its index, test/train process sets, and slug.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="hybrax.train.runtime_artifact.RuntimeArtifactFold.idx">
 <span class="sig-name descname"><span class="pre">idx</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><a class="headerlink" href="#hybrax.train.runtime_artifact.RuntimeArtifactFold.idx" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
-
-<dl class="py attribute">
-<dt class="sig sig-object py" id="hybrax.train.runtime_artifact.RuntimeArtifactFold.seed">
-<span class="sig-name descname"><span class="pre">seed</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><a class="headerlink" href="#hybrax.train.runtime_artifact.RuntimeArtifactFold.seed" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute">
@@ -660,7 +656,7 @@ or checksummed.</p>
 
 <dl class="py data">
 <dt class="sig sig-object py" id="hybrax.train.runtime_artifact.FORMAT_VERSION">
-<span class="sig-prename descclassname"><span class="pre">hybrax.train.runtime_artifact.</span></span><span class="sig-name descname"><span class="pre">FORMAT_VERSION</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">5</span></span><a class="headerlink" href="#hybrax.train.runtime_artifact.FORMAT_VERSION" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">hybrax.train.runtime_artifact.</span></span><span class="sig-name descname"><span class="pre">FORMAT_VERSION</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">7</span></span><a class="headerlink" href="#hybrax.train.runtime_artifact.FORMAT_VERSION" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 </section>
@@ -750,7 +746,6 @@ or checksummed.</p>
 </li>
 <li><a class="reference internal" href="#hybrax.train.runtime_artifact.RuntimeArtifactFold"><code class="docutils literal notranslate"><span class="pre">RuntimeArtifactFold</span></code></a><ul>
 <li><a class="reference internal" href="#hybrax.train.runtime_artifact.RuntimeArtifactFold.idx"><code class="docutils literal notranslate"><span class="pre">RuntimeArtifactFold.idx</span></code></a></li>
-<li><a class="reference internal" href="#hybrax.train.runtime_artifact.RuntimeArtifactFold.seed"><code class="docutils literal notranslate"><span class="pre">RuntimeArtifactFold.seed</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.runtime_artifact.RuntimeArtifactFold.slug"><code class="docutils literal notranslate"><span class="pre">RuntimeArtifactFold.slug</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.runtime_artifact.RuntimeArtifactFold.test"><code class="docutils literal notranslate"><span class="pre">RuntimeArtifactFold.test</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.runtime_artifact.RuntimeArtifactFold.train"><code class="docutils literal notranslate"><span class="pre">RuntimeArtifactFold.train</span></code></a></li>

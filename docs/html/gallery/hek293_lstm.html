@@ -343,6 +343,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/utils/index.html">hybrax.train.utils</a></li>
@@ -523,14 +524,16 @@ volume, from mL to L. Concentrations are used as they are.</p>
                     <span class="n">is_continuous</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
                     <span class="n">feed_medium</span><span class="o">=</span><span class="n">feed_medium</span><span class="p">,</span>
                     <span class="c1"># With no removals, added feed equals the volume increase.</span>
-                    <span class="n">values</span><span class="o">=</span><span class="n">hxf</span><span class="o">.</span><span class="n">TimeSeries</span><span class="p">(</span><span class="n">times</span><span class="o">=</span><span class="n">times</span><span class="p">,</span> <span class="n">values</span><span class="o">=</span><span class="n">volume</span> <span class="o">-</span> <span class="n">volume</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span>
+                    <span class="c1"># Linear interpolation of the cumulative feed gives a constant</span>
+                    <span class="c1"># rate within each interval, so the rate steps at every interior</span>
+                    <span class="c1"># sample: declare those as kinks, so the solver stops there.</span>
+                    <span class="n">values</span><span class="o">=</span><span class="n">hxf</span><span class="o">.</span><span class="n">TimeSeries</span><span class="p">(</span>
+                        <span class="n">times</span><span class="o">=</span><span class="n">times</span><span class="p">,</span> <span class="n">values</span><span class="o">=</span><span class="n">volume</span> <span class="o">-</span> <span class="n">volume</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">kink_times</span><span class="o">=</span><span class="n">times</span><span class="p">[</span><span class="mi">1</span><span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+                    <span class="p">),</span>
                 <span class="p">)</span>
             <span class="p">},</span>
         <span class="p">),</span>
         <span class="n">reaction_ode</span><span class="o">=</span><span class="n">reaction_ode</span><span class="p">,</span>
-        <span class="c1"># Linear cumulative-feed interpolation gives interval-constant rates.</span>
-        <span class="c1"># Tell the solver where those rates can jump.</span>
-        <span class="n">discrete_events</span><span class="o">=</span><span class="n">hxf</span><span class="o">.</span><span class="n">DiscreteEvents</span><span class="p">(</span><span class="n">times</span><span class="o">=</span><span class="n">times</span><span class="p">[</span><span class="mi">1</span><span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">]),</span>
     <span class="p">)</span>
 
 <span class="n">collection</span> <span class="o">=</span> <span class="n">hxf</span><span class="o">.</span><span class="n">BioProcessCollection</span><span class="p">(</span>
@@ -807,14 +810,16 @@ match the MAT file’s state order.</p>
                     <span class="n">is_continuous</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
                     <span class="n">feed_medium</span><span class="o">=</span><span class="n">feed_medium</span><span class="p">,</span>
                     <span class="c1"># With no removals, added feed equals the volume increase.</span>
-                    <span class="n">values</span><span class="o">=</span><span class="n">hxf</span><span class="o">.</span><span class="n">TimeSeries</span><span class="p">(</span><span class="n">times</span><span class="o">=</span><span class="n">times</span><span class="p">,</span> <span class="n">values</span><span class="o">=</span><span class="n">volume</span> <span class="o">-</span> <span class="n">volume</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span>
+                    <span class="c1"># Linear interpolation of the cumulative feed gives a constant</span>
+                    <span class="c1"># rate within each interval, so the rate steps at every interior</span>
+                    <span class="c1"># sample: declare those as kinks, so the solver stops there.</span>
+                    <span class="n">values</span><span class="o">=</span><span class="n">hxf</span><span class="o">.</span><span class="n">TimeSeries</span><span class="p">(</span>
+                        <span class="n">times</span><span class="o">=</span><span class="n">times</span><span class="p">,</span> <span class="n">values</span><span class="o">=</span><span class="n">volume</span> <span class="o">-</span> <span class="n">volume</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">kink_times</span><span class="o">=</span><span class="n">times</span><span class="p">[</span><span class="mi">1</span><span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+                    <span class="p">),</span>
                 <span class="p">)</span>
             <span class="p">},</span>
         <span class="p">),</span>
         <span class="n">reaction_ode</span><span class="o">=</span><span class="n">reaction_ode</span><span class="p">,</span>
-        <span class="c1"># Linear cumulative-feed interpolation gives interval-constant rates.</span>
-        <span class="c1"># Tell the solver where those rates can jump.</span>
-        <span class="n">discrete_events</span><span class="o">=</span><span class="n">hxf</span><span class="o">.</span><span class="n">DiscreteEvents</span><span class="p">(</span><span class="n">times</span><span class="o">=</span><span class="n">times</span><span class="p">[</span><span class="mi">1</span><span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">]),</span>
     <span class="p">)</span>
 
 <span class="n">collection</span> <span class="o">=</span> <span class="n">hxf</span><span class="o">.</span><span class="n">BioProcessCollection</span><span class="p">(</span>
@@ -1173,16 +1178,17 @@ PCA mode is arbitrary, and only the sum over all four modes sets the
 net reaction term.</p>
 </div>
 </section>
-<section id="feed-dilution-and-discrete-events">
-<h3>Feed, dilution and discrete events<a class="headerlink" href="#feed-dilution-and-discrete-events" title="Link to this heading">¶</a></h3>
+<section id="feed-dilution-and-solver-stops">
+<h3>Feed, dilution and solver stops<a class="headerlink" href="#feed-dilution-and-solver-stops" title="Link to this heading">¶</a></h3>
 <p>The <code class="docutils literal notranslate"><span class="pre">ReactionOde</span></code> contains no feed terms. Hybrax adds feed and dilution from
 the controlled <code class="docutils literal notranslate"><span class="pre">feed</span></code> inflow, its feed medium, and the reactor volume.</p>
 <p>In this synthetic dataset, the reactor volume is only known on the 12-hour grid.
 Linear interpolation of the cumulative feed gives a constant feed rate within
 each interval, and that rate can jump at every interior sample time. The
-importer declares the 19 times from 12 to 228 h as <code class="docutils literal notranslate"><span class="pre">DiscreteEvents</span></code>. Hybrax
-passes them to the solver’s step-size controller, so the solver steps exactly
-onto each jump instead of smoothing over it.</p>
+cumulative feed therefore has a kink at each of them, and the importer declares
+the 19 times from 12 to 228 h as the feed’s <code class="docutils literal notranslate"><span class="pre">kink_times</span></code>. Hybrax passes them to
+the solver’s step-size controller, so the solver steps exactly onto each jump in
+the rate instead of smoothing over it.</p>
 </section>
 </section>
 <section id="network-scaling-and-loss">
@@ -3162,7 +3168,7 @@ preparation.</p>
 <li><a class="reference internal" href="#the-model">The model</a><ul>
 <li><a class="reference internal" href="#map-four-learned-rates-to-25-balances">Map four learned rates to 25 balances</a></li>
 <li><a class="reference internal" href="#declare-the-balances-as-a-reactionode">Declare the balances as a <code class="docutils literal notranslate"><span class="pre">ReactionOde</span></code></a></li>
-<li><a class="reference internal" href="#feed-dilution-and-discrete-events">Feed, dilution and discrete events</a></li>
+<li><a class="reference internal" href="#feed-dilution-and-solver-stops">Feed, dilution and solver stops</a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#network-scaling-and-loss">Network, scaling and loss</a><ul>

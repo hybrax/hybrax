@@ -9,12 +9,14 @@ hybrax.train.loo
 
    Config-driven, mirroring ``train``: a ``loo`` section in the run config defines
    the folds (:class:`~hybrax.train.run_config.HoldoutSet` entries in
-   ``per_fold_holdout_sets``, or classic leave-one-out when omitted) and the
-   fold-level parallelism.
+   ``per_fold_holdout_sets``, or classic leave-one-out when omitted); the
+   ``parallel`` section sets how many folds train at once.
 
-   Each fold trains in its own subprocess for isolation and CPU leasing.
-   The orchestrator limits the concurrent folds to the CPU budget,
-   then aggregates on-disk losses into ``loo_summary.csv`` / ``loo_aggregate.json``.
+   Each fold trains in its own subprocess for isolation. The orchestrator limits
+   the concurrent folds to the CPU budget, then aggregates on-disk losses into
+   ``loo_summary.csv`` / ``loo_aggregate.json``. Every fold trains with
+   ``train.seed``. A seed list (a seed sweep) repeats the whole LOO run once per
+   seed in ``seed_<seed>/``; all seeds share one runtime artifact and one job pool.
    ``run_loo_cv(resume=True)`` skips identity-matched complete folds.
 
    This module stays a thin orchestrator on top of the harness preparation,
@@ -49,7 +51,6 @@ Functions
 
 .. autoapisummary::
 
-   hybrax.train.loo.compute_parallel_folds
    hybrax.train.loo.execute_trained_fold
    hybrax.train.loo.prepare_single_fold
    hybrax.train.loo.prepare_single_fold_from_runtime_artifact
@@ -73,10 +74,6 @@ Module Contents
 
 
    .. py:attribute:: idx
-      :type:  int
-
-
-   .. py:attribute:: seed
       :type:  int
 
 
@@ -105,10 +102,6 @@ Module Contents
       :type:  pathlib.Path
 
 
-   .. py:attribute:: fold_seed
-      :type:  int
-
-
    .. py:attribute:: forward_result
       :type:  hybrax.train.harness.ForwardResult
 
@@ -119,18 +112,29 @@ Module Contents
 
 .. py:class:: LOOResult
 
-   Outputs of a full LOO sweep (returned by :func:`run_loo_cv`).
+   Outputs of a full LOO run (returned by :func:`run_loo_cv`).
+
+   ``run_dirs`` holds one LOO run directory, or one ``seed_<seed>/`` directory
+   per seed of a seed sweep (``seeds``, ``None`` for a plain run). Each holds
+   ``folds/<slug>/``, ``loo_summary.csv`` and ``loo_aggregate.json``;
+   ``aggregates`` are those aggregates, in the same order. ``fold_dirs`` lists
+   every fold directory, seed by seed. ``runs`` is how many
+   folds trained at once, each with ``workers_per_run`` gradient workers.
 
 
-   .. py:attribute:: aggregate
-      :type:  dict[str, Any]
-
-
-   .. py:attribute:: aggregate_json_path
-      :type:  pathlib.Path
+   .. py:attribute:: aggregates
+      :type:  tuple[dict[str, Any], ...]
 
 
    .. py:attribute:: fold_dirs
+      :type:  tuple[pathlib.Path, ...]
+
+
+   .. py:attribute:: n_folds
+      :type:  int
+
+
+   .. py:attribute:: run_dirs
       :type:  tuple[pathlib.Path, ...]
 
 
@@ -138,8 +142,8 @@ Module Contents
       :type:  int
 
 
-   .. py:attribute:: summary_csv_path
-      :type:  pathlib.Path
+   .. py:attribute:: seeds
+      :type:  tuple[int, ...] | None
 
 
    .. py:attribute:: workers_per_run
@@ -171,10 +175,6 @@ Module Contents
       :type:  pathlib.Path
 
 
-   .. py:attribute:: fold_seed
-      :type:  int
-
-
    .. py:attribute:: training
       :type:  hybrax.train.harness.PreparedTraining
 
@@ -200,10 +200,6 @@ Module Contents
       :type:  pathlib.Path
 
 
-   .. py:attribute:: fold_seed
-      :type:  int
-
-
    .. py:attribute:: output_predictions
       :type:  hybrax.train.run_config.PredictionScope
 
@@ -224,14 +220,6 @@ Module Contents
       :type:  hybrax.train.harness.TrainHarnessResult
 
 
-.. py:function:: compute_parallel_folds(n_folds, n_cpu, runs, workers_per_run)
-
-   Return how many folds train at once.
-
-   That is the requested ``runs``, capped at the fold count and reduced until
-   ``runs * workers_per_run <= n_cpu`` (but never below one fold).
-
-
 .. py:function:: execute_trained_fold(trained)
 
    Evaluate and write one trained fold from its lean runtime inputs.
@@ -242,17 +230,24 @@ Module Contents
    Resolve and prepare one fold without starting its training.
 
 
-.. py:function:: prepare_single_fold_from_runtime_artifact(*, cfg, custom_module, output_dir, bundle_path, artifact_path, fold_idx)
+.. py:function:: prepare_single_fold_from_runtime_artifact(*, cfg, custom_module, output_dir, bundle_path, artifact_path, fold_idx, seed = None)
 
    Prepare one fold solely from its validated runtime artifact.
+
+   In a seed sweep, ``seed`` selects the sweep member: the fold trains with that
+   seed into ``seed_<seed>/folds/<slug>`` under ``output_dir``.
 
 
 .. py:function:: produce_runtime_artifact(*, cfg, custom_module, output_dir, bundle_path)
 
    Collection-owning, short-lived producer for all fold runtime inputs.
 
+   A seed sweep writes one artifact for all of its seeds. Its scales come from
+   the first seed's config, so ``estimate_all_scales`` must not depend on
+   ``train.seed``.
 
-.. py:function:: resolve_folds(collection, loo_cfg, base_seed, *, data_processes = None)
+
+.. py:function:: resolve_folds(collection, loo_cfg, *, data_processes = None)
 
    Resolve config into concrete folds.
 
@@ -274,6 +269,9 @@ Module Contents
 .. py:function:: run_loo_cv(*, cfg, config_path, output_dir, resume = False)
 
    Dispatch artifact-backed workers and aggregate their fold outputs.
+
+   A seed sweep runs every (seed, fold) pair as one job of the same pool and
+   aggregates each seed's folds into its own ``seed_<seed>/`` LOO run.
 
 
 .. py:function:: run_single_fold(collection, *, cfg, custom_module, output_dir, fold_idx, custom_py = None)

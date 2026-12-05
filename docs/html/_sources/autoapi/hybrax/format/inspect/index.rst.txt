@@ -9,6 +9,7 @@ Functions
 
 .. autoapisummary::
 
+   hybrax.format.inspect.format_solver_stops
    hybrax.format.inspect.plot_collection
    hybrax.format.inspect.plot_process
    hybrax.format.inspect.plot_timeseries
@@ -19,6 +20,23 @@ Functions
 
 Module Contents
 ---------------
+
+.. py:function:: format_solver_stops(process)
+
+   Describe a process's solver stops and where each comes from.
+
+   One header line with the number of stops, then one line per source: the
+   control trace and whether the times are its jumps or kinks, or
+   `other_discrete_events`. Each line shows at most five of its times; for
+   all of them use :func:`hybrax.format.mechanistic.solver_stops`, which
+   `hybrax.train` uses as the solver's `jump_ts`.
+
+   Example output::
+
+       Solver stops (jump_ts): 3
+         base (kink): 2 at t=[10.0, 20.0]
+         other_discrete_events (event): 2 at t=[5.0, 10.0]
+
 
 .. py:function:: plot_collection(collection, figsize_per_panel=(5, 3), save_path=None, show=True)
 

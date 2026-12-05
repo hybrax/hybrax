@@ -401,7 +401,7 @@ PCA mode is arbitrary, and only the sum over all four modes sets the
 net reaction term.
 ```
 
-### Feed, dilution and discrete events
+### Feed, dilution and solver stops
 
 The `ReactionOde` contains no feed terms. Hybrax adds feed and dilution from
 the controlled `feed` inflow, its feed medium, and the reactor volume.
@@ -409,9 +409,10 @@ the controlled `feed` inflow, its feed medium, and the reactor volume.
 In this synthetic dataset, the reactor volume is only known on the 12-hour grid.
 Linear interpolation of the cumulative feed gives a constant feed rate within
 each interval, and that rate can jump at every interior sample time. The
-importer declares the 19 times from 12 to 228 h as `DiscreteEvents`. Hybrax
-passes them to the solver's step-size controller, so the solver steps exactly
-onto each jump instead of smoothing over it.
+cumulative feed therefore has a kink at each of them, and the importer declares
+the 19 times from 12 to 228 h as the feed's `kink_times`. Hybrax passes them to
+the solver's step-size controller, so the solver steps exactly onto each jump in
+the rate instead of smoothing over it.
 
 ## Network, scaling and loss
 

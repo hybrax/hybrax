@@ -342,6 +342,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/utils/index.html">hybrax.train.utils</a></li>
@@ -403,8 +404,15 @@ overview of what Hybrax can do, see the
     <span class="n">TimeSeries</span><span class="p">,</span>
     <span class="n">_check_outflow_retention</span><span class="p">,</span>
 <span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.time_series.spline_ops</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">break_tolerances</span><span class="p">,</span>
+    <span class="n">classify_breaks</span><span class="p">,</span>
+    <span class="n">piece_rate_candidates</span><span class="p">,</span>
+<span class="p">)</span>
 
 <span class="n">_VOLUME_SIGN_EPS</span> <span class="o">=</span> <span class="mf">1e-12</span>
+<span class="n">_MAX_LISTED_TIMES</span> <span class="o">=</span> <span class="mi">5</span>
+<span class="n">_NONFINITE_SPLINE</span> <span class="o">=</span> <span class="s2">"non-finite samples, coefficients or piece-end values"</span>
 <span class="n">_TIMESTAMP_BOUNDS_RTOL</span> <span class="o">=</span> <span class="mf">1e-7</span>
 
 
@@ -899,16 +907,16 @@ overview of what Hybrax can do, see the
 
 
 
-<div class="viewcode-block" id="validate_discrete_events">
-<a class="viewcode-back" href="../../../autoapi/hybrax/format/validate/index.html#hybrax.format.validate.validate_discrete_events">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">validate_discrete_events</span><span class="p">(</span><span class="n">process</span><span class="p">:</span> <span class="n">BioProcess</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<div class="viewcode-block" id="validate_other_discrete_events">
+<a class="viewcode-back" href="../../../autoapi/hybrax/format/validate/index.html#hybrax.format.validate.validate_other_discrete_events">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">validate_other_discrete_events</span><span class="p">(</span><span class="n">process</span><span class="p">:</span> <span class="n">BioProcess</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Check event time shape, ordering, bounds, and label count."""</span>
-    <span class="n">events</span> <span class="o">=</span> <span class="n">process</span><span class="o">.</span><span class="n">discrete_events</span>
+    <span class="n">events</span> <span class="o">=</span> <span class="n">process</span><span class="o">.</span><span class="n">other_discrete_events</span>
     <span class="k">if</span> <span class="n">events</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">_check_result</span><span class="p">(</span>
             <span class="s2">"SKIP"</span><span class="p">,</span>
-            <span class="s2">"discrete_events"</span><span class="p">,</span>
-            <span class="s2">"process.discrete_events is None: timing/label checks skipped"</span><span class="p">,</span>
+            <span class="s2">"other_discrete_events"</span><span class="p">,</span>
+            <span class="s2">"process.other_discrete_events is None: timing/label checks skipped"</span><span class="p">,</span>
         <span class="p">)</span>
 
     <span class="n">times</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">events</span><span class="o">.</span><span class="n">times</span><span class="p">)</span>
@@ -934,10 +942,10 @@ overview of what Hybrax can do, see the
             <span class="p">)</span>
 
     <span class="k">if</span> <span class="n">errors</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">_check_result</span><span class="p">(</span><span class="s2">"FAIL"</span><span class="p">,</span> <span class="s2">"discrete_events"</span><span class="p">,</span> <span class="n">_join_details</span><span class="p">(</span><span class="n">errors</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">_check_result</span><span class="p">(</span><span class="s2">"FAIL"</span><span class="p">,</span> <span class="s2">"other_discrete_events"</span><span class="p">,</span> <span class="n">_join_details</span><span class="p">(</span><span class="n">errors</span><span class="p">))</span>
     <span class="k">return</span> <span class="n">_check_result</span><span class="p">(</span>
         <span class="s2">"PASS"</span><span class="p">,</span>
-        <span class="s2">"discrete_events"</span><span class="p">,</span>
+        <span class="s2">"other_discrete_events"</span><span class="p">,</span>
         <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">times</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2"> event(s), strictly increasing, within time axis bounds"</span><span class="p">,</span>
     <span class="p">)</span></div>
 
@@ -1072,6 +1080,196 @@ overview of what Hybrax can do, see the
             <span class="sa">f</span><span class="s2">"'</span><span class="si">{</span><span class="n">volume_change</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">' contains mixed positive and negative values; "</span>
             <span class="s2">"each volume change must be purely positive or purely negative"</span><span class="p">,</span>
         <span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="format_times">
+<a class="viewcode-back" href="../../../autoapi/hybrax/format/validate/index.html#hybrax.format.validate.format_times">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">format_times</span><span class="p">(</span><span class="n">times</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""List up to `_MAX_LISTED_TIMES` times for a check message."""</span>
+    <span class="n">shown</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">repr</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">t</span><span class="p">))</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">times</span><span class="p">[:</span><span class="n">_MAX_LISTED_TIMES</span><span class="p">])</span>
+    <span class="k">if</span> <span class="n">times</span><span class="o">.</span><span class="n">size</span> <span class="o">&gt;</span> <span class="n">_MAX_LISTED_TIMES</span><span class="p">:</span>
+        <span class="n">shown</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">", ... (</span><span class="si">{</span><span class="n">times</span><span class="o">.</span><span class="n">size</span><span class="si">}</span><span class="s2"> in total)"</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"t=[</span><span class="si">{</span><span class="n">shown</span><span class="si">}</span><span class="s2">]"</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_stored_series</span><span class="p">(</span><span class="n">process</span><span class="p">:</span> <span class="n">BioProcess</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">TimeSeries</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Return the `TimeSeries` a process stores, with a label for messages.</span>
+
+<span class="sd">    Leaves out the `pseudobatch_transform` fields: `build_pseudobatch_transform`</span>
+<span class="sd">    always builds them, and files saved before they were marked `derived`</span>
+<span class="sd">    store them as non-derived.</span>
+<span class="sd">    """</span>
+    <span class="n">series</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">comp</span> <span class="ow">in</span> <span class="n">process</span><span class="o">.</span><span class="n">reactor_medium</span><span class="o">.</span><span class="n">components</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">series</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="sa">f</span><span class="s2">"reactor component </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">"</span><span class="p">,</span> <span class="n">comp</span><span class="o">.</span><span class="n">concentration</span><span class="p">))</span>
+        <span class="n">series</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="p">(</span><span class="sa">f</span><span class="s2">"pseudobatch concentration </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">"</span><span class="p">,</span> <span class="n">comp</span><span class="o">.</span><span class="n">pseudobatch_concentration</span><span class="p">)</span>
+        <span class="p">)</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">pv</span> <span class="ow">in</span> <span class="n">process</span><span class="o">.</span><span class="n">process_variables</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">series</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="sa">f</span><span class="s2">"process variable </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">"</span><span class="p">,</span> <span class="n">pv</span><span class="o">.</span><span class="n">values</span><span class="p">))</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">change</span> <span class="ow">in</span> <span class="n">process</span><span class="o">.</span><span class="n">volume</span><span class="o">.</span><span class="n">volume_changes</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">series</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="sa">f</span><span class="s2">"volume change </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">"</span><span class="p">,</span> <span class="n">change</span><span class="o">.</span><span class="n">values</span><span class="p">))</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">change</span><span class="p">,</span> <span class="n">Inflow</span><span class="p">)</span> <span class="ow">and</span> <span class="n">change</span><span class="o">.</span><span class="n">feed_medium</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">comp_name</span><span class="p">,</span> <span class="n">comp</span> <span class="ow">in</span> <span class="n">change</span><span class="o">.</span><span class="n">feed_medium</span><span class="o">.</span><span class="n">components</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+                <span class="n">series</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                    <span class="p">(</span><span class="sa">f</span><span class="s2">"feed component </span><span class="si">{</span><span class="n">comp_name</span><span class="si">!r}</span><span class="s2"> of </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">"</span><span class="p">,</span> <span class="n">comp</span><span class="o">.</span><span class="n">concentration</span><span class="p">)</span>
+                <span class="p">)</span>
+    <span class="n">series</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="s2">"measured total volume"</span><span class="p">,</span> <span class="n">process</span><span class="o">.</span><span class="n">volume</span><span class="o">.</span><span class="n">total_volume</span><span class="p">))</span>
+    <span class="k">return</span> <span class="p">[(</span><span class="n">label</span><span class="p">,</span> <span class="n">ts</span><span class="p">)</span> <span class="k">for</span> <span class="n">label</span><span class="p">,</span> <span class="n">ts</span> <span class="ow">in</span> <span class="n">series</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">ts</span><span class="p">,</span> <span class="n">TimeSeries</span><span class="p">)]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_break_errors</span><span class="p">(</span><span class="n">ts</span><span class="p">:</span> <span class="n">TimeSeries</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Return why a spline's breaks disagree with its `jump_times`/`kink_times`.</span>
+
+<span class="sd">    Listed jumps must start segments and listed kinks must be breaks with a</span>
+<span class="sd">    continuous value that start no segment (so are not jumps either). Every</span>
+<span class="sd">    other interior break must be continuous in value and slope. A listed jump</span>
+<span class="sd">    or kink need not have a step: fitted steps can be arbitrarily small.</span>
+<span class="sd">    """</span>
+    <span class="n">breaks</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">ts</span><span class="o">.</span><span class="n">breaks</span><span class="p">)</span>
+    <span class="n">coeffs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">ts</span><span class="o">.</span><span class="n">coeffs</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">value_tol</span><span class="p">,</span> <span class="n">slope_tol</span> <span class="o">=</span> <span class="n">break_tolerances</span><span class="p">(</span><span class="n">breaks</span><span class="p">,</span> <span class="n">coeffs</span><span class="p">,</span> <span class="n">ts</span><span class="o">.</span><span class="n">values</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">[</span><span class="n">_NONFINITE_SPLINE</span><span class="p">]</span>
+    <span class="n">jumps</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">ts</span><span class="o">.</span><span class="n">jump_times</span><span class="p">)</span>
+    <span class="n">kinks</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">ts</span><span class="o">.</span><span class="n">kink_times</span><span class="p">)</span>
+    <span class="n">segment_starts</span> <span class="o">=</span> <span class="n">breaks</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">ts</span><span class="o">.</span><span class="n">segment_start_piece_idx</span><span class="p">)[</span><span class="mi">1</span><span class="p">:]]</span>
+    <span class="n">interior</span> <span class="o">=</span> <span class="n">breaks</span><span class="p">[</span><span class="mi">1</span><span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+    <span class="n">value_step</span><span class="p">,</span> <span class="n">slope_step</span> <span class="o">=</span> <span class="n">classify_breaks</span><span class="p">(</span><span class="n">breaks</span><span class="p">,</span> <span class="n">coeffs</span><span class="p">,</span> <span class="n">value_tol</span><span class="p">,</span> <span class="n">slope_tol</span><span class="p">)</span>
+    <span class="n">is_jump</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">interior</span><span class="p">,</span> <span class="n">jumps</span><span class="p">)</span>
+    <span class="n">is_kink</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">interior</span><span class="p">,</span> <span class="n">kinks</span><span class="p">)</span>
+    <span class="n">undeclared</span> <span class="o">=</span> <span class="o">~</span><span class="n">is_jump</span> <span class="o">&amp;</span> <span class="o">~</span><span class="n">is_kink</span>
+
+    <span class="n">problems</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="p">(</span><span class="s2">"jump_times not at segment starts"</span><span class="p">,</span> <span class="n">jumps</span><span class="p">[</span><span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">jumps</span><span class="p">,</span> <span class="n">segment_starts</span><span class="p">)]),</span>
+        <span class="p">(</span><span class="s2">"kink_times not at interior breaks"</span><span class="p">,</span> <span class="n">kinks</span><span class="p">[</span><span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">kinks</span><span class="p">,</span> <span class="n">interior</span><span class="p">)]),</span>
+        <span class="p">(</span><span class="s2">"kink_times that are also jump_times"</span><span class="p">,</span> <span class="n">kinks</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">kinks</span><span class="p">,</span> <span class="n">jumps</span><span class="p">)]),</span>
+        <span class="p">(</span>
+            <span class="s2">"kink_times at segment starts"</span><span class="p">,</span>
+            <span class="n">kinks</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">kinks</span><span class="p">,</span> <span class="n">segment_starts</span><span class="p">)</span> <span class="o">&amp;</span> <span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">kinks</span><span class="p">,</span> <span class="n">jumps</span><span class="p">)],</span>
+        <span class="p">),</span>
+        <span class="p">(</span><span class="s2">"value steps at kink_times"</span><span class="p">,</span> <span class="n">interior</span><span class="p">[</span><span class="n">is_kink</span> <span class="o">&amp;</span> <span class="n">value_step</span><span class="p">]),</span>
+        <span class="p">(</span><span class="s2">"value steps not in jump_times"</span><span class="p">,</span> <span class="n">interior</span><span class="p">[</span><span class="n">undeclared</span> <span class="o">&amp;</span> <span class="n">value_step</span><span class="p">]),</span>
+        <span class="p">(</span><span class="s2">"slope steps not in kink_times"</span><span class="p">,</span> <span class="n">interior</span><span class="p">[</span><span class="n">undeclared</span> <span class="o">&amp;</span> <span class="n">slope_step</span><span class="p">]),</span>
+    <span class="p">]</span>
+    <span class="k">return</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">what</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">format_times</span><span class="p">(</span><span class="n">times</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">what</span><span class="p">,</span> <span class="n">times</span> <span class="ow">in</span> <span class="n">problems</span> <span class="k">if</span> <span class="n">times</span><span class="o">.</span><span class="n">size</span><span class="p">]</span>
+
+
+<div class="viewcode-block" id="validate_breaks">
+<a class="viewcode-back" href="../../../autoapi/hybrax/format/validate/index.html#hybrax.format.validate.validate_breaks">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">validate_breaks</span><span class="p">(</span><span class="n">process</span><span class="p">:</span> <span class="n">BioProcess</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Check that stored splines declare their discontinuities.</span>
+
+<span class="sd">    For every stored, non-`derived` `TimeSeries` with spline state (reactor</span>
+<span class="sd">    components and their pseudobatch concentrations, process variables,</span>
+<span class="sd">    volume changes, feed components and measured total volume; not the</span>
+<span class="sd">    `pseudobatch_transform` fields), see `_break_errors`. The value</span>
+<span class="sd">    and slope tolerances come from</span>
+<span class="sd">    `hybrax.format.time_series.spline_ops.break_tolerances`. Raw-sample series</span>
+<span class="sd">    are not checked.</span>
+
+<span class="sd">    Continuous Inflows and Outflows must have no `jump_times`: the solver</span>
+<span class="sd">    integrates only their rate, so the volume in a step of the cumulative</span>
+<span class="sd">    trace would be lost. Added or removed volume belongs in a discrete volume</span>
+<span class="sd">    change.</span>
+<span class="sd">    """</span>
+    <span class="n">errors</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">label</span><span class="p">,</span> <span class="n">ts</span> <span class="ow">in</span> <span class="n">_stored_series</span><span class="p">(</span><span class="n">process</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">ts</span><span class="o">.</span><span class="n">derived</span> <span class="ow">or</span> <span class="n">ts</span><span class="o">.</span><span class="n">breaks</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="n">errors</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">error</span> <span class="ow">in</span> <span class="n">_break_errors</span><span class="p">(</span><span class="n">ts</span><span class="p">))</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">change</span> <span class="ow">in</span> <span class="n">process</span><span class="o">.</span><span class="n">volume</span><span class="o">.</span><span class="n">volume_changes</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">jumps</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">change</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">jump_times</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">change</span><span class="o">.</span><span class="n">is_continuous</span> <span class="ow">and</span> <span class="n">jumps</span><span class="o">.</span><span class="n">size</span><span class="p">:</span>
+            <span class="n">errors</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"continuous </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">change</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> has jump_times at "</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">format_times</span><span class="p">(</span><span class="n">jumps</span><span class="p">)</span><span class="si">}</span><span class="s2">; record added or removed volume as a "</span>
+                <span class="s2">"discrete volume change"</span>
+            <span class="p">)</span>
+    <span class="k">if</span> <span class="n">errors</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_check_result</span><span class="p">(</span><span class="s2">"FAIL"</span><span class="p">,</span> <span class="s2">"breaks"</span><span class="p">,</span> <span class="n">_join_details</span><span class="p">(</span><span class="n">errors</span><span class="p">,</span> <span class="n">bulleted</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">_check_result</span><span class="p">(</span>
+        <span class="s2">"PASS"</span><span class="p">,</span>
+        <span class="s2">"breaks"</span><span class="p">,</span>
+        <span class="s2">"stored splines are continuous in value and slope except at their "</span>
+        <span class="s2">"jump_times and kink_times"</span><span class="p">,</span>
+    <span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="cumulative_direction_error">
+<a class="viewcode-back" href="../../../autoapi/hybrax/format/validate/index.html#hybrax.format.validate.cumulative_direction_error">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">cumulative_direction_error</span><span class="p">(</span>
+    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">flow</span><span class="p">:</span> <span class="n">Inflow</span> <span class="o">|</span> <span class="n">Outflow</span><span class="p">,</span> <span class="n">start</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">end</span><span class="p">:</span> <span class="nb">float</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return why a continuous flow's cumulative trace runs the wrong way.</span>
+
+<span class="sd">    An Inflow's cumulative volume must not decrease and an Outflow's must not</span>
+<span class="sd">    increase. A spline is checked by its rate over the closed interval</span>
+<span class="sd">    `[start, end]`, which may have the wrong sign by the slope tolerance of</span>
+<span class="sd">    `break_tolerances` (fitted monotone splines keep roundoff-level rates of</span>
+<span class="sd">    the wrong sign on flat stretches). Raw samples are checked by their value</span>
+<span class="sd">    steps, exactly. Non-finite samples, coefficients or rates are an error.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        An error message, or `None` if the direction holds.</span>
+<span class="sd">    """</span>
+    <span class="n">values</span> <span class="o">=</span> <span class="n">flow</span><span class="o">.</span><span class="n">values</span>
+    <span class="n">direction</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">flow</span><span class="p">,</span> <span class="n">Inflow</span><span class="p">)</span> <span class="k">else</span> <span class="o">-</span><span class="mf">1.0</span>
+    <span class="k">if</span> <span class="n">values</span><span class="o">.</span><span class="n">breaks</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">changes</span> <span class="o">=</span> <span class="n">direction</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">diff</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">values</span><span class="o">.</span><span class="n">values</span><span class="p">))</span>
+        <span class="n">tolerance</span> <span class="o">=</span> <span class="mf">0.0</span>
+        <span class="n">what</span> <span class="o">=</span> <span class="s2">"step"</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">breaks</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">values</span><span class="o">.</span><span class="n">breaks</span><span class="p">)</span>
+        <span class="n">coeffs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">values</span><span class="o">.</span><span class="n">coeffs</span><span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">_</span><span class="p">,</span> <span class="n">tolerance</span> <span class="o">=</span> <span class="n">break_tolerances</span><span class="p">(</span><span class="n">breaks</span><span class="p">,</span> <span class="n">coeffs</span><span class="p">,</span> <span class="n">values</span><span class="o">.</span><span class="n">values</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+            <span class="k">return</span> <span class="sa">f</span><span class="s2">"Continuous </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">flow</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> has </span><span class="si">{</span><span class="n">_NONFINITE_SPLINE</span><span class="si">}</span><span class="s2">"</span>
+        <span class="n">changes</span> <span class="o">=</span> <span class="n">direction</span> <span class="o">*</span> <span class="n">piece_rate_candidates</span><span class="p">(</span><span class="n">breaks</span><span class="p">,</span> <span class="n">coeffs</span><span class="p">,</span> <span class="n">start</span><span class="p">,</span> <span class="n">end</span><span class="p">)</span>
+        <span class="n">what</span> <span class="o">=</span> <span class="s2">"rate"</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">changes</span><span class="p">)):</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Continuous </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">flow</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> has non-finite "</span>
+            <span class="sa">f</span><span class="s2">"cumulative </span><span class="si">{</span><span class="n">what</span><span class="si">}</span><span class="s2">s"</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">changes</span> <span class="o">&lt;</span> <span class="o">-</span><span class="n">tolerance</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">expected</span> <span class="o">=</span> <span class="s2">"nonnegative"</span> <span class="k">if</span> <span class="n">direction</span> <span class="o">&gt;</span> <span class="mf">0.0</span> <span class="k">else</span> <span class="s2">"nonpositive"</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"Continuous </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">flow</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> must have </span><span class="si">{</span><span class="n">expected</span><span class="si">}</span><span class="s2"> "</span>
+        <span class="sa">f</span><span class="s2">"cumulative derivatives; worst </span><span class="si">{</span><span class="n">what</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">direction</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">np</span><span class="o">.</span><span class="n">min</span><span class="p">(</span><span class="n">changes</span><span class="p">)</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2"> "</span>
+        <span class="sa">f</span><span class="s2">"(tolerance </span><span class="si">{</span><span class="n">tolerance</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">)"</span>
+    <span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="validate_cumulative_direction">
+<a class="viewcode-back" href="../../../autoapi/hybrax/format/validate/index.html#hybrax.format.validate.validate_cumulative_direction">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">validate_cumulative_direction</span><span class="p">(</span><span class="n">process</span><span class="p">:</span> <span class="n">BioProcess</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Check that continuous flows' cumulative volumes run the right way.</span>
+
+<span class="sd">    See `cumulative_direction_error`; the interval is the process time axis.</span>
+<span class="sd">    """</span>
+    <span class="n">start</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">process</span><span class="o">.</span><span class="n">time_axis</span><span class="o">.</span><span class="n">start</span><span class="p">)</span>
+    <span class="n">end</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">process</span><span class="o">.</span><span class="n">time_axis</span><span class="o">.</span><span class="n">end</span><span class="p">)</span>
+    <span class="n">errors</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="n">error</span>
+        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">change</span> <span class="ow">in</span> <span class="n">process</span><span class="o">.</span><span class="n">volume</span><span class="o">.</span><span class="n">volume_changes</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">change</span><span class="o">.</span><span class="n">is_continuous</span>
+        <span class="ow">and</span> <span class="p">(</span><span class="n">error</span> <span class="o">:=</span> <span class="n">cumulative_direction_error</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">change</span><span class="p">,</span> <span class="n">start</span><span class="p">,</span> <span class="n">end</span><span class="p">))</span>
+    <span class="p">]</span>
+    <span class="k">if</span> <span class="n">errors</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_check_result</span><span class="p">(</span><span class="s2">"FAIL"</span><span class="p">,</span> <span class="s2">"cumulative_direction"</span><span class="p">,</span> <span class="n">_join_details</span><span class="p">(</span><span class="n">errors</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">_check_result</span><span class="p">(</span>
+        <span class="s2">"PASS"</span><span class="p">,</span>
+        <span class="s2">"cumulative_direction"</span><span class="p">,</span>
+        <span class="s2">"continuous Inflows never decrease and Outflows never increase"</span><span class="p">,</span>
+    <span class="p">)</span></div>
 
 
 
@@ -1310,6 +1508,10 @@ overview of what Hybrax can do, see the
 <span class="sd">    - Every timestamp falls within the process time-axis bounds.</span>
 <span class="sd">    - Every volume change uses the process volume unit.</span>
 <span class="sd">    - Sign consistency for every volume change.</span>
+<span class="sd">    - Stored splines declare their discontinuities, and continuous flows have</span>
+<span class="sd">      no `jump_times` (:func:`validate_breaks`).</span>
+<span class="sd">    - Continuous flows' cumulative volumes run the right way</span>
+<span class="sd">      (:func:`validate_cumulative_direction`).</span>
 <span class="sd">    - State-variable / feed-medium coverage for positive volume changes.</span>
 <span class="sd">    - Outflow ``retention`` keys/values (:func:`validate_outflow_retention`).</span>
 <span class="sd">    - Presence of a ``biomass`` component in the reactor medium.</span>
@@ -1345,7 +1547,7 @@ overview of what Hybrax can do, see the
         <span class="n">results</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
         <span class="n">all_valid</span> <span class="o">=</span> <span class="n">all_valid</span> <span class="ow">and</span> <span class="n">ok</span>
 
-    <span class="n">_record</span><span class="p">(</span><span class="n">validate_discrete_events</span><span class="p">(</span><span class="n">process</span><span class="p">))</span>
+    <span class="n">_record</span><span class="p">(</span><span class="n">validate_other_discrete_events</span><span class="p">(</span><span class="n">process</span><span class="p">))</span>
 
     <span class="c1"># --- TimeSeries shape checks ---</span>
     <span class="c1"># Reactor medium components</span>
@@ -1380,6 +1582,8 @@ overview of what Hybrax can do, see the
     <span class="n">_record</span><span class="p">(</span><span class="n">validate_time_axis</span><span class="p">(</span><span class="n">process</span><span class="p">))</span>
     <span class="n">_record</span><span class="p">(</span><span class="n">validate_timestamp_bounds</span><span class="p">(</span><span class="n">process</span><span class="p">))</span>
     <span class="n">_record</span><span class="p">(</span><span class="n">validate_volume_units</span><span class="p">(</span><span class="n">process</span><span class="p">))</span>
+    <span class="n">_record</span><span class="p">(</span><span class="n">validate_breaks</span><span class="p">(</span><span class="n">process</span><span class="p">))</span>
+    <span class="n">_record</span><span class="p">(</span><span class="n">validate_cumulative_direction</span><span class="p">(</span><span class="n">process</span><span class="p">))</span>
 
     <span class="k">if</span> <span class="n">process</span><span class="o">.</span><span class="n">volume</span><span class="o">.</span><span class="n">volume_changes</span><span class="p">:</span>
         <span class="c1"># --- Volume change sign checks ---</span>

@@ -343,6 +343,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/utils/index.html">hybrax.train.utils</a></li>
@@ -619,7 +620,8 @@ evaluated inside the RHS at each <code class="docutils literal notranslate"><spa
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">custom.py</span></code> at load time. This avoids shape mismatches on the controls store, keeps
 checkpoints small, and is forward-compatible with future trainable controls. Every
-checkpoint directory is self-contained (it bundles <code class="docutils literal notranslate"><span class="pre">prepared.json.gz</span></code> and <code class="docutils literal notranslate"><span class="pre">custom.py</span></code>).
+checkpoint directory is self-contained (by default it bundles <code class="docutils literal notranslate"><span class="pre">prepared.json.gz</span></code>, and
+<code class="docutils literal notranslate"><span class="pre">custom.py</span></code> when one is configured).
 See <a class="reference internal" href="../train/save_load_predict.html"><span class="std std-doc">The Python API</span></a>.</p></li>
 </ul>
 </section>

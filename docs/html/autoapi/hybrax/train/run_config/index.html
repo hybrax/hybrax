@@ -343,6 +343,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../runtime_artifact/index.html">hybrax.train.runtime_artifact</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../runtime_context/index.html">hybrax.train.runtime_context</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../serialization/index.html">hybrax.train.serialization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../sweep/index.html">hybrax.train.sweep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../trainer/index.html">hybrax.train.trainer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../training_data/index.html">hybrax.train.training_data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../utils/index.html">hybrax.train.utils</a></li>
@@ -506,6 +507,15 @@ its fields.</p>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.run_config.resolve_prepared_path" title="hybrax.train.run_config.resolve_prepared_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_prepared_path</span></code></a>(path)</p></td>
 <td><p>Resolve a prepared-data reference to the prepared.json file.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.run_config.run_seeds" title="hybrax.train.run_config.run_seeds"><code class="xref py py-obj docutils literal notranslate"><span class="pre">run_seeds</span></code></a>(cfg)</p></td>
+<td><p>Return the seeds of a seed sweep, or <code class="docutils literal notranslate"><span class="pre">None</span></code> for a single-seed run.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.run_config.seed_dir" title="hybrax.train.run_config.seed_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">seed_dir</span></code></a>(root, seed)</p></td>
+<td><p>The directory of one seed's run inside a seed sweep's output directory.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.run_config.sweep_member" title="hybrax.train.run_config.sweep_member"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sweep_member</span></code></a>(cfg, seed, custom_module)</p></td>
+<td><p>Return the single-seed config of one member of the seed sweep <code class="docutils literal notranslate"><span class="pre">cfg</span></code>.</p></td>
 </tr>
 </tbody>
 </table>
@@ -771,15 +781,15 @@ restricts evaluation to this subset of process names.</p>
 <dd><p>Bases: <a class="reference internal" href="#hybrax.train.run_config.ConfigBase" title="hybrax.train.run_config.ConfigBase"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ConfigBase</span></code></a></p>
 <p>Output settings for <code class="docutils literal notranslate"><span class="pre">forward</span></code>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">dir</span></code> (optional) is the directory forward writes directly into —
-<code class="docutils literal notranslate"><span class="pre">losses.csv</span></code>, <code class="docutils literal notranslate"><span class="pre">models/</span></code>, and optionally <code class="docutils literal notranslate"><span class="pre">predictions.csv</span></code> /
-<code class="docutils literal notranslate"><span class="pre">plots/</span></code> all land there, with no intermediate subdirectory; defaults to
-<code class="docutils literal notranslate"><span class="pre">&lt;first</span> <span class="pre">model&gt;/forward</span></code>. <code class="docutils literal notranslate"><span class="pre">predictions</span></code> (default <code class="docutils literal notranslate"><span class="pre">&quot;none&quot;</span></code>) mirrors
-<code class="docutils literal notranslate"><span class="pre">OutputConfig.predictions</span></code> and controls whether <code class="docutils literal notranslate"><span class="pre">predictions.csv</span></code> is
-written. <code class="docutils literal notranslate"><span class="pre">plots</span></code> (default <code class="docutils literal notranslate"><span class="pre">False</span></code>) additionally renders one figure
-per process into <code class="docutils literal notranslate"><span class="pre">plots/&lt;process&gt;.png</span></code>, best-effort (a rendering
-failure is logged, not raised); it requires <code class="docutils literal notranslate"><span class="pre">predictions</span></code> to be
-<code class="docutils literal notranslate"><span class="pre">&quot;parents&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;all&quot;</span></code> — a validator rejects <code class="docutils literal notranslate"><span class="pre">plots=True</span></code> with
-<code class="docutils literal notranslate"><span class="pre">predictions=&quot;none&quot;</span></code>.</p>
+<code class="docutils literal notranslate"><span class="pre">models/</span></code>, <code class="docutils literal notranslate"><span class="pre">losses.csv</span></code> (single model only), and optionally
+<code class="docutils literal notranslate"><span class="pre">predictions.csv</span></code> / <code class="docutils literal notranslate"><span class="pre">plots/</span></code> all land there, with no intermediate
+subdirectory; defaults to <code class="docutils literal notranslate"><span class="pre">&lt;first</span> <span class="pre">model&gt;/forward</span></code>. <code class="docutils literal notranslate"><span class="pre">predictions</span></code>
+(default <code class="docutils literal notranslate"><span class="pre">&quot;none&quot;</span></code>) mirrors <code class="docutils literal notranslate"><span class="pre">OutputConfig.predictions</span></code> and controls
+whether <code class="docutils literal notranslate"><span class="pre">predictions.csv</span></code> is written. <code class="docutils literal notranslate"><span class="pre">plots</span></code> (default <code class="docutils literal notranslate"><span class="pre">False</span></code>)
+additionally renders one figure per process into <code class="docutils literal notranslate"><span class="pre">plots/&lt;process&gt;.png</span></code>,
+best-effort (a rendering failure is logged, not raised); it requires
+<code class="docutils literal notranslate"><span class="pre">predictions</span></code> to be <code class="docutils literal notranslate"><span class="pre">&quot;parents&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;all&quot;</span></code> — a validator rejects
+<code class="docutils literal notranslate"><span class="pre">plots=True</span></code> with <code class="docutils literal notranslate"><span class="pre">predictions=&quot;none&quot;</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>data</strong> (<em>Any</em>)</p>
@@ -940,11 +950,21 @@ parent process group. Each fold trains in its own subprocess; the
 <dd><p>Bases: <a class="reference internal" href="#hybrax.train.run_config.ConfigBase" title="hybrax.train.run_config.ConfigBase"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ConfigBase</span></code></a></p>
 <p>One <code class="docutils literal notranslate"><span class="pre">models</span></code> entry: a self-contained run/checkpoint dir. <code class="docutils literal notranslate"><span class="pre">name</span></code> defaults
 to the basename of the bundle’s <code class="docutils literal notranslate"><span class="pre">config.output.dir</span></code> (resolved later).</p>
+<p><code class="docutils literal notranslate"><span class="pre">path</span></code> may also be a LOO run directory or a seed sweep directory, which
+expands to one model per fold (and seed); see
+<a class="reference internal" href="../serialization/index.html#hybrax.train.serialization.expand_model_dir" title="hybrax.train.serialization.expand_model_dir"><code class="xref py py-func docutils literal notranslate"><span class="pre">expand_model_dir()</span></code></a>. Such an entry must set
+<code class="docutils literal notranslate"><span class="pre">checkpoint</span></code>, and only such an entry may: <code class="docutils literal notranslate"><span class="pre">&quot;latest&quot;</span></code> (each run’s last
+checkpoint) or <code class="docutils literal notranslate"><span class="pre">&quot;best&quot;</span></code> (each run’s best retained checkpoint).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>data</strong> (<em>Any</em>)</p>
 </dd>
 </dl>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="hybrax.train.run_config.ModelRef.checkpoint">
+<span class="sig-name descname"><span class="pre">checkpoint</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'latest'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'best'</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#hybrax.train.run_config.ModelRef.checkpoint" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
 <dl class="py attribute">
 <dt class="sig sig-object py" id="hybrax.train.run_config.ModelRef.name">
 <span class="sig-name descname"><span class="pre">name</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#hybrax.train.run_config.ModelRef.name" title="Link to this definition">¶</a></dt>
@@ -992,8 +1012,9 @@ process, and <code class="docutils literal notranslate"><span class="pre">&quot;
 <dd><p>Bases: <a class="reference internal" href="#hybrax.train.run_config.ConfigBase" title="hybrax.train.run_config.ConfigBase"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ConfigBase</span></code></a></p>
 <p>How a <code class="docutils literal notranslate"><span class="pre">train</span></code> or <code class="docutils literal notranslate"><span class="pre">loo</span></code> command spreads its work over computer processes.</p>
 <p><code class="docutils literal notranslate"><span class="pre">runs</span></code> (default 1) is how many training runs execute at once, each in its
-own subprocess. Today only LOO uses it: every fold is one run. It is
-capped at the fold count and reduced until <code class="docutils literal notranslate"><span class="pre">runs</span> <span class="pre">*</span> <span class="pre">workers_per_run</span></code>
+own subprocess: every LOO fold is one run, and so is every seed of a seed
+sweep (times its folds for a LOO sweep); a plain <code class="docutils literal notranslate"><span class="pre">train</span></code> run ignores it.
+It is capped at the number of runs and reduced until <code class="docutils literal notranslate"><span class="pre">runs</span> <span class="pre">*</span> <span class="pre">workers_per_run</span></code>
 fits the CPU count. Set it from what your RAM holds: there is no
 automatic RAM sizing.</p>
 <p><code class="docutils literal notranslate"><span class="pre">workers_per_run</span></code> (default 1) counts worker processes computing the
@@ -1178,12 +1199,18 @@ samples bail is fitting almost nothing). <code class="docutils literal notransla
 <code class="docutils literal notranslate"><span class="pre">1e-5</span></code>/<code class="docutils literal notranslate"><span class="pre">1e-7</span></code>) are diffrax’s adaptive-step relative/absolute
 tolerances. <code class="docutils literal notranslate"><span class="pre">jump_ts</span></code> (default <code class="docutils literal notranslate"><span class="pre">True</span></code>) tells the step-size
 controller about the process’s own known vector-field discontinuity
-times (from <code class="docutils literal notranslate"><span class="pre">BioProcess.discrete_events</span></code>, e.g. discrete control
-steps), so it anticipates them instead of discovering them by trial and
-error; turning it off makes the controller behave like a plain
-<code class="docutils literal notranslate"><span class="pre">PIDController(rtol,</span> <span class="pre">atol)</span></code>. This is independent of bolus/sample state
-jumps, which are always applied through a separate event mechanism
-regardless of this flag.</p>
+times, so it steps onto them instead of discovering them by trial and
+error. These are the controls’ <code class="docutils literal notranslate"><span class="pre">jump_times</span></code> and <code class="docutils literal notranslate"><span class="pre">kink_times</span></code> plus the
+<code class="docutils literal notranslate"><span class="pre">BioProcess.other_discrete_events</span></code> times; see
+<a class="reference internal" href="../../format/mechanistic/index.html#hybrax.format.mechanistic.solver_stops" title="hybrax.format.mechanistic.solver_stops"><code class="xref py py-func docutils literal notranslate"><span class="pre">hybrax.format.mechanistic.solver_stops()</span></code></a>. A control stored as raw
+samples adds only its declared times, not its samples, although its linear
+interpolation can change the rate at every sample: fit it, or declare its
+critical times (<code class="docutils literal notranslate"><span class="pre">kink_times</span></code> of a cumulative flow or
+<code class="docutils literal notranslate"><span class="pre">jump_times</span></code>/<code class="docutils literal notranslate"><span class="pre">kink_times</span></code> of a process variable). Turning <code class="docutils literal notranslate"><span class="pre">jump_ts</span></code>
+off makes the controller
+behave like a plain <code class="docutils literal notranslate"><span class="pre">PIDController(rtol,</span> <span class="pre">atol)</span></code>. This is independent of
+bolus/sample state jumps, which are always applied through a separate
+event mechanism regardless of this flag.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>data</strong> (<em>Any</em>)</p>
@@ -1218,13 +1245,17 @@ regardless of this flag.</p>
 <p>Optimizer and batching settings for one training run.</p>
 <p><code class="docutils literal notranslate"><span class="pre">epochs</span></code> (default 5) is how many passes over the selected process set
 to run; <code class="docutils literal notranslate"><span class="pre">--epochs</span></code> on the CLI overrides this, since it is the one knob
-meant to change constantly while iterating. <code class="docutils literal notranslate"><span class="pre">seed</span></code> is the base random
-seed, handed to the <code class="docutils literal notranslate"><span class="pre">build_reaction_module</span></code>/<code class="docutils literal notranslate"><span class="pre">build_loss_module</span></code> hooks
-for parameter initialization and, unless <code class="docutils literal notranslate"><span class="pre">batch_seed</span></code> is set, to the
-batch-shuffling RNG too. <code class="docutils literal notranslate"><span class="pre">optimizer</span></code> selects the optax base transform
-(<code class="docutils literal notranslate"><span class="pre">&quot;adam&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;sgd&quot;</span></code>); <code class="docutils literal notranslate"><span class="pre">learning_rate</span></code> is its base rate (a custom
-<code class="docutils literal notranslate"><span class="pre">build_learning_rate</span></code> hook can turn it into a schedule instead of a
-constant). <code class="docutils literal notranslate"><span class="pre">grad_clip_norm</span></code> (default 1000, effectively off) clips the
+meant to change constantly while iterating. <code class="docutils literal notranslate"><span class="pre">seed</span></code> (default 0) is the
+random seed, handed to the <code class="docutils literal notranslate"><span class="pre">build_reaction_module</span></code>/
+<code class="docutils literal notranslate"><span class="pre">build_loss_module</span></code> hooks for parameter initialization and to the
+batch-shuffling RNG. A list of unique seeds <code class="docutils literal notranslate"><span class="pre">&gt;=</span> <span class="pre">0</span></code> (e.g. <code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">1,</span> <span class="pre">2]</span></code>)
+makes the run a
+seed sweep: <code class="docutils literal notranslate"><span class="pre">train</span></code> and <code class="docutils literal notranslate"><span class="pre">loo</span></code> run the same config once per seed, each
+into <code class="docutils literal notranslate"><span class="pre">&lt;output.dir&gt;/seed_&lt;s&gt;/</span></code> (see <a class="reference internal" href="#hybrax.train.run_config.run_seeds" title="hybrax.train.run_config.run_seeds"><code class="xref py py-func docutils literal notranslate"><span class="pre">run_seeds()</span></code></a>). The list type
+decides, so a one-element list is a sweep too. <code class="docutils literal notranslate"><span class="pre">optimizer</span></code> selects the
+optax base transform (<code class="docutils literal notranslate"><span class="pre">&quot;adam&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;sgd&quot;</span></code>); <code class="docutils literal notranslate"><span class="pre">learning_rate</span></code> is its
+base rate (a custom <code class="docutils literal notranslate"><span class="pre">build_learning_rate</span></code> hook can turn it into a schedule
+instead of a constant). <code class="docutils literal notranslate"><span class="pre">grad_clip_norm</span></code> (default 1000, effectively off) clips the
 raw, pre-optimizer gradient by global norm before every update — check
 <code class="docutils literal notranslate"><span class="pre">grad_norm_curve.png</span></code>, which plots the pre-clip norm, to pick a real
 value once scales are right. <code class="docutils literal notranslate"><span class="pre">batch_size</span></code> (default <code class="docutils literal notranslate"><span class="pre">None</span></code>) is how
@@ -1233,8 +1264,7 @@ many processes contribute to one optimizer update; <code class="docutils literal
 together, while preserving that batch mean and one optimizer update. It
 requires <code class="docutils literal notranslate"><span class="pre">parallel.workers_per_run=1</span></code>. A width at least as
 large as the batch uses unsplit execution. <code class="docutils literal notranslate"><span class="pre">shuffle</span></code>
-(default <code class="docutils literal notranslate"><span class="pre">True</span></code>) reshuffles the process order every epoch;
-<code class="docutils literal notranslate"><span class="pre">batch_seed</span></code> (optional) seeds that shuffling independently of <code class="docutils literal notranslate"><span class="pre">seed</span></code>.
+(default <code class="docutils literal notranslate"><span class="pre">True</span></code>) reshuffles the process order every epoch.
 <code class="docutils literal notranslate"><span class="pre">allow_stateful_models</span></code>
 (default <code class="docutils literal notranslate"><span class="pre">False</span></code>) is the required opt-in
 for reaction modules with a nonzero latent state: training raises before
@@ -1256,11 +1286,6 @@ times the process volume scale. Both are independent of solver tolerances.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="hybrax.train.run_config.TrainConfig.allow_stateful_models">
 <span class="sig-name descname"><span class="pre">allow_stateful_models</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">bool</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">False</span></span><a class="headerlink" href="#hybrax.train.run_config.TrainConfig.allow_stateful_models" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
-
-<dl class="py attribute">
-<dt class="sig sig-object py" id="hybrax.train.run_config.TrainConfig.batch_seed">
-<span class="sig-name descname"><span class="pre">batch_seed</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#hybrax.train.run_config.TrainConfig.batch_seed" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute">
@@ -1310,7 +1335,7 @@ times the process volume scale. Both are independent of solver tolerances.</p>
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="hybrax.train.run_config.TrainConfig.seed">
-<span class="sig-name descname"><span class="pre">seed</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0</span></span><a class="headerlink" href="#hybrax.train.run_config.TrainConfig.seed" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">seed</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">pydantic.NonNegativeInt</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0</span></span><a class="headerlink" href="#hybrax.train.run_config.TrainConfig.seed" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute">
@@ -1478,6 +1503,59 @@ run. No-op if <code class="docutils literal notranslate"><span class="pre">custo
 </dl>
 </dd></dl>
 
+<dl class="py function">
+<dt class="sig sig-object py" id="hybrax.train.run_config.run_seeds">
+<span class="sig-prename descclassname"><span class="pre">hybrax.train.run_config.</span></span><span class="sig-name descname"><span class="pre">run_seeds</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cfg</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/run_config.html#run_seeds"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.run_config.run_seeds" title="Link to this definition">¶</a></dt>
+<dd><p>Return the seeds of a seed sweep, or <code class="docutils literal notranslate"><span class="pre">None</span></code> for a single-seed run.</p>
+<p>A list <code class="docutils literal notranslate"><span class="pre">train.seed</span></code> makes <code class="docutils literal notranslate"><span class="pre">train</span></code> and <code class="docutils literal notranslate"><span class="pre">loo</span></code> run the config once per
+seed, each run into <a class="reference internal" href="#hybrax.train.run_config.seed_dir" title="hybrax.train.run_config.seed_dir"><code class="xref py py-func docutils literal notranslate"><span class="pre">seed_dir()</span></code></a> under <code class="docutils literal notranslate"><span class="pre">output.dir</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>cfg</strong> (<a class="reference internal" href="#hybrax.train.run_config.RunConfig" title="hybrax.train.run_config.RunConfig"><em>RunConfig</em></a>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>tuple[int, …] | None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="hybrax.train.run_config.seed_dir">
+<span class="sig-prename descclassname"><span class="pre">hybrax.train.run_config.</span></span><span class="sig-name descname"><span class="pre">seed_dir</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">seed</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/run_config.html#seed_dir"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.run_config.seed_dir" title="Link to this definition">¶</a></dt>
+<dd><p>The directory of one seed’s run inside a seed sweep’s output directory.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>root</strong> (<em>pathlib.Path</em>)</p></li>
+<li><p><strong>seed</strong> (<em>int</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>pathlib.Path</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="hybrax.train.run_config.sweep_member">
+<span class="sig-prename descclassname"><span class="pre">hybrax.train.run_config.</span></span><span class="sig-name descname"><span class="pre">sweep_member</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cfg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">seed</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">custom_module</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/run_config.html#sweep_member"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.run_config.sweep_member" title="Link to this definition">¶</a></dt>
+<dd><p>Return the single-seed config of one member of the seed sweep <code class="docutils literal notranslate"><span class="pre">cfg</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">load_run_config</span></code> leaves a sweep’s <code class="docutils literal notranslate"><span class="pre">custom</span></code> section raw; this resolves it
+against the member’s config, as for a plain run with that seed.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>cfg</strong> (<a class="reference internal" href="#hybrax.train.run_config.RunConfig" title="hybrax.train.run_config.RunConfig"><em>RunConfig</em></a>)</p></li>
+<li><p><strong>seed</strong> (<em>int</em>)</p></li>
+<li><p><strong>custom_module</strong> (<em>types.ModuleType</em><em> | </em><em>None</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="#hybrax.train.run_config.RunConfig" title="hybrax.train.run_config.RunConfig">RunConfig</a></p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py data">
 <dt class="sig sig-object py" id="hybrax.train.run_config.InitialValueSource">
 <span class="sig-prename descclassname"><span class="pre">hybrax.train.run_config.</span></span><span class="sig-name descname"><span class="pre">InitialValueSource</span></span><a class="headerlink" href="#hybrax.train.run_config.InitialValueSource" title="Link to this definition">¶</a></dt>
@@ -1620,6 +1698,7 @@ run. No-op if <code class="docutils literal notranslate"><span class="pre">custo
 </ul>
 </li>
 <li><a class="reference internal" href="#hybrax.train.run_config.ModelRef"><code class="docutils literal notranslate"><span class="pre">ModelRef</span></code></a><ul>
+<li><a class="reference internal" href="#hybrax.train.run_config.ModelRef.checkpoint"><code class="docutils literal notranslate"><span class="pre">ModelRef.checkpoint</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.run_config.ModelRef.name"><code class="docutils literal notranslate"><span class="pre">ModelRef.name</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.run_config.ModelRef.path"><code class="docutils literal notranslate"><span class="pre">ModelRef.path</span></code></a></li>
 </ul>
@@ -1668,7 +1747,6 @@ run. No-op if <code class="docutils literal notranslate"><span class="pre">custo
 </li>
 <li><a class="reference internal" href="#hybrax.train.run_config.TrainConfig"><code class="docutils literal notranslate"><span class="pre">TrainConfig</span></code></a><ul>
 <li><a class="reference internal" href="#hybrax.train.run_config.TrainConfig.allow_stateful_models"><code class="docutils literal notranslate"><span class="pre">TrainConfig.allow_stateful_models</span></code></a></li>
-<li><a class="reference internal" href="#hybrax.train.run_config.TrainConfig.batch_seed"><code class="docutils literal notranslate"><span class="pre">TrainConfig.batch_seed</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.run_config.TrainConfig.batch_size"><code class="docutils literal notranslate"><span class="pre">TrainConfig.batch_size</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.run_config.TrainConfig.epochs"><code class="docutils literal notranslate"><span class="pre">TrainConfig.epochs</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.run_config.TrainConfig.flow_integral_relative_tolerance"><code class="docutils literal notranslate"><span class="pre">TrainConfig.flow_integral_relative_tolerance</span></code></a></li>
@@ -1690,6 +1768,9 @@ run. No-op if <code class="docutils literal notranslate"><span class="pre">custo
 <li><a class="reference internal" href="#hybrax.train.run_config.load_train_config"><code class="docutils literal notranslate"><span class="pre">load_train_config()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.run_config.reresolve_custom"><code class="docutils literal notranslate"><span class="pre">reresolve_custom()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.run_config.resolve_prepared_path"><code class="docutils literal notranslate"><span class="pre">resolve_prepared_path()</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.run_config.run_seeds"><code class="docutils literal notranslate"><span class="pre">run_seeds()</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.run_config.seed_dir"><code class="docutils literal notranslate"><span class="pre">seed_dir()</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.run_config.sweep_member"><code class="docutils literal notranslate"><span class="pre">sweep_member()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.run_config.InitialValueSource"><code class="docutils literal notranslate"><span class="pre">InitialValueSource</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.run_config.PredictionScope"><code class="docutils literal notranslate"><span class="pre">PredictionScope</span></code></a></li>
 </ul>

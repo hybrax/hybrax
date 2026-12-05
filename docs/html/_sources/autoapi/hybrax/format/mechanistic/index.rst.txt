@@ -12,7 +12,7 @@ hybrax.format.mechanistic
    modules are fully JAX-jittable via ``equinox.filter_jit``.
 
    Public API: :func:`get_process_ordering`, :func:`get_control_splines`,
-   :func:`build_rhs_ode`, :func:`extract_discrete_events`,
+   :func:`build_rhs_ode`, :func:`extract_discrete_events`, :func:`solver_stops`,
    :func:`build_state_splines`, :func:`build_algebraic_func`. See each
    function's own docstring for its call signature and output layout.
 
@@ -29,6 +29,7 @@ Classes
 
    hybrax.format.mechanistic.ControlSplines
    hybrax.format.mechanistic.RhsOde
+   hybrax.format.mechanistic.SolverStopSource
 
 
 Functions
@@ -42,6 +43,7 @@ Functions
    hybrax.format.mechanistic.extract_discrete_events
    hybrax.format.mechanistic.get_control_splines
    hybrax.format.mechanistic.get_process_ordering
+   hybrax.format.mechanistic.solver_stops
 
 
 Module Contents
@@ -169,6 +171,27 @@ Module Contents
       :type:  jax.numpy.ndarray
 
 
+.. py:class:: SolverStopSource
+
+   Stop times from one source, as returned by :func:`solver_stops`.
+
+   `name` is the control trace's name, or ``"other_discrete_events"``. `kind` is
+   ``"jump"`` or ``"kink"`` for a trace's `jump_times` or `kink_times`, and
+   ``"event"`` for `other_discrete_events`.
+
+
+   .. py:attribute:: kind
+      :type:  Literal['jump', 'kink', 'event']
+
+
+   .. py:attribute:: name
+      :type:  str
+
+
+   .. py:attribute:: times
+      :type:  numpy.ndarray
+
+
 .. py:function:: build_algebraic_func(process, ordering = None)
 
    Build a callable that evaluates the ``reaction_ode.algebraic``
@@ -252,5 +275,38 @@ Module Contents
    - The ``ReactionOde.algebraic`` graph must be acyclic.
    - All names across every group must be unique (no shared names between
      states, rates, algebraic, controlled PVs, Inflows, Outflows).
+
+
+.. py:function:: solver_stops(process)
+
+   Return the times an adaptive solver must step onto, with their sources.
+
+   At these times the ODE right-hand side jumps or kinks, so the solver should
+   stop exactly there instead of stepping across them (``hybrax.train`` passes
+   them to diffrax as ``PIDController(jump_ts=...)``). They are the union of:
+
+   - the `kink_times` of controlled continuous Inflows and Outflows. A kink in
+     a cumulative flow is a jump in the rate the right-hand side uses. Their
+     `jump_times` are not read: `hybrax.format.validate_breaks` requires them
+     to be empty, because the solve cannot apply a value step in a continuous
+     flow.
+   - the `jump_times` and `kink_times` of controlled process variables: a jump
+     or kink there is one in the right-hand side's input.
+   - the times of `process.other_discrete_events`.
+
+   Not included: ordinary spline knots, which are smooth enough, and the
+   samples of a control stored as raw samples. Its linear interpolation can
+   change the rate at every sample, but only its declared `jump_times`/`kink_times`
+   become stops: fit such a control, or declare its critical times (as
+   `kink_times` of a cumulative flow, which must have no `jump_times`, or as
+   `jump_times`/`kink_times` of a process variable). Bolus and sampling
+   times are not stops either: the solve applies them as state jumps between
+   segments. Times outside the closed time axis are dropped.
+
+   :returns: the sorted unique stop times, and one
+             :class:`SolverStopSource` per trace and kind that contributes times:
+             volume changes, then process variables, each in the process's order,
+             then `other_discrete_events`. A time can appear in several sources.
+   :rtype: ``(times, sources)``
 
 
