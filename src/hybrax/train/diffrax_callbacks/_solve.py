@@ -473,12 +473,12 @@ def diffeqsolve_with_callbacks(
         # NB: this inf is a forward-side diagnostic marker only, and makes NO promise
         # about the reverse-mode gradient of a failed lane (that is slot/loss-dependent
         # and unstable). The EXPLICIT, stable failure signal for callers is
-        # ``fail_time``: ``hybrax.train`` uses it to drop post-failure measurement/dense
-        # points from the loss AND to replace their predicted states with a finite
-        # fallback, so no inf reaches a loss (see
-        # ``physical_solve.solve_physical_states`` and
-        # ``trainer.evaluate_sample_with_loss_module``). Callers must not rely on the
-        # raw inf sentinel surviving into loss-facing state — only on ``fail_time``.
+        # ``fail_time``: ``physical_solve.solve_physical_states`` combines it with
+        # whether each output slot was written into a per-row ``valid`` mask, which
+        # ``trainer.evaluate_sample_with_loss_module`` uses to drop invalid
+        # measurement/dense points from the loss; their predicted states get a finite
+        # fallback, so no inf reaches a loss. Callers must not rely on the raw inf
+        # sentinel surviving into loss-facing state, only on that mask.
         seg_failed = (sol.result != R.successful) & (sol.result != R.event_occurred)
 
         # Trajectory-level budget. A per-segment bound alone would be grid-dependent:
@@ -535,8 +535,9 @@ def diffeqsolve_with_callbacks(
             unwritten = ~jnp.isfinite(seg_saved_ts) & near_end & sol.made_jump
             seg_saved = jnp.where(unwritten[:, None], y_at_stop, seg_saved)
             # A bailing segment's REACHED slots are genuine converged values, so
-            # they are kept (poisoning them would put ``inf`` into rows
-            # ``fail_time`` calls valid).
+            # they are kept: rows up to the failure cutoff that hold them stay valid.
+            # Its unreached slots stay ``inf``, which is how
+            # ``solve_physical_states`` marks them invalid.
             # But today the only array read back from a failed segment is
             # ``event_states_before``, which is ``inf`` -- so a failed lane
             # contributes exactly ZERO gradient. ``stop_gradient`` preserves that

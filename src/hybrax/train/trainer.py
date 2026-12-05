@@ -14,7 +14,6 @@ import jax.tree_util as jtu
 from .constants import DEFAULT_SOLVER
 from .controls_store import BATCH_ROW_FIELDS, BatchControls
 from .model_api import LossInputs
-from .physical_solve import within_fail_time
 from .training_data import (
     BatchTrainingData,
     replace_rhs_ode_process_matrices,
@@ -75,16 +74,18 @@ def _solve_measurement_save_outputs_on_grid(
     solver: diffrax.AbstractSolver = DEFAULT_SOLVER,
     jump_ts: jax.Array | None,
     n_linspace: int | None = None,
-) -> tuple[SaveOutputs, jax.Array]:
-    """Solve measurement grid once; return save-time observables and ``fail_time``.
+) -> tuple[SaveOutputs, jax.Array, jax.Array]:
+    """Solve measurement grid once; return save-time observables, ``fail_time`` and
+    per-row validity.
 
     `RAW_y0` is the physical-layout initial state. `solve_physical_states`
     returns RAW states (physical columns, then any latent block), which
     `wrapper.physical_save_outputs` turns into `SaveOutputs`.
     `SaveOutputs.SCL_states` stays in physical public layout; rate fields are
     RAW. `fail_time` is the scalar time of the first segment failure (`inf` if
-    the solve never bailed); the caller masks measurements at `t > fail_time`
-    out of the loss. Those rows carry a finite `y0` placeholder here (the
+    the solve never bailed). `valid` marks the rows that are within that cutoff
+    and were written by the solve; the caller masks every other row out of the
+    loss and the exports. Those rows carry a finite `y0` placeholder here (the
     loss-facing solve is sanitized), not a real prediction.
 
     ``n_linspace`` counts the evenly-spaced points ``build_union_time_grid``
@@ -99,7 +100,7 @@ def _solve_measurement_save_outputs_on_grid(
 
     n_meas_arr = jnp.asarray(n_measured, dtype=jnp.int32)
     t_eval = clamp_padded_time_rows(t_eval[None, :], n_meas_arr[None])[0]
-    states, fail_time = solve_physical_states(
+    states, fail_time, valid = solve_physical_states(
         wrapper,
         t_eval=t_eval,
         n_measured=n_meas_arr,
@@ -111,7 +112,8 @@ def _solve_measurement_save_outputs_on_grid(
         jump_ts=jump_ts,
         n_linspace=n_linspace,
     )
-    return jax.vmap(wrapper.physical_save_outputs)(t_eval, states), fail_time
+    save_outputs = jax.vmap(wrapper.physical_save_outputs)(t_eval, states)
+    return save_outputs, fail_time, valid
 
 
 class _BatchIndexedControls(eqx.Module):
@@ -238,7 +240,7 @@ def evaluate_sample_with_loss_module(
 
     if dense_grid_n is None and prediction_grid_n is None:
         # Measurement-grid-only path (unchanged behavior).
-        save_outputs, fail_time = _solve_measurement_save_outputs_on_grid(
+        save_outputs, fail_time, valid = _solve_measurement_save_outputs_on_grid(
             wrapper,
             t_eval=t_measured,
             n_measured=n_measured,
@@ -257,6 +259,8 @@ def evaluate_sample_with_loss_module(
         prediction_t = None
         prediction_save_outputs = None
         prediction_valid = None
+        valid_time = valid
+        dense_valid_time = None
     else:
         # Dense/prediction path: solve ONCE on the union of the measurement grid,
         # the loss module's dense grid, and the forward prediction grid, then
@@ -281,7 +285,7 @@ def evaluate_sample_with_loss_module(
                 None if prediction_grid_n is None else int(prediction_grid_n)
             ),
         )
-        save_outputs, fail_time = _solve_measurement_save_outputs_on_grid(
+        save_outputs, fail_time, valid = _solve_measurement_save_outputs_on_grid(
             wrapper,
             t_eval=t_eval,
             n_measured=t_eval.shape[0],
@@ -298,14 +302,18 @@ def evaluate_sample_with_loss_module(
         )
         sample_save_outputs = jtu.tree_map(lambda leaf: leaf[sample_idx], save_outputs)
         meas_views = _views_from_save_outputs(sample_save_outputs)
+        valid_time = valid[sample_idx]
         if dense_grid_n is None:
             dense_views = {key: None for key in meas_views}
             dense_views["auxiliary"] = None
+            dense_valid_time = None
         else:
             dense_save_outputs = jtu.tree_map(
                 lambda leaf: leaf[dense_idx], save_outputs
             )
             dense_views = _views_from_save_outputs(dense_save_outputs)
+            # The dense grid has no other failure mask.
+            dense_valid_time = valid[dense_idx]
         if prediction_grid_n is None:
             prediction_save_outputs = None
             prediction_valid = None
@@ -321,27 +329,20 @@ def evaluate_sample_with_loss_module(
             prediction_save_outputs = jtu.tree_map(
                 lambda leaf: leaf[export_idx], save_outputs
             )
-            prediction_valid = within_fail_time(prediction_t, fail_time)
+            prediction_valid = valid[export_idx]
 
     SCL_states = meas_views["SCL_states"]
     # target_state_indices selects measured states and modeled cumulative flows.
     SCL_target_pred = SCL_states[:, wrapper.target_state_indices]
 
-    # Drop measurement points past a segment failure: the loss-facing solve replaced
-    # those rows with a finite ``y0`` placeholder (not a real prediction), so without
-    # this mask they would enter the loss as bogus targets. Earlier good points are kept
-    # (their signal is valuable, esp. early in training). No-op on a healthy solve
-    # (``fail_time == inf``). ``within_fail_time`` owns the boundary tolerance.
-    valid_time = within_fail_time(t_measured, fail_time)
+    # Drop measurement points the solve did not validly reach (past a segment failure,
+    # or unwritten inside its boundary tolerance): the loss-facing solve replaced those
+    # rows with a finite ``y0`` placeholder (not a real prediction), so without this
+    # mask they would enter the loss as bogus targets. Earlier good points are kept
+    # (their signal is valuable, esp. early in training). No-op on a healthy solve.
+    # ``valid_time``, ``dense_valid_time`` and ``prediction_valid`` all come from the
+    # solve's own ``valid`` mask, indexed like the outputs they describe.
     mask_measured = mask_measured & valid_time[:, None]
-
-    # Same failure cutoff for the dense grid, which has no other failure mask. ``None``
-    # when the dense grid is disabled; all-True on a healthy solve (fail_time == inf).
-    dense_valid_time = (
-        None
-        if dense_t is None or dense_views["SCL_states"] is None
-        else within_fail_time(dense_t, fail_time)
-    )
 
     mask_any = jnp.any(mask_measured, axis=1).astype(SCL_states.dtype)
     step_arr = jnp.asarray(step if step is not None else -1, dtype=jnp.int32)

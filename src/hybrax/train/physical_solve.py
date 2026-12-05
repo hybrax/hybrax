@@ -74,8 +74,10 @@ def within_fail_time(t, fail_time):
     """True where time ``t`` is at/before a solve's failure cutoff (all-True when
     ``fail_time`` is ``inf``, i.e. no failure). Post-failure points are the complement,
     ``~within_fail_time``. Centralizes the ``fail_time + _FAIL_TIME_EPS`` boundary
-    tolerance so the measurement mask, the dense mask, the loss-facing finiteness
-    fallback all use one identical cutoff."""
+    tolerance. Time alone does not make a row valid: an output time inside that
+    tolerance can belong to the failed segment and stay unwritten, so
+    :func:`solve_physical_states` combines this cutoff with row finiteness into the
+    ``valid`` mask it returns."""
     return t <= fail_time + jnp.asarray(_FAIL_TIME_EPS, jnp.asarray(t).dtype)
 
 
@@ -128,7 +130,8 @@ def solve_physical_states(
 ):
     """RAW physical states at each (padded) measurement time and the failure time.
 
-    Returns ``(states, fail_time)`` with ``states`` of shape ``[max_n_meas, n_state]``.
+    Returns ``(states, fail_time, valid)`` with ``states`` of shape
+    ``[max_n_meas, n_state]`` and ``valid`` of shape ``[max_n_meas]``.
 
     ``n_linspace`` is how many of ``t_eval``'s points come from evenly-spaced blocks
     spliced in by :func:`dense.build_union_time_grid` (``dense_grid_n`` +
@@ -139,10 +142,11 @@ def solve_physical_states(
     and no way to say how it was composed.
 
     ``fail_time`` is the scalar time of the first segment failure on this solve (``inf``
-    if none), i.e. the start of the failing segment == the last node it reached. Rows at
-    ``t > fail_time`` are set to a finite ``y0`` placeholder, so the
-    ``penalty(state) * mask`` idiom stays safe; callers must mask them out via
-    ``fail_time`` (loss, and the dense export's validity mask).
+    if none), i.e. the start of the failing segment == the last node it reached.
+    ``valid`` marks rows that are within that cutoff (:func:`within_fail_time`) AND were
+    written by the solve. Every other row is set to a finite ``y0`` placeholder, so the
+    ``penalty(state) * mask`` idiom stays safe; callers must mask those rows out via
+    ``valid`` (loss, dense mask, and the export's validity mask).
 
     Reactor-volume depletion is a fatal error, not a solver failure represented by
     ``fail_time``, and so is a non-finite active row of a healthy solve (a solver
@@ -413,19 +417,20 @@ def solve_physical_states(
         jnp.any(meas_active & nonfinite & ~failed),
         "healthy solve left a non-finite output row.",
     )
-    # Replace post-failure rows with a finite ``y0`` placeholder so the
+    # A row is valid only if it is inside the failure cutoff AND the solve wrote it.
+    # Time alone is not enough: ``within_fail_time`` keeps rows up to
+    # ``fail_time + _FAIL_TIME_EPS``, while the solve leaves ``inf`` in every slot it
+    # did not reach, so an output time inside that 1e-4 window can belong to the failed
+    # segment and never be written. Computed before the fill below hides that ``inf``.
+    valid = ~post_fail & ~nonfinite
+    # Replace invalid rows with a finite ``y0`` placeholder so the
     # ``penalty(state) * mask`` idiom stays safe (an inf left in makes
     # ``0 * inf = nan`` poison the loss/gradient even for a masked row). The caller
-    # still EXCLUDES these rows via ``fail_time`` (measurement mask +
-    # ``dense_valid_time``); the placeholder only guarantees finiteness.
-    #
-    # The ``~isfinite`` arm is load-bearing, not defensive. ``within_fail_time``
-    # classifies rows up to ``fail_time + _FAIL_TIME_EPS`` as valid, while the solve
-    # writes ``inf`` for every slot it did not reach — so an output time inside that
-    # 1e-4 window is called valid AND is ``inf``. Time alone is therefore not a
-    # sufficient test for finiteness here. The guard above has already raised for a
-    # non-finite active row of a healthy solve, so this arm only reaches rows of a
-    # failed solve and padding. Padding must stay finite too: the trainer evaluates
-    # every output row and the default loss squares residuals before masking.
-    states = jnp.where(post_fail[:, None] | ~jnp.isfinite(states), y0[None, :], states)
-    return states, fail_time
+    # still EXCLUDES these rows via ``valid`` (measurement mask, ``dense_valid_time``
+    # and the export's ``prediction_valid``); the placeholder only guarantees
+    # finiteness. The guard above has already raised for a non-finite active row of a
+    # healthy solve, so only rows of a failed solve and padding are replaced. Padding
+    # must stay finite too: the trainer evaluates every output row and the default
+    # loss squares residuals before masking.
+    states = jnp.where(valid[:, None], states, y0[None, :])
+    return states, fail_time, valid

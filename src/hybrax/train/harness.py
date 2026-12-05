@@ -1774,7 +1774,9 @@ def train_collection(
             return False
         times = jnp.asarray(store.t_measured[batch_indices])
         mask = store.mask_measured[batch_indices]
-        # Match the trainer's failure cutoff and exclude the initial condition.
+        # Approximate the trainer's validity by its time cutoff alone (the trainer
+        # also drops unwritten rows inside the cutoff tolerance) and exclude the
+        # initial condition.
         usable_rows = (times > times[:, :1]) & within_fail_time(
             times, fail_times[:, None]
         )

@@ -122,6 +122,9 @@ public API; such entries are marked **Breaking**.
   another lane has a root event, a lane whose segment ends at a `jump_ts` no longer
   leaves the rows there `inf`, and the row at such a preset no longer holds the
   post-affect state.
+- After a failed solve, an unreached output time just past the failure time no
+  longer enters the loss or the prediction export with the initial state as its
+  prediction.
 
 ## [0.4.0] - 2026-12-01
 

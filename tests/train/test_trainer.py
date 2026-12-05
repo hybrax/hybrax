@@ -352,7 +352,11 @@ def test_measurement_loss_from_arrays_forwards_nondefault_solver_options(monkeyp
             ),
             auxiliary=None,
         )
-        return save_outputs, jnp.asarray(jnp.inf, states.dtype)
+        return (
+            save_outputs,
+            jnp.asarray(jnp.inf, states.dtype),
+            jnp.ones(n_rows, dtype=bool),
+        )
 
     monkeypatch.setattr(
         trainer_module,
@@ -399,7 +403,7 @@ def test_evaluate_sample_from_arrays_matches_manual_loss_and_state_solve():
         solver_rtol=1e-5,
         solver_atol=1e-7,
     )
-    states, _ = solve_physical_states(
+    states, _, _ = solve_physical_states(
         wrapper,
         t_eval=process_data.t_measured,
         n_measured=process_data.n_measured,
@@ -453,7 +457,7 @@ def test_evaluate_sample_from_arrays_clamps_poisoned_padded_times():
         t_measured[None, :],
         jnp.asarray([process_data.n_measured], dtype=jnp.int32),
     )[0]
-    expected_states, _ = solve_physical_states(
+    expected_states, _, _ = solve_physical_states(
         wrapper,
         t_eval=clamped,
         n_measured=process_data.n_measured,
@@ -476,7 +480,7 @@ def test_solve_physical_states_gradient_is_finite():
     n_meas = int(process_data.n_measured)
 
     def loss(w):
-        states, _ = solve_physical_states(
+        states, _, _ = solve_physical_states(
             w,
             t_eval=process_data.t_measured,
             n_measured=process_data.n_measured,
@@ -1083,11 +1087,12 @@ def test_fail_time_marks_mid_trajectory_failure():
     """A MID-trajectory bail (not a t0 bail) reports the last reached node as
     ``fail_time`` and replaces every later row with a finite ``y0`` placeholder, so
     masked loss terms stay finite. Rows are finite either way, so callers must mask
-    by ``fail_time`` (``prediction_valid`` on export), never by finiteness."""
+    by the returned ``valid`` (``prediction_valid`` on export). A row the solve did
+    reach inside the ``fail_time`` tolerance stays valid."""
     wrapper, pd = _build_wrapper_and_process(_BlowUpReactionModule, process_name="p1")
     t = pd.active_t_measured  # nodes [0, 1, 2]; rate explodes for t>1 -> fail_time == 1
 
-    states, fail_time = solve_physical_states(
+    states, fail_time, _ = solve_physical_states(
         wrapper,
         t_eval=t,
         n_measured=pd.n_measured,
@@ -1101,6 +1106,82 @@ def test_fail_time_marks_mid_trajectory_failure():
     )
     assert bool(jnp.all(jnp.isfinite(states))), "post-failure rows hold finite y0"
     np.testing.assert_array_equal(states[2], pd.y0_measured)
+
+    # With this budget the failed segment reaches 1 + 9e-5 (inside the tolerance) but
+    # not 1 + 1.1e-4 (outside it): the reached row stays valid.
+    t_window = jnp.asarray([0.0, 1.0, 1.0 + 9e-5, 1.0 + 1.1e-4, 2.0])
+    _, fail_time, valid = solve_physical_states(
+        wrapper,
+        t_eval=t_window,
+        n_measured=jnp.asarray(5, dtype=jnp.int32),
+        RAW_y0=pd.y0_measured,
+        max_steps=512,
+        rtol=1e-5,
+        atol=1e-7,
+    )
+    assert float(fail_time) == pytest.approx(1.0, abs=1e-3)
+    np.testing.assert_array_equal(valid, [True, True, True, False, False])
+
+
+def test_fail_time_masks_unreached_rows_inside_tolerance_window():
+    """A row inside ``(fail_time, fail_time + 1e-4]`` belongs to the failed segment,
+    so the solve never writes it and it only carries the ``y0`` placeholder. Time
+    alone calls it valid; the measurement, dense and prediction masks must not."""
+    wrapper, pd = _build_wrapper_and_process(_BlowUpReactionModule, process_name="p1")
+    # The segment [0, 1] succeeds; [1, t1] bails within its 8-step budget before
+    # reaching 1 + 9e-5. With t1 = 2 + 18e-5 the 3-point dense and prediction grids
+    # put their middle point at 1 + 9e-5 too.
+    in_window = 1.0 + 9e-5
+    t = jnp.asarray([0.0, 1.0, in_window, 2.0 + 18e-5])
+    kw = {
+        "t_measured": t,
+        "SCL_target_measured": jnp.asarray([[1.0], [0.8], [0.8], [0.64]]),
+        "mask_measured": jnp.ones((4, 1), dtype=bool),
+        "n_measured": 4,
+        "RAW_y0_measured": pd.y0_measured,
+        "jump_ts": pd.controls.active_jump_ts,
+        "max_solver_steps": 8,
+        "solver_rtol": 1e-5,
+        "solver_atol": 1e-7,
+    }
+    expected_measurement_valid = [True, True, False, False]
+
+    # Measurement grid only (the default training path).
+    result = evaluate_sample_with_loss_module(wrapper, **kw)
+    # Premise: the row is inside the time tolerance and holds the placeholder.
+    assert float(result.fail_time) == 1.0
+    assert bool(within_fail_time(t[2], result.fail_time))
+    np.testing.assert_array_equal(
+        result.measurement_save_outputs.SCL_states[2], pd.y0_measured
+    )
+    np.testing.assert_array_equal(
+        result.measurement_prediction_valid, expected_measurement_valid
+    )
+    # The loss mask drops the row too: its target does not affect the loss.
+    perturbed = kw | {"SCL_target_measured": kw["SCL_target_measured"].at[2].add(5.0)}
+    perturbed_loss = evaluate_sample_with_loss_module(wrapper, **perturbed).total_loss
+    assert float(perturbed_loss) == float(result.total_loss)
+
+    # Union grid with a dense loss and a prediction grid.
+    wrapper = eqx.tree_at(
+        lambda w: w.loss_module,
+        wrapper,
+        _DenseFailLoss(target_names=["biomass"], dense_grid_n=3),
+    )
+    result = evaluate_sample_with_loss_module(wrapper, prediction_grid_n=3, **kw)
+    np.testing.assert_array_equal(
+        result.measurement_prediction_valid, expected_measurement_valid
+    )
+    # Export grid = measurement block, then the prediction block [0, 1 + 9e-5, t1].
+    np.testing.assert_allclose(result.prediction_t[jnp.asarray([2, 5])], in_window)
+    np.testing.assert_array_equal(
+        result.prediction_valid, [True, True, False, False, True, False, False]
+    )
+    # Dense grid [0, 1 + 9e-5, t1]: only t0 is valid.
+    dense_count = result.per_target_loss[
+        wrapper.loss_module.loss_names.index("dense_valid_count")
+    ]
+    assert float(dense_count) == 1.0
 
 
 def test_affine_offset_preserves_moving_raw_trajectory_through_sample_event():
@@ -1343,7 +1424,7 @@ def test_implicit_solver_preserves_stiff_equilibrium_gradient():
         candidate = eqx.tree_at(
             lambda w: w.reaction_module.equilibrium, wrapper, equilibrium
         )
-        states, _ = solve_physical_states(
+        states, _, _ = solve_physical_states(
             candidate,
             t_eval=times,
             n_measured=process_data.n_measured,

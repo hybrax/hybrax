@@ -886,7 +886,7 @@ def test_solve_accepts_trajectory_that_stays_above_minimum():
     )
     wrapper = _build_wrapper(process, controls, module)
 
-    states, _ = solve_physical_states(
+    states, _, _ = solve_physical_states(
         wrapper,
         t_eval=jnp.asarray([0.0, 1.0]),
         n_measured=2,
@@ -917,7 +917,7 @@ def test_volume_stop_condition_unscales_affine_volume():
         AffineScaler(scale=jnp.asarray(2.0), offset=jnp.asarray(10.0)),
     )
 
-    states, _ = solve_physical_states(
+    states, _, _ = solve_physical_states(
         wrapper,
         t_eval=jnp.asarray([0.0, 1.0]),
         n_measured=2,
@@ -1197,7 +1197,7 @@ def test_start_time_sample_and_bolus_are_applied_once():
     )
     wrapper = _build_wrapper(process, controls, module)
 
-    states, _ = solve_physical_states(
+    states, _, _ = solve_physical_states(
         wrapper,
         t_eval=jnp.asarray([0.0, 0.0, 1.0]),
         n_measured=3,
@@ -1376,7 +1376,7 @@ def test_continuous_feed_transport_volume_and_dilution():
     # state layout is [biomass, V]; initial biomass=1.0, V0=1.0
     y0 = jnp.asarray([1.0, 1.0])
     t_eval = jnp.linspace(0.0, 2.0, 21)
-    states, _ = solve_physical_states(
+    states, _, _ = solve_physical_states(
         wrapper,
         t_eval=t_eval,
         n_measured=t_eval.shape[0],
@@ -1402,7 +1402,7 @@ def test_continuous_feed_transport_volume_and_dilution():
     # Regression: t0 repeated across the grid must all return y0 (not the gather
     # boundary value with the first feed interval already integrated in).
     dup = jnp.asarray([0.0, 0.0, 0.0, 1.0, 2.0])
-    dup_states, _ = solve_physical_states(
+    dup_states, _, _ = solve_physical_states(
         wrapper,
         t_eval=dup,
         n_measured=dup.shape[0],
@@ -1492,7 +1492,7 @@ def test_wrapper_supports_modeled_pv():
 
     # Integrate: biomass + V constant (no feed), ratio(t) = 0.5 t.
     t_eval = jnp.linspace(0.0, 2.0, 11)
-    states, _ = solve_physical_states(
+    states, _, _ = solve_physical_states(
         wrapper,
         t_eval=t_eval,
         n_measured=t_eval.shape[0],

@@ -915,7 +915,7 @@ def _direct_measurement_states(wrapper, process_data):
     process_wrapper = eqx.tree_at(
         lambda w: (w.controls, w.rhs_ode), wrapper, (process_data.controls, rhs_ode)
     )
-    states, _ = solve_physical_states(
+    states, _, _ = solve_physical_states(
         process_wrapper,
         t_eval=process_data.active_t_measured,
         n_measured=process_data.n_measured,

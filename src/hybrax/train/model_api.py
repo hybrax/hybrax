@@ -1140,9 +1140,10 @@ class LossInputs(eqx.Module):
     # Dense counterpart of ``RAW_V_unclamped``.
     dense_RAW_V_unclamped: jax.Array | None = None
     dense_auxiliary: dict[str, jax.Array] | None = None
-    # (dense_grid_n,) bool: True for dense rows at/before the solve's failure time,
-    # False for post-failure rows (whose trajectory values are a finite fallback, not
-    # real predictions). All-True when the solve succeeded. Gate dense penalties
+    # (dense_grid_n,) bool: True for dense rows the solve reached at/before its
+    # failure time, False for the others (whose trajectory values are a finite
+    # fallback, not real predictions). All-True when the solve succeeded. Gate dense
+    # penalties
     # (smoothness, curvature, bounds over the dense grid) by this the way measurement
     # terms use ``mask_measured``. ``None`` when the dense grid is disabled.
     dense_valid_time: jax.Array | None = None
