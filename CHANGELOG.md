@@ -140,6 +140,9 @@ public API; such entries are marked **Breaking**.
 
 ### Fixed
 
+- Monotone smoothing fits with many knots (for example every sample a knot) no
+  longer stop early in the conic solver. Before, they returned a rougher fit that
+  used only part of `s`.
 - An output row at a sample, bolus or end time that is also a solver jump time
   (`jump_ts`) no longer holds the initial state when the solver reaches that time
   in a single step; the row now holds the solved state. A non-finite measurement

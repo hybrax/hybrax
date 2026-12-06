@@ -132,6 +132,36 @@ def test_monotone_degree_one_fit_without_interior_knots():
     np.testing.assert_allclose(fit.evaluate(t), t, atol=1e-6)
 
 
+def test_dense_monotone_fit_matches_inactive_constraint():
+    # Every sample is a knot and the data rise steeply, so the constraint is
+    # inactive and the monotone fit must equal the unconstrained one.
+    t = np.linspace(0.0, 10.0, 1000)
+    y = 5 * t + 3 * np.tanh(t - 4) + 0.3 * np.random.default_rng(0).normal(size=len(t))
+    s = len(t) * 0.3**2
+    options = {"s": s, "min_samples_for_adaptive_knots": len(t) + 1}
+    free = fit_smoothing(t, y, **options)
+    fit = fit_smoothing(t, y, monotone="increasing", **options)
+    assert fit.ssr == pytest.approx(free.ssr, rel=1e-4)
+    grid = _dense(fit)
+    rate = free.evaluate(grid, 1)
+    assert np.max(np.abs(fit.evaluate(grid, 1) - rate)) < 1e-3 * np.ptp(rate)
+
+
+def test_dense_monotone_fit_with_active_constraint_uses_the_budget():
+    # A feed that pauses: the constraint binds, so the conic solve runs on a
+    # dense layout, whose normalized energy objective is tiny. Loose solver
+    # tolerances stopped short of the budget, leaving a rougher curve.
+    t = np.linspace(0.0, 10.0, 1000)
+    rate = np.where((t > 3) & (t < 6), 0.0, 1.0)
+    y = np.cumsum(rate) * (t[1] - t[0])
+    y = y + 1e-3 * np.random.default_rng(0).normal(size=len(t))
+    s = len(t) * 1e-3**2
+    fit = fit_smoothing(
+        t, y, s=s, monotone="increasing", min_samples_for_adaptive_knots=len(t) + 1
+    )
+    assert fit.ssr >= 0.9985 * s
+
+
 @pytest.mark.parametrize("degree", [1, 2, 3])
 def test_s_zero_interpolates_long_traces_with_knots_at_all_samples(degree):
     t, y = _noisy(n=300)

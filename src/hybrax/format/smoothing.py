@@ -112,6 +112,12 @@ _SMOOTHING_MARGIN = 1e-3
 _LOG_LAM_MIN = -12.0
 _LOG_LAM_MAX = 10.0
 _LOG_LAM_XTOL = 1e-6
+# Clarabel duality-gap tolerances (absolute and relative) of the least-energy
+# solve. The relative gap is divided by max(1, |objective|), so with the
+# defaults (1e-8) both act as an absolute 1e-8. The normalized energy objective
+# shrinks with the cube of the knot spacing (about 1e-10 at 1500 knots), so the
+# defaults stop far from the optimum on dense layouts; 1e-14 is out of reach.
+_CONIC_GAP_TOL = 1e-12
 
 
 @dataclass(frozen=True)
@@ -296,8 +302,9 @@ def fit_smoothing(
 
     def least_squares(interior: np.ndarray) -> _Solution:
         system = _System(x, z, _knot_vector(interior, u, v, degree), degree, pins)
-        if signs is None:
-            return system.solution(system.solve())
+        free = system.solution(system.solve())
+        if signs is None or _ordered(free, edges, signs):
+            return free
         return _conic(system, s_norm, edges, signs, target=None)
 
     adaptive = n >= min_samples_for_adaptive_knots and s > 0
@@ -577,7 +584,12 @@ def _bisect_last_batch(interior, last, least_squares, s_norm, best):
 
 
 def _smoothest(best: _Solution, s_norm, edges, signs, kinks) -> _Solution:
-    """Least `f''` energy curve on `best`'s knots with SSR at the target."""
+    """Least `f''` energy curve on `best`'s knots with SSR at the target.
+
+    Monotone fits first try the unconstrained curve (banded root-find): if its
+    coefficients already satisfy the ordering, it is also the constrained
+    optimum, and the conic solve, whose accuracy is limited, is skipped.
+    """
     if best.ssr * (1 + 2 * _S_RTOL) >= s_norm:
         # Only the roundoff allowance is left as slack, so the least-squares
         # curve is practically the only feasible one; the QP would fail there.
@@ -587,9 +599,27 @@ def _smoothest(best: _Solution, s_norm, edges, signs, kinks) -> _Solution:
     gram = _curvature_gram(system.knots, system.k, kinks)
     if not gram.any():
         return best  # degree 1 without interior knots: lines with corners at kinks
-    if signs is not None:
-        return _conic(system, s_norm, edges, signs, target=target, gram=gram)
+    free = _penalized(best, target, gram)
+    if signs is None or _ordered(free, edges, signs):
+        return free
+    return _conic(system, s_norm, edges, signs, target=target, gram=gram)
 
+
+def _ordered(solution: _Solution, edges, signs) -> bool:
+    """Whether the coefficients satisfy the monotone ordering of `_conic`."""
+    index, sign = _monotone_pairs(
+        solution.system.knots, solution.system.k, edges, signs
+    )
+    return bool(np.all(sign * np.diff(solution.c)[index] >= 0))
+
+
+def _penalized(best: _Solution, target, gram) -> _Solution:
+    """Unconstrained least-energy curve with SSR at `target` (Reinsch).
+
+    Root-finds the smoothing parameter of the banded penalized least squares.
+    Returns `best` if even the least penalty misses the target.
+    """
+    system = best.system
     penalty = _to_band(gram)
     # Scale the penalty to the data term so the log-lam range fits all layouts.
     penalty *= system.normal_band[_BAND].sum() / penalty[_BAND].sum()
@@ -798,6 +828,10 @@ def _conic(system: _System, s_norm, edges, signs, *, target, gram=None):
         P = sparse.csc_matrix(np.triu(2.0 * gram / np.mean(np.diag(gram))))
     settings = clarabel.DefaultSettings()
     settings.verbose = False
+    if not extra:
+        # Only the energy objective is tiny; the least-SSR objective `tau`
+        # is about 1, where such tolerances are out of reach.
+        settings.tol_gap_abs = settings.tol_gap_rel = _CONIC_GAP_TOL
     result = clarabel.DefaultSolver(P, q, A, b, cones, settings).solve()
     if result.status not in (
         clarabel.SolverStatus.Solved,
