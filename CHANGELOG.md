@@ -39,6 +39,10 @@ public API; such entries are marked **Breaking**.
 
 ### Changed
 
+- Smoothing fits with many knots build the curvature penalty as a sparse matrix:
+  memory now grows linearly with the knot count instead of quadratically (a
+  10,000-sample fit with every sample a knot takes 0.04 s instead of 3.5 s and
+  4 GB).
 - **Breaking:** every LOO fold now trains with `train.seed`. Folds used to train with
   `train.seed + fold index`, so the seeds of two LOO runs with neighbouring base seeds
   overlapped. `loo_summary.csv` drops the `fold_seed` column, `loo_aggregate.json`

@@ -597,7 +597,7 @@ def _smoothest(best: _Solution, s_norm, edges, signs, kinks) -> _Solution:
     system = best.system
     target = s_norm * (1.0 - min(_SMOOTHING_MARGIN, (1.0 - best.ssr / s_norm) / 2))
     gram = _curvature_gram(system.knots, system.k, kinks)
-    if not gram.any():
+    if not gram.count_nonzero():
         return best  # degree 1 without interior knots: lines with corners at kinks
     free = _penalized(best, target, gram)
     if signs is None or _ordered(free, edges, signs):
@@ -695,17 +695,15 @@ def _to_band(matrix) -> np.ndarray:
     return band
 
 
-def _curvature_gram(knots: np.ndarray, k: int, kinks: np.ndarray) -> np.ndarray:
-    """Penalty Gram matrix of the basis (dense, bandwidth at most 3).
+def _curvature_gram(knots: np.ndarray, k: int, kinks: np.ndarray) -> sparse.csr_matrix:
+    """Penalty Gram matrix of the basis (sparse, bandwidth at most 3).
 
     Degree 2 and 3: Gram of the basis second derivatives, exact with a 2-point
-    Gauss rule per knot interval. `BSpline.derivative` rejects repeated interior
-    knots, hence the identity-coefficient evaluation. Integrating within knot
-    intervals leaves out the slope step at a kink knot. Degree 1: squared slope
-    change at each knot between two nonempty intervals, divided by their mean
-    width, except at the `kinks` (normalized times, equal to their knots).
-    Zero-width intervals at jump knots contribute nothing, so the Gram is block
-    diagonal across jumps.
+    Gauss rule per knot interval. Integrating within knot intervals leaves out
+    the slope step at a kink knot. Degree 1: squared slope change at each knot
+    between two nonempty intervals, divided by their mean width, except at the
+    `kinks` (normalized times, equal to their knots). Zero-width intervals at
+    jump knots contribute nothing, so the Gram is block diagonal across jumps.
     """
     m = len(knots) - k - 1
     if k == 1:
@@ -713,28 +711,51 @@ def _curvature_gram(knots: np.ndarray, k: int, kinks: np.ndarray) -> np.ndarray:
         # and slopes j and j + 1 meet at knots[j + 2].
         width = np.diff(knots[1:-1])
         bends = (width[:-1] > 0) & (width[1:] > 0) & ~np.isin(knots[2:-2], kinks)
-        rows, weights = [], []
-        for j in np.flatnonzero(bends):
-            row = np.zeros(m)
-            row[j : j + 3] = [
-                1 / width[j],
-                -1 / width[j] - 1 / width[j + 1],
-                1 / width[j + 1],
-            ]
-            rows.append(row)
-            weights.append(2 / (width[j] + width[j + 1]))
-        if not rows:
-            return np.zeros((m, m))
-        change = np.array(rows)
-        return change.T @ (np.array(weights)[:, None] * change)
+        j = np.flatnonzero(bends)
+        left, right = 1 / width[j], 1 / width[j + 1]
+        change = sparse.csr_matrix(
+            (
+                np.c_[left, -left - right, right].ravel(),
+                (np.repeat(np.arange(len(j)), 3), (j[:, None] + np.arange(3)).ravel()),
+            ),
+            shape=(len(j), m),
+        )
+        weights = 2 / (width[j] + width[j + 1])
+        return (change.T @ sparse.diags(weights) @ change).tocsr()
     lo, hi = knots[k : -k - 1], knots[k + 1 : -k]
     keep = hi > lo
     mid, half = (lo[keep] + hi[keep]) / 2, (hi[keep] - lo[keep]) / 2
     offset = half / np.sqrt(3.0)
     nodes = np.r_[mid - offset, mid + offset]
     weights = np.r_[half, half]
-    second = BSpline(knots, np.eye(m), k)(nodes, nu=2)
-    return second.T @ (weights[:, None] * second)
+    second = _derivative_design(nodes, knots, k, 2)
+    return (second.T @ sparse.diags(weights) @ second).tocsr()
+
+
+def _derivative_design(x, knots, k, nu) -> sparse.csr_matrix:
+    """Sparse matrix of the `nu`-th derivatives of the degree-`k` basis at `x`.
+
+    Starts from the degree `k - nu` design matrix and applies the derivative
+    recursion `B'_(i,d) = d / (t[i+d] - t[i]) B_(i,d-1) - d / (t[i+d+1] - t[i+1])
+    B_(i+1,d-1)` once per degree, with terms of zero-width support dropped
+    (repeated knots). `x` must avoid the knots where the derivative jumps.
+    """
+    design = BSpline.design_matrix(x, knots, k - nu).tocsr()
+    for d in range(k - nu + 1, k + 1):
+        count = len(knots) - d - 1  # degree-d basis functions
+        i = np.arange(count)
+        with np.errstate(divide="ignore"):
+            up = np.where(knots[i + d] > knots[i], d / (knots[i + d] - knots[i]), 0.0)
+            down = np.where(
+                knots[i + d + 1] > knots[i + 1],
+                d / (knots[i + d + 1] - knots[i + 1]),
+                0.0,
+            )
+        step = sparse.csr_matrix(
+            (np.r_[up, -down], (np.r_[i, i + 1], np.r_[i, i])), shape=(count + 1, count)
+        )
+        design = design @ step
+    return design.tocsr()
 
 
 def _monotone_pairs(knots, k, edges, signs):
@@ -825,7 +846,7 @@ def _conic(system: _System, s_norm, edges, signs, *, target, gram=None):
         q[-1] = 1.0
         P = sparse.csc_matrix((size, size))
     else:
-        P = sparse.csc_matrix(np.triu(2.0 * gram / np.mean(np.diag(gram))))
+        P = sparse.triu(2.0 * gram / gram.diagonal().mean(), format="csc")
     settings = clarabel.DefaultSettings()
     settings.verbose = False
     if not extra:
