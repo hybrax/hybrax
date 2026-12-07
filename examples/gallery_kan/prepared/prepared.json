@@ -4,227 +4,21 @@
   "citation": "Simulated data \u2014 Hybrax docs demo, not a real experiment.",
   "metadata": {
     "hybrax.train": {
-      "prepared_at": "2026-12-05T15:07:07.204695+00:00",
+      "prepared_at": "2026-12-07T15:35:28.301315+00:00",
       "source_input_path": "../data.json",
-      "source_input_sha256": "49d5acef710fc83e4be68012e72c6c08f504715323ee4541a12d2b209ebbda3b",
+      "source_input_sha256": "2b43e17c722f53a80255b5e035d86ed61df8366c5b3f172e16b3763ca7619972",
       "custom_py_sha256": null,
       "transform_hooks": {
         "transform_process_collection": "default_transform_process_collection"
       },
       "dynamic_volume": true,
-      "format_validation": {
-        "run_1": {
-          "ok": true,
-          "messages": [
-            [
-              true,
-              "SKIP other_discrete_events: process.other_discrete_events is None: timing/label checks skipped"
-            ],
-            [
-              true,
-              "PASS timeseries_shape: TimeSeries 'biomass': 1-D, equal-length, strictly increasing times"
-            ],
-            [
-              true,
-              "PASS timeseries_shape: TimeSeries 'glucose': 1-D, equal-length, strictly increasing times"
-            ],
-            [
-              true,
-              "PASS timeseries_shape: TimeSeries 'product': 1-D, equal-length, strictly increasing times"
-            ],
-            [
-              true,
-              "PASS time_axis: [0.0, 14.0] h"
-            ],
-            [
-              true,
-              "PASS timestamp_bounds: all timestamps within [0.0, 14.0] h"
-            ],
-            [
-              true,
-              "PASS volume_units: volume changes use volume unit 'L'"
-            ],
-            [
-              true,
-              "PASS breaks: stored splines are continuous in value and slope except at their jump_times and kink_times"
-            ],
-            [
-              true,
-              "PASS cumulative_direction: continuous Inflows never decrease and Outflows never increase"
-            ],
-            [
-              true,
-              "PASS biomass_in_reactor_medium: biomass found in reactor medium as 'biomass'"
-            ],
-            [
-              true,
-              "PASS initial_state_alignment: all dynamic reactor-medium components and process variables have a measurement at time_axis.start=0, consistent with volume.initial_volume"
-            ],
-            [
-              true,
-              "SKIP measurement_sampling_alignment: no sampling events found"
-            ],
-            [
-              true,
-              "PASS bounds: lo <= hi holds for reactor components, process variables, volume"
-            ],
-            [
-              true,
-              "PASS bounds_against_data: all measured datapoints with declared bounds fall within them"
-            ],
-            [
-              true,
-              "PASS reaction_ode: derivatives/algebraic/rates parse, resolve, and are acyclic with consistent units"
-            ]
-          ]
-        },
-        "run_2": {
-          "ok": true,
-          "messages": [
-            [
-              true,
-              "SKIP other_discrete_events: process.other_discrete_events is None: timing/label checks skipped"
-            ],
-            [
-              true,
-              "PASS timeseries_shape: TimeSeries 'biomass': 1-D, equal-length, strictly increasing times"
-            ],
-            [
-              true,
-              "PASS timeseries_shape: TimeSeries 'glucose': 1-D, equal-length, strictly increasing times"
-            ],
-            [
-              true,
-              "PASS timeseries_shape: TimeSeries 'product': 1-D, equal-length, strictly increasing times"
-            ],
-            [
-              true,
-              "PASS time_axis: [0.0, 14.0] h"
-            ],
-            [
-              true,
-              "PASS timestamp_bounds: all timestamps within [0.0, 14.0] h"
-            ],
-            [
-              true,
-              "PASS volume_units: volume changes use volume unit 'L'"
-            ],
-            [
-              true,
-              "PASS breaks: stored splines are continuous in value and slope except at their jump_times and kink_times"
-            ],
-            [
-              true,
-              "PASS cumulative_direction: continuous Inflows never decrease and Outflows never increase"
-            ],
-            [
-              true,
-              "PASS biomass_in_reactor_medium: biomass found in reactor medium as 'biomass'"
-            ],
-            [
-              true,
-              "PASS initial_state_alignment: all dynamic reactor-medium components and process variables have a measurement at time_axis.start=0, consistent with volume.initial_volume"
-            ],
-            [
-              true,
-              "SKIP measurement_sampling_alignment: no sampling events found"
-            ],
-            [
-              true,
-              "PASS bounds: lo <= hi holds for reactor components, process variables, volume"
-            ],
-            [
-              true,
-              "PASS bounds_against_data: all measured datapoints with declared bounds fall within them"
-            ],
-            [
-              true,
-              "PASS reaction_ode: derivatives/algebraic/rates parse, resolve, and are acyclic with consistent units"
-            ]
-          ]
-        },
-        "run_3": {
-          "ok": true,
-          "messages": [
-            [
-              true,
-              "SKIP other_discrete_events: process.other_discrete_events is None: timing/label checks skipped"
-            ],
-            [
-              true,
-              "PASS timeseries_shape: TimeSeries 'biomass': 1-D, equal-length, strictly increasing times"
-            ],
-            [
-              true,
-              "PASS timeseries_shape: TimeSeries 'glucose': 1-D, equal-length, strictly increasing times"
-            ],
-            [
-              true,
-              "PASS timeseries_shape: TimeSeries 'product': 1-D, equal-length, strictly increasing times"
-            ],
-            [
-              true,
-              "PASS time_axis: [0.0, 14.0] h"
-            ],
-            [
-              true,
-              "PASS timestamp_bounds: all timestamps within [0.0, 14.0] h"
-            ],
-            [
-              true,
-              "PASS volume_units: volume changes use volume unit 'L'"
-            ],
-            [
-              true,
-              "PASS breaks: stored splines are continuous in value and slope except at their jump_times and kink_times"
-            ],
-            [
-              true,
-              "PASS cumulative_direction: continuous Inflows never decrease and Outflows never increase"
-            ],
-            [
-              true,
-              "PASS biomass_in_reactor_medium: biomass found in reactor medium as 'biomass'"
-            ],
-            [
-              true,
-              "PASS initial_state_alignment: all dynamic reactor-medium components and process variables have a measurement at time_axis.start=0, consistent with volume.initial_volume"
-            ],
-            [
-              true,
-              "SKIP measurement_sampling_alignment: no sampling events found"
-            ],
-            [
-              true,
-              "PASS bounds: lo <= hi holds for reactor components, process variables, volume"
-            ],
-            [
-              true,
-              "PASS bounds_against_data: all measured datapoints with declared bounds fall within them"
-            ],
-            [
-              true,
-              "PASS reaction_ode: derivatives/algebraic/rates parse, resolve, and are acyclic with consistent units"
-            ]
-          ]
-        },
-        "__consistency__": {
-          "ok": true,
-          "messages": [
-            [
-              true,
-              "PASS cross_process_consistency: structure matches 'run_1' across 3 processes"
-            ]
-          ]
-        }
-      },
       "format_validation_raw": {
         "run_1": {
           "ok": true,
           "messages": [
             [
               true,
-              "SKIP other_discrete_events: process.other_discrete_events is None: timing/label checks skipped"
+              "PASS other_discrete_events: 0 event(s), strictly increasing, within time axis bounds"
             ],
             [
               true,
@@ -289,7 +83,7 @@
           "messages": [
             [
               true,
-              "SKIP other_discrete_events: process.other_discrete_events is None: timing/label checks skipped"
+              "PASS other_discrete_events: 0 event(s), strictly increasing, within time axis bounds"
             ],
             [
               true,
@@ -354,7 +148,7 @@
           "messages": [
             [
               true,
-              "SKIP other_discrete_events: process.other_discrete_events is None: timing/label checks skipped"
+              "PASS other_discrete_events: 0 event(s), strictly increasing, within time axis bounds"
             ],
             [
               true,
@@ -430,7 +224,7 @@
           "messages": [
             [
               true,
-              "SKIP other_discrete_events: process.other_discrete_events is None: timing/label checks skipped"
+              "PASS other_discrete_events: 0 event(s), strictly increasing, within time axis bounds"
             ],
             [
               true,
@@ -495,7 +289,7 @@
           "messages": [
             [
               true,
-              "SKIP other_discrete_events: process.other_discrete_events is None: timing/label checks skipped"
+              "PASS other_discrete_events: 0 event(s), strictly increasing, within time axis bounds"
             ],
             [
               true,
@@ -560,7 +354,7 @@
           "messages": [
             [
               true,
-              "SKIP other_discrete_events: process.other_discrete_events is None: timing/label checks skipped"
+              "PASS other_discrete_events: 0 event(s), strictly increasing, within time axis bounds"
             ],
             [
               true,
@@ -1964,9 +1758,9 @@
         }
       },
       "provenance": {
-        "prepared_at": "2026-12-05T15:07:07.204969+00:00",
+        "prepared_at": "2026-12-07T15:35:28.301675+00:00",
         "prepare_config": {
-          "raw_input": "/data/worktrees/hybrax-2/t3-aab268d6-2c692599f9321fb9/examples/gallery_kan/data.json",
+          "raw_input": "/data/worktrees/hybrax-2/t3-discrete-events-clea-ba0158dea9d10fed/examples/gallery_kan/data.json",
           "augmentation": null,
           "strict_format_validation": false,
           "required_control_names": [],
@@ -1975,17 +1769,17 @@
           "diagnostics": true
         },
         "custom_py_file_hash": null,
-        "raw_input_sha256": "sha256:49d5acef710fc83e4be68012e72c6c08f504715323ee4541a12d2b209ebbda3b",
+        "raw_input_sha256": "sha256:2b43e17c722f53a80255b5e035d86ed61df8366c5b3f172e16b3763ca7619972",
         "environment": {
           "python": "3.13.15",
-          "hybrax": "0.4.1.dev18+g650a15296",
+          "hybrax": "0.4.1.dev23+g8f2815c10",
           "jax": "0.12.0.1",
           "optax": "0.2.8",
           "equinox": "0.13.8",
           "diffrax": "0.7.2",
           "pydantic": "2.13.4"
         },
-        "content_hash": "sha256:67ae843978264571902a01ce240489564740df53eda773607db5a6344268d627"
+        "content_hash": "sha256:0b6f473ace95af73eb14f25778c1f0aba994b4754ed0777149cc49892009ec6a"
       }
     }
   },
@@ -2186,6 +1980,7 @@
         "unit": "L",
         "volume_changes": {}
       },
+      "other_discrete_events": [],
       "reaction_ode": {
         "algebraic": {},
         "rates": {
@@ -2396,6 +2191,7 @@
         "unit": "L",
         "volume_changes": {}
       },
+      "other_discrete_events": [],
       "reaction_ode": {
         "algebraic": {},
         "rates": {
@@ -2606,6 +2402,7 @@
         "unit": "L",
         "volume_changes": {}
       },
+      "other_discrete_events": [],
       "reaction_ode": {
         "algebraic": {},
         "rates": {

@@ -2373,6 +2373,7 @@
           }
         }
       },
+      "other_discrete_events": [],
       "reaction_ode": {
         "algebraic": {},
         "rates": {

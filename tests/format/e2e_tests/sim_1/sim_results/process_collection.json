@@ -12438,6 +12438,7 @@
           }
         }
       },
+      "other_discrete_events": [],
       "reaction_ode": {
         "algebraic": {
           "X_active": "biomass - product_intracellular"
@@ -24900,6 +24901,7 @@
           }
         }
       },
+      "other_discrete_events": [],
       "reaction_ode": {
         "algebraic": {
           "X_active": "biomass - product_intracellular"

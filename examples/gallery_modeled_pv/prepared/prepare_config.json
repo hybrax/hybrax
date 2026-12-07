@@ -1,261 +1,19 @@
 {
-  "prepared_at": "2026-12-05T15:07:07.195900+00:00",
+  "prepared_at": "2026-12-07T15:35:28.325376+00:00",
   "source_input_path": "../data.json",
-  "source_input_sha256": "eab3f5eac8228c36f679004ba841d15e5fe5870aa609249b7b5342d5cb31bbbf",
+  "source_input_sha256": "059024fbb30ade9e6f76716a92eb331ff57f7e2035e49cc214930c9e63e05e97",
   "custom_py_sha256": null,
   "transform_hooks": {
     "transform_process_collection": "default_transform_process_collection"
   },
   "dynamic_volume": true,
-  "format_validation": {
-    "run_1": {
-      "ok": true,
-      "messages": [
-        [
-          true,
-          "SKIP other_discrete_events: process.other_discrete_events is None: timing/label checks skipped"
-        ],
-        [
-          true,
-          "PASS timeseries_shape: TimeSeries 'biomass': 1-D, equal-length, strictly increasing times"
-        ],
-        [
-          true,
-          "PASS timeseries_shape: TimeSeries 'glyco_frac': 1-D, equal-length, strictly increasing times"
-        ],
-        [
-          true,
-          "PASS timeseries_shape: TimeSeries 'dilution_bolus': 1-D, equal-length, strictly increasing times"
-        ],
-        [
-          true,
-          "PASS time_axis: [0.0, 20.0] h"
-        ],
-        [
-          true,
-          "PASS timestamp_bounds: all timestamps within [0.0, 20.0] h"
-        ],
-        [
-          true,
-          "PASS volume_units: volume changes use volume unit 'L'"
-        ],
-        [
-          true,
-          "PASS breaks: stored splines are continuous in value and slope except at their jump_times and kink_times"
-        ],
-        [
-          true,
-          "PASS cumulative_direction: continuous Inflows never decrease and Outflows never increase"
-        ],
-        [
-          true,
-          "PASS volume_change_sign: 'dilution_bolus' (Inflow) has all non-negative values"
-        ],
-        [
-          true,
-          "PASS volume_change_states: all declared dynamic feed components use matching reactor units"
-        ],
-        [
-          true,
-          "PASS outflow_retention: all Outflow retention values are valid"
-        ],
-        [
-          true,
-          "PASS biomass_in_reactor_medium: biomass found in reactor medium as 'biomass'"
-        ],
-        [
-          true,
-          "PASS initial_state_alignment: all dynamic reactor-medium components and process variables have a measurement at time_axis.start=0, consistent with volume.initial_volume"
-        ],
-        [
-          true,
-          "SKIP measurement_sampling_alignment: no sampling events found"
-        ],
-        [
-          true,
-          "PASS bounds: lo <= hi holds for reactor components, process variables, volume"
-        ],
-        [
-          true,
-          "PASS bounds_against_data: all measured datapoints with declared bounds fall within them"
-        ],
-        [
-          true,
-          "PASS reaction_ode: derivatives/algebraic/rates parse, resolve, and are acyclic with consistent units"
-        ]
-      ]
-    },
-    "run_2": {
-      "ok": true,
-      "messages": [
-        [
-          true,
-          "SKIP other_discrete_events: process.other_discrete_events is None: timing/label checks skipped"
-        ],
-        [
-          true,
-          "PASS timeseries_shape: TimeSeries 'biomass': 1-D, equal-length, strictly increasing times"
-        ],
-        [
-          true,
-          "PASS timeseries_shape: TimeSeries 'glyco_frac': 1-D, equal-length, strictly increasing times"
-        ],
-        [
-          true,
-          "PASS timeseries_shape: TimeSeries 'dilution_bolus': 1-D, equal-length, strictly increasing times"
-        ],
-        [
-          true,
-          "PASS time_axis: [0.0, 20.0] h"
-        ],
-        [
-          true,
-          "PASS timestamp_bounds: all timestamps within [0.0, 20.0] h"
-        ],
-        [
-          true,
-          "PASS volume_units: volume changes use volume unit 'L'"
-        ],
-        [
-          true,
-          "PASS breaks: stored splines are continuous in value and slope except at their jump_times and kink_times"
-        ],
-        [
-          true,
-          "PASS cumulative_direction: continuous Inflows never decrease and Outflows never increase"
-        ],
-        [
-          true,
-          "PASS volume_change_sign: 'dilution_bolus' (Inflow) has all non-negative values"
-        ],
-        [
-          true,
-          "PASS volume_change_states: all declared dynamic feed components use matching reactor units"
-        ],
-        [
-          true,
-          "PASS outflow_retention: all Outflow retention values are valid"
-        ],
-        [
-          true,
-          "PASS biomass_in_reactor_medium: biomass found in reactor medium as 'biomass'"
-        ],
-        [
-          true,
-          "PASS initial_state_alignment: all dynamic reactor-medium components and process variables have a measurement at time_axis.start=0, consistent with volume.initial_volume"
-        ],
-        [
-          true,
-          "SKIP measurement_sampling_alignment: no sampling events found"
-        ],
-        [
-          true,
-          "PASS bounds: lo <= hi holds for reactor components, process variables, volume"
-        ],
-        [
-          true,
-          "PASS bounds_against_data: all measured datapoints with declared bounds fall within them"
-        ],
-        [
-          true,
-          "PASS reaction_ode: derivatives/algebraic/rates parse, resolve, and are acyclic with consistent units"
-        ]
-      ]
-    },
-    "run_3": {
-      "ok": true,
-      "messages": [
-        [
-          true,
-          "SKIP other_discrete_events: process.other_discrete_events is None: timing/label checks skipped"
-        ],
-        [
-          true,
-          "PASS timeseries_shape: TimeSeries 'biomass': 1-D, equal-length, strictly increasing times"
-        ],
-        [
-          true,
-          "PASS timeseries_shape: TimeSeries 'glyco_frac': 1-D, equal-length, strictly increasing times"
-        ],
-        [
-          true,
-          "PASS timeseries_shape: TimeSeries 'dilution_bolus': 1-D, equal-length, strictly increasing times"
-        ],
-        [
-          true,
-          "PASS time_axis: [0.0, 20.0] h"
-        ],
-        [
-          true,
-          "PASS timestamp_bounds: all timestamps within [0.0, 20.0] h"
-        ],
-        [
-          true,
-          "PASS volume_units: volume changes use volume unit 'L'"
-        ],
-        [
-          true,
-          "PASS breaks: stored splines are continuous in value and slope except at their jump_times and kink_times"
-        ],
-        [
-          true,
-          "PASS cumulative_direction: continuous Inflows never decrease and Outflows never increase"
-        ],
-        [
-          true,
-          "PASS volume_change_sign: 'dilution_bolus' (Inflow) has all non-negative values"
-        ],
-        [
-          true,
-          "PASS volume_change_states: all declared dynamic feed components use matching reactor units"
-        ],
-        [
-          true,
-          "PASS outflow_retention: all Outflow retention values are valid"
-        ],
-        [
-          true,
-          "PASS biomass_in_reactor_medium: biomass found in reactor medium as 'biomass'"
-        ],
-        [
-          true,
-          "PASS initial_state_alignment: all dynamic reactor-medium components and process variables have a measurement at time_axis.start=0, consistent with volume.initial_volume"
-        ],
-        [
-          true,
-          "SKIP measurement_sampling_alignment: no sampling events found"
-        ],
-        [
-          true,
-          "PASS bounds: lo <= hi holds for reactor components, process variables, volume"
-        ],
-        [
-          true,
-          "PASS bounds_against_data: all measured datapoints with declared bounds fall within them"
-        ],
-        [
-          true,
-          "PASS reaction_ode: derivatives/algebraic/rates parse, resolve, and are acyclic with consistent units"
-        ]
-      ]
-    },
-    "__consistency__": {
-      "ok": true,
-      "messages": [
-        [
-          true,
-          "PASS cross_process_consistency: structure matches 'run_1' across 3 processes"
-        ]
-      ]
-    }
-  },
   "format_validation_raw": {
     "run_1": {
       "ok": true,
       "messages": [
         [
           true,
-          "SKIP other_discrete_events: process.other_discrete_events is None: timing/label checks skipped"
+          "PASS other_discrete_events: 0 event(s), strictly increasing, within time axis bounds"
         ],
         [
           true,
@@ -332,7 +90,7 @@
       "messages": [
         [
           true,
-          "SKIP other_discrete_events: process.other_discrete_events is None: timing/label checks skipped"
+          "PASS other_discrete_events: 0 event(s), strictly increasing, within time axis bounds"
         ],
         [
           true,
@@ -409,7 +167,7 @@
       "messages": [
         [
           true,
-          "SKIP other_discrete_events: process.other_discrete_events is None: timing/label checks skipped"
+          "PASS other_discrete_events: 0 event(s), strictly increasing, within time axis bounds"
         ],
         [
           true,
@@ -497,7 +255,7 @@
       "messages": [
         [
           true,
-          "SKIP other_discrete_events: process.other_discrete_events is None: timing/label checks skipped"
+          "PASS other_discrete_events: 0 event(s), strictly increasing, within time axis bounds"
         ],
         [
           true,
@@ -574,7 +332,7 @@
       "messages": [
         [
           true,
-          "SKIP other_discrete_events: process.other_discrete_events is None: timing/label checks skipped"
+          "PASS other_discrete_events: 0 event(s), strictly increasing, within time axis bounds"
         ],
         [
           true,
@@ -651,7 +409,7 @@
       "messages": [
         [
           true,
-          "SKIP other_discrete_events: process.other_discrete_events is None: timing/label checks skipped"
+          "PASS other_discrete_events: 0 event(s), strictly increasing, within time axis bounds"
         ],
         [
           true,
@@ -1458,9 +1216,9 @@
     }
   },
   "provenance": {
-    "prepared_at": "2026-12-05T15:07:07.196163+00:00",
+    "prepared_at": "2026-12-07T15:35:28.325745+00:00",
     "prepare_config": {
-      "raw_input": "/data/worktrees/hybrax-2/t3-aab268d6-2c692599f9321fb9/examples/gallery_modeled_pv/data.json",
+      "raw_input": "/data/worktrees/hybrax-2/t3-discrete-events-clea-ba0158dea9d10fed/examples/gallery_modeled_pv/data.json",
       "augmentation": null,
       "strict_format_validation": false,
       "required_control_names": [],
@@ -1469,16 +1227,16 @@
       "diagnostics": true
     },
     "custom_py_file_hash": null,
-    "raw_input_sha256": "sha256:eab3f5eac8228c36f679004ba841d15e5fe5870aa609249b7b5342d5cb31bbbf",
+    "raw_input_sha256": "sha256:059024fbb30ade9e6f76716a92eb331ff57f7e2035e49cc214930c9e63e05e97",
     "environment": {
       "python": "3.13.15",
-      "hybrax": "0.4.1.dev18+g650a15296",
+      "hybrax": "0.4.1.dev23+g8f2815c10",
       "jax": "0.12.0.1",
       "optax": "0.2.8",
       "equinox": "0.13.8",
       "diffrax": "0.7.2",
       "pydantic": "2.13.4"
     },
-    "content_hash": "sha256:1e33fef7d06731c9f46e507fb88ddca5c885f1445a70636361d46ec6854e3c11"
+    "content_hash": "sha256:69317ec121c3494074884287ce0a01559f687349fb351344fdc56dc3cc1c1e21"
   }
 }

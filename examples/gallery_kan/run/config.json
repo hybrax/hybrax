@@ -1,8 +1,8 @@
 {
   "status": "complete",
-  "started_at": "2026-12-05T16:07:10+0100",
+  "started_at": "2026-12-07T16:35:31+0100",
   "cli_argv": [
-    "/data/worktrees/hybrax-2/t3-aab268d6-2c692599f9321fb9/src/hybrax/train/cli.py",
+    "/data/worktrees/hybrax-2/t3-discrete-events-clea-ba0158dea9d10fed/src/hybrax/train/cli.py",
     "train",
     "--config",
     "train-config.json",
@@ -10,12 +10,12 @@
   ],
   "config": {
     "data": {
-      "prepared": "/data/worktrees/hybrax-2/t3-aab268d6-2c692599f9321fb9/examples/gallery_kan/prepared/prepared.json",
+      "prepared": "/data/worktrees/hybrax-2/t3-discrete-events-clea-ba0158dea9d10fed/examples/gallery_kan/prepared/prepared.json",
       "processes": null,
       "targets": null,
       "target_source": "auto"
     },
-    "custom_py": "/data/worktrees/hybrax-2/t3-aab268d6-2c692599f9321fb9/examples/gallery_kan/custom.py",
+    "custom_py": "/data/worktrees/hybrax-2/t3-discrete-events-clea-ba0158dea9d10fed/examples/gallery_kan/custom.py",
     "train": {
       "epochs": 800,
       "seed": 0,
@@ -43,7 +43,7 @@
       "select_by": null
     },
     "output": {
-      "dir": "/data/worktrees/hybrax-2/t3-aab268d6-2c692599f9321fb9/examples/gallery_kan/run",
+      "dir": "/data/worktrees/hybrax-2/t3-discrete-events-clea-ba0158dea9d10fed/examples/gallery_kan/run",
       "predictions": "parents"
     },
     "logging": {
@@ -60,9 +60,9 @@
   },
   "inputs": {
     "prepared_input": {
-      "path": "/data/worktrees/hybrax-2/t3-aab268d6-2c692599f9321fb9/examples/gallery_kan/prepared/prepared.json",
-      "content_hash": "sha256:67ae843978264571902a01ce240489564740df53eda773607db5a6344268d627",
-      "raw_hash": "sha256:ac82e691d17eed94d324bc05746675471516057cb493c1312eb0eafe26ab25cf"
+      "path": "/data/worktrees/hybrax-2/t3-discrete-events-clea-ba0158dea9d10fed/examples/gallery_kan/prepared/prepared.json",
+      "content_hash": "sha256:0b6f473ace95af73eb14f25778c1f0aba994b4754ed0777149cc49892009ec6a",
+      "raw_hash": "sha256:fcf4ea6e6147f5b9d18cee0662ee39d85f4203dc13fc8278f0288ba1cd146020"
     },
     "custom_py": {
       "bundled": "custom.py",
@@ -71,14 +71,14 @@
   },
   "environment": {
     "python": "3.13.15",
-    "hybrax": "0.4.1.dev18+g650a15296",
+    "hybrax": "0.4.1.dev23+g8f2815c10",
     "jax": "0.12.0.1",
     "optax": "0.2.8",
     "equinox": "0.13.8",
     "diffrax": "0.7.2",
     "pydantic": "2.13.4"
   },
-  "finished_at": "2026-12-05T16:07:32+0100",
+  "finished_at": "2026-12-07T16:35:55+0100",
   "updates_completed": 800,
   "final_mean_loss": 0.00021172442250980166
 }

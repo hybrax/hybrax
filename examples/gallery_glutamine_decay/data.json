@@ -176,6 +176,7 @@
         "unit": "L",
         "volume_changes": {}
       },
+      "other_discrete_events": [],
       "reaction_ode": {
         "algebraic": {},
         "rates": {
@@ -362,6 +363,7 @@
         "unit": "L",
         "volume_changes": {}
       },
+      "other_discrete_events": [],
       "reaction_ode": {
         "algebraic": {},
         "rates": {
@@ -548,6 +550,7 @@
         "unit": "L",
         "volume_changes": {}
       },
+      "other_discrete_events": [],
       "reaction_ode": {
         "algebraic": {},
         "rates": {
