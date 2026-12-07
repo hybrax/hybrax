@@ -946,7 +946,8 @@ Discrete bolus/sample events are NOT controls here;
 the callbacks solve applies them as state jumps from the <code class="code docutils literal notranslate"><span class="pre">*_event_*</span></code>
 arrays. <code class="code docutils literal notranslate"><span class="pre">jump_ts</span></code> carries the vector-field discontinuity times for the
 adaptive solver, from <a class="reference internal" href="../../format/mechanistic/index.html#hybrax.format.mechanistic.solver_stops" title="hybrax.format.mechanistic.solver_stops"><code class="xref py py-func docutils literal notranslate"><span class="pre">hybrax.format.mechanistic.solver_stops()</span></code></a>: the
-controls’ <code class="code docutils literal notranslate"><span class="pre">jump_times</span></code>/<code class="code docutils literal notranslate"><span class="pre">kink_times</span></code> and <code class="code docutils literal notranslate"><span class="pre">BioProcess.other_discrete_events</span></code>.</p>
+controls’ <code class="code docutils literal notranslate"><span class="pre">jump_times</span></code>/<code class="code docutils literal notranslate"><span class="pre">kink_times</span></code> and the <code class="code docutils literal notranslate"><span class="pre">BioProcess.other_discrete_events</span></code>
+times.</p>
 <p>All non-array fields are <code class="docutils literal notranslate"><span class="pre">eqx.field(static=True)</span></code> so they live in
 the pytree treedef rather than as dynamic leaves.</p>
 <dl class="py method">

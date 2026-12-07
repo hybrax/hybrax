@@ -391,9 +391,9 @@ overview of what Hybrax can do, see the
 <span class="sd">modules are fully JAX-jittable via ``equinox.filter_jit``.</span>
 
 <span class="sd">Public API: :func:`get_process_ordering`, :func:`get_control_splines`,</span>
-<span class="sd">:func:`build_rhs_ode`, :func:`extract_discrete_events`, :func:`solver_stops`,</span>
-<span class="sd">:func:`build_state_splines`, :func:`build_algebraic_func`. See each</span>
-<span class="sd">function's own docstring for its call signature and output layout.</span>
+<span class="sd">:func:`build_rhs_ode`, :func:`extract_volume_events`, :func:`discrete_events`,</span>
+<span class="sd">:func:`solver_stops`, :func:`build_state_splines`, :func:`build_algebraic_func`.</span>
+<span class="sd">See each function's own docstring for its call signature and output layout.</span>
 
 <span class="sd">Forward integration of the process lives in ``hybrax.train``; this module does</span>
 <span class="sd">not integrate. Rate inversion (recovering rate values from state splines)</span>
@@ -667,7 +667,7 @@ overview of what Hybrax can do, see the
 <span class="w">    </span><span class="sd">"""Build the canonical :class:`ProcessOrdering` for a process.</span>
 
 <span class="sd">    All other mechanistic factories (``get_control_splines``,</span>
-<span class="sd">    ``build_rhs_ode``, ``extract_discrete_events``, ``build_state_splines``)</span>
+<span class="sd">    ``build_rhs_ode``, ``extract_volume_events``, ``build_state_splines``)</span>
 <span class="sd">    consume this object so every state/control/rate vector has the same</span>
 <span class="sd">    layout.</span>
 
@@ -1237,96 +1237,80 @@ overview of what Hybrax can do, see the
 
 
 <span class="c1"># ---------------------------------------------------------------------------</span>
-<span class="c1"># Discrete-event extraction</span>
+<span class="c1"># Discrete events</span>
 <span class="c1"># ---------------------------------------------------------------------------</span>
 
 
-<div class="viewcode-block" id="extract_discrete_events">
-<a class="viewcode-back" href="../../../autoapi/hybrax/format/mechanistic/index.html#hybrax.format.mechanistic.extract_discrete_events">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">extract_discrete_events</span><span class="p">(</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_discrete_volume_changes</span><span class="p">(</span><span class="n">process</span><span class="p">:</span> <span class="n">BioProcess</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Yield ``(t, kind, dV, name, change)`` for each discrete volume change.</span>
+
+<span class="sd">    This is the one place that classifies discrete (``is_continuous=False``)</span>
+<span class="sd">    volume changes: values with ``|dV| &lt; 1e-15`` are dropped, a positive ``dV``</span>
+<span class="sd">    on an `Inflow` is a ``"bolus"``, and everything else is a ``"sample"``.</span>
+<span class="sd">    Times and volumes are Python floats.</span>
+<span class="sd">    """</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">change</span> <span class="ow">in</span> <span class="n">process</span><span class="o">.</span><span class="n">volume</span><span class="o">.</span><span class="n">volume_changes</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="k">if</span> <span class="n">change</span><span class="o">.</span><span class="n">is_continuous</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="c1"># Iterate host arrays: looping over JAX arrays dispatches per element.</span>
+        <span class="n">times</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">change</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">times</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+        <span class="n">volumes</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">change</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">values</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">t</span><span class="p">,</span> <span class="n">dV</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">times</span><span class="p">,</span> <span class="n">volumes</span><span class="p">):</span>
+            <span class="k">if</span> <span class="nb">abs</span><span class="p">(</span><span class="n">dV</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1e-15</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="n">kind</span> <span class="o">=</span> <span class="s2">"bolus"</span> <span class="k">if</span> <span class="n">dV</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">change</span><span class="p">,</span> <span class="n">Inflow</span><span class="p">)</span> <span class="k">else</span> <span class="s2">"sample"</span>
+            <span class="k">yield</span> <span class="nb">float</span><span class="p">(</span><span class="n">t</span><span class="p">),</span> <span class="n">kind</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">dV</span><span class="p">),</span> <span class="n">name</span><span class="p">,</span> <span class="n">change</span>
+
+
+<div class="viewcode-block" id="extract_volume_events">
+<a class="viewcode-back" href="../../../autoapi/hybrax/format/mechanistic/index.html#hybrax.format.mechanistic.extract_volume_events">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">extract_volume_events</span><span class="p">(</span>
     <span class="n">process</span><span class="p">:</span> <span class="n">BioProcess</span><span class="p">,</span>
     <span class="n">ordering</span><span class="p">:</span> <span class="n">ProcessOrdering</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
-<span class="w">    </span><span class="sd">"""Extract sampling and bolus-feed events from *process*.</span>
+<span class="w">    </span><span class="sd">"""Extract the sampling and bolus events of *process*'s volume changes.</span>
 
 <span class="sd">    Each event dict carries:</span>
 
 <span class="sd">    - ``t`` (float): event time</span>
-<span class="sd">    - ``kind`` (str): ``'sample'`` or ``'bolus_feed'``</span>
+<span class="sd">    - ``kind`` (str): ``'sample'`` or ``'bolus'``</span>
 <span class="sd">    - ``dV`` (float): signed volume change (positive = add, negative = remove)</span>
 <span class="sd">    - ``Cin`` (jnp.ndarray | None): feed composition aligned with</span>
 <span class="sd">      ``ordering.name_modeled_RMCs`` (None for sampling events)</span>
 <span class="sd">    - ``source`` (str): originating volume-change name</span>
 
 <span class="sd">    Events are sorted by time; sampling precedes bolus feeds at the same</span>
-<span class="sd">    timestamp. At most one sample and one bolus per timestamp.</span>
+<span class="sd">    timestamp. At most one sample and one bolus per timestamp. A bolus needs</span>
+<span class="sd">    its Inflow's ``feed_medium``.</span>
 <span class="sd">    """</span>
     <span class="n">events</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
-
-    <span class="k">for</span> <span class="n">vc_name</span><span class="p">,</span> <span class="n">vc</span> <span class="ow">in</span> <span class="n">process</span><span class="o">.</span><span class="n">volume</span><span class="o">.</span><span class="n">volume_changes</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-        <span class="k">if</span> <span class="n">vc</span><span class="o">.</span><span class="n">is_continuous</span><span class="p">:</span>
-            <span class="k">continue</span>
-
-        <span class="c1"># Iterate host arrays: looping over JAX arrays dispatches per element.</span>
-        <span class="n">tp</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">vc</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">times</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
-        <span class="n">vv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">vc</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">values</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
-
-        <span class="k">for</span> <span class="n">t_event</span><span class="p">,</span> <span class="n">dV_event</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">tp</span><span class="p">,</span> <span class="n">vv</span><span class="p">):</span>
-            <span class="k">if</span> <span class="nb">abs</span><span class="p">(</span><span class="n">dV_event</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1e-15</span><span class="p">:</span>
-                <span class="k">continue</span>
-
-            <span class="k">if</span> <span class="n">dV_event</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">vc</span><span class="p">,</span> <span class="n">Inflow</span><span class="p">):</span>
-                <span class="k">if</span> <span class="n">vc</span><span class="o">.</span><span class="n">feed_medium</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                        <span class="sa">f</span><span class="s2">"Inflow </span><span class="si">{</span><span class="n">vc_name</span><span class="si">!r}</span><span class="s2"> has a positive discrete (bolus) "</span>
-                        <span class="s2">"event but no feed_medium defined. There's no "</span>
-                        <span class="s2">"reasonable way to fabricate an entire medium's "</span>
-                        <span class="s2">"identity from nothing. Define feed_medium explicitly."</span>
-                    <span class="p">)</span>
-                <span class="n">Cin_event</span> <span class="o">=</span> <span class="n">_build_cin</span><span class="p">(</span><span class="n">process</span><span class="p">,</span> <span class="p">(</span><span class="n">vc_name</span><span class="p">,),</span> <span class="n">ordering</span><span class="o">.</span><span class="n">name_modeled_RMCs</span><span class="p">)[</span>
-                    <span class="mi">0</span>
-                <span class="p">]</span>
-                <span class="n">events</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-                    <span class="p">{</span>
-                        <span class="s2">"t"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">t_event</span><span class="p">),</span>
-                        <span class="s2">"kind"</span><span class="p">:</span> <span class="s2">"bolus_feed"</span><span class="p">,</span>
-                        <span class="s2">"dV"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">dV_event</span><span class="p">),</span>
-                        <span class="s2">"Cin"</span><span class="p">:</span> <span class="n">Cin_event</span><span class="p">,</span>
-                        <span class="s2">"source"</span><span class="p">:</span> <span class="n">vc_name</span><span class="p">,</span>
-                    <span class="p">}</span>
+    <span class="k">for</span> <span class="n">t</span><span class="p">,</span> <span class="n">kind</span><span class="p">,</span> <span class="n">dV</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">change</span> <span class="ow">in</span> <span class="n">_discrete_volume_changes</span><span class="p">(</span><span class="n">process</span><span class="p">):</span>
+        <span class="n">Cin</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"bolus"</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">change</span><span class="o">.</span><span class="n">feed_medium</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Inflow </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> has a positive discrete (bolus) "</span>
+                    <span class="s2">"event but no feed_medium defined. There's no "</span>
+                    <span class="s2">"reasonable way to fabricate an entire medium's "</span>
+                    <span class="s2">"identity from nothing. Define feed_medium explicitly."</span>
                 <span class="p">)</span>
-            <span class="k">else</span><span class="p">:</span>
-                <span class="n">events</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-                    <span class="p">{</span>
-                        <span class="s2">"t"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">t_event</span><span class="p">),</span>
-                        <span class="s2">"kind"</span><span class="p">:</span> <span class="s2">"sample"</span><span class="p">,</span>
-                        <span class="s2">"dV"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">dV_event</span><span class="p">),</span>
-                        <span class="s2">"Cin"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
-                        <span class="s2">"source"</span><span class="p">:</span> <span class="n">vc_name</span><span class="p">,</span>
-                    <span class="p">}</span>
-                <span class="p">)</span>
+            <span class="n">Cin</span> <span class="o">=</span> <span class="n">_build_cin</span><span class="p">(</span><span class="n">process</span><span class="p">,</span> <span class="p">(</span><span class="n">name</span><span class="p">,),</span> <span class="n">ordering</span><span class="o">.</span><span class="n">name_modeled_RMCs</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">events</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"t"</span><span class="p">:</span> <span class="n">t</span><span class="p">,</span> <span class="s2">"kind"</span><span class="p">:</span> <span class="n">kind</span><span class="p">,</span> <span class="s2">"dV"</span><span class="p">:</span> <span class="n">dV</span><span class="p">,</span> <span class="s2">"Cin"</span><span class="p">:</span> <span class="n">Cin</span><span class="p">,</span> <span class="s2">"source"</span><span class="p">:</span> <span class="n">name</span><span class="p">})</span>
 
-    <span class="n">events</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span>
-        <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">e</span><span class="p">:</span> <span class="p">(</span>
-            <span class="n">e</span><span class="p">[</span><span class="s2">"t"</span><span class="p">],</span>
-            <span class="mi">0</span> <span class="k">if</span> <span class="n">e</span><span class="p">[</span><span class="s2">"kind"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"sample"</span> <span class="k">else</span> <span class="mi">1</span><span class="p">,</span>
-        <span class="p">)</span>
-    <span class="p">)</span>
+    <span class="n">events</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">e</span><span class="p">:</span> <span class="p">(</span><span class="n">e</span><span class="p">[</span><span class="s2">"t"</span><span class="p">],</span> <span class="mi">0</span> <span class="k">if</span> <span class="n">e</span><span class="p">[</span><span class="s2">"kind"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"sample"</span> <span class="k">else</span> <span class="mi">1</span><span class="p">))</span>
 
     <span class="c1"># At a single timestamp at most one sample and one bolus.</span>
     <span class="n">per_time_counts</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="k">for</span> <span class="n">ev</span> <span class="ow">in</span> <span class="n">events</span><span class="p">:</span>
-        <span class="n">t</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">ev</span><span class="p">[</span><span class="s2">"t"</span><span class="p">])</span>
-        <span class="n">kind</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">ev</span><span class="p">[</span><span class="s2">"kind"</span><span class="p">])</span>
-        <span class="n">per_time_counts</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="p">{</span><span class="s2">"sample"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"bolus_feed"</span><span class="p">:</span> <span class="mi">0</span><span class="p">})</span>
-        <span class="n">per_time_counts</span><span class="p">[</span><span class="n">t</span><span class="p">][</span><span class="n">kind</span><span class="p">]</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="n">per_time_counts</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">ev</span><span class="p">[</span><span class="s2">"t"</span><span class="p">],</span> <span class="p">{</span><span class="s2">"sample"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"bolus"</span><span class="p">:</span> <span class="mi">0</span><span class="p">})</span>
+        <span class="n">per_time_counts</span><span class="p">[</span><span class="n">ev</span><span class="p">[</span><span class="s2">"t"</span><span class="p">]][</span><span class="n">ev</span><span class="p">[</span><span class="s2">"kind"</span><span class="p">]]</span> <span class="o">+=</span> <span class="mi">1</span>
 
     <span class="n">duplicate_kinds</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">t</span><span class="p">,</span> <span class="n">counts</span> <span class="ow">in</span> <span class="n">per_time_counts</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
         <span class="k">if</span> <span class="n">counts</span><span class="p">[</span><span class="s2">"sample"</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
             <span class="n">duplicate_kinds</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">t</span><span class="p">,</span> <span class="s2">"sample"</span><span class="p">,</span> <span class="n">counts</span><span class="p">[</span><span class="s2">"sample"</span><span class="p">]))</span>
-        <span class="k">if</span> <span class="n">counts</span><span class="p">[</span><span class="s2">"bolus_feed"</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
-            <span class="n">duplicate_kinds</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">t</span><span class="p">,</span> <span class="s2">"bolus_feed"</span><span class="p">,</span> <span class="n">counts</span><span class="p">[</span><span class="s2">"bolus_feed"</span><span class="p">]))</span>
+        <span class="k">if</span> <span class="n">counts</span><span class="p">[</span><span class="s2">"bolus"</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="n">duplicate_kinds</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">t</span><span class="p">,</span> <span class="s2">"bolus"</span><span class="p">,</span> <span class="n">counts</span><span class="p">[</span><span class="s2">"bolus"</span><span class="p">]))</span>
     <span class="k">if</span> <span class="n">duplicate_kinds</span><span class="p">:</span>
         <span class="n">details</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"t=</span><span class="si">{</span><span class="n">t</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">kind</span><span class="si">}</span><span class="s2"> x</span><span class="si">{</span><span class="n">count</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">t</span><span class="p">,</span> <span class="n">kind</span><span class="p">,</span> <span class="n">count</span> <span class="ow">in</span> <span class="n">duplicate_kinds</span>
@@ -1339,62 +1323,66 @@ overview of what Hybrax can do, see the
 
 
 
-<div class="viewcode-block" id="SolverStopSource">
-<a class="viewcode-back" href="../../../autoapi/hybrax/format/mechanistic/index.html#hybrax.format.mechanistic.SolverStopSource">[docs]</a>
+<div class="viewcode-block" id="DiscreteEvent">
+<a class="viewcode-back" href="../../../autoapi/hybrax/format/mechanistic/index.html#hybrax.format.mechanistic.DiscreteEvent">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<span class="k">class</span><span class="w"> </span><span class="nc">SolverStopSource</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Stop times from one source, as returned by :func:`solver_stops`.</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">DiscreteEvent</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""One discrete time of a process, as listed by :func:`discrete_events`.</span>
 
-<span class="sd">    `name` is the control trace's name, or ``"other_discrete_events"``. `kind` is</span>
-<span class="sd">    ``"jump"`` or ``"kink"`` for a trace's `jump_times` or `kink_times`, and</span>
-<span class="sd">    ``"event"`` for `other_discrete_events`.</span>
+<span class="sd">    `kind` is ``"bolus"`` or ``"sample"`` for a discrete volume change,</span>
+<span class="sd">    ``"jump"`` or ``"kink"`` for a time in a control's `jump_times` or</span>
+<span class="sd">    `kink_times`, and ``"other"`` for an entry of</span>
+<span class="sd">    `BioProcess.other_discrete_events`. `source` is the volume change's or</span>
+<span class="sd">    control trace's name, or ``"other_discrete_events"``. `label` is the label of</span>
+<span class="sd">    an ``"other"`` event and ``None`` otherwise.</span>
 <span class="sd">    """</span>
 
-    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
-    <span class="n">kind</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"jump"</span><span class="p">,</span> <span class="s2">"kink"</span><span class="p">,</span> <span class="s2">"event"</span><span class="p">]</span>
-    <span class="n">times</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span></div>
+    <span class="n">time</span><span class="p">:</span> <span class="nb">float</span>
+    <span class="n">kind</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"bolus"</span><span class="p">,</span> <span class="s2">"sample"</span><span class="p">,</span> <span class="s2">"jump"</span><span class="p">,</span> <span class="s2">"kink"</span><span class="p">,</span> <span class="s2">"other"</span><span class="p">]</span>
+    <span class="n">source</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">label</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span></div>
 
 
 
-<div class="viewcode-block" id="solver_stops">
-<a class="viewcode-back" href="../../../autoapi/hybrax/format/mechanistic/index.html#hybrax.format.mechanistic.solver_stops">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">solver_stops</span><span class="p">(</span>
-    <span class="n">process</span><span class="p">:</span> <span class="n">BioProcess</span><span class="p">,</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">SolverStopSource</span><span class="p">,</span> <span class="o">...</span><span class="p">]]:</span>
-<span class="w">    </span><span class="sd">"""Return the times an adaptive solver must step onto, with their sources.</span>
+<div class="viewcode-block" id="discrete_events">
+<a class="viewcode-back" href="../../../autoapi/hybrax/format/mechanistic/index.html#hybrax.format.mechanistic.discrete_events">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">discrete_events</span><span class="p">(</span><span class="n">process</span><span class="p">:</span> <span class="n">BioProcess</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">DiscreteEvent</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""List every discrete time of *process*.</span>
 
-<span class="sd">    At these times the ODE right-hand side jumps or kinks, so the solver should</span>
-<span class="sd">    stop exactly there instead of stepping across them (``hybrax.train`` passes</span>
-<span class="sd">    them to diffrax as ``PIDController(jump_ts=...)``). They are the union of:</span>
+<span class="sd">    These are the times where its state or ODE right-hand side jumps or kinks:</span>
 
-<span class="sd">    - the `kink_times` of controlled continuous Inflows and Outflows. A kink in</span>
-<span class="sd">      a cumulative flow is a jump in the rate the right-hand side uses. Their</span>
-<span class="sd">      `jump_times` are not read: `hybrax.format.validate_breaks` requires them</span>
-<span class="sd">      to be empty, because the solve cannot apply a value step in a continuous</span>
-<span class="sd">      flow.</span>
-<span class="sd">    - the `jump_times` and `kink_times` of controlled process variables: a jump</span>
-<span class="sd">      or kink there is one in the right-hand side's input.</span>
-<span class="sd">    - the times of `process.other_discrete_events`.</span>
+<span class="sd">    - ``"bolus"`` and ``"sample"``: the discrete volume changes, which the solve</span>
+<span class="sd">      applies as state jumps between segments.</span>
+<span class="sd">    - ``"kink"``: the `kink_times` of controlled continuous Inflows and Outflows.</span>
+<span class="sd">      A kink in a cumulative flow is a jump in the rate the right-hand side</span>
+<span class="sd">      uses. Their `jump_times` are not read: `hybrax.format.validate_breaks`</span>
+<span class="sd">      requires them to be empty, because the solve cannot apply a value step in</span>
+<span class="sd">      a continuous flow.</span>
+<span class="sd">    - ``"jump"`` and ``"kink"``: the `jump_times` and `kink_times` of controlled</span>
+<span class="sd">      process variables: a jump or kink there is one in the right-hand side's</span>
+<span class="sd">      input.</span>
+<span class="sd">    - ``"other"``: the entries of `process.other_discrete_events`.</span>
 
-<span class="sd">    Not included: ordinary spline knots, which are smooth enough, and the</span>
-<span class="sd">    samples of a control stored as raw samples. Its linear interpolation can</span>
-<span class="sd">    change the rate at every sample, but only its declared `jump_times`/`kink_times`</span>
-<span class="sd">    become stops: fit such a control, or declare its critical times (as</span>
-<span class="sd">    `kink_times` of a cumulative flow, which must have no `jump_times`, or as</span>
-<span class="sd">    `jump_times`/`kink_times` of a process variable). Bolus and sampling</span>
-<span class="sd">    times are not stops either: the solve applies them as state jumps between</span>
-<span class="sd">    segments. Times outside the closed time axis are dropped.</span>
+<span class="sd">    Only controls stored as a `TimeSeries` count. Ordinary spline knots are not</span>
+<span class="sd">    listed, as they are smooth enough, and neither are the samples of a control</span>
+<span class="sd">    stored as raw samples: its linear interpolation can change the rate at every</span>
+<span class="sd">    sample, but only its declared `jump_times`/`kink_times` are listed. Times</span>
+<span class="sd">    outside the closed time axis are dropped.</span>
+
+<span class="sd">    Unlike :func:`get_process_ordering` and :func:`extract_volume_events`, this</span>
+<span class="sd">    runs no other checks (e.g. a bolus without `feed_medium` is listed), so that</span>
+<span class="sd">    inspecting a broken process still works.</span>
 
 <span class="sd">    Returns:</span>
-<span class="sd">        ``(times, sources)``: the sorted unique stop times, and one</span>
-<span class="sd">        :class:`SolverStopSource` per trace and kind that contributes times:</span>
-<span class="sd">        volume changes, then process variables, each in the process's order,</span>
-<span class="sd">        then `other_discrete_events`. A time can appear in several sources.</span>
+<span class="sd">        The events sorted by time. Ties keep source order: volume changes, then</span>
+<span class="sd">        flows, then process variables (each in the process's order), then</span>
+<span class="sd">        `other_discrete_events`. A time can appear several times.</span>
 <span class="sd">    """</span>
-    <span class="n">start</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">process</span><span class="o">.</span><span class="n">time_axis</span><span class="o">.</span><span class="n">start</span><span class="p">)</span>
-    <span class="n">end</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">process</span><span class="o">.</span><span class="n">time_axis</span><span class="o">.</span><span class="n">end</span><span class="p">)</span>
-    <span class="c1"># The controls as `get_process_ordering` categorises them, without its other</span>
-    <span class="c1"># checks, so that inspecting a process that fails them still works.</span>
+    <span class="n">events</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="n">DiscreteEvent</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">kind</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">t</span><span class="p">,</span> <span class="n">kind</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">_discrete_volume_changes</span><span class="p">(</span><span class="n">process</span><span class="p">)</span>
+    <span class="p">]</span>
+    <span class="c1"># The controls as `get_process_ordering` categorises them.</span>
     <span class="n">flows</span> <span class="o">=</span> <span class="p">[</span>
         <span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">change</span><span class="o">.</span><span class="n">values</span><span class="p">,</span> <span class="p">(</span><span class="s2">"kink"</span><span class="p">,))</span>
         <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">change</span> <span class="ow">in</span> <span class="n">process</span><span class="o">.</span><span class="n">volume</span><span class="o">.</span><span class="n">volume_changes</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
@@ -1407,25 +1395,49 @@ overview of what Hybrax can do, see the
         <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">variable</span> <span class="ow">in</span> <span class="n">process</span><span class="o">.</span><span class="n">process_variables</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
         <span class="k">if</span> <span class="n">variable</span><span class="o">.</span><span class="n">is_controlled</span>
     <span class="p">]</span>
-    <span class="n">candidates</span> <span class="o">=</span> <span class="p">[</span>
-        <span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">kind</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">kind</span><span class="si">}</span><span class="s2">_times"</span><span class="p">))</span>
-        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="n">kinds</span> <span class="ow">in</span> <span class="n">flows</span> <span class="o">+</span> <span class="n">variables</span>
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">TimeSeries</span><span class="p">)</span>
-        <span class="k">for</span> <span class="n">kind</span> <span class="ow">in</span> <span class="n">kinds</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="n">kinds</span> <span class="ow">in</span> <span class="n">flows</span> <span class="o">+</span> <span class="n">variables</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">TimeSeries</span><span class="p">):</span>
+            <span class="k">continue</span>
+        <span class="k">for</span> <span class="n">kind</span> <span class="ow">in</span> <span class="n">kinds</span><span class="p">:</span>
+            <span class="n">times</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">kind</span><span class="si">}</span><span class="s2">_times"</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+            <span class="n">events</span> <span class="o">+=</span> <span class="p">[</span><span class="n">DiscreteEvent</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">t</span><span class="p">),</span> <span class="n">kind</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">times</span><span class="p">]</span>
+    <span class="n">events</span> <span class="o">+=</span> <span class="p">[</span>
+        <span class="n">DiscreteEvent</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">time</span><span class="p">),</span> <span class="s2">"other"</span><span class="p">,</span> <span class="s2">"other_discrete_events"</span><span class="p">,</span> <span class="n">e</span><span class="o">.</span><span class="n">label</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">process</span><span class="o">.</span><span class="n">other_discrete_events</span>
     <span class="p">]</span>
-    <span class="k">if</span> <span class="n">process</span><span class="o">.</span><span class="n">other_discrete_events</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">candidates</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-            <span class="p">(</span><span class="s2">"other_discrete_events"</span><span class="p">,</span> <span class="s2">"event"</span><span class="p">,</span> <span class="n">process</span><span class="o">.</span><span class="n">other_discrete_events</span><span class="o">.</span><span class="n">times</span><span class="p">)</span>
-        <span class="p">)</span>
+    <span class="n">start</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">process</span><span class="o">.</span><span class="n">time_axis</span><span class="o">.</span><span class="n">start</span><span class="p">)</span>
+    <span class="n">end</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">process</span><span class="o">.</span><span class="n">time_axis</span><span class="o">.</span><span class="n">end</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">sorted</span><span class="p">((</span><span class="n">e</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">events</span> <span class="k">if</span> <span class="n">start</span> <span class="o">&lt;=</span> <span class="n">e</span><span class="o">.</span><span class="n">time</span> <span class="o">&lt;=</span> <span class="n">end</span><span class="p">),</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">e</span><span class="p">:</span> <span class="n">e</span><span class="o">.</span><span class="n">time</span><span class="p">)</span></div>
 
-    <span class="n">sources</span> <span class="o">=</span> <span class="p">[]</span>
-    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">kind</span><span class="p">,</span> <span class="n">times</span> <span class="ow">in</span> <span class="n">candidates</span><span class="p">:</span>
-        <span class="n">times</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">times</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
-        <span class="n">times</span> <span class="o">=</span> <span class="n">times</span><span class="p">[(</span><span class="n">times</span> <span class="o">&gt;=</span> <span class="n">start</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">times</span> <span class="o">&lt;=</span> <span class="n">end</span><span class="p">)]</span>
-        <span class="k">if</span> <span class="n">times</span><span class="o">.</span><span class="n">size</span><span class="p">:</span>
-            <span class="n">sources</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">SolverStopSource</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">kind</span><span class="p">,</span> <span class="n">times</span><span class="o">=</span><span class="n">times</span><span class="p">))</span>
-    <span class="n">all_times</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">)]</span> <span class="o">+</span> <span class="p">[</span><span class="n">s</span><span class="o">.</span><span class="n">times</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">sources</span><span class="p">]))</span>
-    <span class="k">return</span> <span class="n">all_times</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">sources</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="solver_stops">
+<a class="viewcode-back" href="../../../autoapi/hybrax/format/mechanistic/index.html#hybrax.format.mechanistic.solver_stops">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">solver_stops</span><span class="p">(</span><span class="n">process</span><span class="p">:</span> <span class="n">BioProcess</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return the times an adaptive solver must step onto.</span>
+
+<span class="sd">    At these times the ODE right-hand side jumps or kinks, so the solver should</span>
+<span class="sd">    stop exactly there instead of stepping across them (``hybrax.train`` passes</span>
+<span class="sd">    them to diffrax as ``PIDController(jump_ts=...)``). They are the</span>
+<span class="sd">    ``"jump"``, ``"kink"`` and ``"other"`` entries of :func:`discrete_events`:</span>
+<span class="sd">    the `kink_times` of controlled continuous flows (not their `jump_times`,</span>
+<span class="sd">    which must be empty), the `jump_times` and `kink_times` of controlled</span>
+<span class="sd">    process variables, and `process.other_discrete_events`. See</span>
+<span class="sd">    :func:`discrete_events` for details, including controls stored as raw</span>
+<span class="sd">    samples, whose samples are not stops: fit such a control, or declare its</span>
+<span class="sd">    critical times (as `kink_times` of a cumulative flow, which must have no</span>
+<span class="sd">    `jump_times`, or as `jump_times`/`kink_times` of a process variable).</span>
+
+<span class="sd">    Bolus and sampling times are not stops: the solve applies them as state</span>
+<span class="sd">    jumps between segments. Times outside the closed time axis are dropped.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        The sorted unique stop times as a float64 array, empty if there are none.</span>
+<span class="sd">    """</span>
+    <span class="n">times</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="n">e</span><span class="o">.</span><span class="n">time</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">discrete_events</span><span class="p">(</span><span class="n">process</span><span class="p">)</span> <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">kind</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"jump"</span><span class="p">,</span> <span class="s2">"kink"</span><span class="p">,</span> <span class="s2">"other"</span><span class="p">)</span>
+    <span class="p">]</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">times</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">))</span></div>
 
 
 

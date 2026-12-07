@@ -390,8 +390,6 @@ overview of what Hybrax can do, see the
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
-<span class="kn">import</span><span class="w"> </span><span class="nn">jax.numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jnp</span>
-
 <span class="kn">from</span><span class="w"> </span><span class="nn">._logging</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_logger</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.time_series</span><span class="w"> </span><span class="kn">import</span> <span class="n">TimeSeries</span>
 
@@ -508,22 +506,21 @@ overview of what Hybrax can do, see the
 <span class="c1"># TODO for later: standardize unit spelling so it might be used for unit checks</span>
 
 
-<div class="viewcode-block" id="DiscreteEvents">
-<a class="viewcode-back" href="../../../autoapi/hybrax/format/dataclasses/index.html#hybrax.format.dataclasses.DiscreteEvents">[docs]</a>
-<span class="nd">@dataclass</span>
-<span class="k">class</span><span class="w"> </span><span class="nc">DiscreteEvents</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Sorted, unique event times with optional labels and metadata.</span>
+<div class="viewcode-block" id="OtherDiscreteEvent">
+<a class="viewcode-back" href="../../../autoapi/hybrax/format/dataclasses/index.html#hybrax.format.dataclasses.OtherDiscreteEvent">[docs]</a>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">OtherDiscreteEvent</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""An extra time where a solver should stop, in `BioProcess.other_discrete_events`.</span>
 
-<span class="sd">    As `BioProcess.other_discrete_events`, the times are extra stops for the</span>
-<span class="sd">    adaptive solver. List only stops that neither a discrete volume change nor a</span>
-<span class="sd">    control's `jump_times`/`kink_times` already gives: bolus and sampling times</span>
-<span class="sd">    come from the discrete volume changes, which the solve applies as state jumps,</span>
-<span class="sd">    and control discontinuities come from the series' `jump_times`/`kink_times`.</span>
+<span class="sd">    List only stops that neither a discrete volume change nor a control's</span>
+<span class="sd">    `jump_times`/`kink_times` already gives: bolus and sampling times come from the</span>
+<span class="sd">    discrete volume changes, which the solve applies as state jumps, and control</span>
+<span class="sd">    discontinuities come from the series' `jump_times`/`kink_times`. `label` is</span>
+<span class="sd">    free text for people, e.g. ``"induction"``.</span>
 <span class="sd">    """</span>
 
-    <span class="n">times</span><span class="p">:</span> <span class="n">jnp</span><span class="o">.</span><span class="n">ndarray</span>  <span class="c1"># sorted, unique event times</span>
-    <span class="n">labels</span><span class="p">:</span> <span class="nb">list</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-    <span class="n">metadata</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span></div>
+    <span class="n">time</span><span class="p">:</span> <span class="nb">float</span>
+    <span class="n">label</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span></div>
 
 
 
@@ -988,7 +985,7 @@ overview of what Hybrax can do, see the
 <span class="sd">    ``reaction_ode`` auto-generates from ``reactor_medium``/</span>
 <span class="sd">    ``process_variables`` if not supplied; see</span>
 <span class="sd">    ``_auto_generate_reaction_ode``. ``other_discrete_events`` lists extra</span>
-<span class="sd">    solver stop times; see `DiscreteEvents` for what belongs there.</span>
+<span class="sd">    solver stop times; see `OtherDiscreteEvent` for what belongs there.</span>
 <span class="sd">    """</span>
 
     <span class="n">metadata</span><span class="p">:</span> <span class="n">BioProcessMetadata</span> <span class="o">|</span> <span class="kc">None</span>
@@ -996,7 +993,7 @@ overview of what Hybrax can do, see the
     <span class="n">volume</span><span class="p">:</span> <span class="n">Volume</span>
     <span class="n">reactor_medium</span><span class="p">:</span> <span class="n">ReactorMedium</span>
     <span class="n">process_variables</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">ProcessVariable</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
-    <span class="n">other_discrete_events</span><span class="p">:</span> <span class="n">DiscreteEvents</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">other_discrete_events</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">OtherDiscreteEvent</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
     <span class="n">reaction_ode</span><span class="p">:</span> <span class="n">ReactionOde</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">pseudobatch_transform</span><span class="p">:</span> <span class="n">PseudobatchTransform</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 

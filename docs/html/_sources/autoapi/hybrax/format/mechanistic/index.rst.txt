@@ -12,9 +12,9 @@ hybrax.format.mechanistic
    modules are fully JAX-jittable via ``equinox.filter_jit``.
 
    Public API: :func:`get_process_ordering`, :func:`get_control_splines`,
-   :func:`build_rhs_ode`, :func:`extract_discrete_events`, :func:`solver_stops`,
-   :func:`build_state_splines`, :func:`build_algebraic_func`. See each
-   function's own docstring for its call signature and output layout.
+   :func:`build_rhs_ode`, :func:`extract_volume_events`, :func:`discrete_events`,
+   :func:`solver_stops`, :func:`build_state_splines`, :func:`build_algebraic_func`.
+   See each function's own docstring for its call signature and output layout.
 
    Forward integration of the process lives in ``hybrax.train``; this module does
    not integrate. Rate inversion (recovering rate values from state splines)
@@ -28,8 +28,8 @@ Classes
 .. autoapisummary::
 
    hybrax.format.mechanistic.ControlSplines
+   hybrax.format.mechanistic.DiscreteEvent
    hybrax.format.mechanistic.RhsOde
-   hybrax.format.mechanistic.SolverStopSource
 
 
 Functions
@@ -40,7 +40,8 @@ Functions
    hybrax.format.mechanistic.build_algebraic_func
    hybrax.format.mechanistic.build_rhs_ode
    hybrax.format.mechanistic.build_state_splines
-   hybrax.format.mechanistic.extract_discrete_events
+   hybrax.format.mechanistic.discrete_events
+   hybrax.format.mechanistic.extract_volume_events
    hybrax.format.mechanistic.get_control_splines
    hybrax.format.mechanistic.get_process_ordering
    hybrax.format.mechanistic.solver_stops
@@ -78,6 +79,36 @@ Module Contents
 
    .. py:attribute:: name_controlled_PVs
       :type:  tuple[str, ...]
+
+
+.. py:class:: DiscreteEvent
+
+   One discrete time of a process, as listed by :func:`discrete_events`.
+
+   `kind` is ``"bolus"`` or ``"sample"`` for a discrete volume change,
+   ``"jump"`` or ``"kink"`` for a time in a control's `jump_times` or
+   `kink_times`, and ``"other"`` for an entry of
+   `BioProcess.other_discrete_events`. `source` is the volume change's or
+   control trace's name, or ``"other_discrete_events"``. `label` is the label of
+   an ``"other"`` event and ``None`` otherwise.
+
+
+   .. py:attribute:: kind
+      :type:  Literal['bolus', 'sample', 'jump', 'kink', 'other']
+
+
+   .. py:attribute:: label
+      :type:  str | None
+      :value: None
+
+
+
+   .. py:attribute:: source
+      :type:  str
+
+
+   .. py:attribute:: time
+      :type:  float
 
 
 .. py:class:: RhsOde
@@ -171,27 +202,6 @@ Module Contents
       :type:  jax.numpy.ndarray
 
 
-.. py:class:: SolverStopSource
-
-   Stop times from one source, as returned by :func:`solver_stops`.
-
-   `name` is the control trace's name, or ``"other_discrete_events"``. `kind` is
-   ``"jump"`` or ``"kink"`` for a trace's `jump_times` or `kink_times`, and
-   ``"event"`` for `other_discrete_events`.
-
-
-   .. py:attribute:: kind
-      :type:  Literal['jump', 'kink', 'event']
-
-
-   .. py:attribute:: name
-      :type:  str
-
-
-   .. py:attribute:: times
-      :type:  numpy.ndarray
-
-
 .. py:function:: build_algebraic_func(process, ordering = None)
 
    Build a callable that evaluates the ``reaction_ode.algebraic``
@@ -229,21 +239,56 @@ Module Contents
    in ``ordering.name_modeled_RMCs + ordering.name_modeled_PVs``.
 
 
-.. py:function:: extract_discrete_events(process, ordering)
+.. py:function:: discrete_events(process)
 
-   Extract sampling and bolus-feed events from *process*.
+   List every discrete time of *process*.
+
+   These are the times where its state or ODE right-hand side jumps or kinks:
+
+   - ``"bolus"`` and ``"sample"``: the discrete volume changes, which the solve
+     applies as state jumps between segments.
+   - ``"kink"``: the `kink_times` of controlled continuous Inflows and Outflows.
+     A kink in a cumulative flow is a jump in the rate the right-hand side
+     uses. Their `jump_times` are not read: `hybrax.format.validate_breaks`
+     requires them to be empty, because the solve cannot apply a value step in
+     a continuous flow.
+   - ``"jump"`` and ``"kink"``: the `jump_times` and `kink_times` of controlled
+     process variables: a jump or kink there is one in the right-hand side's
+     input.
+   - ``"other"``: the entries of `process.other_discrete_events`.
+
+   Only controls stored as a `TimeSeries` count. Ordinary spline knots are not
+   listed, as they are smooth enough, and neither are the samples of a control
+   stored as raw samples: its linear interpolation can change the rate at every
+   sample, but only its declared `jump_times`/`kink_times` are listed. Times
+   outside the closed time axis are dropped.
+
+   Unlike :func:`get_process_ordering` and :func:`extract_volume_events`, this
+   runs no other checks (e.g. a bolus without `feed_medium` is listed), so that
+   inspecting a broken process still works.
+
+   :returns: volume changes, then
+             flows, then process variables (each in the process's order), then
+             `other_discrete_events`. A time can appear several times.
+   :rtype: The events sorted by time. Ties keep source order
+
+
+.. py:function:: extract_volume_events(process, ordering)
+
+   Extract the sampling and bolus events of *process*'s volume changes.
 
    Each event dict carries:
 
    - ``t`` (float): event time
-   - ``kind`` (str): ``'sample'`` or ``'bolus_feed'``
+   - ``kind`` (str): ``'sample'`` or ``'bolus'``
    - ``dV`` (float): signed volume change (positive = add, negative = remove)
    - ``Cin`` (jnp.ndarray | None): feed composition aligned with
      ``ordering.name_modeled_RMCs`` (None for sampling events)
    - ``source`` (str): originating volume-change name
 
    Events are sorted by time; sampling precedes bolus feeds at the same
-   timestamp. At most one sample and one bolus per timestamp.
+   timestamp. At most one sample and one bolus per timestamp. A bolus needs
+   its Inflow's ``feed_medium``.
 
 
 .. py:function:: get_control_splines(process, ordering = None)
@@ -259,7 +304,7 @@ Module Contents
    Build the canonical :class:`ProcessOrdering` for a process.
 
    All other mechanistic factories (``get_control_splines``,
-   ``build_rhs_ode``, ``extract_discrete_events``, ``build_state_splines``)
+   ``build_rhs_ode``, ``extract_volume_events``, ``build_state_splines``)
    consume this object so every state/control/rate vector has the same
    layout.
 
@@ -279,34 +324,23 @@ Module Contents
 
 .. py:function:: solver_stops(process)
 
-   Return the times an adaptive solver must step onto, with their sources.
+   Return the times an adaptive solver must step onto.
 
    At these times the ODE right-hand side jumps or kinks, so the solver should
    stop exactly there instead of stepping across them (``hybrax.train`` passes
-   them to diffrax as ``PIDController(jump_ts=...)``). They are the union of:
+   them to diffrax as ``PIDController(jump_ts=...)``). They are the
+   ``"jump"``, ``"kink"`` and ``"other"`` entries of :func:`discrete_events`:
+   the `kink_times` of controlled continuous flows (not their `jump_times`,
+   which must be empty), the `jump_times` and `kink_times` of controlled
+   process variables, and `process.other_discrete_events`. See
+   :func:`discrete_events` for details, including controls stored as raw
+   samples, whose samples are not stops: fit such a control, or declare its
+   critical times (as `kink_times` of a cumulative flow, which must have no
+   `jump_times`, or as `jump_times`/`kink_times` of a process variable).
 
-   - the `kink_times` of controlled continuous Inflows and Outflows. A kink in
-     a cumulative flow is a jump in the rate the right-hand side uses. Their
-     `jump_times` are not read: `hybrax.format.validate_breaks` requires them
-     to be empty, because the solve cannot apply a value step in a continuous
-     flow.
-   - the `jump_times` and `kink_times` of controlled process variables: a jump
-     or kink there is one in the right-hand side's input.
-   - the times of `process.other_discrete_events`.
+   Bolus and sampling times are not stops: the solve applies them as state
+   jumps between segments. Times outside the closed time axis are dropped.
 
-   Not included: ordinary spline knots, which are smooth enough, and the
-   samples of a control stored as raw samples. Its linear interpolation can
-   change the rate at every sample, but only its declared `jump_times`/`kink_times`
-   become stops: fit such a control, or declare its critical times (as
-   `kink_times` of a cumulative flow, which must have no `jump_times`, or as
-   `jump_times`/`kink_times` of a process variable). Bolus and sampling
-   times are not stops either: the solve applies them as state jumps between
-   segments. Times outside the closed time axis are dropped.
-
-   :returns: the sorted unique stop times, and one
-             :class:`SolverStopSource` per trace and kind that contributes times:
-             volume changes, then process variables, each in the process's order,
-             then `other_discrete_events`. A time can appear in several sources.
-   :rtype: ``(times, sources)``
+   :returns: The sorted unique stop times as a float64 array, empty if there are none.
 
 

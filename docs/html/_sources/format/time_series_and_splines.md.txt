@@ -181,9 +181,10 @@ A real fed-batch trace is not smooth: a bolus makes it jump. Fitting one polynom
 across a discontinuity produces a spline that is wrong on both sides.
 
 So when you pass explicit `boundaries=` to `fit_timeseries_spline`, it fits **per
-segment** and lists the interior boundaries in the result's `jump_times`. The helpers
-`detect_discrete_state_events`, `make_segment_boundaries` and `split_timeseries` build
-such boundaries from the process's own volume changes. The
+segment** and lists the interior boundaries in the result's `jump_times`. To build
+such boundaries from the process's own volume changes, pass the times of the `bolus`
+and `sample` entries of `hxf.discrete_events(process)` to
+`hxf.splines.make_segment_boundaries`; `split_timeseries` splits a series at them. The
 pseudobatch path does not segment: it transforms the measurements so the jump is
 removed, then fits one spline to all of them, and the backtransform restores the jump.
 

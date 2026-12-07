@@ -629,8 +629,8 @@ feed composition matrix: (1, 4) (feeds x species)
 returns <code class="docutils literal notranslate"><span class="pre">d(state)/dt</span></code>. It does <strong>not</strong> integrate: hybrax.format has no solver. Handing it to
 a solver is <a class="reference internal" href="../train/index.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">hybrax.train</span></code></span></a>’s job.</p>
 <p>Related helpers, for when you are building your own integrator:
-<code class="docutils literal notranslate"><span class="pre">build_algebraic_func</span></code> (evaluate the algebraic block alone), <code class="docutils literal notranslate"><span class="pre">extract_discrete_events</span></code>
-(the event times and jumps), <code class="docutils literal notranslate"><span class="pre">build_state_splines</span></code>.</p>
+<code class="docutils literal notranslate"><span class="pre">build_algebraic_func</span></code> (evaluate the algebraic block alone), <code class="docutils literal notranslate"><span class="pre">extract_volume_events</span></code>
+(the bolus and sampling times and volume jumps), <code class="docutils literal notranslate"><span class="pre">build_state_splines</span></code>.</p>
 </section>
 <section id="gotchas">
 <h2>Gotchas<a class="headerlink" href="#gotchas" title="Link to this heading">¶</a></h2>

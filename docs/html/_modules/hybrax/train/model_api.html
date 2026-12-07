@@ -1759,9 +1759,10 @@ overview of what Hybrax can do, see the
     <span class="c1"># Dense counterpart of ``RAW_V_unclamped``.</span>
     <span class="n">dense_RAW_V_unclamped</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">dense_auxiliary</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-    <span class="c1"># (dense_grid_n,) bool: True for dense rows at/before the solve's failure time,</span>
-    <span class="c1"># False for post-failure rows (whose trajectory values are a finite fallback, not</span>
-    <span class="c1"># real predictions). All-True when the solve succeeded. Gate dense penalties</span>
+    <span class="c1"># (dense_grid_n,) bool: True for dense rows the solve reached at/before its</span>
+    <span class="c1"># failure time, False for the others (whose trajectory values are a finite</span>
+    <span class="c1"># fallback, not real predictions). All-True when the solve succeeded. Gate dense</span>
+    <span class="c1"># penalties</span>
     <span class="c1"># (smoothness, curvature, bounds over the dense grid) by this the way measurement</span>
     <span class="c1"># terms use ``mask_measured``. ``None`` when the dense grid is disabled.</span>
     <span class="n">dense_valid_time</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span></div>

@@ -600,9 +600,10 @@ does not.</p>
 <p>A real fed-batch trace is not smooth: a bolus makes it jump. Fitting one polynomial
 across a discontinuity produces a spline that is wrong on both sides.</p>
 <p>So when you pass explicit <code class="docutils literal notranslate"><span class="pre">boundaries=</span></code> to <code class="docutils literal notranslate"><span class="pre">fit_timeseries_spline</span></code>, it fits <strong>per
-segment</strong> and lists the interior boundaries in the result’s <code class="docutils literal notranslate"><span class="pre">jump_times</span></code>. The helpers
-<code class="docutils literal notranslate"><span class="pre">detect_discrete_state_events</span></code>, <code class="docutils literal notranslate"><span class="pre">make_segment_boundaries</span></code> and <code class="docutils literal notranslate"><span class="pre">split_timeseries</span></code> build
-such boundaries from the process’s own volume changes. The
+segment</strong> and lists the interior boundaries in the result’s <code class="docutils literal notranslate"><span class="pre">jump_times</span></code>. To build
+such boundaries from the process’s own volume changes, pass the times of the <code class="docutils literal notranslate"><span class="pre">bolus</span></code>
+and <code class="docutils literal notranslate"><span class="pre">sample</span></code> entries of <code class="docutils literal notranslate"><span class="pre">hxf.discrete_events(process)</span></code> to
+<code class="docutils literal notranslate"><span class="pre">hxf.splines.make_segment_boundaries</span></code>; <code class="docutils literal notranslate"><span class="pre">split_timeseries</span></code> splits a series at them. The
 pseudobatch path does not segment: it transforms the measurements so the jump is
 removed, then fits one spline to all of them, and the backtransform restores the jump.</p>
 </section>

@@ -126,13 +126,19 @@ Module Contents
    Return the piece index for time t with continuity-side semantics.
 
 
-.. py:function:: piece_rate_candidates(breaks, coeffs, lower, upper)
+.. py:function:: piece_rate_candidates(breaks, coeffs, lower, upper, side)
 
    Return first-derivative values where its extrema over [lower, upper] occur.
 
-   For each piece overlapping the interval, the rate is evaluated at the clipped
-   piece ends and at real interior roots of its second derivative. The minimum
-   and maximum of the result are the exact extrema of the rate.
+   The rate is the one that evaluation with continuity `side` gives
+   (`piece_index`): at a break, the rate of the piece `side` selects. The
+   interval is first clipped to the breaks. Each piece that overlaps it on a
+   positive width contributes its rate at the clipped piece ends and at real
+   interior roots of its second derivative; at a break inside the interval
+   these are the rate's one-sided limits. The rates at `lower` and `upper`
+   come from the pieces `side` selects there, which may touch the interval
+   only at that point. The minimum and maximum of the result are the exact
+   infimum and supremum of the rate.
 
 
 .. py:function:: rebase_piece(coeff_row, shift)

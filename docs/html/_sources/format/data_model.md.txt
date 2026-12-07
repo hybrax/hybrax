@@ -33,7 +33,7 @@ BioProcess
   ├── volume                Volume(initial_volume, unit, volume_changes)
   ├── reactor_medium        ReactorMedium(name, density, …, components)
   ├── process_variables     {name: ProcessVariable} = {}
-  ├── other_discrete_events Optional[DiscreteEvents] = None
+  ├── other_discrete_events [OtherDiscreteEvent(time, label)] = []
   ├── reaction_ode        Optional[ReactionOde(algebraic, rates, derivatives)] = None
   └── pseudobatch_transform Optional[PseudobatchTransform] = None
 ```
@@ -213,12 +213,15 @@ is listed in the [API reference](../autoapi/hybrax/format/dataclasses/index).
 
 ### `other_discrete_events`
 
-`DiscreteEvents` lists extra stop times for the adaptive solver. The solve already
+A list of `OtherDiscreteEvent(time, label)`: extra stop times for the adaptive
+solver, each with an optional label. The solve already
 restarts at every bolus and sampling time from `volume.volume_changes`, and stops at
 the controls' `jump_times` and `kink_times`. List only stops that neither gives.
-`hxf.mechanistic.solver_stops(process)` returns the stops from controls and
-`other_discrete_events`, and `hxf.format_solver_stops(process)` summarizes them by
-source. See
+`hxf.discrete_events(process)` lists every discrete time of a process with its
+kind (`bolus`, `sample`, `jump`, `kink` or `other`) and source, and
+`hxf.print_process_events(process)` prints a summary by source.
+`hxf.mechanistic.solver_stops(process)` returns just the times where a solver should
+stop: the jumps, kinks and other events. See
 [Volume, feeds and events](volume_feeds_events.md) for where bolus and sampling events
 live.
 

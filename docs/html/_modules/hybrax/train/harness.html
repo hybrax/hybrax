@@ -2198,7 +2198,9 @@ overview of what Hybrax can do, see the
             <span class="k">return</span> <span class="kc">False</span>
         <span class="n">times</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">store</span><span class="o">.</span><span class="n">t_measured</span><span class="p">[</span><span class="n">batch_indices</span><span class="p">])</span>
         <span class="n">mask</span> <span class="o">=</span> <span class="n">store</span><span class="o">.</span><span class="n">mask_measured</span><span class="p">[</span><span class="n">batch_indices</span><span class="p">]</span>
-        <span class="c1"># Match the trainer's failure cutoff and exclude the initial condition.</span>
+        <span class="c1"># Approximate the trainer's validity by its time cutoff alone (the trainer</span>
+        <span class="c1"># also drops unwritten rows inside the cutoff tolerance) and exclude the</span>
+        <span class="c1"># initial condition.</span>
         <span class="n">usable_rows</span> <span class="o">=</span> <span class="p">(</span><span class="n">times</span> <span class="o">&gt;</span> <span class="n">times</span><span class="p">[:,</span> <span class="p">:</span><span class="mi">1</span><span class="p">])</span> <span class="o">&amp;</span> <span class="n">within_fail_time</span><span class="p">(</span>
             <span class="n">times</span><span class="p">,</span> <span class="n">fail_times</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span>
         <span class="p">)</span>

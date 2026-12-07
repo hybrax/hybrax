@@ -884,7 +884,8 @@ overview of what Hybrax can do, see the
 <span class="sd">    the callbacks solve applies them as state jumps from the `*_event_*`</span>
 <span class="sd">    arrays. `jump_ts` carries the vector-field discontinuity times for the</span>
 <span class="sd">    adaptive solver, from :func:`hybrax.format.mechanistic.solver_stops`: the</span>
-<span class="sd">    controls' `jump_times`/`kink_times` and `BioProcess.other_discrete_events`.</span>
+<span class="sd">    controls' `jump_times`/`kink_times` and the `BioProcess.other_discrete_events`</span>
+<span class="sd">    times.</span>
 
 <span class="sd">    All non-array fields are ``eqx.field(static=True)`` so they live in</span>
 <span class="sd">    the pytree treedef rather than as dynamic leaves.</span>
@@ -1529,7 +1530,7 @@ overview of what Hybrax can do, see the
             <span class="n">spline_payload</span> <span class="o">=</span> <span class="n">build_spline_payload</span><span class="p">(</span>
                 <span class="p">[</span><span class="n">bundle</span><span class="o">.</span><span class="n">sources_by_name</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">spline_names</span><span class="p">]</span>
             <span class="p">)</span>
-            <span class="n">jump_ts</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">solver_stops</span><span class="p">(</span><span class="n">process</span><span class="p">)</span>
+            <span class="n">jump_ts</span> <span class="o">=</span> <span class="n">solver_stops</span><span class="p">(</span><span class="n">process</span><span class="p">)</span>
             <span class="n">event_metadata_by_process</span><span class="p">[</span><span class="n">process_name</span><span class="p">]</span> <span class="o">=</span> <span class="n">event_md</span>
             <span class="n">linear_payloads</span><span class="p">[</span><span class="n">process_name</span><span class="p">]</span> <span class="o">=</span> <span class="n">payload</span>
             <span class="n">spline_payloads</span><span class="p">[</span><span class="n">process_name</span><span class="p">]</span> <span class="o">=</span> <span class="n">spline_payload</span>

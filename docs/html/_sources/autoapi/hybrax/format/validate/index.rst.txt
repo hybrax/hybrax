@@ -49,10 +49,13 @@ Module Contents
 
    An Inflow's cumulative volume must not decrease and an Outflow's must not
    increase. A spline is checked by its rate over the closed interval
-   `[start, end]`, which may have the wrong sign by the slope tolerance of
-   `break_tolerances` (fitted monotone splines keep roundoff-level rates of
-   the wrong sign on flat stretches). Raw samples are checked by their value
-   steps, exactly. Non-finite samples, coefficients or rates are an error.
+   `[start, end]`, as evaluation with its `continuity_side` gives it at
+   breaks (`piece_rate_candidates`); the part of the interval outside the
+   breaks, where evaluation extrapolates, is not checked. The rate may have
+   the wrong sign by the slope tolerance of `break_tolerances` (fitted
+   monotone splines keep roundoff-level rates of the wrong sign on flat
+   stretches). Raw samples are checked by their value steps, exactly.
+   Non-finite samples, coefficients or rates are an error.
 
    :returns: An error message, or `None` if the direction holds.
 
@@ -215,7 +218,7 @@ Module Contents
 
 .. py:function:: validate_other_discrete_events(process)
 
-   Check event time shape, ordering, bounds, and label count.
+   Check event time ordering and bounds.
 
 
 .. py:function:: validate_outflow_retention(process)
@@ -328,12 +331,18 @@ Module Contents
 
 .. py:function:: validate_volume_change_sign(volume_change)
 
-   Verify that a volume change has correct sign for its type.
+   Verify that a volume change's samples have the sign of its type.
+
+   The samples are per-event volumes for a discrete change and cumulative
+   volumes for a continuous one. This checks their sign only; whether a
+   cumulative volume runs the right way is `validate_cumulative_direction`.
 
    For a ``Inflow`` all values must be ≥ 0.
    For a ``Outflow`` all values must be ≤ 0.
    If the concrete type is unknown, fall back to verifying that the change is
    purely positive or purely negative (never mixed).
+   A series without samples is skipped; `validate_timeseries_shape` rejects
+   it in `validate_process`.
 
    :param volume_change: Inflow or Outflow object.
 

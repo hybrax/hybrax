@@ -435,7 +435,7 @@ overview of what Hybrax can do, see the
 <td><p>Check that reactor medium measurement times are not slightly offset from</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.validate.validate_other_discrete_events" title="hybrax.format.validate.validate_other_discrete_events"><code class="xref py py-obj docutils literal notranslate"><span class="pre">validate_other_discrete_events</span></code></a>(process)</p></td>
-<td><p>Check event time shape, ordering, bounds, and label count.</p></td>
+<td><p>Check event time ordering and bounds.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.validate.validate_outflow_retention" title="hybrax.format.validate.validate_outflow_retention"><code class="xref py py-obj docutils literal notranslate"><span class="pre">validate_outflow_retention</span></code></a>(process)</p></td>
 <td><p>For every Outflow's <code class="docutils literal notranslate"><span class="pre">retention</span></code>, every key must be a declared</p></td>
@@ -459,7 +459,7 @@ overview of what Hybrax can do, see the
 <td><p>Check timestamps against valid inclusive time-axis bounds.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.validate.validate_volume_change_sign" title="hybrax.format.validate.validate_volume_change_sign"><code class="xref py py-obj docutils literal notranslate"><span class="pre">validate_volume_change_sign</span></code></a>(volume_change)</p></td>
-<td><p>Verify that a volume change has correct sign for its type.</p></td>
+<td><p>Verify that a volume change's samples have the sign of its type.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.validate.validate_volume_change_states" title="hybrax.format.validate.validate_volume_change_states"><code class="xref py py-obj docutils literal notranslate"><span class="pre">validate_volume_change_states</span></code></a>(process)</p></td>
 <td><p>For every <em>positive</em> volume change, verify that explicitly declared feed</p></td>
@@ -482,10 +482,13 @@ overview of what Hybrax can do, see the
 <dd><p>Return why a continuous flow’s cumulative trace runs the wrong way.</p>
 <p>An Inflow’s cumulative volume must not decrease and an Outflow’s must not
 increase. A spline is checked by its rate over the closed interval
-<code class="code docutils literal notranslate"><span class="pre">[start,</span> <span class="pre">end]</span></code>, which may have the wrong sign by the slope tolerance of
-<code class="code docutils literal notranslate"><span class="pre">break_tolerances</span></code> (fitted monotone splines keep roundoff-level rates of
-the wrong sign on flat stretches). Raw samples are checked by their value
-steps, exactly. Non-finite samples, coefficients or rates are an error.</p>
+<code class="code docutils literal notranslate"><span class="pre">[start,</span> <span class="pre">end]</span></code>, as evaluation with its <code class="code docutils literal notranslate"><span class="pre">continuity_side</span></code> gives it at
+breaks (<code class="code docutils literal notranslate"><span class="pre">piece_rate_candidates</span></code>); the part of the interval outside the
+breaks, where evaluation extrapolates, is not checked. The rate may have
+the wrong sign by the slope tolerance of <code class="code docutils literal notranslate"><span class="pre">break_tolerances</span></code> (fitted
+monotone splines keep roundoff-level rates of the wrong sign on flat
+stretches). Raw samples are checked by their value steps, exactly.
+Non-finite samples, coefficients or rates are an error.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p>An error message, or <code class="code docutils literal notranslate"><span class="pre">None</span></code> if the direction holds.</p>
@@ -749,7 +752,7 @@ that is considered “suspiciously close”.  Default is <code class="docutils l
 <dl class="py function">
 <dt class="sig sig-object py" id="hybrax.format.validate.validate_other_discrete_events">
 <span class="sig-prename descclassname"><span class="pre">hybrax.format.validate.</span></span><span class="sig-name descname"><span class="pre">validate_other_discrete_events</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">process</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/format/validate.html#validate_other_discrete_events"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.format.validate.validate_other_discrete_events" title="Link to this definition">¶</a></dt>
-<dd><p>Check event time shape, ordering, bounds, and label count.</p>
+<dd><p>Check event time ordering and bounds.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>process</strong> (<a class="reference internal" href="../dataclasses/index.html#hybrax.format.dataclasses.BioProcess" title="hybrax.format.dataclasses.BioProcess"><em>hybrax.format.dataclasses.BioProcess</em></a>)</p>
@@ -933,11 +936,16 @@ zero or one process trivially pass.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="hybrax.format.validate.validate_volume_change_sign">
 <span class="sig-prename descclassname"><span class="pre">hybrax.format.validate.</span></span><span class="sig-name descname"><span class="pre">validate_volume_change_sign</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">volume_change</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/format/validate.html#validate_volume_change_sign"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.format.validate.validate_volume_change_sign" title="Link to this definition">¶</a></dt>
-<dd><p>Verify that a volume change has correct sign for its type.</p>
+<dd><p>Verify that a volume change’s samples have the sign of its type.</p>
+<p>The samples are per-event volumes for a discrete change and cumulative
+volumes for a continuous one. This checks their sign only; whether a
+cumulative volume runs the right way is <code class="code docutils literal notranslate"><span class="pre">validate_cumulative_direction</span></code>.</p>
 <p>For a <code class="docutils literal notranslate"><span class="pre">Inflow</span></code> all values must be ≥ 0.
 For a <code class="docutils literal notranslate"><span class="pre">Outflow</span></code> all values must be ≤ 0.
 If the concrete type is unknown, fall back to verifying that the change is
-purely positive or purely negative (never mixed).</p>
+purely positive or purely negative (never mixed).
+A series without samples is skipped; <code class="code docutils literal notranslate"><span class="pre">validate_timeseries_shape</span></code> rejects
+it in <code class="code docutils literal notranslate"><span class="pre">validate_process</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>volume_change</strong> – Inflow or Outflow object.</p>

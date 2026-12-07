@@ -400,7 +400,6 @@ overview of what Hybrax can do, see the
 <span class="kn">from</span><span class="w"> </span><span class="nn">.constants</span><span class="w"> </span><span class="kn">import</span> <span class="n">DEFAULT_SOLVER</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.controls_store</span><span class="w"> </span><span class="kn">import</span> <span class="n">BATCH_ROW_FIELDS</span><span class="p">,</span> <span class="n">BatchControls</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.model_api</span><span class="w"> </span><span class="kn">import</span> <span class="n">LossInputs</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.physical_solve</span><span class="w"> </span><span class="kn">import</span> <span class="n">within_fail_time</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.training_data</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">BatchTrainingData</span><span class="p">,</span>
     <span class="n">replace_rhs_ode_process_matrices</span><span class="p">,</span>
@@ -467,16 +466,18 @@ overview of what Hybrax can do, see the
     <span class="n">solver</span><span class="p">:</span> <span class="n">diffrax</span><span class="o">.</span><span class="n">AbstractSolver</span> <span class="o">=</span> <span class="n">DEFAULT_SOLVER</span><span class="p">,</span>
     <span class="n">jump_ts</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">n_linspace</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">SaveOutputs</span><span class="p">,</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""Solve measurement grid once; return save-time observables and ``fail_time``.</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">SaveOutputs</span><span class="p">,</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span><span class="p">,</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Solve measurement grid once; return save-time observables, ``fail_time`` and</span>
+<span class="sd">    per-row validity.</span>
 
 <span class="sd">    `RAW_y0` is the physical-layout initial state. `solve_physical_states`</span>
 <span class="sd">    returns RAW states (physical columns, then any latent block), which</span>
 <span class="sd">    `wrapper.physical_save_outputs` turns into `SaveOutputs`.</span>
 <span class="sd">    `SaveOutputs.SCL_states` stays in physical public layout; rate fields are</span>
 <span class="sd">    RAW. `fail_time` is the scalar time of the first segment failure (`inf` if</span>
-<span class="sd">    the solve never bailed); the caller masks measurements at `t &gt; fail_time`</span>
-<span class="sd">    out of the loss. Those rows carry a finite `y0` placeholder here (the</span>
+<span class="sd">    the solve never bailed). `valid` marks the rows that are within that cutoff</span>
+<span class="sd">    and were written by the solve; the caller masks every other row out of the</span>
+<span class="sd">    loss and the exports. Those rows carry a finite `y0` placeholder here (the</span>
 <span class="sd">    loss-facing solve is sanitized), not a real prediction.</span>
 
 <span class="sd">    ``n_linspace`` counts the evenly-spaced points ``build_union_time_grid``</span>
@@ -491,7 +492,7 @@ overview of what Hybrax can do, see the
 
     <span class="n">n_meas_arr</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">n_measured</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span>
     <span class="n">t_eval</span> <span class="o">=</span> <span class="n">clamp_padded_time_rows</span><span class="p">(</span><span class="n">t_eval</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:],</span> <span class="n">n_meas_arr</span><span class="p">[</span><span class="kc">None</span><span class="p">])[</span><span class="mi">0</span><span class="p">]</span>
-    <span class="n">states</span><span class="p">,</span> <span class="n">fail_time</span> <span class="o">=</span> <span class="n">solve_physical_states</span><span class="p">(</span>
+    <span class="n">states</span><span class="p">,</span> <span class="n">fail_time</span><span class="p">,</span> <span class="n">valid</span> <span class="o">=</span> <span class="n">solve_physical_states</span><span class="p">(</span>
         <span class="n">wrapper</span><span class="p">,</span>
         <span class="n">t_eval</span><span class="o">=</span><span class="n">t_eval</span><span class="p">,</span>
         <span class="n">n_measured</span><span class="o">=</span><span class="n">n_meas_arr</span><span class="p">,</span>
@@ -503,7 +504,8 @@ overview of what Hybrax can do, see the
         <span class="n">jump_ts</span><span class="o">=</span><span class="n">jump_ts</span><span class="p">,</span>
         <span class="n">n_linspace</span><span class="o">=</span><span class="n">n_linspace</span><span class="p">,</span>
     <span class="p">)</span>
-    <span class="k">return</span> <span class="n">jax</span><span class="o">.</span><span class="n">vmap</span><span class="p">(</span><span class="n">wrapper</span><span class="o">.</span><span class="n">physical_save_outputs</span><span class="p">)(</span><span class="n">t_eval</span><span class="p">,</span> <span class="n">states</span><span class="p">),</span> <span class="n">fail_time</span>
+    <span class="n">save_outputs</span> <span class="o">=</span> <span class="n">jax</span><span class="o">.</span><span class="n">vmap</span><span class="p">(</span><span class="n">wrapper</span><span class="o">.</span><span class="n">physical_save_outputs</span><span class="p">)(</span><span class="n">t_eval</span><span class="p">,</span> <span class="n">states</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">save_outputs</span><span class="p">,</span> <span class="n">fail_time</span><span class="p">,</span> <span class="n">valid</span>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_BatchIndexedControls</span><span class="p">(</span><span class="n">eqx</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
@@ -632,7 +634,7 @@ overview of what Hybrax can do, see the
 
     <span class="k">if</span> <span class="n">dense_grid_n</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">prediction_grid_n</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="c1"># Measurement-grid-only path (unchanged behavior).</span>
-        <span class="n">save_outputs</span><span class="p">,</span> <span class="n">fail_time</span> <span class="o">=</span> <span class="n">_solve_measurement_save_outputs_on_grid</span><span class="p">(</span>
+        <span class="n">save_outputs</span><span class="p">,</span> <span class="n">fail_time</span><span class="p">,</span> <span class="n">valid</span> <span class="o">=</span> <span class="n">_solve_measurement_save_outputs_on_grid</span><span class="p">(</span>
             <span class="n">wrapper</span><span class="p">,</span>
             <span class="n">t_eval</span><span class="o">=</span><span class="n">t_measured</span><span class="p">,</span>
             <span class="n">n_measured</span><span class="o">=</span><span class="n">n_measured</span><span class="p">,</span>
@@ -651,6 +653,8 @@ overview of what Hybrax can do, see the
         <span class="n">prediction_t</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="n">prediction_save_outputs</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="n">prediction_valid</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">valid_time</span> <span class="o">=</span> <span class="n">valid</span>
+        <span class="n">dense_valid_time</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="k">else</span><span class="p">:</span>
         <span class="c1"># Dense/prediction path: solve ONCE on the union of the measurement grid,</span>
         <span class="c1"># the loss module's dense grid, and the forward prediction grid, then</span>
@@ -675,7 +679,7 @@ overview of what Hybrax can do, see the
                 <span class="kc">None</span> <span class="k">if</span> <span class="n">prediction_grid_n</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">int</span><span class="p">(</span><span class="n">prediction_grid_n</span><span class="p">)</span>
             <span class="p">),</span>
         <span class="p">)</span>
-        <span class="n">save_outputs</span><span class="p">,</span> <span class="n">fail_time</span> <span class="o">=</span> <span class="n">_solve_measurement_save_outputs_on_grid</span><span class="p">(</span>
+        <span class="n">save_outputs</span><span class="p">,</span> <span class="n">fail_time</span><span class="p">,</span> <span class="n">valid</span> <span class="o">=</span> <span class="n">_solve_measurement_save_outputs_on_grid</span><span class="p">(</span>
             <span class="n">wrapper</span><span class="p">,</span>
             <span class="n">t_eval</span><span class="o">=</span><span class="n">t_eval</span><span class="p">,</span>
             <span class="n">n_measured</span><span class="o">=</span><span class="n">t_eval</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
@@ -692,14 +696,18 @@ overview of what Hybrax can do, see the
         <span class="p">)</span>
         <span class="n">sample_save_outputs</span> <span class="o">=</span> <span class="n">jtu</span><span class="o">.</span><span class="n">tree_map</span><span class="p">(</span><span class="k">lambda</span> <span class="n">leaf</span><span class="p">:</span> <span class="n">leaf</span><span class="p">[</span><span class="n">sample_idx</span><span class="p">],</span> <span class="n">save_outputs</span><span class="p">)</span>
         <span class="n">meas_views</span> <span class="o">=</span> <span class="n">_views_from_save_outputs</span><span class="p">(</span><span class="n">sample_save_outputs</span><span class="p">)</span>
+        <span class="n">valid_time</span> <span class="o">=</span> <span class="n">valid</span><span class="p">[</span><span class="n">sample_idx</span><span class="p">]</span>
         <span class="k">if</span> <span class="n">dense_grid_n</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">dense_views</span> <span class="o">=</span> <span class="p">{</span><span class="n">key</span><span class="p">:</span> <span class="kc">None</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">meas_views</span><span class="p">}</span>
             <span class="n">dense_views</span><span class="p">[</span><span class="s2">"auxiliary"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+            <span class="n">dense_valid_time</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">dense_save_outputs</span> <span class="o">=</span> <span class="n">jtu</span><span class="o">.</span><span class="n">tree_map</span><span class="p">(</span>
                 <span class="k">lambda</span> <span class="n">leaf</span><span class="p">:</span> <span class="n">leaf</span><span class="p">[</span><span class="n">dense_idx</span><span class="p">],</span> <span class="n">save_outputs</span>
             <span class="p">)</span>
             <span class="n">dense_views</span> <span class="o">=</span> <span class="n">_views_from_save_outputs</span><span class="p">(</span><span class="n">dense_save_outputs</span><span class="p">)</span>
+            <span class="c1"># The dense grid has no other failure mask.</span>
+            <span class="n">dense_valid_time</span> <span class="o">=</span> <span class="n">valid</span><span class="p">[</span><span class="n">dense_idx</span><span class="p">]</span>
         <span class="k">if</span> <span class="n">prediction_grid_n</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">prediction_save_outputs</span> <span class="o">=</span> <span class="kc">None</span>
             <span class="n">prediction_valid</span> <span class="o">=</span> <span class="kc">None</span>
@@ -715,27 +723,20 @@ overview of what Hybrax can do, see the
             <span class="n">prediction_save_outputs</span> <span class="o">=</span> <span class="n">jtu</span><span class="o">.</span><span class="n">tree_map</span><span class="p">(</span>
                 <span class="k">lambda</span> <span class="n">leaf</span><span class="p">:</span> <span class="n">leaf</span><span class="p">[</span><span class="n">export_idx</span><span class="p">],</span> <span class="n">save_outputs</span>
             <span class="p">)</span>
-            <span class="n">prediction_valid</span> <span class="o">=</span> <span class="n">within_fail_time</span><span class="p">(</span><span class="n">prediction_t</span><span class="p">,</span> <span class="n">fail_time</span><span class="p">)</span>
+            <span class="n">prediction_valid</span> <span class="o">=</span> <span class="n">valid</span><span class="p">[</span><span class="n">export_idx</span><span class="p">]</span>
 
     <span class="n">SCL_states</span> <span class="o">=</span> <span class="n">meas_views</span><span class="p">[</span><span class="s2">"SCL_states"</span><span class="p">]</span>
     <span class="c1"># target_state_indices selects measured states and modeled cumulative flows.</span>
     <span class="n">SCL_target_pred</span> <span class="o">=</span> <span class="n">SCL_states</span><span class="p">[:,</span> <span class="n">wrapper</span><span class="o">.</span><span class="n">target_state_indices</span><span class="p">]</span>
 
-    <span class="c1"># Drop measurement points past a segment failure: the loss-facing solve replaced</span>
-    <span class="c1"># those rows with a finite ``y0`` placeholder (not a real prediction), so without</span>
-    <span class="c1"># this mask they would enter the loss as bogus targets. Earlier good points are kept</span>
-    <span class="c1"># (their signal is valuable, esp. early in training). No-op on a healthy solve</span>
-    <span class="c1"># (``fail_time == inf``). ``within_fail_time`` owns the boundary tolerance.</span>
-    <span class="n">valid_time</span> <span class="o">=</span> <span class="n">within_fail_time</span><span class="p">(</span><span class="n">t_measured</span><span class="p">,</span> <span class="n">fail_time</span><span class="p">)</span>
+    <span class="c1"># Drop measurement points the solve did not validly reach (past a segment failure,</span>
+    <span class="c1"># or unwritten inside its boundary tolerance): the loss-facing solve replaced those</span>
+    <span class="c1"># rows with a finite ``y0`` placeholder (not a real prediction), so without this</span>
+    <span class="c1"># mask they would enter the loss as bogus targets. Earlier good points are kept</span>
+    <span class="c1"># (their signal is valuable, esp. early in training). No-op on a healthy solve.</span>
+    <span class="c1"># ``valid_time``, ``dense_valid_time`` and ``prediction_valid`` all come from the</span>
+    <span class="c1"># solve's own ``valid`` mask, indexed like the outputs they describe.</span>
     <span class="n">mask_measured</span> <span class="o">=</span> <span class="n">mask_measured</span> <span class="o">&amp;</span> <span class="n">valid_time</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span>
-
-    <span class="c1"># Same failure cutoff for the dense grid, which has no other failure mask. ``None``</span>
-    <span class="c1"># when the dense grid is disabled; all-True on a healthy solve (fail_time == inf).</span>
-    <span class="n">dense_valid_time</span> <span class="o">=</span> <span class="p">(</span>
-        <span class="kc">None</span>
-        <span class="k">if</span> <span class="n">dense_t</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">dense_views</span><span class="p">[</span><span class="s2">"SCL_states"</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span>
-        <span class="k">else</span> <span class="n">within_fail_time</span><span class="p">(</span><span class="n">dense_t</span><span class="p">,</span> <span class="n">fail_time</span><span class="p">)</span>
-    <span class="p">)</span>
 
     <span class="n">mask_any</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">mask_measured</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">SCL_states</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
     <span class="n">step_arr</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">step</span> <span class="k">if</span> <span class="n">step</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span>

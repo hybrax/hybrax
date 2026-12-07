@@ -102,6 +102,10 @@ Rejected outright:
   come from the discrete volume changes, control discontinuities from the series'
   `jump_times`/`kink_times`; list any other solver stop times under
   `other_discrete_events`;
+- an `other_discrete_events` value that is not a list, such as the old object form
+  (`{"times": [...], "labels": [...], "metadata": ...}`) or `null`: write a list of
+  `{"time": ..., "label": ...}` objects instead, with `label` optional, or `[]`
+  when there are no events;
 - a component whose concentration is already the transformed `pseudobatch_concentration`:
   the loader will not accept a transformed carrier where a raw one belongs.
 

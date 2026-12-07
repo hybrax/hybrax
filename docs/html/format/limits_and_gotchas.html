@@ -516,9 +516,9 @@ configured JAX yourself first, this changes it underneath you.</p></li>
 <code class="docutils literal notranslate"><span class="pre">volume.volume_changes</span></code> with <code class="docutils literal notranslate"><span class="pre">is_continuous=False</span></code>, and control discontinuities in
 the series’ <code class="docutils literal notranslate"><span class="pre">jump_times</span></code>/<code class="docutils literal notranslate"><span class="pre">kink_times</span></code>. Listing a time in <code class="docutils literal notranslate"><span class="pre">other_discrete_events</span></code>
 changes no state; use it only for stops neither of those gives.
-<code class="docutils literal notranslate"><span class="pre">format_solver_stops(process)</span></code>
-summarizes the stops by source (up to five times each), and
-<code class="docutils literal notranslate"><span class="pre">hxf.mechanistic.solver_stops(process)</span></code> returns all of them.</p></li>
+<code class="docutils literal notranslate"><span class="pre">hxf.print_process_events(process)</span></code> summarizes every discrete event by source and
+kind (up to five times each), and <code class="docutils literal notranslate"><span class="pre">hxf.mechanistic.solver_stops(process)</span></code> returns
+all the solver stop times.</p></li>
 </ul>
 </section>
 <section id="see-also">

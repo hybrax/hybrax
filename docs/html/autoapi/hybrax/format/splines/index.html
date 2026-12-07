@@ -458,34 +458,31 @@ rather than silently producing wrong numbers.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.splines.build_splines" title="hybrax.format.splines.build_splines"><code class="xref py py-obj docutils literal notranslate"><span class="pre">build_splines</span></code></a>(inputs[, process, species_name, ...])</p></td>
 <td><p>Build the runtime pseudobatch spline payload from</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.splines.detect_discrete_state_events" title="hybrax.format.splines.detect_discrete_state_events"><code class="xref py py-obj docutils literal notranslate"><span class="pre">detect_discrete_state_events</span></code></a>(process)</p></td>
-<td><p>Detect discrete event times from non-continuous VolumeChanges.</p></td>
-</tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.splines.evaluate_pseudobatch_transform" title="hybrax.format.splines.evaluate_pseudobatch_transform"><code class="xref py py-obj docutils literal notranslate"><span class="pre">evaluate_pseudobatch_transform</span></code></a>(process, component, times)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.splines.evaluate_pseudobatch_transform" title="hybrax.format.splines.evaluate_pseudobatch_transform"><code class="xref py py-obj docutils literal notranslate"><span class="pre">evaluate_pseudobatch_transform</span></code></a>(process, component, times)</p></td>
 <td><p>Evaluate stored pseudobatch c* as real concentration.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.splines.evaluate_real_concentration" title="hybrax.format.splines.evaluate_real_concentration"><code class="xref py py-obj docutils literal notranslate"><span class="pre">evaluate_real_concentration</span></code></a>(t_eval, splines)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.splines.evaluate_real_concentration" title="hybrax.format.splines.evaluate_real_concentration"><code class="xref py py-obj docutils literal notranslate"><span class="pre">evaluate_real_concentration</span></code></a>(t_eval, splines)</p></td>
 <td><p>Backtransform c*(t) -&gt; c(t) at arbitrary evaluation times t_eval.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.splines.fit_smoothing_spline" title="hybrax.format.splines.fit_smoothing_spline"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fit_smoothing_spline</span></code></a>(ts, *, s[, degree, monotone, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.splines.fit_smoothing_spline" title="hybrax.format.splines.fit_smoothing_spline"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fit_smoothing_spline</span></code></a>(ts, *, s[, degree, monotone, ...])</p></td>
 <td><p>Fit a smoothing spline with fixed jumps and kinks to a series' samples.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.splines.fit_timeseries_spline" title="hybrax.format.splines.fit_timeseries_spline"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fit_timeseries_spline</span></code></a>(ts, *[, boundaries, smoothing_s])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.splines.fit_timeseries_spline" title="hybrax.format.splines.fit_timeseries_spline"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fit_timeseries_spline</span></code></a>(ts, *[, boundaries, smoothing_s])</p></td>
 <td><p>Fit segmented spline state onto a TimeSeries.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.splines.make_constant_spline" title="hybrax.format.splines.make_constant_spline"><code class="xref py py-obj docutils literal notranslate"><span class="pre">make_constant_spline</span></code></a>(value, t_min, t_max)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.splines.make_constant_spline" title="hybrax.format.splines.make_constant_spline"><code class="xref py py-obj docutils literal notranslate"><span class="pre">make_constant_spline</span></code></a>(value, t_min, t_max)</p></td>
 <td><p>Create a constant spline-backed TimeSeries over [t_min, t_max].</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.splines.make_cubic_ppoly" title="hybrax.format.splines.make_cubic_ppoly"><code class="xref py py-obj docutils literal notranslate"><span class="pre">make_cubic_ppoly</span></code></a>(t, y[, bc_type])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.splines.make_cubic_ppoly" title="hybrax.format.splines.make_cubic_ppoly"><code class="xref py py-obj docutils literal notranslate"><span class="pre">make_cubic_ppoly</span></code></a>(t, y[, bc_type])</p></td>
 <td><p>Build a robust cubic PPoly from arrays. Ensures unique, sorted knots.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.splines.make_segment_boundaries" title="hybrax.format.splines.make_segment_boundaries"><code class="xref py py-obj docutils literal notranslate"><span class="pre">make_segment_boundaries</span></code></a>(t_min, t_max, event_times)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.splines.make_segment_boundaries" title="hybrax.format.splines.make_segment_boundaries"><code class="xref py py-obj docutils literal notranslate"><span class="pre">make_segment_boundaries</span></code></a>(t_min, t_max, event_times)</p></td>
 <td><p>Return segment boundaries <code class="docutils literal notranslate"><span class="pre">[t_min,</span> <span class="pre">...events...,</span> <span class="pre">t_max]</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.splines.split_timeseries" title="hybrax.format.splines.split_timeseries"><code class="xref py py-obj docutils literal notranslate"><span class="pre">split_timeseries</span></code></a>(ts, boundaries)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.splines.split_timeseries" title="hybrax.format.splines.split_timeseries"><code class="xref py py-obj docutils literal notranslate"><span class="pre">split_timeseries</span></code></a>(ts, boundaries)</p></td>
 <td><p>Split <em>ts</em> into segments defined by <em>boundaries</em>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.splines.to_timeseries" title="hybrax.format.splines.to_timeseries"><code class="xref py py-obj docutils literal notranslate"><span class="pre">to_timeseries</span></code></a>(inputs, splines, species_name, *[, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.splines.to_timeseries" title="hybrax.format.splines.to_timeseries"><code class="xref py py-obj docutils literal notranslate"><span class="pre">to_timeseries</span></code></a>(inputs, splines, species_name, *[, ...])</p></td>
 <td><p>Convert pseudobatch pipeline outputs to a TimeSeries-first carrier.</p></td>
 </tr>
 </tbody>
@@ -707,24 +704,6 @@ No epsilon-offset dense event grid is used.</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p>dict[str, Any]</p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py function">
-<dt class="sig sig-object py" id="hybrax.format.splines.detect_discrete_state_events">
-<span class="sig-prename descclassname"><span class="pre">hybrax.format.splines.</span></span><span class="sig-name descname"><span class="pre">detect_discrete_state_events</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">process</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/format/splines.html#detect_discrete_state_events"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.format.splines.detect_discrete_state_events" title="Link to this definition">¶</a></dt>
-<dd><p>Detect discrete event times from non-continuous VolumeChanges.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>process</strong> (<a class="reference internal" href="../dataclasses/index.html#hybrax.format.dataclasses.BioProcess" title="hybrax.format.dataclasses.BioProcess"><em>hybrax.format.dataclasses.BioProcess</em></a>) – A BioProcess whose <code class="docutils literal notranslate"><span class="pre">volume.volume_changes</span></code> may contain
-discrete (<code class="docutils literal notranslate"><span class="pre">is_continuous=False</span></code>) entries.</p>
-</dd>
-<dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>Sorted, unique event times and optional labels.</p>
-</dd>
-<dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference internal" href="../dataclasses/index.html#hybrax.format.dataclasses.DiscreteEvents" title="hybrax.format.dataclasses.DiscreteEvents">hybrax.format.dataclasses.DiscreteEvents</a></p>
 </dd>
 </dl>
 </dd></dl>
@@ -1035,7 +1014,6 @@ The result is a strictly-increasing array.</p>
 <li><a class="reference internal" href="#hybrax.format.splines.build_pseudobatch_inputs"><code class="docutils literal notranslate"><span class="pre">build_pseudobatch_inputs()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.splines.build_pseudobatch_transform"><code class="docutils literal notranslate"><span class="pre">build_pseudobatch_transform()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.splines.build_splines"><code class="docutils literal notranslate"><span class="pre">build_splines()</span></code></a></li>
-<li><a class="reference internal" href="#hybrax.format.splines.detect_discrete_state_events"><code class="docutils literal notranslate"><span class="pre">detect_discrete_state_events()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.splines.evaluate_pseudobatch_transform"><code class="docutils literal notranslate"><span class="pre">evaluate_pseudobatch_transform()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.splines.evaluate_real_concentration"><code class="docutils literal notranslate"><span class="pre">evaluate_real_concentration()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.splines.fit_smoothing_spline"><code class="docutils literal notranslate"><span class="pre">fit_smoothing_spline()</span></code></a></li>

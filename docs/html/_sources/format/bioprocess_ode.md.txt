@@ -171,8 +171,8 @@ returns `d(state)/dt`. It does **not** integrate: hybrax.format has no solver. H
 a solver is [`hybrax.train`](../train/index.md)'s job.
 
 Related helpers, for when you are building your own integrator:
-`build_algebraic_func` (evaluate the algebraic block alone), `extract_discrete_events`
-(the event times and jumps), `build_state_splines`.
+`build_algebraic_func` (evaluate the algebraic block alone), `extract_volume_events`
+(the bolus and sampling times and volume jumps), `build_state_splines`.
 
 ## Gotchas
 

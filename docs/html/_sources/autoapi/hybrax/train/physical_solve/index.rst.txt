@@ -50,7 +50,8 @@ Module Contents
 
    RAW physical states at each (padded) measurement time and the failure time.
 
-   Returns ``(states, fail_time)`` with ``states`` of shape ``[max_n_meas, n_state]``.
+   Returns ``(states, fail_time, valid)`` with ``states`` of shape
+   ``[max_n_meas, n_state]`` and ``valid`` of shape ``[max_n_meas]``.
 
    ``n_linspace`` is how many of ``t_eval``'s points come from evenly-spaced blocks
    spliced in by :func:`dense.build_union_time_grid` (``dense_grid_n`` +
@@ -61,10 +62,11 @@ Module Contents
    and no way to say how it was composed.
 
    ``fail_time`` is the scalar time of the first segment failure on this solve (``inf``
-   if none), i.e. the start of the failing segment == the last node it reached. Rows at
-   ``t > fail_time`` are set to a finite ``y0`` placeholder, so the
-   ``penalty(state) * mask`` idiom stays safe; callers must mask them out via
-   ``fail_time`` (loss, and the dense export's validity mask).
+   if none), i.e. the start of the failing segment == the last node it reached.
+   ``valid`` marks rows that are within that cutoff (:func:`within_fail_time`) AND were
+   written by the solve. Every other row is set to a finite ``y0`` placeholder, so the
+   ``penalty(state) * mask`` idiom stays safe; callers must mask those rows out via
+   ``valid`` (loss, dense mask, and the export's validity mask).
 
    Reactor-volume depletion is a fatal error, not a solver failure represented by
    ``fail_time``, and so is a non-finite active row of a healthy solve (a solver
@@ -84,7 +86,9 @@ Module Contents
    True where time ``t`` is at/before a solve's failure cutoff (all-True when
    ``fail_time`` is ``inf``, i.e. no failure). Post-failure points are the complement,
    ``~within_fail_time``. Centralizes the ``fail_time + _FAIL_TIME_EPS`` boundary
-   tolerance so the measurement mask, the dense mask, the loss-facing finiteness
-   fallback all use one identical cutoff.
+   tolerance. Time alone does not make a row valid: an output time inside that
+   tolerance can belong to the failed segment and stay unwritten, so
+   :func:`solve_physical_states` combines this cutoff with row finiteness into the
+   ``valid`` mask it returns.
 
 

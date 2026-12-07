@@ -454,9 +454,12 @@ only the times it declares, not its samples, although linear interpolation can
 change its rate at every sample: fit such a control, or declare its critical times as
 <code class="docutils literal notranslate"><span class="pre">kink_times</span></code> of a cumulative feed (which must have no <code class="docutils literal notranslate"><span class="pre">jump_times</span></code>) or as
 <code class="docutils literal notranslate"><span class="pre">jump_times</span></code>/<code class="docutils literal notranslate"><span class="pre">kink_times</span></code> of a process variable.
-<code class="docutils literal notranslate"><span class="pre">hxf.format_solver_stops(process)</span></code> summarizes the jump times of a process by source
-(up to five times each), and <code class="docutils literal notranslate"><span class="pre">hxf.print_process_structure(process)</span></code> shows that
-summary too. <code class="docutils literal notranslate"><span class="pre">hxf.mechanistic.solver_stops(process)</span></code> returns all of them.</p>
+<code class="docutils literal notranslate"><span class="pre">hxf.discrete_events(process)</span></code> lists every discrete time of a process with its
+kind and source. The jump times are its <code class="docutils literal notranslate"><span class="pre">jump</span></code>, <code class="docutils literal notranslate"><span class="pre">kink</span></code> and <code class="docutils literal notranslate"><span class="pre">other</span></code> entries;
+boluses and samples are not jump times, since the solve already restarts there.
+<code class="docutils literal notranslate"><span class="pre">hxf.print_process_events(process)</span></code> prints a summary by source and kind (up to
+five times each), and <code class="docutils literal notranslate"><span class="pre">hxf.print_process_structure(process,</span> <span class="pre">verbosity=3)</span></code> shows it too.
+<code class="docutils literal notranslate"><span class="pre">hxf.mechanistic.solver_stops(process)</span></code> returns just the jump times.</p>
 <section id="check-the-setup-without-training">
 <h3>Check the setup without training<a class="headerlink" href="#check-the-setup-without-training" title="Link to this heading">¶</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">--dry-run</span></code> runs everything above except the flow check, prints the tables training

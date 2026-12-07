@@ -26,10 +26,10 @@ Classes
    hybrax.format.dataclasses.BioProcess
    hybrax.format.dataclasses.BioProcessCollection
    hybrax.format.dataclasses.BioProcessMetadata
-   hybrax.format.dataclasses.DiscreteEvents
    hybrax.format.dataclasses.FeedMedium
    hybrax.format.dataclasses.FeedMediumComponent
    hybrax.format.dataclasses.Inflow
+   hybrax.format.dataclasses.OtherDiscreteEvent
    hybrax.format.dataclasses.Outflow
    hybrax.format.dataclasses.ProcessOrdering
    hybrax.format.dataclasses.ProcessVariable
@@ -83,7 +83,7 @@ Module Contents
    ``reaction_ode`` auto-generates from ``reactor_medium``/
    ``process_variables`` if not supplied; see
    ``_auto_generate_reaction_ode``. ``other_discrete_events`` lists extra
-   solver stop times; see `DiscreteEvents` for what belongs there.
+   solver stop times; see `OtherDiscreteEvent` for what belongs there.
 
 
    .. py:attribute:: metadata
@@ -91,8 +91,8 @@ Module Contents
 
 
    .. py:attribute:: other_discrete_events
-      :type:  DiscreteEvents | None
-      :value: None
+      :type:  list[OtherDiscreteEvent]
+      :value: []
 
 
 
@@ -201,33 +201,6 @@ Module Contents
       :type:  str
 
 
-.. py:class:: DiscreteEvents
-
-   Sorted, unique event times with optional labels and metadata.
-
-   As `BioProcess.other_discrete_events`, the times are extra stops for the
-   adaptive solver. List only stops that neither a discrete volume change nor a
-   control's `jump_times`/`kink_times` already gives: bolus and sampling times
-   come from the discrete volume changes, which the solve applies as state jumps,
-   and control discontinuities come from the series' `jump_times`/`kink_times`.
-
-
-   .. py:attribute:: labels
-      :type:  list | None
-      :value: None
-
-
-
-   .. py:attribute:: metadata
-      :type:  dict | None
-      :value: None
-
-
-
-   .. py:attribute:: times
-      :type:  jax.numpy.ndarray
-
-
 .. py:class:: FeedMedium
 
    Feed medium definition for ODE RHS calculations.
@@ -287,6 +260,27 @@ Module Contents
 
    .. py:attribute:: feed_medium
       :type:  FeedMedium
+
+
+.. py:class:: OtherDiscreteEvent
+
+   An extra time where a solver should stop, in `BioProcess.other_discrete_events`.
+
+   List only stops that neither a discrete volume change nor a control's
+   `jump_times`/`kink_times` already gives: bolus and sampling times come from the
+   discrete volume changes, which the solve applies as state jumps, and control
+   discontinuities come from the series' `jump_times`/`kink_times`. `label` is
+   free text for people, e.g. ``"induction"``.
+
+
+   .. py:attribute:: label
+      :type:  str | None
+      :value: None
+
+
+
+   .. py:attribute:: time
+      :type:  float
 
 
 .. py:class:: Outflow

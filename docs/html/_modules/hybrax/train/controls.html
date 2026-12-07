@@ -404,7 +404,7 @@ overview of what Hybrax can do, see the
     <span class="n">StaticVariable</span><span class="p">,</span>
     <span class="n">TimeSeries</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.mechanistic</span><span class="w"> </span><span class="kn">import</span> <span class="n">extract_discrete_events</span><span class="p">,</span> <span class="n">get_process_ordering</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.mechanistic</span><span class="w"> </span><span class="kn">import</span> <span class="n">extract_volume_events</span><span class="p">,</span> <span class="n">get_process_ordering</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.time_series.spline_ops</span><span class="w"> </span><span class="kn">import</span> <span class="n">rebase_to_breaks</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.validate</span><span class="w"> </span><span class="kn">import</span> <span class="n">cumulative_direction_error</span>
 
@@ -683,7 +683,7 @@ overview of what Hybrax can do, see the
     <span class="k">if</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">ordering</span><span class="o">.</span><span class="n">name_modeled_RMCs</span><span class="p">)</span> <span class="o">!=</span> <span class="n">species_names</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"species_names must match hybrax.format's modeled RMC order"</span><span class="p">)</span>
 
-    <span class="k">for</span> <span class="n">event</span> <span class="ow">in</span> <span class="n">extract_discrete_events</span><span class="p">(</span><span class="n">process</span><span class="p">,</span> <span class="n">ordering</span><span class="p">):</span>
+    <span class="k">for</span> <span class="n">event</span> <span class="ow">in</span> <span class="n">extract_volume_events</span><span class="p">(</span><span class="n">process</span><span class="p">,</span> <span class="n">ordering</span><span class="p">):</span>
         <span class="k">if</span> <span class="n">event</span><span class="p">[</span><span class="s2">"t"</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">t_end</span><span class="p">:</span>
             <span class="k">continue</span>
         <span class="k">if</span> <span class="n">event</span><span class="p">[</span><span class="s2">"kind"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"sample"</span><span class="p">:</span>

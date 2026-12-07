@@ -436,7 +436,8 @@ steps on the measurement grid to 208 / 426 once a 200-point export grid was requ
 <dt class="sig sig-object py" id="hybrax.train.physical_solve.solve_physical_states">
 <span class="sig-prename descclassname"><span class="pre">hybrax.train.physical_solve.</span></span><span class="sig-name descname"><span class="pre">solve_physical_states</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">wrapper</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">t_eval</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_measured</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">RAW_y0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_steps</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rtol</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">atol</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">solver</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">DEFAULT_SOLVER</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">jump_ts</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_linspace</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/physical_solve.html#solve_physical_states"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.physical_solve.solve_physical_states" title="Link to this definition">¶</a></dt>
 <dd><p>RAW physical states at each (padded) measurement time and the failure time.</p>
-<p>Returns <code class="docutils literal notranslate"><span class="pre">(states,</span> <span class="pre">fail_time)</span></code> with <code class="docutils literal notranslate"><span class="pre">states</span></code> of shape <code class="docutils literal notranslate"><span class="pre">[max_n_meas,</span> <span class="pre">n_state]</span></code>.</p>
+<p>Returns <code class="docutils literal notranslate"><span class="pre">(states,</span> <span class="pre">fail_time,</span> <span class="pre">valid)</span></code> with <code class="docutils literal notranslate"><span class="pre">states</span></code> of shape
+<code class="docutils literal notranslate"><span class="pre">[max_n_meas,</span> <span class="pre">n_state]</span></code> and <code class="docutils literal notranslate"><span class="pre">valid</span></code> of shape <code class="docutils literal notranslate"><span class="pre">[max_n_meas]</span></code>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">n_linspace</span></code> is how many of <code class="docutils literal notranslate"><span class="pre">t_eval</span></code>’s points come from evenly-spaced blocks
 spliced in by <code class="xref py py-func docutils literal notranslate"><span class="pre">dense.build_union_time_grid()</span></code> (<code class="docutils literal notranslate"><span class="pre">dense_grid_n</span></code> +
 <code class="docutils literal notranslate"><span class="pre">prediction_grid_n</span></code>), as opposed to the measurement block. It only sizes the
@@ -445,10 +446,11 @@ makes the window tight. <code class="docutils literal notranslate"><span class="
 bound, just looser, which is the right default for a caller that simply has a grid
 and no way to say how it was composed.</p>
 <p><code class="docutils literal notranslate"><span class="pre">fail_time</span></code> is the scalar time of the first segment failure on this solve (<code class="docutils literal notranslate"><span class="pre">inf</span></code>
-if none), i.e. the start of the failing segment == the last node it reached. Rows at
-<code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">&gt;</span> <span class="pre">fail_time</span></code> are set to a finite <code class="docutils literal notranslate"><span class="pre">y0</span></code> placeholder, so the
-<code class="docutils literal notranslate"><span class="pre">penalty(state)</span> <span class="pre">*</span> <span class="pre">mask</span></code> idiom stays safe; callers must mask them out via
-<code class="docutils literal notranslate"><span class="pre">fail_time</span></code> (loss, and the dense export’s validity mask).</p>
+if none), i.e. the start of the failing segment == the last node it reached.
+<code class="docutils literal notranslate"><span class="pre">valid</span></code> marks rows that are within that cutoff (<a class="reference internal" href="#hybrax.train.physical_solve.within_fail_time" title="hybrax.train.physical_solve.within_fail_time"><code class="xref py py-func docutils literal notranslate"><span class="pre">within_fail_time()</span></code></a>) AND were
+written by the solve. Every other row is set to a finite <code class="docutils literal notranslate"><span class="pre">y0</span></code> placeholder, so the
+<code class="docutils literal notranslate"><span class="pre">penalty(state)</span> <span class="pre">*</span> <span class="pre">mask</span></code> idiom stays safe; callers must mask those rows out via
+<code class="docutils literal notranslate"><span class="pre">valid</span></code> (loss, dense mask, and the export’s validity mask).</p>
 <p>Reactor-volume depletion is a fatal error, not a solver failure represented by
 <code class="docutils literal notranslate"><span class="pre">fail_time</span></code>, and so is a non-finite active row of a healthy solve (a solver
 bug, never a prediction). These guarantees require Equinox runtime errors to
@@ -483,8 +485,10 @@ no longer moves just because a denser output grid was requested.</p>
 <dd><p>True where time <code class="docutils literal notranslate"><span class="pre">t</span></code> is at/before a solve’s failure cutoff (all-True when
 <code class="docutils literal notranslate"><span class="pre">fail_time</span></code> is <code class="docutils literal notranslate"><span class="pre">inf</span></code>, i.e. no failure). Post-failure points are the complement,
 <code class="docutils literal notranslate"><span class="pre">~within_fail_time</span></code>. Centralizes the <code class="docutils literal notranslate"><span class="pre">fail_time</span> <span class="pre">+</span> <span class="pre">_FAIL_TIME_EPS</span></code> boundary
-tolerance so the measurement mask, the dense mask, the loss-facing finiteness
-fallback all use one identical cutoff.</p>
+tolerance. Time alone does not make a row valid: an output time inside that
+tolerance can belong to the failed segment and stay unwritten, so
+<a class="reference internal" href="#hybrax.train.physical_solve.solve_physical_states" title="hybrax.train.physical_solve.solve_physical_states"><code class="xref py py-func docutils literal notranslate"><span class="pre">solve_physical_states()</span></code></a> combines this cutoff with row finiteness into the
+<code class="docutils literal notranslate"><span class="pre">valid</span></code> mask it returns.</p>
 </dd></dl>
 
 </section>

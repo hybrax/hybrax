@@ -449,7 +449,7 @@ overview of what Hybrax can do, see the
 <tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.time_series.spline_ops.piece_index" title="hybrax.format.time_series.spline_ops.piece_index"><code class="xref py py-obj docutils literal notranslate"><span class="pre">piece_index</span></code></a>(t, breaks, side)</p></td>
 <td><p>Return the piece index for time t with continuity-side semantics.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.time_series.spline_ops.piece_rate_candidates" title="hybrax.format.time_series.spline_ops.piece_rate_candidates"><code class="xref py py-obj docutils literal notranslate"><span class="pre">piece_rate_candidates</span></code></a>(breaks, coeffs, lower, upper)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.format.time_series.spline_ops.piece_rate_candidates" title="hybrax.format.time_series.spline_ops.piece_rate_candidates"><code class="xref py py-obj docutils literal notranslate"><span class="pre">piece_rate_candidates</span></code></a>(breaks, coeffs, lower, upper, side)</p></td>
 <td><p>Return first-derivative values where its extrema over [lower, upper] occur.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.format.time_series.spline_ops.rebase_piece" title="hybrax.format.time_series.spline_ops.rebase_piece"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rebase_piece</span></code></a>(coeff_row, shift)</p></td>
@@ -697,11 +697,17 @@ its support.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="hybrax.format.time_series.spline_ops.piece_rate_candidates">
-<span class="sig-prename descclassname"><span class="pre">hybrax.format.time_series.spline_ops.</span></span><span class="sig-name descname"><span class="pre">piece_rate_candidates</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">breaks</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">coeffs</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">lower</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">upper</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/hybrax/format/time_series/spline_ops.html#piece_rate_candidates"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.format.time_series.spline_ops.piece_rate_candidates" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">hybrax.format.time_series.spline_ops.</span></span><span class="sig-name descname"><span class="pre">piece_rate_candidates</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">breaks</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">coeffs</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">lower</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">upper</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">side</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../../_modules/hybrax/format/time_series/spline_ops.html#piece_rate_candidates"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.format.time_series.spline_ops.piece_rate_candidates" title="Link to this definition">¶</a></dt>
 <dd><p>Return first-derivative values where its extrema over [lower, upper] occur.</p>
-<p>For each piece overlapping the interval, the rate is evaluated at the clipped
-piece ends and at real interior roots of its second derivative. The minimum
-and maximum of the result are the exact extrema of the rate.</p>
+<p>The rate is the one that evaluation with continuity <code class="code docutils literal notranslate"><span class="pre">side</span></code> gives
+(<code class="code docutils literal notranslate"><span class="pre">piece_index</span></code>): at a break, the rate of the piece <code class="code docutils literal notranslate"><span class="pre">side</span></code> selects. The
+interval is first clipped to the breaks. Each piece that overlaps it on a
+positive width contributes its rate at the clipped piece ends and at real
+interior roots of its second derivative; at a break inside the interval
+these are the rate’s one-sided limits. The rates at <code class="code docutils literal notranslate"><span class="pre">lower</span></code> and <code class="code docutils literal notranslate"><span class="pre">upper</span></code>
+come from the pieces <code class="code docutils literal notranslate"><span class="pre">side</span></code> selects there, which may touch the interval
+only at that point. The minimum and maximum of the result are the exact
+infimum and supremum of the rate.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -709,6 +715,7 @@ and maximum of the result are the exact extrema of the rate.</p>
 <li><p><strong>coeffs</strong> (<em>Any</em>)</p></li>
 <li><p><strong>lower</strong> (<em>float</em>)</p></li>
 <li><p><strong>upper</strong> (<em>float</em>)</p></li>
+<li><p><strong>side</strong> (<em>str</em>)</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>

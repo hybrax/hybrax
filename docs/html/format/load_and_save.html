@@ -513,6 +513,10 @@ present</strong> ones.</p>
 come from the discrete volume changes, control discontinuities from the series’
 <code class="docutils literal notranslate"><span class="pre">jump_times</span></code>/<code class="docutils literal notranslate"><span class="pre">kink_times</span></code>; list any other solver stop times under
 <code class="docutils literal notranslate"><span class="pre">other_discrete_events</span></code>;</p></li>
+<li><p>an <code class="docutils literal notranslate"><span class="pre">other_discrete_events</span></code> value that is not a list, such as the old object form
+(<code class="docutils literal notranslate"><span class="pre">{&quot;times&quot;:</span> <span class="pre">[...],</span> <span class="pre">&quot;labels&quot;:</span> <span class="pre">[...],</span> <span class="pre">&quot;metadata&quot;:</span> <span class="pre">...}</span></code>) or <code class="docutils literal notranslate"><span class="pre">null</span></code>: write a list of
+<code class="docutils literal notranslate"><span class="pre">{&quot;time&quot;:</span> <span class="pre">...,</span> <span class="pre">&quot;label&quot;:</span> <span class="pre">...}</span></code> objects instead, with <code class="docutils literal notranslate"><span class="pre">label</span></code> optional, or <code class="docutils literal notranslate"><span class="pre">[]</span></code>
+when there are no events;</p></li>
 <li><p>a component whose concentration is already the transformed <code class="docutils literal notranslate"><span class="pre">pseudobatch_concentration</span></code>:
 the loader will not accept a transformed carrier where a raw one belongs.</p></li>
 </ul>

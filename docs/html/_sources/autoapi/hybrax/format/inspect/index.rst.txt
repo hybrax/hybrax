@@ -9,34 +9,17 @@ Functions
 
 .. autoapisummary::
 
-   hybrax.format.inspect.format_solver_stops
    hybrax.format.inspect.plot_collection
    hybrax.format.inspect.plot_process
    hybrax.format.inspect.plot_timeseries
    hybrax.format.inspect.print_collection_structure
+   hybrax.format.inspect.print_process_events
    hybrax.format.inspect.print_process_structure
    hybrax.format.inspect.print_rhs_ode
 
 
 Module Contents
 ---------------
-
-.. py:function:: format_solver_stops(process)
-
-   Describe a process's solver stops and where each comes from.
-
-   One header line with the number of stops, then one line per source: the
-   control trace and whether the times are its jumps or kinks, or
-   `other_discrete_events`. Each line shows at most five of its times; for
-   all of them use :func:`hybrax.format.mechanistic.solver_stops`, which
-   `hybrax.train` uses as the solver's `jump_ts`.
-
-   Example output::
-
-       Solver stops (jump_ts): 3
-         base (kink): 2 at t=[10.0, 20.0]
-         other_discrete_events (event): 2 at t=[5.0, 10.0]
-
 
 .. py:function:: plot_collection(collection, figsize_per_panel=(5, 3), save_path=None, show=True)
 
@@ -96,6 +79,22 @@ Module Contents
                      - Level 2 (mid verbose): organism (when `case_id` is set; otherwise
                        metadata keys, if any) and process names
                      - Level 1 (least verbose): case_id/label and process count only
+
+
+.. py:function:: print_process_events(process)
+
+   Print a process's discrete events, grouped by source and kind.
+
+   The header gives the number of events from
+   :func:`hybrax.format.mechanistic.discrete_events` and how many unique solver
+   stops (:func:`hybrax.format.mechanistic.solver_stops`) they give. Then one line
+   per source and kind, in the order of their first time, with at most five of
+   its times. Example output::
+
+       Discrete events: 5 (solver stops: 3)
+         feed (bolus): 1 at t=[2.0]
+         other_discrete_events (other): 2 at t=[5.0, 10.0]
+         base (kink): 2 at t=[10.0, 20.0]
 
 
 .. py:function:: print_process_structure(process, verbosity = 3)

@@ -428,7 +428,6 @@ overview of what Hybrax can do, see the
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">.dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">BioProcess</span><span class="p">,</span>
-    <span class="n">DiscreteEvents</span><span class="p">,</span>
     <span class="n">Inflow</span><span class="p">,</span>
     <span class="n">Outflow</span><span class="p">,</span>
     <span class="n">PseudobatchTransform</span><span class="p">,</span>
@@ -594,42 +593,6 @@ overview of what Hybrax can do, see the
             <span class="s2">"Transform TimeSeries jump_values metadata must align with jump_times."</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="n">jump_values</span>
-
-
-<div class="viewcode-block" id="detect_discrete_state_events">
-<a class="viewcode-back" href="../../../autoapi/hybrax/format/splines/index.html#hybrax.format.splines.detect_discrete_state_events">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">detect_discrete_state_events</span><span class="p">(</span><span class="n">process</span><span class="p">:</span> <span class="n">BioProcess</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">DiscreteEvents</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Detect discrete event times from non-continuous VolumeChanges.</span>
-
-<span class="sd">    Args:</span>
-<span class="sd">        process: A BioProcess whose ``volume.volume_changes`` may contain</span>
-<span class="sd">            discrete (``is_continuous=False``) entries.</span>
-
-<span class="sd">    Returns:</span>
-<span class="sd">        Sorted, unique event times and optional labels.</span>
-<span class="sd">    """</span>
-    <span class="n">times</span><span class="p">:</span> <span class="nb">list</span> <span class="o">=</span> <span class="p">[]</span>
-    <span class="n">labels</span><span class="p">:</span> <span class="nb">list</span> <span class="o">=</span> <span class="p">[]</span>
-    <span class="k">for</span> <span class="n">vc_name</span><span class="p">,</span> <span class="n">vc</span> <span class="ow">in</span> <span class="n">process</span><span class="o">.</span><span class="n">volume</span><span class="o">.</span><span class="n">volume_changes</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">vc</span><span class="o">.</span><span class="n">is_continuous</span><span class="p">:</span>
-            <span class="n">tp</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">vc</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">times</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
-            <span class="n">times</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">tp</span><span class="p">)</span>
-            <span class="n">labels</span><span class="o">.</span><span class="n">extend</span><span class="p">([</span><span class="n">vc_name</span><span class="p">]</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">tp</span><span class="p">))</span>
-
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">times</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">DiscreteEvents</span><span class="p">(</span><span class="n">times</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
-
-    <span class="n">order</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">times</span><span class="p">))</span>
-    <span class="n">sorted_times</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">times</span><span class="p">)[</span><span class="n">order</span><span class="p">]</span>
-    <span class="n">sorted_labels</span> <span class="o">=</span> <span class="p">[</span><span class="n">labels</span><span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">i</span><span class="p">)]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">order</span><span class="p">]</span>
-    <span class="n">unique_times</span><span class="p">,</span> <span class="n">unique_idx</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">sorted_times</span><span class="p">,</span> <span class="n">return_index</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-    <span class="n">unique_labels</span> <span class="o">=</span> <span class="p">[</span><span class="n">sorted_labels</span><span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">i</span><span class="p">)]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">unique_idx</span><span class="p">]</span>
-
-    <span class="k">return</span> <span class="n">DiscreteEvents</span><span class="p">(</span>
-        <span class="n">times</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">unique_times</span><span class="p">),</span>
-        <span class="n">labels</span><span class="o">=</span><span class="n">unique_labels</span><span class="p">,</span>
-    <span class="p">)</span></div>
-
 
 
 <div class="viewcode-block" id="make_segment_boundaries">

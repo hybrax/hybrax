@@ -420,7 +420,7 @@ otherwise.</p>
 </div>
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>ok: True
-  (True, 'SKIP other_discrete_events: process.other_discrete_events is None: timing/label checks skipped')
+  (True, 'PASS other_discrete_events: 0 event(s), strictly increasing, within time axis bounds')
   (True, "PASS timeseries_shape: TimeSeries 'biomass': 1-D, equal-length, strictly increasing times")
   (True, "PASS timeseries_shape: TimeSeries 'glucose': 1-D, equal-length, strictly increasing times")
   (True, "PASS timeseries_shape: TimeSeries 'lactate': 1-D, equal-length, strictly increasing times")
@@ -581,12 +581,14 @@ Volume Changes: ['glucose_feed', 'glucose_bolus', 'sampling']
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">verbosity</span></code> runs 1 to 3: 1 lists just the variable names, 2 adds data types and sizes,
 and 3 adds units, bounds and the time and value range of each series, and the
-solver stops: the controls’ <code class="docutils literal notranslate"><span class="pre">jump_times</span></code> and <code class="docutils literal notranslate"><span class="pre">kink_times</span></code> and the
-<code class="docutils literal notranslate"><span class="pre">other_discrete_events</span></code> times, each with its source. <code class="docutils literal notranslate"><span class="pre">format_solver_stops(process)</span></code>
-returns just that part. It is a summary that shows up to five times per source;
-<code class="docutils literal notranslate"><span class="pre">hxf.mechanistic.solver_stops(process)</span></code> returns all of them.
-<code class="docutils literal notranslate"><span class="pre">print_collection_structure</span></code> summarizes a whole collection; it does not list solver
-stops.</p>
+discrete events: every bolus and sampling time, the controls’ <code class="docutils literal notranslate"><span class="pre">jump_times</span></code> and
+<code class="docutils literal notranslate"><span class="pre">kink_times</span></code> and the <code class="docutils literal notranslate"><span class="pre">other_discrete_events</span></code> times, each with its source and kind,
+plus the number of unique solver stop times among them.
+<code class="docutils literal notranslate"><span class="pre">hxf.print_process_events(process)</span></code> prints just that part. It is a summary that
+shows up to five times per source and kind; <code class="docutils literal notranslate"><span class="pre">hxf.discrete_events(process)</span></code> returns
+the full list.
+<code class="docutils literal notranslate"><span class="pre">print_collection_structure</span></code> summarizes a whole collection; it does not list discrete
+events.</p>
 </section>
 <section id="as-plots">
 <h3>As plots<a class="headerlink" href="#as-plots" title="Link to this heading">¶</a></h3>

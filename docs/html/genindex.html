@@ -1003,8 +1003,6 @@ overview of what Hybrax can do, see the
 </li>
         <li><a href="autoapi/hybrax/format/time_series/timeseries/index.html#hybrax.format.time_series.timeseries.TimeSeries.derived">derived (hybrax.format.time_series.timeseries.TimeSeries attribute)</a>
 </li>
-        <li><a href="autoapi/hybrax/format/splines/index.html#hybrax.format.splines.detect_discrete_state_events">detect_discrete_state_events() (in module hybrax.format.splines)</a>
-</li>
         <li><a href="autoapi/hybrax/format/splines/index.html#hybrax.format.splines.BacktransformSpline.dfc_ts">dfc_ts (hybrax.format.splines.BacktransformSpline attribute)</a>
 </li>
         <li><a href="autoapi/hybrax/train/run_config/index.html#hybrax.train.run_config.PrepareConfig.diagnostics">diagnostics (hybrax.train.run_config.PrepareConfig attribute)</a>
@@ -1015,7 +1013,9 @@ overview of what Hybrax can do, see the
           <li><a href="autoapi/hybrax/train/run_config/index.html#hybrax.train.run_config.OutputConfig.dir">(hybrax.train.run_config.OutputConfig attribute)</a>
 </li>
         </ul></li>
-        <li><a href="autoapi/hybrax/format/dataclasses/index.html#hybrax.format.dataclasses.DiscreteEvents">DiscreteEvents (class in hybrax.format.dataclasses)</a>
+        <li><a href="autoapi/hybrax/format/mechanistic/index.html#hybrax.format.mechanistic.discrete_events">discrete_events() (in module hybrax.format.mechanistic)</a>
+</li>
+        <li><a href="autoapi/hybrax/format/mechanistic/index.html#hybrax.format.mechanistic.DiscreteEvent">DiscreteEvent (class in hybrax.format.mechanistic)</a>
 </li>
         <li><a href="autoapi/hybrax/format/time_series/constants/index.html#hybrax.format.time_series.constants.DIVISION_NEAR_ZERO_THRESHOLD">DIVISION_NEAR_ZERO_THRESHOLD (in module hybrax.format.time_series.constants)</a>
 </li>
@@ -1143,7 +1143,7 @@ overview of what Hybrax can do, see the
 </li>
         <li><a href="autoapi/hybrax/format/dataclasses/index.html#hybrax.format.dataclasses.BioProcessMetadata.extra">extra (hybrax.format.dataclasses.BioProcessMetadata attribute)</a>
 </li>
-        <li><a href="autoapi/hybrax/format/mechanistic/index.html#hybrax.format.mechanistic.extract_discrete_events">extract_discrete_events() (in module hybrax.format.mechanistic)</a>
+        <li><a href="autoapi/hybrax/format/mechanistic/index.html#hybrax.format.mechanistic.extract_volume_events">extract_volume_events() (in module hybrax.format.mechanistic)</a>
 </li>
     </ul></td>
   </tr></table>
@@ -1240,8 +1240,6 @@ overview of what Hybrax can do, see the
         <li><a href="autoapi/hybrax/train/inspect/index.html#hybrax.train.inspect.format_reaction_schema">format_reaction_schema() (in module hybrax.train.inspect)</a>
 </li>
         <li><a href="autoapi/hybrax/train/inspect/index.html#hybrax.train.inspect.format_scale_values">format_scale_values() (in module hybrax.train.inspect)</a>
-</li>
-        <li><a href="autoapi/hybrax/format/inspect/index.html#hybrax.format.inspect.format_solver_stops">format_solver_stops() (in module hybrax.format.inspect)</a>
 </li>
         <li><a href="autoapi/hybrax/format/validate/index.html#hybrax.format.validate.format_times">format_times() (in module hybrax.format.validate)</a>
 </li>
@@ -1860,7 +1858,7 @@ overview of what Hybrax can do, see the
     <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="autoapi/hybrax/train/run_config/index.html#hybrax.train.run_config.CheckpointConfig.keep_best">keep_best (hybrax.train.run_config.CheckpointConfig attribute)</a>
 </li>
-        <li><a href="autoapi/hybrax/format/mechanistic/index.html#hybrax.format.mechanistic.SolverStopSource.kind">kind (hybrax.format.mechanistic.SolverStopSource attribute)</a>
+        <li><a href="autoapi/hybrax/format/mechanistic/index.html#hybrax.format.mechanistic.DiscreteEvent.kind">kind (hybrax.format.mechanistic.DiscreteEvent attribute)</a>
 
         <ul>
           <li><a href="autoapi/hybrax/train/controls/index.html#hybrax.train.controls.SignalSource.kind">(hybrax.train.controls.SignalSource attribute)</a>
@@ -1882,10 +1880,14 @@ overview of what Hybrax can do, see the
   <h2>L</h2>
   <table style="width: 100%" class="indextable genindextable"><tr>
     <td style="width: 33%; vertical-align: top;"><ul>
-        <li><a href="autoapi/hybrax/train/sweep/index.html#hybrax.train.sweep.Job.label">label (hybrax.train.sweep.Job attribute)</a>
+        <li><a href="autoapi/hybrax/format/dataclasses/index.html#hybrax.format.dataclasses.OtherDiscreteEvent.label">label (hybrax.format.dataclasses.OtherDiscreteEvent attribute)</a>
+
+        <ul>
+          <li><a href="autoapi/hybrax/format/mechanistic/index.html#hybrax.format.mechanistic.DiscreteEvent.label">(hybrax.format.mechanistic.DiscreteEvent attribute)</a>
 </li>
-        <li><a href="autoapi/hybrax/format/dataclasses/index.html#hybrax.format.dataclasses.DiscreteEvents.labels">labels (hybrax.format.dataclasses.DiscreteEvents attribute)</a>
+          <li><a href="autoapi/hybrax/train/sweep/index.html#hybrax.train.sweep.Job.label">(hybrax.train.sweep.Job attribute)</a>
 </li>
+        </ul></li>
         <li><a href="autoapi/hybrax/train/model_api/index.html#hybrax.train.model_api.RateModule.latent_observables">latent_observables (hybrax.train.model_api.RateModule property)</a>
 </li>
         <li><a href="autoapi/hybrax/train/harness/index.html#hybrax.train.harness.TrainHarnessConfig.learning_rate">learning_rate (hybrax.train.harness.TrainHarnessConfig attribute)</a>
@@ -2078,8 +2080,6 @@ overview of what Hybrax can do, see the
 
         <ul>
           <li><a href="autoapi/hybrax/format/dataclasses/index.html#hybrax.format.dataclasses.BioProcessCollection.metadata">(hybrax.format.dataclasses.BioProcessCollection attribute)</a>
-</li>
-          <li><a href="autoapi/hybrax/format/dataclasses/index.html#hybrax.format.dataclasses.DiscreteEvents.metadata">(hybrax.format.dataclasses.DiscreteEvents attribute)</a>
 </li>
           <li><a href="autoapi/hybrax/format/time_series/timeseries/index.html#hybrax.format.time_series.timeseries.TimeSeries.metadata">(hybrax.format.time_series.timeseries.TimeSeries attribute)</a>
 </li>
@@ -2334,8 +2334,6 @@ overview of what Hybrax can do, see the
 </li>
           <li><a href="autoapi/hybrax/format/dataclasses/index.html#hybrax.format.dataclasses.VolumeChange.name">(hybrax.format.dataclasses.VolumeChange attribute)</a>
 </li>
-          <li><a href="autoapi/hybrax/format/mechanistic/index.html#hybrax.format.mechanistic.SolverStopSource.name">(hybrax.format.mechanistic.SolverStopSource attribute)</a>
-</li>
           <li><a href="autoapi/hybrax/train/controls/index.html#hybrax.train.controls.SignalSource.name">(hybrax.train.controls.SignalSource attribute)</a>
 </li>
           <li><a href="autoapi/hybrax/train/postprocessing/index.html#hybrax.train.postprocessing.ControlDiagnostic.name">(hybrax.train.postprocessing.ControlDiagnostic attribute)</a>
@@ -2525,11 +2523,13 @@ overview of what Hybrax can do, see the
 </li>
         <li><a href="autoapi/hybrax/format/dataclasses/index.html#hybrax.format.dataclasses.BioProcessCollection.organism">organism (hybrax.format.dataclasses.BioProcessCollection attribute)</a>
 </li>
-    </ul></td>
-    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="autoapi/hybrax/train/runtime_context/index.html#hybrax.train.runtime_context.original_parent_processes">original_parent_processes() (in module hybrax.train.runtime_context)</a>
 </li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
         <li><a href="autoapi/hybrax/format/dataclasses/index.html#hybrax.format.dataclasses.BioProcess.other_discrete_events">other_discrete_events (hybrax.format.dataclasses.BioProcess attribute)</a>
+</li>
+        <li><a href="autoapi/hybrax/format/dataclasses/index.html#hybrax.format.dataclasses.OtherDiscreteEvent">OtherDiscreteEvent (class in hybrax.format.dataclasses)</a>
 </li>
         <li><a href="autoapi/hybrax/format/dataclasses/index.html#hybrax.format.dataclasses.Outflow">Outflow (class in hybrax.format.dataclasses)</a>
 </li>
@@ -2688,6 +2688,8 @@ overview of what Hybrax can do, see the
         <li><a href="autoapi/hybrax/format/inspect/index.html#hybrax.format.inspect.print_collection_structure">print_collection_structure() (in module hybrax.format.inspect)</a>
 </li>
         <li><a href="autoapi/hybrax/train/harness/index.html#hybrax.train.harness.print_model_tables">print_model_tables() (in module hybrax.train.harness)</a>
+</li>
+        <li><a href="autoapi/hybrax/format/inspect/index.html#hybrax.format.inspect.print_process_events">print_process_events() (in module hybrax.format.inspect)</a>
 </li>
         <li><a href="autoapi/hybrax/format/inspect/index.html#hybrax.format.inspect.print_process_structure">print_process_structure() (in module hybrax.format.inspect)</a>
 </li>
@@ -3395,7 +3397,7 @@ overview of what Hybrax can do, see the
         </ul></li>
         <li><a href="autoapi/hybrax/train/run_config/index.html#hybrax.train.run_config.SolverConfig">SolverConfig (class in hybrax.train.run_config)</a>
 </li>
-        <li><a href="autoapi/hybrax/format/mechanistic/index.html#hybrax.format.mechanistic.SolverStopSource">SolverStopSource (class in hybrax.format.mechanistic)</a>
+        <li><a href="autoapi/hybrax/format/mechanistic/index.html#hybrax.format.mechanistic.DiscreteEvent.source">source (hybrax.format.mechanistic.DiscreteEvent attribute)</a>
 </li>
         <li><a href="autoapi/hybrax/train/controls/index.html#hybrax.train.controls.ControlSourceBundle.sources_by_name">sources_by_name (hybrax.train.controls.ControlSourceBundle attribute)</a>
 </li>
@@ -3559,8 +3561,14 @@ overview of what Hybrax can do, see the
           <li><a href="autoapi/hybrax/train/runtime_artifact/index.html#hybrax.train.runtime_artifact.RuntimeArtifactFold.test">(hybrax.train.runtime_artifact.RuntimeArtifactFold attribute)</a>
 </li>
         </ul></li>
-        <li><a href="autoapi/hybrax/format/simulation/index.html#hybrax.format.simulation.SimulationEvent.time">time (hybrax.format.simulation.SimulationEvent attribute)</a>
+        <li><a href="autoapi/hybrax/format/dataclasses/index.html#hybrax.format.dataclasses.OtherDiscreteEvent.time">time (hybrax.format.dataclasses.OtherDiscreteEvent attribute)</a>
+
+        <ul>
+          <li><a href="autoapi/hybrax/format/mechanistic/index.html#hybrax.format.mechanistic.DiscreteEvent.time">(hybrax.format.mechanistic.DiscreteEvent attribute)</a>
 </li>
+          <li><a href="autoapi/hybrax/format/simulation/index.html#hybrax.format.simulation.SimulationEvent.time">(hybrax.format.simulation.SimulationEvent attribute)</a>
+</li>
+        </ul></li>
         <li><a href="autoapi/hybrax/format/dataclasses/index.html#hybrax.format.dataclasses.BioProcess.time_axis">time_axis (hybrax.format.dataclasses.BioProcess attribute)</a>
 </li>
         <li><a href="autoapi/hybrax/train/runtime_context/index.html#hybrax.train.runtime_context.RuntimeDataContext.time_bounds">time_bounds() (hybrax.train.runtime_context.RuntimeDataContext method)</a>
@@ -3575,13 +3583,9 @@ overview of what Hybrax can do, see the
 </li>
         <li><a href="autoapi/hybrax/format/dataclasses/index.html#hybrax.format.dataclasses.TimeAxis">TimeAxis (class in hybrax.format.dataclasses)</a>
 </li>
-        <li><a href="autoapi/hybrax/format/dataclasses/index.html#hybrax.format.dataclasses.DiscreteEvents.times">times (hybrax.format.dataclasses.DiscreteEvents attribute)</a>
+        <li><a href="autoapi/hybrax/format/simulation/index.html#hybrax.format.simulation.SimulationResult.times">times (hybrax.format.simulation.SimulationResult attribute)</a>
 
         <ul>
-          <li><a href="autoapi/hybrax/format/mechanistic/index.html#hybrax.format.mechanistic.SolverStopSource.times">(hybrax.format.mechanistic.SolverStopSource attribute)</a>
-</li>
-          <li><a href="autoapi/hybrax/format/simulation/index.html#hybrax.format.simulation.SimulationResult.times">(hybrax.format.simulation.SimulationResult attribute)</a>
-</li>
           <li><a href="autoapi/hybrax/format/time_series/timeseries/index.html#hybrax.format.time_series.timeseries.TimeSeries.times">(hybrax.format.time_series.timeseries.TimeSeries attribute)</a>
 </li>
           <li><a href="autoapi/hybrax/train/controls/index.html#hybrax.train.controls.SignalSource.times">(hybrax.train.controls.SignalSource attribute)</a>
