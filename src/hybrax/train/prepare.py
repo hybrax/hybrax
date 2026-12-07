@@ -436,7 +436,6 @@ def prepare_artifact(
         "custom_py_sha256": custom_hash,
         "transform_hooks": transform_hooks,
         "dynamic_volume": True,
-        "format_validation": prepared_validation_report,
         "format_validation_raw": validation_report,
         "format_validation_prepared": prepared_validation_report,
         "prepared_semantics_validation": semantics_validation_report,

@@ -244,6 +244,20 @@ Each `rates` value is a bounds object, or `null` for unbounded. Key order in
 
 The block is always written, because `BioProcess.__post_init__` auto-fills it.
 
+### `other_discrete_events` payload
+
+```json
+"other_discrete_events": [
+  {"time": 5.0, "label": "induction"},
+  {"time": 12.0, "label": null}
+]
+```
+
+One object per `OtherDiscreteEvent`. `label` is always written, as `null` when
+unset; on load a missing `label` is `None`. The key is always written, as `[]`
+for a process without events, like `jump_times` and `kink_times`. A missing key
+loads as `[]`.
+
 ### `AugmentedBioProcess` payload
 
 Everything a `BioProcess` has, plus:
@@ -267,6 +281,7 @@ Loading fails loudly rather than guessing, for:
 | `metadata.transform.series` (executable transform nested in metadata) | Store pseudobatch state in `process.pseudobatch_transform` |
 | `pseudobatch_transform` missing `adf` or `feed_corrections` | Missing required key |
 | Process key `discrete_events`, even null or empty | Removed; bolus and sampling times come from the discrete volume changes, control discontinuities from `jump_times`/`kink_times`; list other solver stops under `other_discrete_events` |
+| `other_discrete_events` that is not a list, e.g. the old object (`{"times", "labels", "metadata"}`) or `null` | The key is a list of `{"time": ..., "label": ...}` objects, `[]` when there are none |
 
 ## Examples
 

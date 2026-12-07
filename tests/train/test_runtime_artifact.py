@@ -19,10 +19,10 @@ from hybrax.format.dataclasses import (
     BioProcess,
     BioProcessCollection,
     BioProcessMetadata,
-    DiscreteEvents,
     FeedMedium,
     FeedMediumComponent,
     Inflow,
+    OtherDiscreteEvent,
     Outflow,
     ProcessVariable,
     ReactorMedium,
@@ -1402,9 +1402,10 @@ def _differing_parent_augmented_collection():
 
 def test_jump_ts_padding_round_trips_and_must_stay_inf(tmp_path):
     collection = _differing_parent_augmented_collection()
-    collection.processes["p1"].other_discrete_events = DiscreteEvents(
-        times=jnp.asarray([0.5, 1.0])
-    )
+    collection.processes["p1"].other_discrete_events = [
+        OtherDiscreteEvent(0.5),
+        OtherDiscreteEvent(1.0),
+    ]
     artifact = tmp_path / "artifact"
     _artifact_from_collection(artifact, collection, ("p1",), ("p2",))
 

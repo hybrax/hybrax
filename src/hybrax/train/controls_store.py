@@ -490,7 +490,8 @@ class PerProcessControls(eqx.Module):
     the callbacks solve applies them as state jumps from the `*_event_*`
     arrays. `jump_ts` carries the vector-field discontinuity times for the
     adaptive solver, from :func:`hybrax.format.mechanistic.solver_stops`: the
-    controls' `jump_times`/`kink_times` and `BioProcess.other_discrete_events`.
+    controls' `jump_times`/`kink_times` and the `BioProcess.other_discrete_events`
+    times.
 
     All non-array fields are ``eqx.field(static=True)`` so they live in
     the pytree treedef rather than as dynamic leaves.
@@ -1073,7 +1074,7 @@ class ControlsStore(eqx.Module):
             spline_payload = build_spline_payload(
                 [bundle.sources_by_name[name] for name in spline_names]
             )
-            jump_ts, _ = solver_stops(process)
+            jump_ts = solver_stops(process)
             event_metadata_by_process[process_name] = event_md
             linear_payloads[process_name] = payload
             spline_payloads[process_name] = spline_payload

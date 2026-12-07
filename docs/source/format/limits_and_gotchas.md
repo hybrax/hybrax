@@ -101,9 +101,9 @@ wrong results.
   `volume.volume_changes` with `is_continuous=False`, and control discontinuities in
   the series' `jump_times`/`kink_times`. Listing a time in `other_discrete_events`
   changes no state; use it only for stops neither of those gives.
-  `format_solver_stops(process)`
-  summarizes the stops by source (up to five times each), and
-  `hxf.mechanistic.solver_stops(process)` returns all of them.
+  `hxf.print_process_events(process)` summarizes every discrete event by source and
+  kind (up to five times each), and `hxf.mechanistic.solver_stops(process)` returns
+  all the solver stop times.
 
 ## See also
 

@@ -14,10 +14,10 @@ from hybrax.format import (
     BioProcess,
     BioProcessCollection,
     BioProcessMetadata,
-    DiscreteEvents,
     FeedMedium,
     FeedMediumComponent,
     Inflow,
+    OtherDiscreteEvent,
     Outflow,
     ProcessVariable,
     PseudobatchTransform,
@@ -103,38 +103,37 @@ def _find(results, contains: str):
 # ---------------------------------------------------------------------------
 
 
+def _events(*times: float) -> list[OtherDiscreteEvent]:
+    return [OtherDiscreteEvent(t) for t in times]
+
+
 class TestValidateOtherDiscreteEvents:
-    def test_no_events(self):
+    def test_no_events_pass(self):
         ok, msg = validate_other_discrete_events(_make_process())
 
         assert ok is True
-        assert "skipped" in msg
+        assert msg == (
+            "PASS other_discrete_events: 0 event(s), strictly increasing, "
+            "within time axis bounds"
+        )
 
     def test_valid_events_include_time_axis_boundaries(self):
         process = _make_process()
-        process.other_discrete_events = DiscreteEvents(
-            times=jnp.array([0.0, 5.0, 10.0]),
-            labels=["start", "middle", "end"],
-        )
+        process.other_discrete_events = [
+            OtherDiscreteEvent(0.0, "start"),
+            OtherDiscreteEvent(5.0),
+            OtherDiscreteEvent(10.0, "end"),
+        ]
 
         ok, msg = validate_other_discrete_events(process)
 
         assert ok is True
-        assert msg.startswith("PASS other_discrete_events:")
+        assert msg.startswith("PASS other_discrete_events: 3 event(s)")
 
-    def test_times_must_be_one_dimensional(self):
-        process = _make_process()
-        process.other_discrete_events = DiscreteEvents(times=jnp.array([[1.0, 2.0]]))
-
-        ok, msg = validate_other_discrete_events(process)
-
-        assert ok is False
-        assert "times must be 1-D" in msg
-
-    @pytest.mark.parametrize("times", [[2.0, 1.0], [1.0, 1.0]])
+    @pytest.mark.parametrize("times", [(2.0, 1.0), (1.0, 1.0)])
     def test_times_must_be_strictly_increasing(self, times):
         process = _make_process()
-        process.other_discrete_events = DiscreteEvents(times=jnp.array(times))
+        process.other_discrete_events = _events(*times)
 
         ok, msg = validate_other_discrete_events(process)
 
@@ -143,35 +142,30 @@ class TestValidateOtherDiscreteEvents:
 
     def test_times_must_be_within_process_time_axis(self):
         process = _make_process()
-        process.other_discrete_events = DiscreteEvents(times=jnp.array([-1.0, 11.0]))
+        process.other_discrete_events = _events(-1.0, 11.0)
 
         ok, msg = validate_other_discrete_events(process)
 
         assert ok is False
         assert "2 timestamp(s) outside [0.0, 10.0]" in msg
 
-    def test_float32_rounding_at_boundary_is_allowed(self):
+    def test_nan_time_counts_as_outside_time_axis(self):
         process = _make_process()
-        process.time_axis.end = 319.85985985985985
-        process.other_discrete_events = DiscreteEvents(
-            times=jnp.array([319.85986328125])
-        )
-
-        ok, _ = validate_other_discrete_events(process)
-
-        assert ok is True
-
-    @pytest.mark.parametrize("labels", [["only one"], ["a", "b", "c"]])
-    def test_labels_must_match_times_length(self, labels):
-        process = _make_process()
-        process.other_discrete_events = DiscreteEvents(
-            times=jnp.array([1.0, 2.0]), labels=labels
-        )
+        process.other_discrete_events = _events(float("nan"))
 
         ok, msg = validate_other_discrete_events(process)
 
         assert ok is False
-        assert f"labels length ({len(labels)}) does not match times length (2)" in msg
+        assert "1 timestamp(s) outside [0.0, 10.0]" in msg
+
+    def test_float32_rounding_at_boundary_is_allowed(self):
+        process = _make_process()
+        process.time_axis.end = 319.85985985985985
+        process.other_discrete_events = _events(319.85986328125)
+
+        ok, _ = validate_other_discrete_events(process)
+
+        assert ok is True
 
 
 # ---------------------------------------------------------------------------
@@ -1369,7 +1363,7 @@ class TestValidateProcess:
                 )
             }
         )
-        process.other_discrete_events = DiscreteEvents(times=jnp.array([2.0, 1.0]))
+        process.other_discrete_events = _events(2.0, 1.0)
 
         all_valid, results = validate_process(process)
 

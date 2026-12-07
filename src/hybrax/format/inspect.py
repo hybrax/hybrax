@@ -11,7 +11,7 @@ from .dataclasses import (
     _format_bounds,
     _format_reaction_ode_lines,
 )
-from .mechanistic import solver_stops
+from .mechanistic import discrete_events, solver_stops
 from .splines import _has_spline_state
 from .time_series import TimeSeries
 from .validate import _is_dynamic_series, format_times
@@ -195,7 +195,7 @@ def print_process_structure(process: BioProcess, verbosity: int = 3) -> None:
                 for change in process.volume.volume_changes.values():
                     _print_volume_change_info(change, "    ")
 
-        print(f"\n{format_solver_stops(process)}")
+        print(f"\n{_format_process_events(process)}")
 
         if process.reaction_ode is not None:
             print("\nReaction ODE:")
@@ -205,27 +205,34 @@ def print_process_structure(process: BioProcess, verbosity: int = 3) -> None:
     print("=" * 80)
 
 
-def format_solver_stops(process: BioProcess) -> str:
-    """Describe a process's solver stops and where each comes from.
+def print_process_events(process: BioProcess) -> None:
+    """Print a process's discrete events, grouped by source and kind.
 
-    One header line with the number of stops, then one line per source: the
-    control trace and whether the times are its jumps or kinks, or
-    `other_discrete_events`. Each line shows at most five of its times; for
-    all of them use :func:`hybrax.format.mechanistic.solver_stops`, which
-    `hybrax.train` uses as the solver's `jump_ts`.
+    The header gives the number of events from
+    :func:`hybrax.format.mechanistic.discrete_events` and how many unique solver
+    stops (:func:`hybrax.format.mechanistic.solver_stops`) they give. Then one line
+    per source and kind, in the order of their first time, with at most five of
+    its times. Example output::
 
-    Example output::
-
-        Solver stops (jump_ts): 3
+        Discrete events: 5 (solver stops: 3)
+          feed (bolus): 1 at t=[2.0]
+          other_discrete_events (other): 2 at t=[5.0, 10.0]
           base (kink): 2 at t=[10.0, 20.0]
-          other_discrete_events (event): 2 at t=[5.0, 10.0]
     """
-    times, sources = solver_stops(process)
-    lines = [f"Solver stops (jump_ts): {times.size}"]
+    print(_format_process_events(process))
+
+
+def _format_process_events(process: BioProcess) -> str:
+    """Build the text :func:`print_process_events` prints."""
+    events = discrete_events(process)
+    groups: dict[tuple[str, str], list[float]] = {}
+    for event in events:
+        groups.setdefault((event.source, event.kind), []).append(event.time)
+    n_stops = solver_stops(process).size
+    lines = [f"Discrete events: {len(events)} (solver stops: {n_stops})"]
     lines.extend(
-        f"  {source.name} ({source.kind}): {source.times.size} at "
-        f"{format_times(source.times)}"
-        for source in sources
+        f"  {source} ({kind}): {len(times)} at {format_times(np.asarray(times))}"
+        for (source, kind), times in groups.items()
     )
     return "\n".join(lines)
 

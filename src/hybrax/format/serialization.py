@@ -18,10 +18,10 @@ from .dataclasses import (
     BioProcessCollection,
     BioProcessMetadata,
     Bounds,
-    DiscreteEvents,
     FeedMedium,
     FeedMediumComponent,
     Inflow,
+    OtherDiscreteEvent,
     Outflow,
     ProcessVariable,
     PseudobatchTransform,
@@ -348,10 +348,10 @@ def _process_to_dict(process: BioProcess) -> dict:
 
     result["volume"] = _volume_to_dict(process.volume)
 
-    if process.other_discrete_events is not None:
-        result["other_discrete_events"] = _discrete_events_to_dict(
-            process.other_discrete_events
-        )
+    result["other_discrete_events"] = [
+        {"time": float(event.time), "label": event.label}
+        for event in process.other_discrete_events
+    ]
 
     if process.reaction_ode is not None:
         result["reaction_ode"] = _reaction_ode_to_dict(process.reaction_ode)
@@ -582,6 +582,12 @@ _REMOVED_DISCRETE_EVENTS_MESSAGE = (
     "'other_discrete_events'."
 )
 
+_OTHER_DISCRETE_EVENTS_SHAPE_MESSAGE = (
+    "BioProcess key 'other_discrete_events' must be a list of "
+    '{"time": ..., "label": ...} objects, one per event. The old object with '
+    "'times', 'labels' and 'metadata' is no longer accepted."
+)
+
 
 def _dict_to_process(p_data: dict) -> BioProcess:
     """Reconstruct BioProcess from dictionary."""
@@ -624,11 +630,13 @@ def _dict_to_process(p_data: dict) -> BioProcess:
 
     if "discrete_events" in p_data:
         raise ValueError(_REMOVED_DISCRETE_EVENTS_MESSAGE)
-    other_discrete_events = None
-    if p_data.get("other_discrete_events"):
-        other_discrete_events = _dict_to_discrete_events(
-            p_data["other_discrete_events"]
-        )
+    events_data = p_data.get("other_discrete_events", [])
+    if not isinstance(events_data, list):
+        raise ValueError(_OTHER_DISCRETE_EVENTS_SHAPE_MESSAGE)
+    other_discrete_events = [
+        OtherDiscreteEvent(time=float(d["time"]), label=d.get("label"))
+        for d in events_data
+    ]
 
     reaction_ode = None
     if p_data.get("reaction_ode") is not None:
@@ -944,32 +952,6 @@ def _dict_to_feed_component(comp_data: dict) -> FeedMediumComponent:
         name=comp_data["name"],
         unit=comp_data["unit"],
         concentration=_dict_to_timeseries_or_static(comp_data["concentration"]),
-    )
-
-
-# ============================================================
-# DiscreteEvents serialization helpers
-# ============================================================
-
-
-def _discrete_events_to_dict(de: DiscreteEvents) -> dict:
-    """Convert DiscreteEvents to dictionary."""
-    return {
-        "times": de.times,
-        "labels": deepcopy(de.labels),
-        "metadata": deepcopy(de.metadata),
-    }
-
-
-def _dict_to_discrete_events(data: dict) -> DiscreteEvents:
-    """Reconstruct DiscreteEvents from dictionary."""
-    times = data["times"]
-    if not isinstance(times, jnp.ndarray):
-        times = jnp.array(times)
-    return DiscreteEvents(
-        times=times,
-        labels=data.get("labels"),
-        metadata=data.get("metadata"),
     )
 
 

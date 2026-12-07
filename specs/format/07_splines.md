@@ -215,7 +215,6 @@ filled when it is `None`, so it keeps whatever was there.
 
 | Function | Description |
 |----------|-------------|
-| `detect_discrete_state_events(process)` | Event times from all non-continuous volume changes, as `DiscreteEvents`. |
 | `make_segment_boundaries(t_min, t_max, event_times)` | `[t_min, …interior events…, t_max]`. |
 | `split_timeseries(ts, boundaries)` | Split into segments; boundary points belong to both neighbours. |
 
@@ -325,9 +324,9 @@ def rates(spline, times):
 ### Segmenting a fit at events
 
 ```python
-events = hxf.splines.detect_discrete_state_events(process)
+times = [e.time for e in hxf.discrete_events(process) if e.kind in ("bolus", "sample")]
 bounds = hxf.splines.make_segment_boundaries(
-    process.time_axis.start, process.time_axis.end, events.times
+    process.time_axis.start, process.time_axis.end, jnp.asarray(times)
 )
 fitted = hxf.splines.fit_timeseries_spline(raw_series, boundaries=bounds)
 ```

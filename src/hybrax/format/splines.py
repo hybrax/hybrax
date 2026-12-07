@@ -42,7 +42,6 @@ from scipy import interpolate
 
 from .dataclasses import (
     BioProcess,
-    DiscreteEvents,
     Inflow,
     Outflow,
     PseudobatchTransform,
@@ -208,39 +207,6 @@ def _timeseries_jump_values(series: TimeSeries) -> jnp.ndarray:
             "Transform TimeSeries jump_values metadata must align with jump_times."
         )
     return jump_values
-
-
-def detect_discrete_state_events(process: BioProcess) -> DiscreteEvents:
-    """Detect discrete event times from non-continuous VolumeChanges.
-
-    Args:
-        process: A BioProcess whose ``volume.volume_changes`` may contain
-            discrete (``is_continuous=False``) entries.
-
-    Returns:
-        Sorted, unique event times and optional labels.
-    """
-    times: list = []
-    labels: list = []
-    for vc_name, vc in process.volume.volume_changes.items():
-        if not vc.is_continuous:
-            tp = jnp.asarray(vc.values.times).tolist()
-            times.extend(tp)
-            labels.extend([vc_name] * len(tp))
-
-    if not times:
-        return DiscreteEvents(times=jnp.zeros(0))
-
-    order = jnp.argsort(jnp.array(times))
-    sorted_times = jnp.array(times)[order]
-    sorted_labels = [labels[int(i)] for i in order]
-    unique_times, unique_idx = jnp.unique(sorted_times, return_index=True)
-    unique_labels = [sorted_labels[int(i)] for i in unique_idx]
-
-    return DiscreteEvents(
-        times=jnp.array(unique_times),
-        labels=unique_labels,
-    )
 
 
 def make_segment_boundaries(

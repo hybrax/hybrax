@@ -14,9 +14,9 @@ from hybrax.format.dataclasses import (
     BioProcess,
     BioProcessCollection,
     BioProcessMetadata,
-    DiscreteEvents,
     FeedMedium,
     Inflow,
+    OtherDiscreteEvent,
     Outflow,
     ProcessVariable,
     ReactorMedium,
@@ -64,9 +64,7 @@ def _process(name, flows, *, measured=(0.0, 2.0), jumps=(), initial_volume=1.0):
             },
         ),
         process_variables={},
-        other_discrete_events=DiscreteEvents(times=jnp.asarray(jumps))
-        if jumps
-        else None,
+        other_discrete_events=[OtherDiscreteEvent(t) for t in jumps],
     )
 
 

@@ -507,43 +507,28 @@ def validate_timeseries_shape(
 
 
 def validate_other_discrete_events(process: BioProcess) -> tuple[bool, str]:
-    """Check event time shape, ordering, bounds, and label count."""
-    events = process.other_discrete_events
-    if events is None:
-        return _check_result(
-            "SKIP",
-            "other_discrete_events",
-            "process.other_discrete_events is None: timing/label checks skipped",
-        )
-
-    times = np.asarray(events.times)
+    """Check event time ordering and bounds."""
+    times = np.asarray(
+        [event.time for event in process.other_discrete_events], dtype=np.float64
+    )
     errors = []
-    if times.ndim != 1:
-        errors.append(f"times must be 1-D, got shape {times.shape}")
-    else:
-        if times.shape[0] > 1 and not bool(np.all(np.diff(times) > 0)):
-            errors.append("times are not strictly monotonically increasing")
+    if not bool(np.all(np.diff(times) > 0)):
+        errors.append("times are not strictly monotonically increasing")
 
-        start = process.time_axis.start
-        end = process.time_axis.end
-        tolerance = _timestamp_bounds_tolerance(start, end)
-        outside = ~((times >= start - tolerance) & (times <= end + tolerance))
-        count = int(np.sum(outside))
-        if count:
-            errors.append(f"{count} timestamp(s) outside [{start}, {end}]")
-
-        if events.labels is not None and len(events.labels) != times.shape[0]:
-            errors.append(
-                f"labels length ({len(events.labels)}) does not match "
-                f"times length ({times.shape[0]})"
-            )
+    start = process.time_axis.start
+    end = process.time_axis.end
+    tolerance = _timestamp_bounds_tolerance(start, end)
+    outside = ~((times >= start - tolerance) & (times <= end + tolerance))
+    count = int(np.sum(outside))
+    if count:
+        errors.append(f"{count} timestamp(s) outside [{start}, {end}]")
 
     if errors:
         return _check_result("FAIL", "other_discrete_events", _join_details(errors))
     return _check_result(
         "PASS",
         "other_discrete_events",
-        f"{times.shape[0]} event(s), strictly increasing, within time axis bounds",
+        f"{times.size} event(s), strictly increasing, within time axis bounds",
     )
 
 

@@ -208,5 +208,5 @@ with open("dense_output.csv", "w", newline="") as f:
 ## See also
 
 - [Data Model](02_data_model.md) — what a parser builds from these rows
-- [Mechanistic](08_mechanistic.md) — `extract_discrete_events` applies the same
+- [Mechanistic](08_mechanistic.md) — `extract_volume_events` applies the same
   sample-before-bolus rule on the `BioProcess` side

@@ -18,7 +18,6 @@ from hybrax.format import (
     BioProcess,
     BioProcessCollection,
     BioProcessMetadata,
-    DiscreteEvents,
     FeedMedium,
     FeedMediumComponent,
     Inflow,
@@ -46,7 +45,6 @@ from hybrax.format.splines import (
     build_pseudobatch_inputs,
     build_pseudobatch_transform,
     build_splines,
-    detect_discrete_state_events,
     evaluate_pseudobatch_transform,
     evaluate_real_concentration,
     fit_timeseries_spline,
@@ -160,66 +158,6 @@ def test_pseudobatch_transform_passes_break_validation():
     assert proc.volume.total_volume.derived
     ok, msg = validate_breaks(proc)
     assert ok, msg
-
-
-# ---------------------------------------------------------------------------
-# DiscreteEvents
-# ---------------------------------------------------------------------------
-
-
-def test_discrete_events_creation():
-    de = DiscreteEvents(times=jnp.array([1.0, 2.0, 5.0]))
-    assert de.times.shape == (3,)
-    assert de.labels is None
-
-
-def test_discrete_events_with_labels():
-    de = DiscreteEvents(
-        times=jnp.array([1.0, 3.0]),
-        labels=["bolus_1", "bolus_2"],
-    )
-    assert len(de.labels) == 2
-
-
-# ---------------------------------------------------------------------------
-# detect_discrete_state_events
-# ---------------------------------------------------------------------------
-
-
-def test_detect_discrete_events():
-    proc = _make_process_with_discrete()
-    de = detect_discrete_state_events(proc)
-    assert de.times.shape[0] == 2
-    assert jnp.allclose(de.times, jnp.array([3.0, 12.0]))
-    assert de.labels is not None
-    assert len(de.labels) == 2
-
-
-def test_detect_discrete_events_no_discrete():
-    """Process with only continuous changes -> empty events."""
-    rm = ReactorMedium(name="m", density=1.0, density_unit="kg/L")
-    vol = Volume(
-        initial_volume=1.0,
-        unit="L",
-        volume_changes={
-            "feed": Inflow(
-                name="feed",
-                unit="L",
-                is_controlled=True,
-                is_continuous=True,
-                feed_medium=_make_feed(),
-                values=_ts([0.0, 10.0], [0.0, 1.0]),
-            ),
-        },
-    )
-    proc = BioProcess(
-        metadata=BioProcessMetadata(name="t", process_type="batch"),
-        time_axis=TimeAxis(unit="h", start=0.0, end=10.0, time_reference="inoculation"),
-        volume=vol,
-        reactor_medium=rm,
-    )
-    de = detect_discrete_state_events(proc)
-    assert de.times.shape[0] == 0
 
 
 # ---------------------------------------------------------------------------
@@ -404,34 +342,6 @@ def test_spline_json_roundtrip():
         assert abs(orig - loaded_val) < 1e-6, (
             f"At t={t_val}: orig={orig}, loaded={loaded_val}"
         )
-
-
-def test_other_discrete_events_json_roundtrip():
-    """DiscreteEvents survive JSON save/load on BioProcess."""
-    de = DiscreteEvents(times=jnp.array([3.0, 12.0]), labels=["a", "b"])
-    rm = ReactorMedium(name="m", density=1.0, density_unit="kg/L")
-    proc = BioProcess(
-        metadata=BioProcessMetadata(name="p", process_type="batch"),
-        time_axis=TimeAxis(unit="h", start=0.0, end=20.0, time_reference="inoculation"),
-        volume=Volume(initial_volume=1.0, unit="L"),
-        reactor_medium=rm,
-        other_discrete_events=de,
-    )
-    cs = BioProcessCollection(
-        case_id="cs", organism="E. coli", citation="test", processes={"p": proc}
-    )
-
-    with tempfile.TemporaryDirectory() as tmpdir:
-        path = Path(tmpdir) / "test.json"
-        save_process_collection(cs, path)
-        saved_keys = json.loads(path.read_text())["processes"]["p"].keys()
-        loaded = load_process_collection(path)
-
-    assert "other_discrete_events" in saved_keys
-    loaded_proc = loaded.processes["p"]
-    assert loaded_proc.other_discrete_events is not None
-    assert jnp.allclose(loaded_proc.other_discrete_events.times, jnp.array([3.0, 12.0]))
-    assert loaded_proc.other_discrete_events.labels == ["a", "b"]
 
 
 def test_no_interpolator_field():
@@ -1546,8 +1456,6 @@ def test_pseudobatch_spline_json_roundtrip():
 
 def test_pseudobatch_metadata_json_serializable():
     """Transform metadata is JSON-serializable lightweight provenance."""
-    import json
-
     proc = _make_process_with_bolus_feed()
     inputs = build_pseudobatch_inputs(proc, "glucose")
     splines = build_splines(inputs, proc, "glucose")

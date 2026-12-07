@@ -1,9 +1,9 @@
 """Tests for hybrax.format.mechanistic post-P3 refactor.
 
 Covers ``get_process_ordering``, ``get_control_splines``, ``build_rhs_ode``,
-``extract_discrete_events``, ``build_state_splines``, and
-``build_algebraic_func``. Forward integration moved to ``hybrax.train`` and is
-not exercised here.
+``extract_volume_events``, ``discrete_events``, ``solver_stops``,
+``build_state_splines``, and ``build_algebraic_func``. Forward integration moved
+to ``hybrax.train`` and is not exercised here.
 
 JAX-jit tests use ``eqx.filter_jit`` (the equinox-idiomatic way to JIT
 modules that contain JAX-array fields).
@@ -13,6 +13,7 @@ import dataclasses
 
 import equinox as eqx
 import jax.numpy as jnp
+import numpy as np
 import pytest
 import sympy
 
@@ -22,6 +23,7 @@ from hybrax.format import (
     FeedMedium,
     FeedMediumComponent,
     Inflow,
+    OtherDiscreteEvent,
     Outflow,
     ProcessOrdering,
     ProcessVariable,
@@ -35,14 +37,17 @@ from hybrax.format import (
 )
 from hybrax.format.mechanistic import (
     ControlSplines,
+    DiscreteEvent,
     RhsOde,
     _parse_expression_items,
     build_algebraic_func,
     build_rhs_ode,
     build_state_splines,
-    extract_discrete_events,
+    discrete_events,
+    extract_volume_events,
     get_control_splines,
     get_process_ordering,
+    solver_stops,
 )
 from hybrax.format.splines import build_pseudobatch_transform
 from hybrax.format.time_series import PPoly
@@ -1189,21 +1194,21 @@ class TestOutflowRetention:
 
 
 # ---------------------------------------------------------------------------
-# extract_discrete_events
+# extract_volume_events
 # ---------------------------------------------------------------------------
 
 
-class TestExtractDiscreteEvents:
+class TestExtractVolumeEvents:
     def test_no_discrete_events(self):
         process = _make_process(with_discrete_VC=False)
         ordering = get_process_ordering(process)
-        events = extract_discrete_events(process, ordering)
+        events = extract_volume_events(process, ordering)
         assert events == []
 
     def test_sample_events(self):
         process = _make_process(with_discrete_VC=True)
         ordering = get_process_ordering(process)
-        events = extract_discrete_events(process, ordering)
+        events = extract_volume_events(process, ordering)
         assert len(events) == 2
         for ev in events:
             assert ev["kind"] == "sample"
@@ -1222,8 +1227,8 @@ class TestExtractDiscreteEvents:
             values=_ts([3.0], [0.1]),
         )
         ordering = get_process_ordering(process)
-        events = extract_discrete_events(process, ordering)
-        bolus = [e for e in events if e["kind"] == "bolus_feed"]
+        events = extract_volume_events(process, ordering)
+        bolus = [e for e in events if e["kind"] == "bolus"]
         assert len(bolus) == 1
         ev = bolus[0]
         assert ev["t"] == pytest.approx(3.0)
@@ -1251,9 +1256,9 @@ class TestExtractDiscreteEvents:
             values=_ts([5.0], [0.1]),
         )
         ordering = get_process_ordering(process)
-        events = extract_discrete_events(process, ordering)
+        events = extract_volume_events(process, ordering)
         assert events[0]["kind"] == "sample"
-        assert events[1]["kind"] == "bolus_feed"
+        assert events[1]["kind"] == "bolus"
 
     def test_bolus_raises_if_feed_medium_none(self):
         process = _make_process(with_discrete_VC=False)
@@ -1268,7 +1273,7 @@ class TestExtractDiscreteEvents:
         process.volume.volume_changes["bolus"].feed_medium = None
         ordering = get_process_ordering(process)
         with pytest.raises(ValueError, match="feed_medium"):
-            extract_discrete_events(process, ordering)
+            extract_volume_events(process, ordering)
 
     def test_omitted_bolus_component_is_zero(self):
         process = _make_process(with_discrete_VC=False)
@@ -1282,9 +1287,99 @@ class TestExtractDiscreteEvents:
         )
         del process.volume.volume_changes["bolus"].feed_medium.components["glucose"]
 
-        events = extract_discrete_events(process, get_process_ordering(process))
+        events = extract_volume_events(process, get_process_ordering(process))
 
         assert events[0]["Cin"] == pytest.approx([0.0, 0.0])
+
+    def test_duplicate_bolus_at_one_time_raises(self):
+        process = _make_process(with_discrete_VC=False)
+        for name in ("bolus_a", "bolus_b"):
+            process.volume.volume_changes[name] = Inflow(
+                name=name,
+                unit="L",
+                is_controlled=False,
+                is_continuous=False,
+                feed_medium=_make_feed("bolus_feed"),
+                values=_ts([3.0], [0.1]),
+            )
+
+        with pytest.raises(ValueError, match=r"t=3\.0: bolus x2"):
+            extract_volume_events(process, get_process_ordering(process))
+
+
+# ---------------------------------------------------------------------------
+# discrete_events / solver_stops
+# ---------------------------------------------------------------------------
+
+
+def _make_discrete_events_process():
+    """A process with one of each event kind, and ties at t=5 and t=10.
+
+    A bolus at 2, samples at 5 and 12, a feed kink at 10, a pH jump at 10 and
+    kink at 15, a labelled other event at 5, and an other event at 25, outside
+    the time axis [0, 20].
+    """
+    process = _make_process(with_discrete_VC=True)
+    changes = process.volume.volume_changes
+    changes["sampling"].values = _ts([5.0, 12.0], [-0.05, -0.05])
+    changes["bolus"] = Inflow(
+        name="bolus",
+        unit="L",
+        is_controlled=False,
+        is_continuous=False,
+        feed_medium=_make_feed("bolus_feed"),
+        values=_ts([2.0], [0.1]),
+    )
+    changes["feed"].values = TimeSeries(
+        times=[0.0, 10.0, 20.0], values=[0.0, 0.5, 1.5], kink_times=[10.0]
+    )
+    process.process_variables["pH"].values = TimeSeries(
+        times=[0.0, 10.0, 15.0, 20.0],
+        values=[7.0, 6.8, 6.8, 7.0],
+        jump_times=[10.0],
+        kink_times=[15.0],
+    )
+    process.other_discrete_events = [
+        OtherDiscreteEvent(5.0, "induction"),
+        OtherDiscreteEvent(25.0),
+    ]
+    return process
+
+
+class TestDiscreteEvents:
+    def test_lists_every_kind_sorted_with_ties_in_source_order(self):
+        events = discrete_events(_make_discrete_events_process())
+
+        # The other event at 25.0 is outside the time axis and dropped.
+        assert events == [
+            DiscreteEvent(2.0, "bolus", "bolus"),
+            DiscreteEvent(5.0, "sample", "sampling"),
+            DiscreteEvent(5.0, "other", "other_discrete_events", "induction"),
+            DiscreteEvent(10.0, "kink", "feed"),
+            DiscreteEvent(10.0, "jump", "pH"),
+            DiscreteEvent(12.0, "sample", "sampling"),
+            DiscreteEvent(15.0, "kink", "pH"),
+        ]
+        assert all(type(e.time) is float for e in events)
+
+    def test_bolus_without_feed_medium_does_not_raise(self):
+        process = _make_discrete_events_process()
+        process.volume.volume_changes["bolus"].feed_medium = None
+
+        assert DiscreteEvent(2.0, "bolus", "bolus") in discrete_events(process)
+
+    def test_solver_stops_are_unique_jump_kink_and_other_times(self):
+        stops = solver_stops(_make_discrete_events_process())
+
+        # Not the bolus at 2.0 nor the sample at 12.0.
+        assert stops.dtype == np.float64
+        np.testing.assert_array_equal(stops, [5.0, 10.0, 15.0])
+
+    def test_solver_stops_empty_without_stops(self):
+        stops = solver_stops(_make_batch_process())
+
+        assert stops.dtype == np.float64
+        assert stops.shape == (0,)
 
 
 # ---------------------------------------------------------------------------

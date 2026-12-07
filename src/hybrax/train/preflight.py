@@ -228,7 +228,7 @@ def check_continuous_flow_integration(
                     "samples. Include both ends of short feed "
                     "intervals. process_jump_ts above counts the process-level "
                     "stops passed to the controller, including any outside this "
-                    "interval; hybrax.format.format_solver_stops(process) lists "
+                    "interval; hybrax.format.print_process_events(process) lists "
                     "them with their sources.\n\n"
                     "2. If jagged rates reflect measurement noise or scale "
                     "quantization, smooth the cumulative data or fit a monotone "

@@ -18,7 +18,7 @@ from hybrax.format.dataclasses import (
     StaticVariable,
     TimeSeries,
 )
-from hybrax.format.mechanistic import extract_discrete_events, get_process_ordering
+from hybrax.format.mechanistic import extract_volume_events, get_process_ordering
 from hybrax.format.time_series.spline_ops import rebase_to_breaks
 from hybrax.format.validate import cumulative_direction_error
 
@@ -289,7 +289,7 @@ def collect_discrete_event_metadata(
     if tuple(ordering.name_modeled_RMCs) != species_names:
         raise ValueError("species_names must match hybrax.format's modeled RMC order")
 
-    for event in extract_discrete_events(process, ordering):
+    for event in extract_volume_events(process, ordering):
         if event["t"] > t_end:
             continue
         if event["kind"] == "sample":

@@ -806,7 +806,7 @@ def test_controls_store_exposes_discrete_event_metadata():
     assert np.asarray(controls.bolus_event_Cin).shape == (1, 1)
     assert float(controls.bolus_event_Cin[0, 0]) == pytest.approx(5.0)
     # jump_ts holds genuine vector-field discontinuity times from
-    # ``other_discrete_events`` (None for this process) — NOT the bolus/sample
+    # ``other_discrete_events`` (empty for this process) — NOT the bolus/sample
     # STATE-jump events, which live in the ``*_event_*`` arrays above and are
     # applied by the callbacks solve. With no other_discrete_events, jump_ts is empty.
     assert np.asarray(controls.active_jump_ts, dtype=float).tolist() == []

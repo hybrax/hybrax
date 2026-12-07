@@ -5,9 +5,9 @@ and ODE right-hand sides directly from a :class:`~hybrax.format.BioProcess`. All
 modules are fully JAX-jittable via ``equinox.filter_jit``.
 
 Public API: :func:`get_process_ordering`, :func:`get_control_splines`,
-:func:`build_rhs_ode`, :func:`extract_discrete_events`, :func:`solver_stops`,
-:func:`build_state_splines`, :func:`build_algebraic_func`. See each
-function's own docstring for its call signature and output layout.
+:func:`build_rhs_ode`, :func:`extract_volume_events`, :func:`discrete_events`,
+:func:`solver_stops`, :func:`build_state_splines`, :func:`build_algebraic_func`.
+See each function's own docstring for its call signature and output layout.
 
 Forward integration of the process lives in ``hybrax.train``; this module does
 not integrate. Rate inversion (recovering rate values from state splines)
@@ -279,7 +279,7 @@ def get_process_ordering(process: BioProcess) -> ProcessOrdering:
     """Build the canonical :class:`ProcessOrdering` for a process.
 
     All other mechanistic factories (``get_control_splines``,
-    ``build_rhs_ode``, ``extract_discrete_events``, ``build_state_splines``)
+    ``build_rhs_ode``, ``extract_volume_events``, ``build_state_splines``)
     consume this object so every state/control/rate vector has the same
     layout.
 
@@ -833,94 +833,78 @@ def build_algebraic_func(
 
 
 # ---------------------------------------------------------------------------
-# Discrete-event extraction
+# Discrete events
 # ---------------------------------------------------------------------------
 
 
-def extract_discrete_events(
+def _discrete_volume_changes(process: BioProcess):
+    """Yield ``(t, kind, dV, name, change)`` for each discrete volume change.
+
+    This is the one place that classifies discrete (``is_continuous=False``)
+    volume changes: values with ``|dV| < 1e-15`` are dropped, a positive ``dV``
+    on an `Inflow` is a ``"bolus"``, and everything else is a ``"sample"``.
+    Times and volumes are Python floats.
+    """
+    for name, change in process.volume.volume_changes.items():
+        if change.is_continuous:
+            continue
+        # Iterate host arrays: looping over JAX arrays dispatches per element.
+        times = np.asarray(change.values.times, dtype=np.float64)
+        volumes = np.asarray(change.values.values, dtype=np.float64)
+        for t, dV in zip(times, volumes):
+            if abs(dV) < 1e-15:
+                continue
+            kind = "bolus" if dV > 0 and isinstance(change, Inflow) else "sample"
+            yield float(t), kind, float(dV), name, change
+
+
+def extract_volume_events(
     process: BioProcess,
     ordering: ProcessOrdering,
 ) -> list[dict[str, Any]]:
-    """Extract sampling and bolus-feed events from *process*.
+    """Extract the sampling and bolus events of *process*'s volume changes.
 
     Each event dict carries:
 
     - ``t`` (float): event time
-    - ``kind`` (str): ``'sample'`` or ``'bolus_feed'``
+    - ``kind`` (str): ``'sample'`` or ``'bolus'``
     - ``dV`` (float): signed volume change (positive = add, negative = remove)
     - ``Cin`` (jnp.ndarray | None): feed composition aligned with
       ``ordering.name_modeled_RMCs`` (None for sampling events)
     - ``source`` (str): originating volume-change name
 
     Events are sorted by time; sampling precedes bolus feeds at the same
-    timestamp. At most one sample and one bolus per timestamp.
+    timestamp. At most one sample and one bolus per timestamp. A bolus needs
+    its Inflow's ``feed_medium``.
     """
     events: list[dict[str, Any]] = []
-
-    for vc_name, vc in process.volume.volume_changes.items():
-        if vc.is_continuous:
-            continue
-
-        # Iterate host arrays: looping over JAX arrays dispatches per element.
-        tp = np.asarray(vc.values.times, dtype=np.float64)
-        vv = np.asarray(vc.values.values, dtype=np.float64)
-
-        for t_event, dV_event in zip(tp, vv):
-            if abs(dV_event) < 1e-15:
-                continue
-
-            if dV_event > 0 and isinstance(vc, Inflow):
-                if vc.feed_medium is None:
-                    raise ValueError(
-                        f"Inflow {vc_name!r} has a positive discrete (bolus) "
-                        "event but no feed_medium defined. There's no "
-                        "reasonable way to fabricate an entire medium's "
-                        "identity from nothing. Define feed_medium explicitly."
-                    )
-                Cin_event = _build_cin(process, (vc_name,), ordering.name_modeled_RMCs)[
-                    0
-                ]
-                events.append(
-                    {
-                        "t": float(t_event),
-                        "kind": "bolus_feed",
-                        "dV": float(dV_event),
-                        "Cin": Cin_event,
-                        "source": vc_name,
-                    }
+    for t, kind, dV, name, change in _discrete_volume_changes(process):
+        Cin = None
+        if kind == "bolus":
+            if change.feed_medium is None:
+                raise ValueError(
+                    f"Inflow {name!r} has a positive discrete (bolus) "
+                    "event but no feed_medium defined. There's no "
+                    "reasonable way to fabricate an entire medium's "
+                    "identity from nothing. Define feed_medium explicitly."
                 )
-            else:
-                events.append(
-                    {
-                        "t": float(t_event),
-                        "kind": "sample",
-                        "dV": float(dV_event),
-                        "Cin": None,
-                        "source": vc_name,
-                    }
-                )
+            Cin = _build_cin(process, (name,), ordering.name_modeled_RMCs)[0]
+        events.append({"t": t, "kind": kind, "dV": dV, "Cin": Cin, "source": name})
 
-    events.sort(
-        key=lambda e: (
-            e["t"],
-            0 if e["kind"] == "sample" else 1,
-        )
-    )
+    events.sort(key=lambda e: (e["t"], 0 if e["kind"] == "sample" else 1))
 
     # At a single timestamp at most one sample and one bolus.
     per_time_counts: dict[float, dict[str, int]] = {}
     for ev in events:
-        t = float(ev["t"])
-        kind = str(ev["kind"])
-        per_time_counts.setdefault(t, {"sample": 0, "bolus_feed": 0})
-        per_time_counts[t][kind] += 1
+        per_time_counts.setdefault(ev["t"], {"sample": 0, "bolus": 0})
+        per_time_counts[ev["t"]][ev["kind"]] += 1
 
     duplicate_kinds = []
     for t, counts in per_time_counts.items():
         if counts["sample"] > 1:
             duplicate_kinds.append((t, "sample", counts["sample"]))
-        if counts["bolus_feed"] > 1:
-            duplicate_kinds.append((t, "bolus_feed", counts["bolus_feed"]))
+        if counts["bolus"] > 1:
+            duplicate_kinds.append((t, "bolus", counts["bolus"]))
     if duplicate_kinds:
         details = ", ".join(
             f"t={t}: {kind} x{count}" for t, kind, count in duplicate_kinds
@@ -933,56 +917,60 @@ def extract_discrete_events(
 
 
 @dataclass(frozen=True)
-class SolverStopSource:
-    """Stop times from one source, as returned by :func:`solver_stops`.
+class DiscreteEvent:
+    """One discrete time of a process, as listed by :func:`discrete_events`.
 
-    `name` is the control trace's name, or ``"other_discrete_events"``. `kind` is
-    ``"jump"`` or ``"kink"`` for a trace's `jump_times` or `kink_times`, and
-    ``"event"`` for `other_discrete_events`.
+    `kind` is ``"bolus"`` or ``"sample"`` for a discrete volume change,
+    ``"jump"`` or ``"kink"`` for a time in a control's `jump_times` or
+    `kink_times`, and ``"other"`` for an entry of
+    `BioProcess.other_discrete_events`. `source` is the volume change's or
+    control trace's name, or ``"other_discrete_events"``. `label` is the label of
+    an ``"other"`` event and ``None`` otherwise.
     """
 
-    name: str
-    kind: Literal["jump", "kink", "event"]
-    times: np.ndarray
+    time: float
+    kind: Literal["bolus", "sample", "jump", "kink", "other"]
+    source: str
+    label: str | None = None
 
 
-def solver_stops(
-    process: BioProcess,
-) -> tuple[np.ndarray, tuple[SolverStopSource, ...]]:
-    """Return the times an adaptive solver must step onto, with their sources.
+def discrete_events(process: BioProcess) -> list[DiscreteEvent]:
+    """List every discrete time of *process*.
 
-    At these times the ODE right-hand side jumps or kinks, so the solver should
-    stop exactly there instead of stepping across them (``hybrax.train`` passes
-    them to diffrax as ``PIDController(jump_ts=...)``). They are the union of:
+    These are the times where its state or ODE right-hand side jumps or kinks:
 
-    - the `kink_times` of controlled continuous Inflows and Outflows. A kink in
-      a cumulative flow is a jump in the rate the right-hand side uses. Their
-      `jump_times` are not read: `hybrax.format.validate_breaks` requires them
-      to be empty, because the solve cannot apply a value step in a continuous
-      flow.
-    - the `jump_times` and `kink_times` of controlled process variables: a jump
-      or kink there is one in the right-hand side's input.
-    - the times of `process.other_discrete_events`.
+    - ``"bolus"`` and ``"sample"``: the discrete volume changes, which the solve
+      applies as state jumps between segments.
+    - ``"kink"``: the `kink_times` of controlled continuous Inflows and Outflows.
+      A kink in a cumulative flow is a jump in the rate the right-hand side
+      uses. Their `jump_times` are not read: `hybrax.format.validate_breaks`
+      requires them to be empty, because the solve cannot apply a value step in
+      a continuous flow.
+    - ``"jump"`` and ``"kink"``: the `jump_times` and `kink_times` of controlled
+      process variables: a jump or kink there is one in the right-hand side's
+      input.
+    - ``"other"``: the entries of `process.other_discrete_events`.
 
-    Not included: ordinary spline knots, which are smooth enough, and the
-    samples of a control stored as raw samples. Its linear interpolation can
-    change the rate at every sample, but only its declared `jump_times`/`kink_times`
-    become stops: fit such a control, or declare its critical times (as
-    `kink_times` of a cumulative flow, which must have no `jump_times`, or as
-    `jump_times`/`kink_times` of a process variable). Bolus and sampling
-    times are not stops either: the solve applies them as state jumps between
-    segments. Times outside the closed time axis are dropped.
+    Only controls stored as a `TimeSeries` count. Ordinary spline knots are not
+    listed, as they are smooth enough, and neither are the samples of a control
+    stored as raw samples: its linear interpolation can change the rate at every
+    sample, but only its declared `jump_times`/`kink_times` are listed. Times
+    outside the closed time axis are dropped.
+
+    Unlike :func:`get_process_ordering` and :func:`extract_volume_events`, this
+    runs no other checks (e.g. a bolus without `feed_medium` is listed), so that
+    inspecting a broken process still works.
 
     Returns:
-        ``(times, sources)``: the sorted unique stop times, and one
-        :class:`SolverStopSource` per trace and kind that contributes times:
-        volume changes, then process variables, each in the process's order,
-        then `other_discrete_events`. A time can appear in several sources.
+        The events sorted by time. Ties keep source order: volume changes, then
+        flows, then process variables (each in the process's order), then
+        `other_discrete_events`. A time can appear several times.
     """
-    start = float(process.time_axis.start)
-    end = float(process.time_axis.end)
-    # The controls as `get_process_ordering` categorises them, without its other
-    # checks, so that inspecting a process that fails them still works.
+    events = [
+        DiscreteEvent(t, kind, name)
+        for t, kind, _, name, _ in _discrete_volume_changes(process)
+    ]
+    # The controls as `get_process_ordering` categorises them.
     flows = [
         (name, change.values, ("kink",))
         for name, change in process.volume.volume_changes.items()
@@ -995,25 +983,46 @@ def solver_stops(
         for name, variable in process.process_variables.items()
         if variable.is_controlled
     ]
-    candidates = [
-        (name, kind, getattr(values, f"{kind}_times"))
-        for name, values, kinds in flows + variables
-        if isinstance(values, TimeSeries)
-        for kind in kinds
+    for name, values, kinds in flows + variables:
+        if not isinstance(values, TimeSeries):
+            continue
+        for kind in kinds:
+            times = np.asarray(getattr(values, f"{kind}_times"), dtype=np.float64)
+            events += [DiscreteEvent(float(t), kind, name) for t in times]
+    events += [
+        DiscreteEvent(float(e.time), "other", "other_discrete_events", e.label)
+        for e in process.other_discrete_events
     ]
-    if process.other_discrete_events is not None:
-        candidates.append(
-            ("other_discrete_events", "event", process.other_discrete_events.times)
-        )
+    start = float(process.time_axis.start)
+    end = float(process.time_axis.end)
+    return sorted((e for e in events if start <= e.time <= end), key=lambda e: e.time)
 
-    sources = []
-    for name, kind, times in candidates:
-        times = np.asarray(times, dtype=np.float64)
-        times = times[(times >= start) & (times <= end)]
-        if times.size:
-            sources.append(SolverStopSource(name=name, kind=kind, times=times))
-    all_times = np.unique(np.concatenate([np.empty(0)] + [s.times for s in sources]))
-    return all_times, tuple(sources)
+
+def solver_stops(process: BioProcess) -> np.ndarray:
+    """Return the times an adaptive solver must step onto.
+
+    At these times the ODE right-hand side jumps or kinks, so the solver should
+    stop exactly there instead of stepping across them (``hybrax.train`` passes
+    them to diffrax as ``PIDController(jump_ts=...)``). They are the
+    ``"jump"``, ``"kink"`` and ``"other"`` entries of :func:`discrete_events`:
+    the `kink_times` of controlled continuous flows (not their `jump_times`,
+    which must be empty), the `jump_times` and `kink_times` of controlled
+    process variables, and `process.other_discrete_events`. See
+    :func:`discrete_events` for details, including controls stored as raw
+    samples, whose samples are not stops: fit such a control, or declare its
+    critical times (as `kink_times` of a cumulative flow, which must have no
+    `jump_times`, or as `jump_times`/`kink_times` of a process variable).
+
+    Bolus and sampling times are not stops: the solve applies them as state
+    jumps between segments. Times outside the closed time axis are dropped.
+
+    Returns:
+        The sorted unique stop times as a float64 array, empty if there are none.
+    """
+    times = [
+        e.time for e in discrete_events(process) if e.kind in ("jump", "kink", "other")
+    ]
+    return np.unique(np.asarray(times, dtype=np.float64))
 
 
 # ---------------------------------------------------------------------------

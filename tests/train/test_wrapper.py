@@ -13,10 +13,10 @@ from hybrax.format.dataclasses import (
     BioProcess,
     BioProcessCollection,
     BioProcessMetadata,
-    DiscreteEvents,
     FeedMedium,
     FeedMediumComponent,
     Inflow,
+    OtherDiscreteEvent,
     Outflow,
     ProcessVariable,
     ReactorMedium,
@@ -937,7 +937,7 @@ def test_transient_drain_refill_detection_is_output_grid_invariant(t_eval):
 
     process = _make_single_species_process(feed_rate=0.0)
     del process.volume.volume_changes["sample_1"]
-    process.other_discrete_events = DiscreteEvents(times=jnp.asarray([1.0]))
+    process.other_discrete_events = [OtherDiscreteEvent(1.0)]
     process.volume.volume_changes["feed_A"].values = TimeSeries(
         times=[0.0, 1.0, 2.0], values=[0.0, 0.0, 1.1]
     )

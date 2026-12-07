@@ -31,14 +31,13 @@ match.
 
 ### `validate_other_discrete_events(process)`
 
-When `other_discrete_events` is present, requires its timestamps to be
-one-dimensional, strictly increasing and unique, and within the inclusive process
-time axis.
+Requires the event times to be strictly increasing (so no duplicates) and
+within the inclusive process time axis; a NaN time counts as outside.
 Bounds comparisons allow a relative tolerance of `1e-7` to accommodate legacy
-float32 timestamps widened during deserialization. Optional event labels must
-have the same length as the timestamps.
+float32 timestamps widened during deserialization. Labels are not checked.
+An empty list passes with the normal message:
 
-`SKIP other_discrete_events: process.other_discrete_events is None: timing/label checks skipped`
+`PASS other_discrete_events: 0 event(s), strictly increasing, within time axis bounds`
 
 ### `validate_timeseries_shape(ts, name="", *, allow_empty=False)`
 

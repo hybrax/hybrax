@@ -80,20 +80,20 @@ At least one of {samples, spline} must be present. All float fields are float64.
 `jump_times` and `kink_times` describe the stored trace and default to empty; a
 kink in a cumulative feed is a jump in its rate.
 
-### `DiscreteEvents`
+### `OtherDiscreteEvent`
 
 ```python
-@dataclass
-class DiscreteEvents:
-    times: jnp.ndarray          # sorted, unique
-    labels: Optional[list]
-    metadata: Optional[dict]
+@dataclass(frozen=True)
+class OtherDiscreteEvent:
+    time: float
+    label: Optional[str] = None   # free text for people
 ```
 
-Used as `BioProcess.other_discrete_events`: extra stop times for the adaptive
-solver. They apply no state change. Bolus and sampling events live in
-`volume.volume_changes` with `is_continuous=False`, and control discontinuities
-in the series' `jump_times` and `kink_times`; list only stops that neither gives.
+`BioProcess.other_discrete_events` is a list of these, strictly increasing in
+`time`: extra stop times for the adaptive solver. They apply no state change.
+Bolus and sampling events live in `volume.volume_changes` with
+`is_continuous=False`, and control discontinuities in the series' `jump_times`
+and `kink_times`; list only stops that neither gives.
 
 ### `Bounds`
 
@@ -313,7 +313,7 @@ class BioProcess:
     volume: Volume
     reactor_medium: ReactorMedium
     process_variables: Dict[str, ProcessVariable] = {}
-    other_discrete_events: Optional[DiscreteEvents] = None
+    other_discrete_events: List[OtherDiscreteEvent] = []
     reaction_ode: Optional[ReactionOde] = None       # auto-filled
     pseudobatch_transform: Optional[PseudobatchTransform] = None
 ```

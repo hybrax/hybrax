@@ -576,12 +576,13 @@ def test_prepare_artifact_writes_hybrax_train_metadata(tmp_path):
     assert "sample_acc_name" not in process_md
     assert "name_extras" not in process_md
     assert any(not entry["ok"] for entry in metadata["format_validation_raw"].values())
-    assert all(entry["ok"] for entry in metadata["format_validation"].values())
     assert all(entry["ok"] for entry in metadata["format_validation_prepared"].values())
+    # No duplicate report outside the keys that content_hash excludes.
+    assert "format_validation" not in metadata
     assert metadata["prepared_semantics_validation"][first_name]["ok"] is True
     # Validation pairs become two-element lists in JSON. They must still unpack
     # into the same boolean and message values after loading the artifact.
-    reloaded_messages = metadata["format_validation"][first_name]["messages"]
+    reloaded_messages = metadata["format_validation_prepared"][first_name]["messages"]
     assert reloaded_messages
     assert all(
         isinstance(ok, bool) and isinstance(message, str)

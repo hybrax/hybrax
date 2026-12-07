@@ -25,14 +25,17 @@ public API; such entries are marked **Breaking**.
 - `fit_smoothing` takes `kink_times`: the fit stays continuous there but its slope can
   step, and adaptive knots are not drawn to them. `fit_smoothing_spline` fits the input
   series' `kink_times` and keeps them on the result.
-- `hxf.mechanistic.solver_stops(process)` returns a process's solver stop times with
-  their sources (control trace and jump or kink, or `other_discrete_events`).
-  `hxf.format_solver_stops(process)` formats them, and `print_process_structure` shows
-  them.
+- `hxf.discrete_events(process)` lists every discrete time of a process (boluses,
+  samples, control jumps and kinks, and `other_discrete_events`) as `DiscreteEvent`
+  entries with a time, a kind (`bolus`, `sample`, `jump`, `kink` or `other`), a source
+  and an optional label.
+- `hxf.mechanistic.solver_stops(process)` returns a process's solver stop times: the
+  times of its `jump`, `kink` and `other` discrete events.
+- `hxf.print_process_events(process)` prints a summary of a process's discrete events
+  by source, and `print_process_structure` shows it at verbosity 3.
 - `hybrax.format.time_series.spline_ops.break_tolerances` and `classify_breaks` give
   the value and slope tolerances of a spline's roundoff checks and flag the value and
-  slope steps at its breaks. `hybrax.format.mechanistic.SolverStopSource` holds one
-  source of solver stops.
+  slope steps at its breaks.
 
 ### Changed
 
@@ -64,15 +67,36 @@ public API; such entries are marked **Breaking**.
   measured. A collection saved with a pseudobatch transform before this release can
   fail `validate_breaks` on that filled-in total volume: set a previously generated
   `total_volume` (not a measured one) to `None`, then rebuild the transform.
-- **Breaking:** `BioProcess.discrete_events` is now `other_discrete_events`, and its
-  JSON key `discrete_events` is now `other_discrete_events`. It is only for solver stop
-  times that are neither discrete volume changes (boluses, samples) nor control
-  discontinuities (`jump_times`/`kink_times`). Loading a file with the old key raises,
-  even when its value is empty: delete the key, and list under `other_discrete_events`
-  only stop times that neither the volume changes nor the controls'
-  `jump_times`/`kink_times` give. `validate_discrete_events` is now
-  `validate_other_discrete_events`, and its check is reported as
-  `other_discrete_events`.
+- **Breaking:** `BioProcess.discrete_events` (a `DiscreteEvents`) is now
+  `other_discrete_events`, a list of `OtherDiscreteEvent(time, label)` that defaults to
+  `[]`. Its JSON goes from `"discrete_events": {"times", "labels", "metadata"}` to
+  `"other_discrete_events": [{"time", "label"}]`, which is always written. It is
+  only for solver stop times that are neither discrete volume changes (boluses,
+  samples) nor control discontinuities (`jump_times`/`kink_times`). Loading a file with
+  the old key raises, even when its value is empty, and so does the old object shape
+  under the new key: delete the old key, and list under `other_discrete_events` only
+  stop times that neither the volume changes nor the controls'
+  `jump_times`/`kink_times` give. `DiscreteEvents` is removed, along with its
+  `metadata` dict and the check that labels match the times in length.
+  `validate_discrete_events` is now `validate_other_discrete_events`, and its check is
+  reported as `other_discrete_events`.
+- **Breaking:** `hxf.mechanistic.extract_discrete_events` is now
+  `extract_volume_events`, and its bolus events have kind `"bolus"` instead of
+  `"bolus_feed"`.
+- `validate_other_discrete_events` reports a process without events as `PASS` instead
+  of `SKIP`.
+- **Breaking:** `hybrax prepare` no longer writes the duplicate validation report
+  `metadata["hybrax.train"]["format_validation"]`; read `format_validation_prepared`
+  instead. The validation reports of newly prepared files no longer enter
+  `content_hash`, so a change in a validator's wording no longer changes the hash of
+  unchanged data. A file prepared before this release keeps the old key, also when it
+  is loaded and saved again.
+- **Breaking:** a prepared file from 0.4.0 has a different `content_hash` under this
+  release. Loading it adds the new `kink_times` and `other_discrete_events` keys, and
+  re-preparing its data also drops the duplicate `format_validation` report.
+  `hybrax train --init-from` rejects runs trained with 0.4.0, and runs that record no
+  `inputs.prepared_input.raw_hash` can no longer be loaded for `forward` or
+  evaluation. Retrain such runs.
 - **Breaking:** the solver's jump times (`solver.jump_ts`) and `LossInputs.jump_ts` now
   come from the `jump_times` and `kink_times` of every control plus the
   `other_discrete_events` times, instead of from `other_discrete_events` alone, so
@@ -110,6 +134,9 @@ public API; such entries are marked **Breaking**.
 - **Breaking:** the `return_fail_time` argument of
   `hybrax.train.physical_solve.solve_physical_states`, which now always returns
   `(states, fail_time)`.
+- **Breaking:** `hybrax.format.splines.detect_discrete_state_events`. To segment a fit
+  at boluses and samples, pass the times of the `bolus` and `sample` entries of
+  `hxf.discrete_events(process)` to `make_segment_boundaries`.
 
 ### Fixed
 

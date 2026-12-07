@@ -72,6 +72,9 @@ sampling = process.volume.volume_changes["sampling"]
 print("sample deltas:", np.asarray(sampling.values.values)[:3], "...")
 ```
 
+`hxf.discrete_events(process)` lists these bolus and sampling times as `bolus` and
+`sample` entries, together with the process's other discrete times.
+
 ## Feed composition
 
 Every `Inflow` carries a `FeedMedium`. This is chemistry, not decoration: it is

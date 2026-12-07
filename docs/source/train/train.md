@@ -65,9 +65,12 @@ only the times it declares, not its samples, although linear interpolation can
 change its rate at every sample: fit such a control, or declare its critical times as
 `kink_times` of a cumulative feed (which must have no `jump_times`) or as
 `jump_times`/`kink_times` of a process variable.
-`hxf.format_solver_stops(process)` summarizes the jump times of a process by source
-(up to five times each), and `hxf.print_process_structure(process)` shows that
-summary too. `hxf.mechanistic.solver_stops(process)` returns all of them.
+`hxf.discrete_events(process)` lists every discrete time of a process with its
+kind and source. The jump times are its `jump`, `kink` and `other` entries;
+boluses and samples are not jump times, since the solve already restarts there.
+`hxf.print_process_events(process)` prints a summary by source and kind (up to
+five times each), and `hxf.print_process_structure(process, verbosity=3)` shows it too.
+`hxf.mechanistic.solver_stops(process)` returns just the jump times.
 
 ### Check the setup without training
 

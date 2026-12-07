@@ -18,14 +18,22 @@ A hierarchical view of one `BioProcess`.
 |-----------|-------|
 | 1 | Which variables exist — component, process-variable, and volume-change names |
 | 2 | Adds data types and sizes |
-| 3 | Adds units, value ranges, spline status, and solver stops with sources (default) |
+| 3 | Adds units, value ranges, spline status, and the discrete events with sources and kinds, as printed by `print_process_events` (default) |
 
-### `format_solver_stops(process)`
+### `print_process_events(process)`
 
-The solver stops of `hybrax.format.mechanistic.solver_stops` as text: a header
-with their number, then one line per source (control trace and `jump` or `kink`,
-or `other_discrete_events` and `event`) with its count and up to five of its
-times. `solver_stops` returns the full arrays.
+Prints the discrete events of `hybrax.format.mechanistic.discrete_events` as a
+summary:
+
+```
+Discrete events: N (solver stops: M)
+  <source> (<kind>): <n> at t=[...]
+```
+
+`N` counts all events and `M` the times of `solver_stops(process)`. Then one
+line per source and kind, in the order of their first event, with the count and
+up to five of the times. Labels are not shown. `discrete_events(process)`
+returns the full list.
 
 ### `print_collection_structure(collection, verbosity=3)`
 

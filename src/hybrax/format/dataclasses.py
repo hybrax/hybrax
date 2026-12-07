@@ -4,8 +4,6 @@ import contextlib
 from dataclasses import dataclass, field
 from typing import Any
 
-import jax.numpy as jnp
-
 from ._logging import get_logger
 from .time_series import TimeSeries
 
@@ -116,20 +114,19 @@ class ProcessOrdering:
 # TODO for later: standardize unit spelling so it might be used for unit checks
 
 
-@dataclass
-class DiscreteEvents:
-    """Sorted, unique event times with optional labels and metadata.
+@dataclass(frozen=True)
+class OtherDiscreteEvent:
+    """An extra time where a solver should stop, in `BioProcess.other_discrete_events`.
 
-    As `BioProcess.other_discrete_events`, the times are extra stops for the
-    adaptive solver. List only stops that neither a discrete volume change nor a
-    control's `jump_times`/`kink_times` already gives: bolus and sampling times
-    come from the discrete volume changes, which the solve applies as state jumps,
-    and control discontinuities come from the series' `jump_times`/`kink_times`.
+    List only stops that neither a discrete volume change nor a control's
+    `jump_times`/`kink_times` already gives: bolus and sampling times come from the
+    discrete volume changes, which the solve applies as state jumps, and control
+    discontinuities come from the series' `jump_times`/`kink_times`. `label` is
+    free text for people, e.g. ``"induction"``.
     """
 
-    times: jnp.ndarray  # sorted, unique event times
-    labels: list | None = None
-    metadata: dict | None = None
+    time: float
+    label: str | None = None
 
 
 # ============================================================
@@ -549,7 +546,7 @@ class BioProcess:
     ``reaction_ode`` auto-generates from ``reactor_medium``/
     ``process_variables`` if not supplied; see
     ``_auto_generate_reaction_ode``. ``other_discrete_events`` lists extra
-    solver stop times; see `DiscreteEvents` for what belongs there.
+    solver stop times; see `OtherDiscreteEvent` for what belongs there.
     """
 
     metadata: BioProcessMetadata | None
@@ -557,7 +554,7 @@ class BioProcess:
     volume: Volume
     reactor_medium: ReactorMedium
     process_variables: dict[str, ProcessVariable] = field(default_factory=dict)
-    other_discrete_events: DiscreteEvents | None = None
+    other_discrete_events: list[OtherDiscreteEvent] = field(default_factory=list)
     reaction_ode: ReactionOde | None = None
     pseudobatch_transform: PseudobatchTransform | None = None
 

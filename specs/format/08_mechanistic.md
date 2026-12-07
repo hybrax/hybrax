@@ -185,7 +185,7 @@ Evaluates the `algebraic` quantities on their own, keyed by name in topological
 order. Useful for plotting or for a loss that targets a derived quantity such as
 active biomass. `state_values` is `[RMCs… | PVs…]` without volume.
 
-### `extract_discrete_events(process, ordering)`
+### `extract_volume_events(process, ordering)`
 
 Returns a list of dicts, sorted by time with **samples before boluses** at the
 same timestamp:
@@ -193,31 +193,51 @@ same timestamp:
 | Key | Value |
 |-----|-------|
 | `t` | event time |
-| `kind` | `"sample"` or `"bolus_feed"` |
+| `kind` | `"sample"` or `"bolus"` |
 | `dV` | signed volume change |
 | `Cin` | feed composition aligned with `ordering.name_modeled_RMCs`, or `None` for samples |
 | `source` | name of the originating volume change |
 
-Zero-magnitude deltas (`< 1e-15`) are dropped. At most one sample and one bolus
-per timestamp — more raises, because the outcome would depend on an
+Zero-magnitude deltas (`< 1e-15`) are dropped. A positive delta on an `Inflow`
+is a bolus; every other delta is a sample. At most one sample and one bolus
+per timestamp; more raises, because the outcome would depend on an
 undefined ordering.
+
+### `discrete_events(process)`
+
+Returns every discrete time of the process as a list of `DiscreteEvent`,
+sorted by time:
+
+```python
+@dataclass(frozen=True)
+class DiscreteEvent:
+    time: float
+    kind: Literal["bolus", "sample", "jump", "kink", "other"]
+    source: str
+    label: Optional[str] = None
+```
+
+| `kind` | From | `source` |
+|--------|------|----------|
+| `"bolus"`, `"sample"` | the discrete (`is_continuous=False`) volume changes, classified as in `extract_volume_events` | volume-change name |
+| `"kink"` | the `kink_times` of every controlled continuous Inflow and Outflow (their `jump_times` must be empty, see `validate_breaks`, and are not read) | trace name |
+| `"jump"`, `"kink"` | the `jump_times` and `kink_times` of every controlled process variable | trace name |
+| `"other"` | `process.other_discrete_events`, with its `label` | `"other_discrete_events"` |
+
+Only controls stored as `TimeSeries` count. Ordinary knots add none, and a
+control stored as raw samples adds only its declared times, not its samples.
+Times outside the closed time axis are dropped. The sort is stable, so equal
+times keep the order of the table. A bolus without `feed_medium` does not raise,
+so a broken process can still be inspected. `label` is set only for `"other"`
+events. `print_process_events(process)` prints a summary.
 
 ### `solver_stops(process)`
 
-Returns `(times, sources)`: the times an adaptive solver must step onto, because
-the right-hand side jumps or kinks there. `times` is the sorted union of
-
-- the `kink_times` of every controlled continuous Inflow and Outflow (their
-  `jump_times` must be empty, see `validate_breaks`, and are not read),
-- the `jump_times` and `kink_times` of every controlled process variable, and
-- the `other_discrete_events` times,
-
-restricted to the closed time axis. Ordinary knots add none, and a control stored
-as raw samples adds only its declared times, not its samples.
-`sources` holds one `SolverStopSource(name, kind, times)` per trace and kind
-(`"jump"`, `"kink"`, or `"event"` for `other_discrete_events`). `hybrax.train` uses
-`times` as the solver's `jump_ts`; `format_solver_stops(process)` and
-`print_process_structure` show the sources.
+Returns the sorted unique times (a float64 array, empty when there are none) of
+the `"jump"`, `"kink"` and `"other"` entries of `discrete_events(process)`: the
+times an adaptive solver must step onto, because the right-hand side jumps or
+kinks there. Bolus and sampling times are not included: the solve restarts at
+them anyway. `hybrax.train` uses these times as the solver's `jump_ts`.
 
 ### `build_state_splines(process, ordering)`
 

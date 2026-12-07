@@ -3,6 +3,7 @@
 import gzip
 import json
 import tempfile
+from dataclasses import fields
 from pathlib import Path
 
 import jax.numpy as jnp
@@ -10,12 +11,14 @@ import numpy as np
 import pytest
 
 from hybrax.format import (
+    AugmentedBioProcess,
     BioProcess,
     BioProcessCollection,
     BioProcessMetadata,
     FeedMedium,
     FeedMediumComponent,
     Inflow,
+    OtherDiscreteEvent,
     Outflow,
     ProcessVariable,
     ReactionOde,
@@ -462,6 +465,81 @@ def test_load_rejects_removed_discrete_events_key(
     path.write_text(json.dumps(document), encoding="utf-8")
 
     with pytest.raises(ValueError, match="'discrete_events' was removed"):
+        load_process_collection(path)
+
+
+def test_other_discrete_events_roundtrip(sample_process, tmp_path):
+    """Events round-trip on both a BioProcess and an AugmentedBioProcess."""
+    # An int time is saved as a float, so the saved file matches the process.
+    events = [OtherDiscreteEvent(5, "induction"), OtherDiscreteEvent(12.0)]
+    sample_process.other_discrete_events = events
+    child = AugmentedBioProcess(
+        **{f.name: getattr(sample_process, f.name) for f in fields(BioProcess)},
+        parent_process="fed_batch_001",
+    )
+    collection = BioProcessCollection(
+        metadata=None, processes={"fed_batch_001": sample_process, "child": child}
+    )
+    path = tmp_path / "collection.json"
+
+    save_process_collection(collection, path)
+    document = json.loads(path.read_text(encoding="utf-8"))
+    loaded = load_process_collection(path)
+
+    for name in ("fed_batch_001", "child"):
+        assert document["processes"][name]["other_discrete_events"] == [
+            {"time": 5.0, "label": "induction"},
+            {"time": 12.0, "label": None},
+        ]
+        assert isinstance(
+            document["processes"][name]["other_discrete_events"][0]["time"], float
+        )
+        assert loaded.processes[name].other_discrete_events == events
+    assert isinstance(loaded.processes["child"], AugmentedBioProcess)
+
+
+def test_empty_other_discrete_events_are_written_and_missing_key_loads_empty(
+    sample_collection, tmp_path
+):
+    path = tmp_path / "collection.json"
+
+    save_process_collection(sample_collection, path)
+    document = json.loads(path.read_text(encoding="utf-8"))
+
+    assert document["processes"]["fed_batch_001"]["other_discrete_events"] == []
+    del document["processes"]["fed_batch_001"]["other_discrete_events"]
+    path.write_text(json.dumps(document), encoding="utf-8")
+    loaded = load_process_collection(path)
+    assert loaded.processes["fed_batch_001"].other_discrete_events == []
+
+
+def test_load_other_discrete_event_without_label(sample_collection, tmp_path):
+    path = tmp_path / "collection.json"
+    save_process_collection(sample_collection, path)
+    document = json.loads(path.read_text(encoding="utf-8"))
+    document["processes"]["fed_batch_001"]["other_discrete_events"] = [{"time": 7.0}]
+    path.write_text(json.dumps(document), encoding="utf-8")
+
+    loaded = load_process_collection(path)
+
+    assert loaded.processes["fed_batch_001"].other_discrete_events == [
+        OtherDiscreteEvent(7.0, None)
+    ]
+
+
+@pytest.mark.parametrize(
+    "payload", [{"times": [12.0, 24.0], "labels": None, "metadata": None}, None]
+)
+def test_load_rejects_other_discrete_events_that_are_not_a_list(
+    sample_collection, tmp_path, payload
+):
+    path = tmp_path / "collection.json"
+    save_process_collection(sample_collection, path)
+    document = json.loads(path.read_text(encoding="utf-8"))
+    document["processes"]["fed_batch_001"]["other_discrete_events"] = payload
+    path.write_text(json.dumps(document), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="'other_discrete_events' must be a list"):
         load_process_collection(path)
 
 

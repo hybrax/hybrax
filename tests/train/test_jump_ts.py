@@ -20,9 +20,9 @@ from hybrax.format.dataclasses import (
     BioProcess,
     BioProcessCollection,
     BioProcessMetadata,
-    DiscreteEvents,
     FeedMedium,
     Inflow,
+    OtherDiscreteEvent,
     Outflow,
     ProcessVariable,
     ReactorMedium,
@@ -33,7 +33,11 @@ from hybrax.format.dataclasses import (
     Volume,
     VolumeChange,
 )
-from hybrax.format.inspect import format_solver_stops, print_process_structure
+from hybrax.format.inspect import (
+    _format_process_events,
+    print_process_events,
+    print_process_structure,
+)
 from hybrax.format.mechanistic import solver_stops
 from hybrax.format.validate import validate_breaks
 from hybrax.train.controls_store import ControlsStore
@@ -53,7 +57,7 @@ def _linear_spline(breaks, values, slopes, **kwargs) -> TimeSeries:
     )
 
 
-def _process(other_discrete_events: DiscreteEvents | None) -> BioProcess:
+def _process(other_discrete_events: list[OtherDiscreteEvent]) -> BioProcess:
     """A process with every kind of trace that could, or must not, add stops.
 
     Controlled: an Inflow with kinks at 0.3, 0.6, 1.0 (the time axis end) and
@@ -159,28 +163,21 @@ def _process(other_discrete_events: DiscreteEvents | None) -> BioProcess:
     )
 
 
-_EVENTS = DiscreteEvents(times=jnp.asarray([0.0, 0.15, 0.3]))
+_EVENTS = [OtherDiscreteEvent(t) for t in (0.0, 0.15, 0.3)]
 
 
 def test_solver_stops_unite_control_jumps_kinks_and_other_events():
     process = _process(_EVENTS)
     assert validate_breaks(process)[0]
 
-    times, sources = solver_stops(process)
+    times = solver_stops(process)
 
     # Duplicates (0.3 from feed and the events, 0.6 from feed and harvest) merge.
     # The closed time axis keeps 0.0 and 1.0. Not included: the feed kink at 1.1
     # outside the time axis, T's samples, the modeled feed's kink at 0.65, the
     # modeled DO's kink at 0.7 and the discrete sample's jump at 0.4.
+    assert times.dtype == np.float64
     np.testing.assert_array_equal(times, [0.0, 0.15, 0.3, 0.45, 0.5, 0.6, 0.8, 1.0])
-    assert [(s.name, s.kind, s.times.tolist()) for s in sources] == [
-        ("feed", "kink", [0.3, 0.6, 1.0]),
-        ("harvest", "kink", [0.6]),
-        ("pH", "jump", [0.45]),
-        ("pH", "kink", [0.8]),
-        ("T", "kink", [0.5]),
-        ("other_discrete_events", "event", [0.0, 0.15, 0.3]),
-    ]
 
 
 def test_solver_stops_ignore_jump_times_of_continuous_flows():
@@ -195,7 +192,7 @@ def test_solver_stops_ignore_jump_times_of_continuous_flows():
     ok, message = validate_breaks(process)
     assert not ok and "continuous Outflow 'harvest' has jump_times" in message
     np.testing.assert_array_equal(
-        solver_stops(process)[0], [0.0, 0.15, 0.3, 0.45, 0.5, 0.6, 0.8, 1.0]
+        solver_stops(process), [0.0, 0.15, 0.3, 0.45, 0.5, 0.6, 0.8, 1.0]
     )
 
 
@@ -213,12 +210,12 @@ def test_solver_stops_ignore_volume_changes_that_are_not_flows():
         ),
     )
     np.testing.assert_array_equal(
-        solver_stops(process)[0], [0.0, 0.15, 0.3, 0.45, 0.5, 0.6, 0.8, 1.0]
+        solver_stops(process), [0.0, 0.15, 0.3, 0.45, 0.5, 0.6, 0.8, 1.0]
     )
 
 
 def test_controls_store_pads_derived_jump_ts_across_processes():
-    without_events = _process(None)
+    without_events = _process([])
     without_events.metadata.name = "p2"
     store = ControlsStore.from_collection(
         BioProcessCollection(
@@ -243,7 +240,7 @@ def test_controls_store_pads_derived_jump_ts_across_processes():
 
 def test_process_without_stops_gets_no_finite_stop_and_keeps_dense_points():
     with_stop = _process_without_stops()
-    with_stop.other_discrete_events = DiscreteEvents(times=jnp.asarray([0.5]))
+    with_stop.other_discrete_events = [OtherDiscreteEvent(0.5)]
     store = ControlsStore.from_collection(
         BioProcessCollection(
             metadata={}, processes={"p1": with_stop, "p2": _process_without_stops()}
@@ -258,22 +255,36 @@ def test_process_without_stops_gets_no_finite_stop_and_keeps_dense_points():
     assert bool(jnp.all(dense_triple_mask_away_from_jumps(dense_t, row, 0.05)))
 
 
-def test_format_solver_stops_lists_each_source():
-    assert format_solver_stops(_process(_EVENTS)).splitlines() == [
-        "Solver stops (jump_ts): 8",
+def test_format_process_events_groups_by_source_and_kind():
+    # Groups appear in the order of their earliest time; the discrete sample is
+    # an event but not a solver stop.
+    assert _format_process_events(_process(_EVENTS)).splitlines() == [
+        "Discrete events: 11 (solver stops: 8)",
+        "  other_discrete_events (other): 3 at t=[0.0, 0.15, 0.3]",
         "  feed (kink): 3 at t=[0.3, 0.6, 1.0]",
-        "  harvest (kink): 1 at t=[0.6]",
+        "  sample (sample): 1 at t=[0.4]",
         "  pH (jump): 1 at t=[0.45]",
-        "  pH (kink): 1 at t=[0.8]",
         "  T (kink): 1 at t=[0.5]",
-        "  other_discrete_events (event): 3 at t=[0.0, 0.15, 0.3]",
+        "  harvest (kink): 1 at t=[0.6]",
+        "  pH (kink): 1 at t=[0.8]",
     ]
 
 
-def test_print_process_structure_shows_solver_stops(capsys):
+def test_format_process_events_without_events():
+    assert _format_process_events(_process_without_stops()) == (
+        "Discrete events: 0 (solver stops: 0)"
+    )
+
+
+def test_process_events_are_printed(capsys):
     process = _process(_EVENTS)
-    print_process_structure(process)
-    assert format_solver_stops(process) in capsys.readouterr().out
+    text = _format_process_events(process)
+
+    print_process_events(process)
+    assert capsys.readouterr().out == text + "\n"
+
+    print_process_structure(process, verbosity=3)
+    assert text in capsys.readouterr().out
 
 
 def _process_without_stops() -> BioProcess:

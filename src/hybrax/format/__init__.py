@@ -21,10 +21,10 @@ if TYPE_CHECKING:
         BioProcessCollection,
         BioProcessMetadata,
         Bounds,
-        DiscreteEvents,
         FeedMedium,
         FeedMediumComponent,
         Inflow,
+        OtherDiscreteEvent,
         Outflow,
         ProcessOrdering,
         ProcessVariable,
@@ -40,13 +40,14 @@ if TYPE_CHECKING:
         silence_assumptions,
     )
     from .inspect import (  # noqa: F401
-        format_solver_stops,
         plot_collection,
         plot_process,
         print_collection_structure,
+        print_process_events,
         print_process_structure,
         print_rhs_ode,
     )
+    from .mechanistic import DiscreteEvent, discrete_events  # noqa: F401
     from .simulation import Simulation, SimulationEvent, SimulationResult  # noqa: F401
     from .validate import (  # noqa: F401
         validate_augmented_parent_refs,
@@ -76,7 +77,7 @@ if TYPE_CHECKING:
 _EXPORT_MODULES = {
     ".dataclasses": (
         "TimeAxis",
-        "DiscreteEvents",
+        "OtherDiscreteEvent",
         "TimeSeries",
         "StaticVariable",
         "BioProcessMetadata",
@@ -100,13 +101,14 @@ _EXPORT_MODULES = {
     ),
     ".simulation": ("Simulation", "SimulationEvent", "SimulationResult"),
     ".inspect": (
-        "format_solver_stops",
         "print_process_structure",
+        "print_process_events",
         "print_collection_structure",
         "print_rhs_ode",
         "plot_process",
         "plot_collection",
     ),
+    ".mechanistic": ("discrete_events", "DiscreteEvent"),
     ".validate": (
         "validate_time_axis",
         "validate_timeseries_shape",
