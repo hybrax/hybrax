@@ -157,6 +157,12 @@ public API; such entries are marked **Breaking**.
 - The cumulative-direction check no longer fails a spline flow on the rate of a piece
   that only touches the time axis at an end, when the flow's `continuity_side`
   evaluates the other piece there.
+- The `V_real` panel of forward plots at a bolus time. The solve saves the volume
+  after any sample and before the bolus there, but the "from volume changes"
+  reference counted the bolus as added, so `V_real` seemed to dip by the bolus volume
+  and the panel's R² came out too low. R² now compares like with like. Both lines show
+  the post-bolus volume at a bolus time, so a sample and a bolus at the same time no
+  longer draw a one-point spike; an asterisk marks the saved pre-bolus value there.
 
 ## [0.4.0] - 2026-12-01
 

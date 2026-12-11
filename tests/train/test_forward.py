@@ -28,6 +28,8 @@ from hybrax.format.dataclasses import (
     BioProcess,
     BioProcessCollection,
     BioProcessMetadata,
+    FeedMedium,
+    Inflow,
     Outflow,
     ReactorMedium,
     ReactorMediumComponent,
@@ -1599,6 +1601,67 @@ def test_continuous_volume_change_is_relative_to_process_start():
     )
 
     np.testing.assert_allclose(cumulative, [0.0, 1.0])
+
+
+def _bolus_and_sample_process():
+    """Boluses at 0, 2 and 4 and samples at 2 and 3, from 1 L at t=0."""
+    bolus = Inflow(
+        name="bolus",
+        unit="L",
+        is_controlled=True,
+        is_continuous=False,
+        values=TimeSeries(times=[0.0, 2.0, 4.0], values=[0.5, 0.25, 0.125]),
+        feed_medium=FeedMedium(name="feed"),
+    )
+    sample = Outflow(
+        name="sample",
+        unit="L",
+        is_controlled=True,
+        is_continuous=False,
+        values=TimeSeries(times=[2.0, 3.0], values=[-0.01, -0.02]),
+    )
+    return SimpleNamespace(
+        time_axis=SimpleNamespace(start=0.0),
+        volume=SimpleNamespace(
+            unit="L",
+            initial_volume=1.0,
+            total_volume=None,
+            volume_changes={"bolus": bolus, "sample": sample},
+        ),
+    )
+
+
+def test_volume_from_changes_reports_post_sample_pre_bolus_at_event_times():
+    # The solve reports the state after any sample and before any bolus at an
+    # event time; the reference curve must use the same rule there.
+    t = np.array([0.0, 1.0, 2.0, 2.5, 3.0, 4.0, 5.0])
+
+    volume = forward_plotting._volume_from_changes(_bolus_and_sample_process(), t)
+
+    np.testing.assert_allclose(
+        volume,
+        [1.0, 1.5, 1.49, 1.74, 1.72, 1.72, 1.845],
+    )
+
+
+def test_plot_volume_draws_post_bolus_lines_and_marks_coincident_samples():
+    t = np.array([0.0, 1.0, 2.0, 2.5, 3.0, 4.0, 5.0])
+    saved = np.array([1.0, 1.5, 1.49, 1.74, 1.72, 1.72, 1.845])
+    _, axis = plt.subplots()
+
+    forward_plotting._plot_volume(
+        axis, _bolus_and_sample_process(), t, SimpleNamespace(v_real=saved), None
+    )
+
+    post_bolus = [1.5, 1.5, 1.74, 1.74, 1.72, 1.845, 1.845]
+    reference, predicted = axis.get_lines()
+    np.testing.assert_allclose(reference.get_ydata(), post_bolus)
+    np.testing.assert_allclose(predicted.get_ydata(), post_bolus)
+    (markers,) = axis.collections
+    # Only t=2 has a sample with its bolus.
+    np.testing.assert_allclose(markers.get_offsets(), [[2, 1.49]])
+    assert axis.get_title() == "V_real (R²=1)"
+    plt.close(axis.figure)
 
 
 def test_plot_volume_changes_samples_nonlinear_spline_on_dense_grid():

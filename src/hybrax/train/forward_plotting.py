@@ -228,9 +228,19 @@ def _plot_volume(
     mean: DenseProcessExport,
     std: DenseProcessExport | None,
 ) -> None:
+    """Plot the solved volume against the volume rebuilt from the volume changes.
+
+    At a bolus time the solve saves the state after any sample and before the
+    bolus, which is what a measurement taken there sees. Drawn as is, a sample and
+    a bolus at the same time give the line a one-point spike. So the lines show
+    the post-bolus volume at a bolus time, and R² compares the saved values. Where
+    a sample coincides with the bolus, a marker shows the saved value, which the
+    sample's measurements are compared against.
+    """
     predicted = np.asarray(mean.v_real)
     expected = _volume_from_changes(process, t)
-    axis.plot(t, expected, color="black", label="from volume changes")
+    bolus_volume = _volume_from_changes(process, t, boluses_at_own_time=True) - expected
+    axis.plot(t, expected + bolus_volume, color="black", label="from volume changes")
     total_volume = _time_series_values(process.volume.total_volume)
     if total_volume is not None:
         measured_t, measured_y = total_volume
@@ -244,13 +254,31 @@ def _plot_volume(
         )
     else:
         measured_t, measured_y = t, expected
-    axis.plot(t, predicted, linestyle="--", label="V_real")
+    (line,) = axis.plot(t, predicted + bolus_volume, linestyle="--", label="V_real")
+    sample_times = [
+        time
+        for change in process.volume.volume_changes.values()
+        if isinstance(change, Outflow) and not change.is_continuous
+        for time in _time_series_samples(change)[0]
+    ]
+    # Exact match, like the solve's own sample-time test.
+    coincident = (bolus_volume != 0) & np.isin(t, sample_times)
+    if np.any(coincident):
+        axis.scatter(
+            t[coincident],
+            predicted[coincident],
+            marker=(6, 2, 0),  # asterisk
+            s=45,
+            color=line.get_color(),
+            zorder=3,
+            label="V_real pre-bolus (sample + bolus coincide)",
+        )
     if std is not None:
         deviation = np.asarray(std.v_real)
         axis.fill_between(
             t,
-            predicted - deviation,
-            predicted + deviation,
+            predicted + bolus_volume - deviation,
+            predicted + bolus_volume + deviation,
             alpha=0.2,
             label="±1 std",
         )
@@ -276,23 +304,44 @@ def _time_series_values(values) -> tuple[np.ndarray, np.ndarray] | None:
     return np.asarray(times), np.asarray(data)
 
 
-def _volume_from_changes(process: BioProcess, t: np.ndarray) -> np.ndarray:
+def _volume_from_changes(
+    process: BioProcess, t: np.ndarray, *, boluses_at_own_time: bool = False
+) -> np.ndarray:
+    """Volume at each time in ``t``, rebuilt from the process's volume changes.
+
+    By default a bolus counts only after its time, like the state the solve saves
+    there; ``boluses_at_own_time`` counts it from its time on.
+    """
     volume = np.full(t.shape, process.volume.initial_volume, dtype=float)
     for change in process.volume.volume_changes.values():
-        volume += _volume_change_cumulative(change, t, process.time_axis.start)
+        volume += _volume_change_cumulative(
+            change, t, process.time_axis.start, boluses_at_own_time
+        )
     return volume
 
 
 def _volume_change_cumulative(
-    change, t: np.ndarray, process_start: float
+    change,
+    t: np.ndarray,
+    process_start: float,
+    boluses_at_own_time: bool = False,
 ) -> np.ndarray:
+    """Volume added by one change between the process start and each time in ``t``.
+
+    At an event time, a discrete change follows the solve's reporting rule: the
+    state saved at that time is after any sample and before any bolus. So a
+    discrete Outflow counts from its event time on, and a discrete Inflow only
+    after it, unless ``boluses_at_own_time`` is set.
+    """
     if change.is_continuous:
         values = _continuous_volume_values(change, t)
         baseline = _continuous_volume_values(change, np.asarray([process_start]))[0]
         return values - baseline
     times, values = _time_series_samples(change)
     cumulative = np.cumsum(values)
-    indices = np.searchsorted(times, t, side="right") - 1
+    counts_at_own_time = isinstance(change, Outflow) or boluses_at_own_time
+    side = "right" if counts_at_own_time else "left"
+    indices = np.searchsorted(times, t, side=side) - 1
     contribution = np.zeros_like(t, dtype=float)
     present = indices >= 0
     contribution[present] = cumulative[indices[present]]
