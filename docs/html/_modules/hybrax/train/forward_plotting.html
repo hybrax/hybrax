@@ -617,9 +617,19 @@ overview of what Hybrax can do, see the
     <span class="n">mean</span><span class="p">:</span> <span class="n">DenseProcessExport</span><span class="p">,</span>
     <span class="n">std</span><span class="p">:</span> <span class="n">DenseProcessExport</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Plot the solved volume against the volume rebuilt from the volume changes.</span>
+
+<span class="sd">    At a bolus time the solve saves the state after any sample and before the</span>
+<span class="sd">    bolus, which is what a measurement taken there sees. Drawn as is, a sample and</span>
+<span class="sd">    a bolus at the same time give the line a one-point spike. So the lines show</span>
+<span class="sd">    the post-bolus volume at a bolus time, and R² compares the saved values. Where</span>
+<span class="sd">    a sample coincides with the bolus, a marker shows the saved value, which the</span>
+<span class="sd">    sample's measurements are compared against.</span>
+<span class="sd">    """</span>
     <span class="n">predicted</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">mean</span><span class="o">.</span><span class="n">v_real</span><span class="p">)</span>
     <span class="n">expected</span> <span class="o">=</span> <span class="n">_volume_from_changes</span><span class="p">(</span><span class="n">process</span><span class="p">,</span> <span class="n">t</span><span class="p">)</span>
-    <span class="n">axis</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">expected</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"black"</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"from volume changes"</span><span class="p">)</span>
+    <span class="n">bolus_volume</span> <span class="o">=</span> <span class="n">_volume_from_changes</span><span class="p">(</span><span class="n">process</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">boluses_at_own_time</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="o">-</span> <span class="n">expected</span>
+    <span class="n">axis</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">expected</span> <span class="o">+</span> <span class="n">bolus_volume</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"black"</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"from volume changes"</span><span class="p">)</span>
     <span class="n">total_volume</span> <span class="o">=</span> <span class="n">_time_series_values</span><span class="p">(</span><span class="n">process</span><span class="o">.</span><span class="n">volume</span><span class="o">.</span><span class="n">total_volume</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">total_volume</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">measured_t</span><span class="p">,</span> <span class="n">measured_y</span> <span class="o">=</span> <span class="n">total_volume</span>
@@ -633,13 +643,31 @@ overview of what Hybrax can do, see the
         <span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
         <span class="n">measured_t</span><span class="p">,</span> <span class="n">measured_y</span> <span class="o">=</span> <span class="n">t</span><span class="p">,</span> <span class="n">expected</span>
-    <span class="n">axis</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">predicted</span><span class="p">,</span> <span class="n">linestyle</span><span class="o">=</span><span class="s2">"--"</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"V_real"</span><span class="p">)</span>
+    <span class="p">(</span><span class="n">line</span><span class="p">,)</span> <span class="o">=</span> <span class="n">axis</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">predicted</span> <span class="o">+</span> <span class="n">bolus_volume</span><span class="p">,</span> <span class="n">linestyle</span><span class="o">=</span><span class="s2">"--"</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"V_real"</span><span class="p">)</span>
+    <span class="n">sample_times</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="n">time</span>
+        <span class="k">for</span> <span class="n">change</span> <span class="ow">in</span> <span class="n">process</span><span class="o">.</span><span class="n">volume</span><span class="o">.</span><span class="n">volume_changes</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">change</span><span class="p">,</span> <span class="n">Outflow</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">change</span><span class="o">.</span><span class="n">is_continuous</span>
+        <span class="k">for</span> <span class="n">time</span> <span class="ow">in</span> <span class="n">_time_series_samples</span><span class="p">(</span><span class="n">change</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="p">]</span>
+    <span class="c1"># Exact match, like the solve's own sample-time test.</span>
+    <span class="n">coincident</span> <span class="o">=</span> <span class="p">(</span><span class="n">bolus_volume</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">np</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">sample_times</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">coincident</span><span class="p">):</span>
+        <span class="n">axis</span><span class="o">.</span><span class="n">scatter</span><span class="p">(</span>
+            <span class="n">t</span><span class="p">[</span><span class="n">coincident</span><span class="p">],</span>
+            <span class="n">predicted</span><span class="p">[</span><span class="n">coincident</span><span class="p">],</span>
+            <span class="n">marker</span><span class="o">=</span><span class="p">(</span><span class="mi">6</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span>  <span class="c1"># asterisk</span>
+            <span class="n">s</span><span class="o">=</span><span class="mi">45</span><span class="p">,</span>
+            <span class="n">color</span><span class="o">=</span><span class="n">line</span><span class="o">.</span><span class="n">get_color</span><span class="p">(),</span>
+            <span class="n">zorder</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
+            <span class="n">label</span><span class="o">=</span><span class="s2">"V_real pre-bolus (sample + bolus coincide)"</span><span class="p">,</span>
+        <span class="p">)</span>
     <span class="k">if</span> <span class="n">std</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">deviation</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">std</span><span class="o">.</span><span class="n">v_real</span><span class="p">)</span>
         <span class="n">axis</span><span class="o">.</span><span class="n">fill_between</span><span class="p">(</span>
             <span class="n">t</span><span class="p">,</span>
-            <span class="n">predicted</span> <span class="o">-</span> <span class="n">deviation</span><span class="p">,</span>
-            <span class="n">predicted</span> <span class="o">+</span> <span class="n">deviation</span><span class="p">,</span>
+            <span class="n">predicted</span> <span class="o">+</span> <span class="n">bolus_volume</span> <span class="o">-</span> <span class="n">deviation</span><span class="p">,</span>
+            <span class="n">predicted</span> <span class="o">+</span> <span class="n">bolus_volume</span> <span class="o">+</span> <span class="n">deviation</span><span class="p">,</span>
             <span class="n">alpha</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span>
             <span class="n">label</span><span class="o">=</span><span class="s2">"±1 std"</span><span class="p">,</span>
         <span class="p">)</span>
@@ -665,23 +693,44 @@ overview of what Hybrax can do, see the
     <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">times</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_volume_from_changes</span><span class="p">(</span><span class="n">process</span><span class="p">:</span> <span class="n">BioProcess</span><span class="p">,</span> <span class="n">t</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_volume_from_changes</span><span class="p">(</span>
+    <span class="n">process</span><span class="p">:</span> <span class="n">BioProcess</span><span class="p">,</span> <span class="n">t</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">boluses_at_own_time</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Volume at each time in ``t``, rebuilt from the process's volume changes.</span>
+
+<span class="sd">    By default a bolus counts only after its time, like the state the solve saves</span>
+<span class="sd">    there; ``boluses_at_own_time`` counts it from its time on.</span>
+<span class="sd">    """</span>
     <span class="n">volume</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">process</span><span class="o">.</span><span class="n">volume</span><span class="o">.</span><span class="n">initial_volume</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">change</span> <span class="ow">in</span> <span class="n">process</span><span class="o">.</span><span class="n">volume</span><span class="o">.</span><span class="n">volume_changes</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
-        <span class="n">volume</span> <span class="o">+=</span> <span class="n">_volume_change_cumulative</span><span class="p">(</span><span class="n">change</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">process</span><span class="o">.</span><span class="n">time_axis</span><span class="o">.</span><span class="n">start</span><span class="p">)</span>
+        <span class="n">volume</span> <span class="o">+=</span> <span class="n">_volume_change_cumulative</span><span class="p">(</span>
+            <span class="n">change</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">process</span><span class="o">.</span><span class="n">time_axis</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="n">boluses_at_own_time</span>
+        <span class="p">)</span>
     <span class="k">return</span> <span class="n">volume</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_volume_change_cumulative</span><span class="p">(</span>
-    <span class="n">change</span><span class="p">,</span> <span class="n">t</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">process_start</span><span class="p">:</span> <span class="nb">float</span>
+    <span class="n">change</span><span class="p">,</span>
+    <span class="n">t</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">process_start</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">boluses_at_own_time</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Volume added by one change between the process start and each time in ``t``.</span>
+
+<span class="sd">    At an event time, a discrete change follows the solve's reporting rule: the</span>
+<span class="sd">    state saved at that time is after any sample and before any bolus. So a</span>
+<span class="sd">    discrete Outflow counts from its event time on, and a discrete Inflow only</span>
+<span class="sd">    after it, unless ``boluses_at_own_time`` is set.</span>
+<span class="sd">    """</span>
     <span class="k">if</span> <span class="n">change</span><span class="o">.</span><span class="n">is_continuous</span><span class="p">:</span>
         <span class="n">values</span> <span class="o">=</span> <span class="n">_continuous_volume_values</span><span class="p">(</span><span class="n">change</span><span class="p">,</span> <span class="n">t</span><span class="p">)</span>
         <span class="n">baseline</span> <span class="o">=</span> <span class="n">_continuous_volume_values</span><span class="p">(</span><span class="n">change</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">([</span><span class="n">process_start</span><span class="p">]))[</span><span class="mi">0</span><span class="p">]</span>
         <span class="k">return</span> <span class="n">values</span> <span class="o">-</span> <span class="n">baseline</span>
     <span class="n">times</span><span class="p">,</span> <span class="n">values</span> <span class="o">=</span> <span class="n">_time_series_samples</span><span class="p">(</span><span class="n">change</span><span class="p">)</span>
     <span class="n">cumulative</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">cumsum</span><span class="p">(</span><span class="n">values</span><span class="p">)</span>
-    <span class="n">indices</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span><span class="n">times</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">side</span><span class="o">=</span><span class="s2">"right"</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span>
+    <span class="n">counts_at_own_time</span> <span class="o">=</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">change</span><span class="p">,</span> <span class="n">Outflow</span><span class="p">)</span> <span class="ow">or</span> <span class="n">boluses_at_own_time</span>
+    <span class="n">side</span> <span class="o">=</span> <span class="s2">"right"</span> <span class="k">if</span> <span class="n">counts_at_own_time</span> <span class="k">else</span> <span class="s2">"left"</span>
+    <span class="n">indices</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span><span class="n">times</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">side</span><span class="o">=</span><span class="n">side</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span>
     <span class="n">contribution</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
     <span class="n">present</span> <span class="o">=</span> <span class="n">indices</span> <span class="o">&gt;=</span> <span class="mi">0</span>
     <span class="n">contribution</span><span class="p">[</span><span class="n">present</span><span class="p">]</span> <span class="o">=</span> <span class="n">cumulative</span><span class="p">[</span><span class="n">indices</span><span class="p">[</span><span class="n">present</span><span class="p">]]</span>
