@@ -35,7 +35,9 @@ Key ideas:
   least-squares SSR meets `s` or the knot cap is reached. New knots keep away
   from jumps and kinks, which bound the intervals they split. The last
   inserted batch is then bisected to the shortest prefix (in score order) that
-  still meets `s`.
+  still meets `s`. Finally, knots are pruned in halving batches, least
+  significant first (jump of the `degree`-th derivative times the local knot
+  width to that power), while the least-squares SSR stays at most 0.95 `s`.
 - Smoothing (unconstrained): solve the banded system `(B'B + lam G) c = B'z`
   (bandwidth at most 3) and root-find `log lam` so that the SSR hits the budget
   (Reinsch). Every solve is O(n).
@@ -85,6 +87,12 @@ _MIN_PILOT_SAMPLES = 4
 _BATCH_FRACTION = 0.1
 # New knots keep this fraction of their interval away from either end.
 _SPLIT_GUARD = 0.25
+# Pruning keeps the least-squares SSR at most this fraction of s, leaving the
+# smoothing step some slack. Pruning to s itself left almost none on measured
+# feed traces at their noise-level s: the rate curves followed the
+# least-squares fit, and the median error of model predictions driven by them
+# doubled.
+_PRUNE_FRACTION = 0.95
 _MIN_KNOT_GAP = 1e-7
 # Sample knots this close to a jump or kink (normalized time, a few ulps) are
 # dropped: they are the cut up to roundoff. Larger gaps would cost exactness
@@ -340,6 +348,8 @@ def fit_smoothing(
         interior, best = _bisect_last_batch(
             interior, batches[-1], least_squares, s_norm, best
         )
+    if adaptive:
+        interior, best = _prune(interior, least_squares, s_norm, degree, best)
     solution = _smoothest(best, s_norm, edges, signs, v)
     if solution.ssr > s_norm:
         # Solver tolerance overshot s at almost zero slack; the least-squares
@@ -581,6 +591,46 @@ def _bisect_last_batch(interior, last, least_squares, s_norm, best):
         else:
             lo = mid
     return interior, best
+
+
+def _prune(interior, least_squares, s_norm, k, best):
+    """Remove knots, least significant first, while least squares keeps slack.
+
+    Refinement adds knots in batches, so later knots can make earlier ones
+    unnecessary. Each step ranks the knots by `_significance` on the current
+    least-squares fit and tries to remove a batch of the least significant
+    ones; a removal stands if the least-squares SSR on the rest stays at most
+    `_PRUNE_FRACTION * s_norm`. The batch starts at half the knots and halves
+    after each rejection, so this costs about log2(len(interior)) solves plus
+    one per accepted batch.
+    """
+    batch = (len(interior) + 1) // 2
+    while batch:
+        order = np.argsort(_significance(best, interior, k))
+        trial = np.delete(interior, order[:batch])
+        candidate = least_squares(trial)
+        if candidate.ssr <= _PRUNE_FRACTION * s_norm:
+            interior, best = trial, candidate
+            batch = min(batch, (len(interior) + 1) // 2)
+        else:
+            batch //= 2
+    return interior, best
+
+
+def _significance(best: _Solution, interior, k) -> np.ndarray:
+    """Jump of the `k`-th derivative at each interior knot, times width**k.
+
+    The width is the mean of the knot's two intervals. The product estimates
+    how much the curve changes near the knot if the knot is removed (the
+    standard knot-removal measure).
+    """
+    spline = BSpline(best.system.knots, best.c, k)
+    breaks = np.unique(spline.t)
+    i = np.searchsorted(breaks, interior)
+    left = (breaks[i - 1] + breaks[i]) / 2
+    right = (breaks[i] + breaks[i + 1]) / 2
+    jump = spline(right, nu=k) - spline(left, nu=k)
+    return np.abs(jump) * (right - left) ** k
 
 
 def _smoothest(best: _Solution, s_norm, edges, signs, kinks) -> _Solution:

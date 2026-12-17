@@ -208,6 +208,26 @@ def test_knot_count_is_minimal_along_refinement():
         fit_smoothing(t, y, s=s, jump_times=JUMPS, max_knots=fit.interior_knots - 1)
 
 
+def test_pruning_drops_knots_that_refinement_left_behind(monkeypatch):
+    # A raised budget, as when a user smooths for few knots: refinement keeps
+    # an early knot that later knots made unnecessary.
+    t, y = _noisy()
+    s = 16 * len(t) * SIGMA**2
+    pruned = fit_smoothing(t, y, s=s, jump_times=JUMPS)
+    grid = _dense(pruned)
+    with monkeypatch.context() as patch:
+        patch.setattr(smoothing, "_prune", lambda interior, *args: (interior, args[-1]))
+        unpruned = fit_smoothing(t, y, s=s, jump_times=JUMPS)
+
+    assert pruned.interior_knots < unpruned.interior_knots
+    assert pruned.ssr <= s
+
+    def error(fit):
+        return np.max(np.abs(fit.evaluate(grid) - _truth(grid)))
+
+    assert error(pruned) < error(unpruned)
+
+
 def test_few_samples_skip_the_knot_at_a_sample_on_a_jump():
     t = np.linspace(0.0, 10.0, 21)  # 5.0 is a sample
     fit = fit_smoothing(t, np.sin(t) + (t >= 5.0), s=1e-3, jump_times=[5.0])

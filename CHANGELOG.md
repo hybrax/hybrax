@@ -39,6 +39,10 @@ public API; such entries are marked **Breaking**.
 
 ### Changed
 
+- Smoothing fits with adaptive knots now drop knots that refinement no longer needs.
+  The same `s` gives about 6-21% fewer knots (more at larger `s`), and at equal knot
+  counts the fits are mostly as close to the data or closer. A fit takes up to about
+  1.5x as long.
 - Smoothing fits with many knots build the curvature penalty as a sparse matrix:
   memory now grows linearly with the knot count instead of quadratically (a
   10,000-sample fit with every sample a knot takes 0.04 s instead of 3.5 s and
