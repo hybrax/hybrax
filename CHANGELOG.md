@@ -148,6 +148,11 @@ public API; such entries are marked **Breaking**.
 
 ### Fixed
 
+- Smoothing fits with every sample a knot now use the whole budget `s` when it
+  asks for a very smooth curve, up to the straight line. Before, the search for the
+  smoothing strength stopped at a fixed cap, and fits on thousands of samples came
+  out rougher than `s` allows (on 3,000 samples at four times the noise level, with
+  half of `s` unused).
 - Monotone smoothing fits with many knots (for example every sample a knot) no
   longer stop early in the conic solver. Before, they returned a rougher fit that
   used only part of `s`.

@@ -40,7 +40,10 @@ Key ideas:
   width to that power), while the least-squares SSR stays at most 0.95 `s`.
 - Smoothing (unconstrained): solve the banded system `(B'B + lam G) c = B'z`
   (bandwidth at most 3) and root-find `log lam` so that the SSR hits the budget
-  (Reinsch). Every solve is O(n).
+  (Reinsch). Every solve is O(n). On dense layouts a large `s` needs a `lam`
+  where these normal equations lose accuracy; the root-find then continues
+  with the equivalent sparse augmented least-squares system, which is far
+  better conditioned.
 - Smoothing (monotone): Clarabel QP with ordered B-spline coefficients within
   each segment between jumps. Before any spline solve, isotonic regression per
   monotone segment gives the least SSR of any monotone curve; a budget below it
@@ -67,6 +70,7 @@ from scipy import sparse
 from scipy.interpolate import BSpline, generate_knots, make_lsq_spline, make_splrep
 from scipy.linalg import null_space, solveh_banded
 from scipy.optimize import brentq, isotonic_regression
+from scipy.sparse.linalg import spsolve
 
 Monotone = Literal["increasing", "decreasing"]
 
@@ -114,11 +118,17 @@ _RIDGE = 1e-12
 # The smoothing step aims this far (relative) inside the budget, or at half the
 # remaining slack if that is smaller, so solver tolerance cannot overshoot s.
 _SMOOTHING_MARGIN = 1e-3
-# Root-find range of log10(lam). At the upper end the fit is numerically the
-# penalty's null space (per segment between jumps, one line with corners at
-# the kinks); 1e12 loses accuracy to conditioning.
+# Root-find range of log10(lam) with the banded normal equations. Their
+# condition number grows like lam (the penalty is scaled to the data term),
+# while the lam that a very smooth fit needs grows like the knot count to the
+# fourth. Above 1e10 they lose accuracy (1e16 on 1000 knots: SSR off by a
+# third), and on 10,000 knots already at 1e10 (SSR off by up to 1e-3).
 _LOG_LAM_MIN = -12.0
 _LOG_LAM_MAX = 10.0
+# Upper end of the root-find with the augmented system. There the fit is the
+# penalty's null space (per segment between jumps, one line with corners at
+# the kinks) to about 1e-9 in SSR on 10,000 knots.
+_LOG_LAM_LIMIT = 24.0
 _LOG_LAM_XTOL = 1e-6
 # Clarabel duality-gap tolerances (absolute and relative) of the least-energy
 # solve. The relative gap is divided by max(1, |objective|), so with the
@@ -534,6 +544,31 @@ class _System:
             c[1:-1] = solveh_banded(band[:, 1:-1], rhs[1:-1])
         return c
 
+    def solve_augmented(self, root) -> np.ndarray:
+        """Minimize `||Bc - z||**2 + ||Rc||**2` via the augmented system.
+
+        Same minimizer as `solve` with the penalty `R'R` (and the same ridge
+        and pins), but the sparse system `[[I, A], [A', 0]]` with
+        `A = [B; R; ridge]` is conditioned like `A`, not like the normal
+        equations `A'A`. That keeps very stiff penalties accurate, at one to
+        two orders of magnitude the cost of a banded solve.
+        """
+        m = self.design.shape[1]
+        ridge = np.sqrt(self.ridge) * sparse.eye(m)
+        A = sparse.vstack([self.design, root, ridge], format="csc")
+        rhs = np.r_[self.z, np.zeros(A.shape[0] - len(self.z))]
+        c = np.zeros(m)
+        free = np.arange(m)
+        if self.pins is not None:
+            c[0], c[-1] = self.pins
+            rhs -= A @ c
+            free = free[1:-1]
+            A = A[:, free]
+        rows = A.shape[0]
+        K = sparse.bmat([[sparse.eye(rows), A], [A.T, None]], format="csc")
+        c[free] = spsolve(K, np.r_[rhs, np.zeros(len(free))])[rows:]
+        return c
+
     def residual(self, c: np.ndarray) -> np.ndarray:
         return self.design @ c - self.z
 
@@ -646,10 +681,11 @@ def _smoothest(best: _Solution, s_norm, edges, signs, kinks) -> _Solution:
         return best
     system = best.system
     target = s_norm * (1.0 - min(_SMOOTHING_MARGIN, (1.0 - best.ssr / s_norm) / 2))
-    gram = _curvature_gram(system.knots, system.k, kinks)
-    if not gram.count_nonzero():
+    root = _curvature_root(system.knots, system.k, kinks)
+    if not root.count_nonzero():
         return best  # degree 1 without interior knots: lines with corners at kinks
-    free = _penalized(best, target, gram)
+    gram = (root.T @ root).tocsr()
+    free = _penalized(best, target, gram, root)
     if signs is None or _ordered(free, edges, signs):
         return free
     return _conic(system, s_norm, edges, signs, target=target, gram=gram)
@@ -663,25 +699,43 @@ def _ordered(solution: _Solution, edges, signs) -> bool:
     return bool(np.all(sign * np.diff(solution.c)[index] >= 0))
 
 
-def _penalized(best: _Solution, target, gram) -> _Solution:
+def _penalized(best: _Solution, target, gram, root) -> _Solution:
     """Unconstrained least-energy curve with SSR at `target` (Reinsch).
 
-    Root-finds the smoothing parameter of the banded penalized least squares.
-    Returns `best` if even the least penalty misses the target.
+    Root-finds the smoothing parameter of the banded penalized least squares
+    (penalty `gram = root'root`). If even `lam = 10**_LOG_LAM_MAX` leaves SSR
+    below the target, root-finds again with augmented solves only, up to
+    `_LOG_LAM_LIMIT`, where the curve is the penalty's null space. Returns
+    `best` if even the least penalty misses the target.
     """
     system = best.system
     penalty = _to_band(gram)
     # Scale the penalty to the data term so the log-lam range fits all layouts.
-    penalty *= system.normal_band[_BAND].sum() / penalty[_BAND].sum()
+    scale = system.normal_band[_BAND].sum() / penalty[_BAND].sum()
+    penalty *= scale
 
     def solve(log_lam: float) -> _Solution:
         return system.solution(system.solve(10.0**log_lam * penalty))
 
+    def solve_stiff(log_lam: float) -> _Solution:
+        weight = np.sqrt(10.0**log_lam * scale)
+        return system.solution(system.solve_augmented(weight * root))
+
     # The SSR increases monotonically with lam, from the least-squares SSR to that
     # of the penalty's null space.
-    smoothest = solve(_LOG_LAM_MAX)
-    if smoothest.ssr <= target:
-        return smoothest
+    if solve(_LOG_LAM_MAX).ssr < target:
+        smoothest = solve_stiff(_LOG_LAM_LIMIT)
+        if smoothest.ssr <= target:
+            return smoothest
+        # Bracket from the bottom: near the cap the banded and augmented SSRs
+        # differ, so the target may lie below the augmented SSR there.
+        log_lam = brentq(
+            lambda g: solve_stiff(g).ssr - target,
+            _LOG_LAM_MIN,
+            _LOG_LAM_LIMIT,
+            xtol=_LOG_LAM_XTOL,
+        )
+        return solve_stiff(log_lam)
     if solve(_LOG_LAM_MIN).ssr >= target:
         return best
     log_lam = brentq(
@@ -745,15 +799,18 @@ def _to_band(matrix) -> np.ndarray:
     return band
 
 
-def _curvature_gram(knots: np.ndarray, k: int, kinks: np.ndarray) -> sparse.csr_matrix:
-    """Penalty Gram matrix of the basis (sparse, bandwidth at most 3).
+def _curvature_root(knots: np.ndarray, k: int, kinks: np.ndarray) -> sparse.csr_matrix:
+    """Sparse `R` with the penalty Gram matrix `R'R` (bandwidth at most 3).
 
-    Degree 2 and 3: Gram of the basis second derivatives, exact with a 2-point
-    Gauss rule per knot interval. Integrating within knot intervals leaves out
-    the slope step at a kink knot. Degree 1: squared slope change at each knot
-    between two nonempty intervals, divided by their mean width, except at the
-    `kinks` (normalized times, equal to their knots). Zero-width intervals at
-    jump knots contribute nothing, so the Gram is block diagonal across jumps.
+    `||Rc||**2` is the penalty of coefficients `c`. Degree 2 and 3: rows are
+    the basis second derivatives at 2-point Gauss nodes per knot interval,
+    times the square roots of the weights, so the Gram is exact. Integrating
+    within knot intervals leaves out the slope step at a kink knot. Degree 1:
+    rows are the slope changes at each knot between two nonempty intervals,
+    weighted so that their squares are divided by the mean width of the two
+    intervals, except at the `kinks` (normalized times, equal to their knots).
+    Zero-width intervals at jump knots contribute nothing, so the Gram is
+    block diagonal across jumps.
     """
     m = len(knots) - k - 1
     if k == 1:
@@ -771,7 +828,7 @@ def _curvature_gram(knots: np.ndarray, k: int, kinks: np.ndarray) -> sparse.csr_
             shape=(len(j), m),
         )
         weights = 2 / (width[j] + width[j + 1])
-        return (change.T @ sparse.diags(weights) @ change).tocsr()
+        return (sparse.diags(np.sqrt(weights)) @ change).tocsr()
     lo, hi = knots[k : -k - 1], knots[k + 1 : -k]
     keep = hi > lo
     mid, half = (lo[keep] + hi[keep]) / 2, (hi[keep] - lo[keep]) / 2
@@ -779,7 +836,7 @@ def _curvature_gram(knots: np.ndarray, k: int, kinks: np.ndarray) -> sparse.csr_
     nodes = np.r_[mid - offset, mid + offset]
     weights = np.r_[half, half]
     second = _derivative_design(nodes, knots, k, 2)
-    return (second.T @ sparse.diags(weights) @ second).tocsr()
+    return (sparse.diags(np.sqrt(weights)) @ second).tocsr()
 
 
 def _derivative_design(x, knots, k, nu) -> sparse.csr_matrix:

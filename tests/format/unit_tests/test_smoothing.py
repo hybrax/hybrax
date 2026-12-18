@@ -18,7 +18,7 @@ from hybrax.format import (
     smoothing,
     validate_breaks,
 )
-from hybrax.format.smoothing import _curvature_gram, _project, fit_smoothing
+from hybrax.format.smoothing import _curvature_root, _project, fit_smoothing
 from hybrax.format.splines import fit_smoothing_spline
 from hybrax.format.time_series import spline_ops
 
@@ -116,13 +116,46 @@ def test_huge_budget_gives_straight_lines_for_every_degree(degree):
         )
 
 
+@pytest.mark.parametrize("monotone", [None, "increasing"])
+def test_dense_fit_smooths_all_the_way_to_the_line(monotone):
+    # Every sample a knot: smoothing 1000 knots this far needs a lam at which
+    # the banded normal equations lose accuracy.
+    t = np.linspace(0.0, 1.0, 1000)
+    y = t**2
+    line = np.polyval(np.polyfit(t, y, 1), t)
+    line_ssr = np.sum((y - line) ** 2)
+    options = {"monotone": monotone, "min_samples_for_adaptive_knots": len(t) + 1}
+
+    fit = fit_smoothing(t, y, s=2 * line_ssr, **options)
+    np.testing.assert_allclose(fit.evaluate(t), line, rtol=0, atol=1e-6)
+
+    for pin in (False, True):
+        fit = fit_smoothing(t, y, s=line_ssr / 2, pin_endpoints=pin, **options)
+        assert fit.ssr == pytest.approx(line_ssr / 2, rel=2e-3)
+    np.testing.assert_allclose(fit.evaluate(t[[0, -1]]), y[[0, -1]], atol=1e-9)
+
+
+@pytest.mark.parametrize(("pin", "target"), [(False, 1.30258955), (True, 0.808629)])
+def test_dense_fit_with_its_target_at_the_banded_cap(pin, target):
+    # These budgets put the smoothing target (s less the 1e-3 margin and the
+    # 1e-6 allowance) between the banded and the augmented SSR at the banded
+    # cap, lam = 1e10, where a root-find bracketed from the cap had no sign
+    # change.
+    t = np.linspace(0.0, 1.0, 1000)
+    s = target / ((1 + 1e-6) * (1 - 1e-3))
+    fit = fit_smoothing(
+        t, t**2, s=s, pin_endpoints=pin, min_samples_for_adaptive_knots=len(t) + 1
+    )
+    assert fit.ssr == pytest.approx(s, rel=2e-3)
+
+
 def test_degree_one_penalty_is_width_weighted_slope_change_within_segments():
     # Knots 0, 1, 3 | jump at 3 | 3, 4: coefficients are the values there.
     knots = np.array([0.0, 0.0, 1.0, 3.0, 3.0, 4.0, 4.0])
-    gram = _curvature_gram(knots, 1, np.empty(0))
+    root = _curvature_root(knots, 1, np.empty(0))
     # Slopes 1 then 0: bend 1 over mean width 1.5. The jump adds nothing.
     c = np.array([0.0, 1.0, 1.0, 5.0, 2.0])
-    assert c @ gram @ c == pytest.approx(1 / 1.5)
+    assert np.sum((root @ c) ** 2) == pytest.approx(1 / 1.5)
 
 
 def test_monotone_degree_one_fit_without_interior_knots():
