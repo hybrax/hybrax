@@ -308,8 +308,8 @@ def load_process_collection(path: Path) -> BioProcessCollection:
 # ============================================================
 
 
-def _process_collection_to_dict(collection: BioProcessCollection) -> dict:
-    """Convert BioProcessCollection to nested dictionary."""
+def _collection_header(collection: BioProcessCollection) -> dict:
+    """Serialize all collection fields except the process mapping."""
     result: dict = {}
     if collection.case_id is not None:
         result["case_id"] = collection.case_id
@@ -318,6 +318,12 @@ def _process_collection_to_dict(collection: BioProcessCollection) -> dict:
     if collection.citation is not None:
         result["citation"] = collection.citation
     result["metadata"] = deepcopy(collection.metadata)
+    return result
+
+
+def _process_collection_to_dict(collection: BioProcessCollection) -> dict:
+    """Convert BioProcessCollection to nested dictionary."""
+    result = _collection_header(collection)
     result["processes"] = {
         p_id: _process_to_dict(process)
         for p_id, process in collection.processes.items()

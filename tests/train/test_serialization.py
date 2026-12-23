@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import stat
@@ -25,6 +26,7 @@ from hybrax.format.dataclasses import (
     TimeSeries,
     Volume,
 )
+from hybrax.format.serialization import NumpyEncoder, _process_collection_to_dict
 from hybrax.train import harness, serialization
 from hybrax.train.harness import _build_optimizer, _build_template_wrapper
 from hybrax.train.model_api import partition_trainable
@@ -439,3 +441,18 @@ def test_content_hash_stable_and_provenance_excluded():
     assert content_hash(with_prov) == h1
     # A genuine content change DOES change the hash.
     assert content_hash(_collection(biomass_values=(1.0, 0.5, 0.25))) != h1
+
+
+def test_content_hash_matches_saved_run_format():
+    """Existing checkpoints identify the complete sorted, compact JSON document."""
+    collection = _collection(n_processes=2)
+    collection.processes = dict(reversed(collection.processes.items()))
+    collection.metadata.update({"note": "β", "missing": float("nan")})
+    document = _process_collection_to_dict(collection)
+    canonical = serialization.dumps_json(
+        document, sort_keys=True, separators=(",", ":"), cls=NumpyEncoder
+    )
+    assert (
+        content_hash(collection)
+        == "sha256:" + hashlib.sha256(canonical.encode()).hexdigest()
+    )

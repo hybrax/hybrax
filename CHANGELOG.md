@@ -39,6 +39,9 @@ public API; such entries are marked **Breaking**.
 
 ### Changed
 
+- Training and leave-one-out runs use gzip level 5 for new prepared-data
+  archives, reducing startup time at a small cost in disk space. Hashing large
+  datasets uses less peak memory and preserves existing checkpoint hashes.
 - Smoothing fits with adaptive knots now drop knots that refinement no longer needs.
   The same `s` gives about 6-21% fewer knots (more at larger `s`), and at equal knot
   counts the fits are mostly as close to the data or closer. A fit takes up to about

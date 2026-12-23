@@ -48,8 +48,9 @@ from hybrax.format.dataclasses import BioProcessCollection
 from hybrax.format.json_io import load_json
 from hybrax.format.serialization import (
     NumpyEncoder,
+    _collection_header,
     _open_json_file,
-    _process_collection_to_dict,
+    _process_to_dict,
     _resolve_existing_json_path,
     load_process_collection,
 )
@@ -198,12 +199,31 @@ def content_hash(collection: BioProcessCollection) -> str:
     formatting / timestamp differences across machines and re-prepares do not
     change it.
     """
-    as_dict = _strip_provenance(_process_collection_to_dict(collection))
-    canonical = dumps_json(
-        as_dict, sort_keys=True, separators=(",", ":"), cls=NumpyEncoder
-    )
-    digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
-    return f"sha256:{digest}"
+
+    def encode(value: Any) -> bytes:
+        return dumps_json(
+            value, sort_keys=True, separators=(",", ":"), cls=NumpyEncoder
+        ).encode()
+
+    # Feed the exact sorted JSON bytes into SHA-256 one process at a time.
+    header = _strip_provenance(_collection_header(collection))
+    digest = hashlib.sha256(b"{")
+    for i, key in enumerate(sorted([*header, "processes"])):
+        if i:
+            digest.update(b",")
+        digest.update(encode(key) + b":")
+        if key != "processes":
+            digest.update(encode(header[key]))
+            continue
+        digest.update(b"{")
+        for j, name in enumerate(sorted(collection.processes)):
+            if j:
+                digest.update(b",")
+            digest.update(encode(name) + b":")
+            digest.update(encode(_process_to_dict(collection.processes[name])))
+        digest.update(b"}")
+    digest.update(b"}")
+    return f"sha256:{digest.hexdigest()}"
 
 
 # ---------------------------------------------------------------------------

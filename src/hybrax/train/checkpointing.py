@@ -26,10 +26,14 @@ def _step_dir_name(step: int) -> str:
 
 
 def _bundle_prepared_gz(src: Path, dst: Path) -> None:
-    if src.suffix == ".gz" or src.name.endswith(".json.gz"):
+    """Keep existing gzip files independent and favor speed for new archives."""
+    if src.suffix == ".gz":
         shutil.copyfile(src, dst)
         return
-    with open(src, "rb") as source, gzip.open(dst, "wb") as destination:
+    with (
+        open(src, "rb") as source,
+        gzip.open(dst, "wb", compresslevel=5) as destination,
+    ):
         shutil.copyfileobj(source, destination)
 
 
