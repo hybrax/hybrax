@@ -414,11 +414,13 @@ def test_evaluate_sample_from_arrays_matches_manual_loss_and_state_solve():
     )
     # Manually replicate the SCL-space loss kernel. ``states`` here is RAW
     # physical state from the callbacks solve. With unit SCALE_* SCL == RAW.
+    # Row 0 (the initial time) is excluded from the fit.
     y_pred = states[:, wrapper.target_state_indices]
     y_meas_safe = jnp.where(process_data.mask_measured, process_data.y_measured, 0.0)
     sq_err = jnp.square(y_pred - y_meas_safe)
-    masked_sq_err = jnp.where(process_data.mask_measured, sq_err, 0.0)
-    n_active_per_target = jnp.maximum(jnp.sum(process_data.mask_measured, axis=0), 1)
+    fit_mask = process_data.mask_measured.at[0].set(False)
+    masked_sq_err = jnp.where(fit_mask, sq_err, 0.0)
+    n_active_per_target = jnp.maximum(jnp.sum(fit_mask, axis=0), 1)
     per_target_loss = jnp.sum(masked_sq_err, axis=0) / n_active_per_target
     total_loss = jnp.mean(per_target_loss)
 
@@ -522,6 +524,11 @@ def test_evaluate_sample_from_arrays_single_point_repeats_auxiliary_outputs():
         solver_atol=1e-7,
     )
 
+    # The only active row is t0, which the loss excludes.
+    assert float(result.total_loss) == 0.0
+    assert jnp.array_equal(
+        result.per_target_loss, jnp.zeros_like(result.per_target_loss)
+    )
     assert result.save_outputs.auxiliary is not None
     assert set(result.save_outputs.auxiliary) == {"latent_pair", "mu_raw"}
     assert result.states.shape[0] == t_measured.shape[0]

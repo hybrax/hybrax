@@ -158,9 +158,9 @@ class MatlabLoss(BoundsViolationLossModule):
         self.bound_ratio = ratio[jnp.array(order)]
 
     def residual_reduction(self, residual, mask):
-        # t=0 prescribes the initial condition. Exclude it from the loss while
-        # retaining later measurements that happen to have concentration zero.
-        return super().residual_reduction(residual * self.ratio, mask.at[0].set(False))
+        # DefaultLossModule already drops the t=0 row, which prescribes the
+        # initial condition; later zero concentrations stay in.
+        return super().residual_reduction(residual * self.ratio, mask)
 
     def __call__(self, inputs):
         named_losses = dict(super().__call__(inputs).named_losses)

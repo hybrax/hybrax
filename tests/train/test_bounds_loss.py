@@ -199,10 +199,12 @@ def test_bounds_loss_is_raw_affine_safe_masked_and_named():
         "upr_bnd/rate/r_oxygen",
     )
     losses = module(inputs).named_losses
+    # Fit terms inherit DefaultLossModule's row-0 exclusion (only row 1 counts),
+    # while the bound hinges still read row 0 (e.g. its biomass of -2.0).
     expected = {
-        "biomass": 5.0,
-        "oxygen": 10.0,
-        "V": 17.0,
+        "biomass": 9.0,
+        "oxygen": 16.0,
+        "V": 25.0,
         "lwr_bnd/biomass": 0.25,
         "upr_bnd/biomass": 0.25,
         "lwr_bnd/oxygen": 0.015625,
@@ -279,13 +281,69 @@ def test_bound_name_collision_with_reconstruction_target_is_rejected():
         )
 
 
+def test_default_loss_excludes_initial_row_per_target():
+    inputs = _inputs(
+        raw_states=jnp.zeros((3, 3)),
+        raw_rates=jnp.zeros((3, 2)),
+        mask_any=[1.0, 1.0, 1.0],
+        scl_pred=[[100.0, 100.0, 100.0], [1.0, 2.0, 3.0], [3.0, 4.0, 5.0]],
+    )
+    # Oxygen is measured only at t0 and the last row: its mean is over one cell.
+    inputs = eqx.tree_at(
+        lambda x: x.mask_measured, inputs, inputs.mask_measured.at[1, 1].set(False)
+    )
+
+    losses = DefaultLossModule(target_names=("biomass", "oxygen", "V"))(inputs)
+
+    assert {k: float(v) for k, v in losses.named_losses.items()} == pytest.approx(
+        {"biomass": 5.0, "oxygen": 16.0, "V": 17.0}
+    )
+
+
+def test_residual_reduction_override_receives_mask_without_initial_row():
+    class MAELossModule(DefaultLossModule):
+        def residual_reduction(self, residual, mask):
+            absolute = jnp.where(mask, jnp.abs(residual), 0.0)
+            return jnp.sum(absolute, axis=0) / jnp.maximum(jnp.sum(mask, axis=0), 1)
+
+    inputs = _inputs(
+        raw_states=jnp.zeros((3, 3)),
+        raw_rates=jnp.zeros((3, 2)),
+        mask_any=[1.0, 1.0, 1.0],
+        scl_pred=[[100.0, 100.0, 100.0], [1.0, 2.0, 3.0], [-3.0, -4.0, -5.0]],
+    )
+
+    losses = MAELossModule(target_names=("biomass", "oxygen", "V"))(inputs)
+
+    assert {k: float(v) for k, v in losses.named_losses.items()} == pytest.approx(
+        {"biomass": 2.0, "oxygen": 3.0, "V": 4.0}
+    )
+
+
+def test_default_loss_single_row_is_zero_with_finite_gradient():
+    module = DefaultLossModule(target_names=("biomass", "oxygen", "V"))
+
+    def total(scl_pred):
+        inputs = _inputs(
+            raw_states=jnp.zeros((1, 3)),
+            raw_rates=jnp.zeros((1, 2)),
+            mask_any=[1.0],
+            scl_pred=scl_pred,
+        )
+        return sum(module(inputs).named_losses.values())
+
+    scl_pred = jnp.asarray([[5.0, 6.0, 7.0]])
+    assert float(total(scl_pred)) == 0.0
+    assert jnp.array_equal(jax.grad(total)(scl_pred), jnp.zeros_like(scl_pred))
+
+
 def test_unbounded_collection_is_default_loss_noop():
     target_names = ("biomass", "oxygen", "V")
     inputs = _inputs(
-        raw_states=[[1.0, 2.0, 1.0]],
-        raw_rates=[[0.0, 0.0]],
-        mask_any=[1.0],
-        scl_pred=[[1.0, 2.0, 3.0]],
+        raw_states=[[1.0, 2.0, 1.0], [1.0, 2.0, 1.0]],
+        raw_rates=[[0.0, 0.0], [0.0, 0.0]],
+        mask_any=[1.0, 1.0],
+        scl_pred=[[0.0, 0.0, 0.0], [1.0, 2.0, 3.0]],
     )
     module = BoundsViolationLossModule(
         target_names=target_names,
@@ -301,6 +359,7 @@ def test_unbounded_collection_is_default_loss_noop():
     assert losses.keys() == expected.keys()
     for name in target_names:
         assert float(losses[name]) == pytest.approx(float(expected[name]))
+    assert [float(expected[name]) for name in target_names] == [1.0, 4.0, 9.0]
 
 
 def test_subclass_can_initialize_loss_name_fields_after_super():
@@ -362,7 +421,7 @@ def test_dense_bounds_use_deduplicated_union_and_derivative_scales():
         raw_states=[[0.0, 10.0, 1.0], [0.0, 10.0, 1.0]],
         raw_rates=[[0.0, 2.0], [0.0, 2.0]],
         mask_any=[True, True],
-        scl_pred=[[2.0, 0.0, 0.0], [0.0, 0.0, 0.0]],
+        scl_pred=[[0.0, 0.0, 0.0], [2.0, 0.0, 0.0]],
         t_measured=[0.0, 1.0],
         dense_t=[0.0, 0.5, 1.0],
         dense_raw_states=[[0.0, 10.0, 1.0], [-4.0, 18.0, 0.0], [0.0, 10.0, 1.0]],
@@ -377,7 +436,7 @@ def test_dense_bounds_use_deduplicated_union_and_derivative_scales():
     assert module.loss_names == measurement_module.loss_names
     assert losses.keys() == measurement_losses.keys()
     assert losses["biomass"] == pytest.approx(measurement_losses["biomass"])
-    assert losses["biomass"] == pytest.approx(2.0)
+    assert losses["biomass"] == pytest.approx(4.0)
     for name in (
         "lwr_bnd/biomass",
         "upr_bnd/oxygen",

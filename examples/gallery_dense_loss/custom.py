@@ -145,10 +145,8 @@ class PhysicalConstraintsLoss(DefaultLossModule):
         return 200  # opt in: populates every dense_* field on LossInputs
 
     def __call__(self, inputs: LossInputs) -> LossOutputs:
-        residual = inputs.SCL_target_pred - jnp.where(
-            inputs.mask_measured, inputs.SCL_target_measured, 0.0
-        )
-        per_target = self.residual_reduction(residual, inputs.mask_measured)
+        # Inherited per-target MSE; it skips the initial-time row.
+        fit_losses = super().__call__(inputs).named_losses
 
         valid = inputs.dense_valid_time  # post-solver-failure mask
 
@@ -189,7 +187,7 @@ class PhysicalConstraintsLoss(DefaultLossModule):
 
         return LossOutputs(
             named_losses={
-                **{name: per_target[i] for i, name in enumerate(self.target_names)},
+                **fit_losses,
                 "bounds": self.bounds_weight * bounds,
                 "smoothness": self.smoothness_weight * smoothness,
             }

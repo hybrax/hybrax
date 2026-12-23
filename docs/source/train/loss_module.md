@@ -70,6 +70,13 @@ def build_loss_module(*, target_names, **kwargs):
 per-column normalisation: each target is divided by *its own* active-cell count, so a
 sparsely measured species is not diluted by padding rows.
 
+The `mask` you receive already excludes row 0. That row is the solve's initial time:
+its measurements seed the initial state and the solve reports that state back there, so
+its residual is constant and carries no gradient. Counting it would only dilute the
+mean. `DefaultLossModule.__call__` drops it before calling `residual_reduction`, so a
+subclass that overrides only the reduction, or calls `super().__call__`, gets this for
+free.
+
 ## What you get in `LossInputs`
 
 Predictions arrive in **both** SCL and RAW space: the conversion is a cheap elementwise
@@ -83,7 +90,7 @@ targets are comparable; physical penalties belong in RAW, where the units mean s
 | `SCL_states` / `RAW_states` | Full trajectories. |
 | `SCL_modeled_ReactionOde_rates` / `RAW_…` | The rates over time. |
 | `SCL_V` / `RAW_V` | Volume. |
-| `mask_measured` | `(n_meas, n_target)`: is this cell a real measurement? |
+| `mask_measured` | `(n_meas, n_target)`: is this cell a real measurement? Row 0 is the initial time, where every species target is measured. |
 | `mask_measured_any` | `(n_meas,)` float: is this *row* real? Multiply trajectory-wide penalties by it. |
 | `t_measured`, `n_measured` | Times, and the unpadded row count. |
 | `reaction_module` | The scales, via `inputs.reaction_module.SCALE_*`. |
@@ -99,10 +106,13 @@ common length. A term that ignores `mask_measured` is fitting padding.
 ```python
 residual = inputs.SCL_target_pred - jnp.where(
     inputs.mask_measured, inputs.SCL_target_measured, 0.0)
-squared = jnp.where(inputs.mask_measured, jnp.square(residual), 0.0)
-per_target = jnp.sum(squared, axis=0) / jnp.maximum(
-    jnp.sum(inputs.mask_measured, axis=0), 1)
+# Row 0 is the initial time: fixed by the data, no gradient. Leave it out of the mean.
+fit_mask = inputs.mask_measured.at[0].set(False)
+squared = jnp.where(fit_mask, jnp.square(residual), 0.0)
+per_target = jnp.sum(squared, axis=0) / jnp.maximum(jnp.sum(fit_mask, axis=0), 1)
 ```
+
+This is what `DefaultLossModule` computes.
 
 For a penalty that applies to the whole trajectory rather than to specific measurements,
 multiply by `mask_measured_any`.
@@ -117,20 +127,20 @@ finite fallback rather than `inf`/`nan`. So the `penalty * mask` idiom cannot pr
 
 ## Adding a physical penalty
 
-A bounds hinge, using the `bounds` you declared once in the data:
+A bounds hinge on a `DefaultLossModule` subclass, using the `bounds` you declared once
+in the data:
 
 ```python
 def __call__(self, inputs):
-    residual = inputs.SCL_target_pred - jnp.where(
-        inputs.mask_measured, inputs.SCL_target_measured, 0.0)
-    fit = self.residual_reduction(residual, inputs.mask_measured)
+    # The inherited per-target fit terms (row 0 already excluded).
+    fit = super().__call__(inputs).named_losses
 
     # Concentrations must not go negative: in RAW space, where it means something.
     below = jnp.clip(-inputs.RAW_states, min=0.0)
     hinge = jnp.mean(jnp.square(below) * inputs.mask_measured_any[:, None])
 
     return LossOutputs(named_losses={
-        **{name: fit[i] for i, name in enumerate(self.target_names)},
+        **fit,
         "negativity": hinge,
     })
 ```

@@ -42,6 +42,10 @@ public API; such entries are marked **Breaking**.
 - Training and leave-one-out runs use gzip level 5 for new prepared-data
   archives, reducing startup time at a small cost in disk space. Hashing large
   datasets uses less peak memory and preserves existing checkpoint hashes.
+- `DefaultLossModule` (and so `BoundsViolationLossModule` and subclasses that override
+  only `residual_reduction`) leaves the initial-time row out of each per-target mean.
+  That row seeds the initial state and carries no gradient, so it only diluted the
+  loss. A target measured n times now reports about n/(n-1) times its former loss.
 - Smoothing fits with adaptive knots now drop knots that refinement no longer needs.
   The same `s` gives about 6-21% fewer knots (more at larger `s`), and at equal knot
   counts the fits are mostly as close to the data or closer. A fit takes up to about

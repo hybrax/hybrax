@@ -555,6 +555,7 @@ class DefaultLossModule(UserLossModule):
 
     Emits one named term per measured target (named after the target). Override
     ``residual_reduction`` to swap the per-target reduction (MSE → MAE / Huber).
+    The initial-time row ``t0`` is excluded from every term (see ``__call__``).
     """
 
     target_names: tuple[str, ...] = eqx.field(static=True)
@@ -581,11 +582,18 @@ class DefaultLossModule(UserLossModule):
         return jnp.sum(masked, axis=0) / n_active
 
     def __call__(self, inputs: LossInputs) -> LossOutputs:
-        """Per-target masked SCL residual, reduced via :meth:`residual_reduction`."""
+        """Per-target masked SCL residual, reduced via :meth:`residual_reduction`.
+
+        Row 0 is the solve's initial time ``t0``. Its measured values seed
+        ``y0`` and the solve reports ``y0`` there, so the row carries no
+        gradient. It is dropped from the mask handed to
+        :meth:`residual_reduction`, so it does not dilute the per-target mean.
+        """
         residual = inputs.SCL_target_pred - jnp.where(
             inputs.mask_measured, inputs.SCL_target_measured, 0.0
         )
-        per_target = self.residual_reduction(residual, inputs.mask_measured)
+        mask = inputs.mask_measured.at[0].set(False)
+        per_target = self.residual_reduction(residual, mask)
         return LossOutputs(
             named_losses={
                 name: per_target[i] for i, name in enumerate(self.target_names)
