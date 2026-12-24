@@ -184,14 +184,6 @@ class TrainConfig(ConfigBase):
     # Ordinary train only; LOO defines holdouts through its folds.
     holdout_processes: tuple[str, ...] | None = Field(None, min_length=1)
 
-    @model_validator(mode="before")
-    @classmethod
-    def _drop_legacy_devices(cls, value):
-        # Old saved configs carry devices; it affected execution, not the model.
-        if isinstance(value, dict):
-            value = {key: item for key, item in value.items() if key != "devices"}
-        return value
-
     @field_validator("seed")
     @classmethod
     def _valid_seed_list(cls, value: int | tuple[int, ...]):
@@ -450,14 +442,6 @@ class LooConfig(ConfigBase):
     """
 
     per_fold_holdout_sets: tuple[HoldoutSet, ...] | None = None
-
-    @model_validator(mode="before")
-    @classmethod
-    def _drop_legacy_devices_per_fold(cls, value):
-        # Old saved configs carry devices_per_fold; it only affected execution.
-        if isinstance(value, dict):
-            value = {k: v for k, v in value.items() if k != "devices_per_fold"}
-        return value
 
 
 class ParallelConfig(ConfigBase):

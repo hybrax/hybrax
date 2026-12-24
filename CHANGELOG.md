@@ -179,6 +179,10 @@ public API; such entries are marked **Breaking**.
   and the panel's R² came out too low. R² now compares like with like. Both lines show
   the post-bolus volume at a bolus time, so a sample and a bolus at the same time no
   longer draw a one-point spike; an asterisk marks the saved pre-bolus value there.
+- Configs that set the removed `train.devices` or `loo.devices_per_fold` now fail
+  validation. Before, the keys were silently ignored and training used one worker
+  process. Use `parallel.workers_per_run` instead. Saved run directories that record
+  them still load.
 
 ## [0.4.0] - 2026-12-01
 

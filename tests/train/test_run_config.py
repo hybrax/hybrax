@@ -305,8 +305,13 @@ def test_saved_run_config_drops_legacy_keys(tmp_path: Path) -> None:
         tmp_path / "config.json",
         {
             "config": {
-                "train": {"workers": 4, "batch_seed": 7, "epochs": 3},
-                "loo": {"parallel_folds": 2, "workers_per_fold": 2, "cpus_per_fold": 2},
+                "train": {"devices": "max", "workers": 4, "batch_seed": 7, "epochs": 3},
+                "loo": {
+                    "parallel_folds": 2,
+                    "devices_per_fold": 2,
+                    "workers_per_fold": 2,
+                    "cpus_per_fold": 2,
+                },
             }
         },
     )
@@ -566,15 +571,12 @@ def test_train_holdouts_must_be_nonempty_and_unique(holdouts):
         RunConfig.model_validate({"train": {"holdout_processes": holdouts}})
 
 
-@pytest.mark.parametrize("devices", [1, 8, "max"])
-def test_train_config_drops_legacy_devices(devices):
-    train = RunConfig.model_validate({"train": {"devices": devices}}).train
-    assert "devices" not in train.model_dump()
-
-
-def test_loo_config_drops_legacy_devices_per_fold():
-    loo = RunConfig.model_validate({"loo": {"devices_per_fold": None}}).loo
-    assert "devices_per_fold" not in loo.model_dump()
+@pytest.mark.parametrize(
+    "config", [{"train": {"devices": "max"}}, {"loo": {"devices_per_fold": 2}}]
+)
+def test_run_config_rejects_removed_device_keys(config):
+    with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
+        RunConfig.model_validate(config)
 
 
 @pytest.mark.parametrize(

@@ -295,21 +295,27 @@ def read_run_config_json(path: str | Path) -> tuple[RunConfig, dict[str, Any]]:
 def _drop_legacy_keys(config: dict[str, Any]) -> dict[str, Any]:
     """Remove keys of older Hybrax versions from a saved config.
 
-    Runs saved before the ``parallel`` section record ``train.workers`` and
-    ``loo.parallel_folds``/``workers_per_fold``/``cpus_per_fold``; older runs also
-    record ``train.batch_seed``. None of them changes how the saved model is
+    Runs saved before the ``parallel`` section record ``train.devices`` or
+    ``train.workers``, and ``loo.parallel_folds``/``devices_per_fold``/
+    ``workers_per_fold``/``cpus_per_fold``; older runs also record
+    ``train.batch_seed``. None of them changes how the saved model is
     rebuilt (they set execution or the batch order), so loading ignores them.
     """
     if not isinstance(config, dict):
         return config  # RunConfig validation reports it
     config = dict(config)
     if isinstance(config.get("train"), dict):
-        legacy_train = {"workers", "batch_seed"}
+        legacy_train = {"devices", "workers", "batch_seed"}
         config["train"] = {
             k: v for k, v in config["train"].items() if k not in legacy_train
         }
     if isinstance(config.get("loo"), dict):
-        legacy = {"parallel_folds", "workers_per_fold", "cpus_per_fold"}
+        legacy = {
+            "parallel_folds",
+            "devices_per_fold",
+            "workers_per_fold",
+            "cpus_per_fold",
+        }
         config["loo"] = {k: v for k, v in config["loo"].items() if k not in legacy}
     return config
 
