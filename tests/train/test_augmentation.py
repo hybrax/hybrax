@@ -1951,40 +1951,48 @@ def test_prepare_measurements_window_plot_tolerates_float32_start_offset(tmp_pat
 
 
 def test_measurement_windows_handle_mixed_endpoint_roundoff_without_collision():
-    """Mixed endpoint timestamps within tolerance (e.g. np.arange*0.1 vs
-    np.linspace at 0.3, or 0.3 vs 0.1+0.2 at start) normalize cleanly."""
+    """Mixed timestamps within roundoff (e.g. np.arange*0.1 vs np.linspace at
+    0.1, 0.2, 0.3) normalize endpoints and never produce 1-ULP windows."""
     rows_b = np.arange(4) * 0.1  # ends at 0.30000000000000004
-    rows_p = np.linspace(0.0, 0.3, 4)  # ends at 0.3
-    collection = _window_collection(rows_b, rows_p)
-    parent = collection.processes["p1"]
-    parent.time_axis.end = 0.3
-    parent.process_variables["ratio"].values = fit_timeseries_spline(
-        TimeSeries(times=rows_p, values=0.5 + 0.4 * rows_p), smoothing_s=0.0
-    )
-    parent.volume.volume_changes["feed"].values = fit_timeseries_spline(
-        TimeSeries(times=rows_p, values=0.02 * rows_p), smoothing_s=0.0
-    )
-    parent.volume.volume_changes["sample"].values = TimeSeries(
-        times=[0.1, 0.2, 0.3], values=[-0.01, -0.01, -0.01]
-    )
-    parent.process_variables["temperature"].values = TimeSeries(
-        times=rows_p, values=np.full_like(rows_p, 30.0)
-    )
-    config = _window_config(
-        points="measurements",
-        n_time_points=None,
-        n_children_per_process=12,
-        window_fraction=0.2,
-        noise_std={"product": 0.01},
-        initial_value_source="measured",
-    )
+    rows_p = np.linspace(0.0, 0.3, 4)  # 0.0, 0.09999999999999999, ..., 0.3
+    for noised_state in ("product", "biomass"):
+        collection = _window_collection(rows_b, rows_p)
+        parent = collection.processes["p1"]
+        parent.time_axis.end = 0.3
+        parent.process_variables["ratio"].values = fit_timeseries_spline(
+            TimeSeries(times=rows_p, values=0.5 + 0.4 * rows_p), smoothing_s=0.0
+        )
+        parent.volume.volume_changes["feed"].values = fit_timeseries_spline(
+            TimeSeries(times=rows_p, values=0.02 * rows_p), smoothing_s=0.0
+        )
+        parent.volume.volume_changes["sample"].values = TimeSeries(
+            times=[0.1, 0.2, 0.3], values=[-0.01, -0.01, -0.01]
+        )
+        parent.process_variables["temperature"].values = TimeSeries(
+            times=rows_p, values=np.full_like(rows_p, 30.0)
+        )
+        config = _window_config(
+            points="measurements",
+            n_time_points=None,
+            n_children_per_process=12,
+            window_fraction=0.2,
+            noise_std={noised_state: 0.01},
+            initial_value_source="measured",
+        )
 
-    augment_process_collection(collection, config)
+        augment_process_collection(collection, config)
 
-    for child in _children(collection):
-        assert child.time_axis.start < child.time_axis.end <= 0.3
-        ok, results = validate_process(child)
-        assert ok, [message for passed, message in results if not passed]
+        for child in _children(collection):
+            assert child.time_axis.end <= 0.3
+            assert child.time_axis.end - child.time_axis.start >= 0.099
+            ok, results = validate_process(child)
+            assert ok, [message for passed, message in results if not passed]
+        store = TrainingDataStore.from_collection(
+            collection,
+            target_variable_order=[noised_state],
+            target_source="reactor_components",
+        )
+        assert np.all(np.asarray(store.n_measured) >= 2)
 
 
 def test_measurement_windows_need_a_jointly_measured_start():

@@ -176,15 +176,10 @@ def _grid_on_window(
     return grid
 
 
-def _sample_times(
-    series: TimeSeries, t0: float | None = None, t_end: float | None = None
-) -> np.ndarray:
+def _sample_times(series: TimeSeries, t0: float, t_end: float) -> np.ndarray:
     if series.times is None:
         return np.zeros(0)
-    times = np.asarray(series.times, dtype=float)
-    if t0 is not None and t_end is not None:
-        times = np.clip(times, t0, t_end)
-    return times
+    return np.clip(np.asarray(series.times, dtype=float), t0, t_end)
 
 
 def _measurement_grid(
@@ -209,12 +204,13 @@ def _measurement_grid(
             f"{parent_name}: points='measurements' needs at least two measurement times"
         )
     t_last = rows[-1]
+    tolerance = _WINDOW_TIME_RTOL * (t_last - rows[0])
     noised_times = [
         _sample_times(_state_series(parent, name), t0, t_end)
         for name in augmentation.noise_std
     ]
     eligible = rows[
-        (rows < t_last)
+        (rows + tolerance < t_last)
         & np.all([np.isin(rows, times) for times in noised_times], axis=0)
     ]
     if eligible.size == 0:
@@ -248,10 +244,13 @@ def _measurement_window(
         eligible.size - 1,
     )
     t_s = float(eligible[rng.integers(last_start + 1)])
-    in_window = rows[(rows > t_s) & (rows <= t_s + length + tolerance)]
+    in_window = rows[(rows > t_s + tolerance) & (rows <= t_s + length + tolerance)]
     if in_window.size == 0:
-        return t_s, float(rows[np.searchsorted(rows, t_s, side="right")])
-    return t_s, float(in_window[-1])
+        end = float(rows[np.searchsorted(rows, t_s + tolerance, side="right")])
+    else:
+        end = float(in_window[-1])
+    end = float(rows[rows <= end + tolerance][-1])
+    return t_s, end
 
 
 def _window_rows(
