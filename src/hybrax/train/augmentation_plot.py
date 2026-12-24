@@ -91,15 +91,16 @@ def render_augmentation_plot(
             )
             band_center = spline_values.copy()
             initial_value_source = _initial_value_source(augmentation, state_name)
-            if initial_value_source != "augmented":
-                noise_std[0] = 0.0
-            if initial_value_source == "measured":
-                band_center[0] = _measured_initial_value(
-                    parent_name,
-                    state_name,
-                    parent_series,
-                    float(parent.time_axis.start),
-                )
+            if not augmentation.windows_active:
+                if initial_value_source != "augmented":
+                    noise_std[0] = 0.0
+                if initial_value_source == "measured":
+                    band_center[0] = _measured_initial_value(
+                        parent_name,
+                        state_name,
+                        parent_series,
+                        float(parent.time_axis.start),
+                    )
             lower = band_center - _NORMAL_95_INTERVAL_Z * noise_std
             upper = band_center + _NORMAL_95_INTERVAL_Z * noise_std
             if state_name in parent.reactor_medium.components:

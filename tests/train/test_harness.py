@@ -8,6 +8,7 @@ import re
 import warnings
 import weakref
 from copy import deepcopy
+from types import SimpleNamespace
 from typing import Any
 
 import equinox as eqx
@@ -19,6 +20,7 @@ import pandas as pd
 import pytest
 
 import hybrax.train.harness as harness_module
+from hybrax.format.crop import crop_process
 from hybrax.format.dataclasses import (
     AugmentedBioProcess,
     BioProcess,
@@ -267,6 +269,149 @@ def test_train_collection_rejects_direct_stateful_without_opt_in():
             loss_module=_biomass_loss(),
             config=TrainHarnessConfig(epochs=1),
         )
+
+
+def _collection_with_child(start: float) -> BioProcessCollection:
+    """`_make_collection` plus a child of `p1` cut to `[start, 2]`."""
+    collection = _make_collection()
+    child = crop_process(collection.processes["p1"], start, 2.0)
+    collection.processes["p1__aug_000"] = AugmentedBioProcess(
+        **vars(child), parent_process="p1"
+    )
+    return collection
+
+
+@pytest.mark.parametrize(
+    ("start", "custom_module", "rejected"),
+    [
+        (1.0, _StatefulCustomModule, True),
+        (0.0, _StatefulCustomModule, False),
+        (1.0, None, False),
+    ],
+)
+def test_stateful_training_rejects_mid_run_children(start, custom_module, rejected):
+    collection = _collection_with_child(start)
+    config = TrainHarnessConfig(allow_stateful_models=True)
+
+    if rejected:
+        with pytest.raises(ValueError, match=r"start after their parent.*aug_000"):
+            harness_module.prepare_training(
+                collection, config=config, custom_module=custom_module
+            )
+    else:
+        harness_module.prepare_training(
+            collection, config=config, custom_module=custom_module
+        )
+
+
+def test_stateful_training_allows_full_run_child_with_one_ulp_parent_meas_start():
+    """Full-run children with identical time_axis.start pass even if the parent's
+    first measurement timestamp sits 1 ULP below time_axis.start."""
+    collection = _make_collection()
+    axis_start = 0.1 + 0.2
+    for pname in ("p1", "p2"):
+        proc = collection.processes[pname]
+        proc.time_axis.start = axis_start
+        proc.reactor_medium.components["biomass"].concentration = TimeSeries(
+            times=[0.3, 1.0, 2.0], values=[1.0, 1.2, 1.5]
+        )
+    child = deepcopy(collection.processes["p1"])
+    child.reactor_medium.components["biomass"].concentration = TimeSeries(
+        times=[axis_start, 1.0, 2.0], values=[1.0, 1.2, 1.5]
+    )
+    collection.processes["p1__aug_000"] = AugmentedBioProcess(
+        **vars(child), parent_process="p1"
+    )
+
+    harness_module.prepare_training(
+        collection,
+        config=TrainHarnessConfig(allow_stateful_models=True),
+        custom_module=_StatefulCustomModule,
+    )
+
+
+def test_prepare_training_rejects_augmented_child_without_post_start_targets():
+    collection = _collection_with_child(1.0)
+    child = collection.processes["p1__aug_000"]
+    biomass = child.reactor_medium.components["biomass"].concentration
+    child.reactor_medium.components["biomass"].concentration = TimeSeries(
+        times=biomass.times[:1], values=biomass.values[:1]
+    )
+
+    with pytest.raises(ValueError, match=r"single measurement row.*p1__aug_000"):
+        harness_module.prepare_training(
+            collection,
+            config=TrainHarnessConfig(
+                target_variable_order=("biomass",),
+                target_source="reactor_components",
+            ),
+        )
+
+
+def test_dense_exports_succeed_with_asynchronous_measurement_window_targets():
+    """Output-window sizing uses resolved target grids, not all offline states."""
+    collection = _make_collection()
+    parent = collection.processes["p1"]
+    # Add a second reactor component measured on a denser grid ([0, 1, 2])
+    # while biomass has a sample event at t=1 and no row at t=2 on a [0, 2] crop.
+    parent.reactor_medium.components["biomass"].concentration = TimeSeries(
+        times=[0.0, 1.0, 2.0], values=[1.0, 1.2, 1.5]
+    )
+    parent.reactor_medium.components["product"] = ReactorMediumComponent(
+        name="product",
+        unit="g/L",
+        concentration=TimeSeries(times=[0.0, 0.5, 1.0, 1.5, 2.0], values=[0.0] * 5),
+    )
+    parent.volume.volume_changes["sample_1"] = Outflow(
+        name="sample_1",
+        unit="L",
+        is_controlled=True,
+        is_continuous=False,
+        values=TimeSeries(times=[1.0, 1.5], values=[-0.01, -0.01]),
+    )
+    # Build a child cropped to [0, 2] whose biomass ends at 1.0 while product
+    # reaches 2.0 (simulating an asynchronous measurement window).
+    child = crop_process(parent, 0.0, 2.0)
+    child.reactor_medium.components["biomass"].concentration = TimeSeries(
+        times=[0.0, 1.0], values=[1.0, 1.2]
+    )
+    collection.processes["p1__aug_000"] = AugmentedBioProcess(
+        **vars(child), parent_process="p1"
+    )
+    # Keep p2 consistent in components.
+    collection.processes["p2"].reactor_medium.components["product"] = (
+        ReactorMediumComponent(
+            name="product",
+            unit="g/L",
+            concentration=TimeSeries(times=[0.0, 1.0, 2.0], values=[0.0] * 3),
+        )
+    )
+    prepared = harness_module.prepare_training(
+        collection,
+        config=TrainHarnessConfig(
+            target_variable_order=("biomass",),
+            target_source="reactor_components",
+            epochs=1,
+        ),
+    )
+    assert prepared.store.controls_store.max_event_gap_fraction == pytest.approx(1.0)
+    wrapper = harness_module._build_template_wrapper(
+        prepared.store,
+        reaction_module=prepared.reaction_module,
+        selected_processes=("p1__aug_000",),
+        loss_module=prepared.loss_module,
+    )
+    _, _, exports = compute_dense_exports(
+        wrapper,
+        prepared.store,
+        ("p1__aug_000",),
+        solver_max_steps=10_000,
+        solver_rtol=1e-5,
+        solver_atol=1e-7,
+        solver_use_jump_ts=False,
+        prediction_grid_n=200,
+    )
+    assert bool(np.all(exports["p1__aug_000"].prediction_valid))
 
 
 def test_train_collection_rejects_complex_trainable_parameters():
@@ -1559,7 +1704,8 @@ def test_train_from_collection_warns_and_logs_when_targets_default(monkeypatch, 
         lambda **_kw: EstimatedScales(**_DEFAULT_LINEAR_SCALES),
     )
     monkeypatch.setattr(
-        "hybrax.train.harness._build_reaction_module", lambda **_kw: object()
+        "hybrax.train.harness._build_reaction_module",
+        lambda **_kw: SimpleNamespace(n_latent=0),
     )
     monkeypatch.setattr(
         "hybrax.train.harness._build_loss_module", lambda **_kw: object()
@@ -1638,7 +1784,8 @@ def test_train_from_collection_uses_custom_config_targets_without_warning(
         lambda **_kw: EstimatedScales(**_DEFAULT_LINEAR_SCALES),
     )
     monkeypatch.setattr(
-        "hybrax.train.harness._build_reaction_module", lambda **_kw: object()
+        "hybrax.train.harness._build_reaction_module",
+        lambda **_kw: SimpleNamespace(n_latent=0),
     )
     monkeypatch.setattr(
         "hybrax.train.harness._build_loss_module", lambda **_kw: object()
@@ -1716,7 +1863,8 @@ def _patch_train_from_collection_deps(monkeypatch, custom_module, captured):
         lambda **_kw: EstimatedScales(**_DEFAULT_LINEAR_SCALES),
     )
     monkeypatch.setattr(
-        "hybrax.train.harness._build_reaction_module", lambda **_kw: object()
+        "hybrax.train.harness._build_reaction_module",
+        lambda **_kw: SimpleNamespace(n_latent=0),
     )
     monkeypatch.setattr(
         "hybrax.train.harness._build_loss_module", lambda **_kw: object()

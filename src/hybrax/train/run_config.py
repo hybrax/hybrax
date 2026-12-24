@@ -16,7 +16,7 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import (
     BaseModel,
@@ -69,6 +69,7 @@ _COMMAND_SECTIONS = {
 }
 _Command = Literal["prepare", "train", "loo"]
 InitialValueSource = Literal["measured", "spline", "augmented"]
+AugmentationPoints = Literal["spline", "measurements"]
 PredictionScope = Literal["none", "parents", "all"]
 
 
@@ -320,36 +321,89 @@ class LoggingConfig(ConfigBase):
     decimals: int = Field(4, ge=0)
 
 
+class WindowFractionRange(ConfigBase):
+    """A range of augmentation window fractions, drawn uniformly per child.
+
+    Used in ``AugmentationConfig.window_fraction``: each child gets its own
+    fraction ``f ~ Uniform[min, max]``, with ``0 < min <= max <= 1``.
+    """
+
+    min: float = Field(gt=0.0, le=1.0, strict=True)
+    max: float = Field(gt=0.0, le=1.0, strict=True)
+
+    @model_validator(mode="after")
+    def _validate_order(self) -> WindowFractionRange:
+        if self.min > self.max:
+            raise ValueError(
+                f"window_fraction min ({self.min}) must not exceed max ({self.max})"
+            )
+        return self
+
+
+WindowFraction = Annotated[float, Field(gt=0.0, le=1.0, strict=True)]
+WindowFractionSpec = WindowFraction | WindowFractionRange
+
+
+def min_window_fraction(spec: WindowFractionSpec) -> float:
+    """Return the smallest fraction a ``window_fraction`` entry can produce."""
+    return spec.min if isinstance(spec, WindowFractionRange) else spec
+
+
 class AugmentationConfig(ConfigBase):
     """Synthetic sibling-process generation for ``prepare.augmentation``.
 
     Generates ``n_children_per_process`` synthetic children per real
     (parent) process. ``seed`` seeds the augmentation RNG independently of
-    ``train.seed``. ``n_time_points`` (>= 2) is how many points each child
-    is resampled onto, from the parent's fitted spline.
+    ``train.seed``.
+
+    ``points`` (default ``"spline"``) chooses where a child's state values
+    come from. ``"spline"`` resamples the parent's fitted splines onto
+    ``n_time_points`` (>= 2, required) new, randomly jittered points.
     ``min_spacing_fraction`` (default 0.1, in ``(0, 1]``) sets a floor on
-    the spacing between consecutive points in that resampled grid, as a
-    fraction of the uniform spacing; the remaining duration is distributed
-    as random jitter between the interior points, and ``1.0`` forces
-    exactly uniform spacing. `noise_std` (required, non-empty) maps each
-    modeled state name to the standard deviation of the Gaussian noise
-    added to its resampled trajectory. Every name must be a modeled (not
-    controlled) state with a fitted spline. Only named states receive
-    noise; other modeled states with fitted splines are resampled without
+    the spacing between consecutive points in that grid, as a fraction of the
+    uniform spacing; the remaining duration is distributed as random jitter
+    between the interior points, and ``1.0`` forces exactly uniform spacing.
+    ``"measurements"`` keeps the parent's real measurement times instead and
+    must leave ``n_time_points`` unset.
+
+    ``window_fraction`` (default ``1.0``) makes children cover only part of
+    their parent's run, as a fraction of its duration. It is a float in
+    ``(0, 1]``, a ``{min, max}`` range drawn uniformly per child, or a list
+    with one float or range per child. A child shorter than its parent is cut
+    from it with :func:`hybrax.format.crop_process`, so it keeps absolute
+    time and starts from the parent's state at the window start. With
+    ``points="spline"``, the window start is drawn uniformly so that the
+    window lies inside the parent's time axis. With
+    ``points="measurements"``, it is drawn uniformly from the parent's
+    measurement times at which every state in ``noise_std`` is measured, up
+    to the first one whose window reaches the last measurement. The window
+    then keeps the parent's measurement times inside it, or reaches to the
+    next one if it would otherwise contain no measurement after its start.
+    With windows, every modeled state needs a fitted spline.
+
+    `noise_std` (required, non-empty) maps each modeled state name to the
+    standard deviation of the Gaussian noise added to its trajectory. Every
+    name must be a modeled (not controlled) state with a fitted spline. Only
+    named states receive noise; other modeled states with fitted splines are
+    resampled (or, with ``points="measurements"``, cut to the window) without
     noise, and all remaining states are copied unchanged.
     ``initial_value_source`` (default ``"measured"``) decides how each
-    noised state's value at the process start is set: `"measured"` pins it
+    noised state's value at the child's start is set: `"measured"` pins it
     to the parent's actual measurement there (raising if there is none),
     `"spline"` pins it to the parent's fitted spline value there, and
     `"augmented"` leaves it noised like every other point; it can be one
     value applied to every state in `noise_std`, or a per-state dict whose
-    keys must exactly match `noise_std`'s.
+    keys must exactly match `noise_std`'s. ``"measured"`` cannot be combined
+    with ``points="spline"`` and a ``window_fraction`` that can be below 1:
+    a randomly drawn window start has no measurement.
     """
 
     seed: int = 0
     n_children_per_process: int = Field(gt=0)
-    n_time_points: int = Field(ge=2)
+    points: AugmentationPoints = "spline"
+    n_time_points: int | None = Field(None, ge=2)
     min_spacing_fraction: float = Field(0.1, gt=0.0, le=1.0, strict=True)
+    window_fraction: WindowFractionSpec | list[WindowFractionSpec] = 1.0
     noise_std: dict[str, float] = Field(min_length=1)
     initial_value_source: InitialValueSource | dict[str, InitialValueSource] = (
         "measured"
@@ -382,6 +436,64 @@ class AugmentationConfig(ConfigBase):
                 f"unexpected={sorted(specified - configured)}"
             )
         return self
+
+    @model_validator(mode="after")
+    def _validate_windows(self) -> AugmentationConfig:
+        if self.points == "spline" and self.n_time_points is None:
+            raise ValueError("points='spline' requires n_time_points")
+        if self.points == "measurements" and self.n_time_points is not None:
+            raise ValueError(
+                "points='measurements' keeps the parent's measurement times; "
+                "leave n_time_points unset"
+            )
+        if (
+            isinstance(self.window_fraction, list)
+            and len(self.window_fraction) != self.n_children_per_process
+        ):
+            raise ValueError(
+                f"window_fraction lists {len(self.window_fraction)} entries; "
+                f"expected one per child ({self.n_children_per_process})"
+            )
+        sources = (
+            self.initial_value_source.values()
+            if isinstance(self.initial_value_source, dict)
+            else (self.initial_value_source,)
+        )
+        specs = (
+            self.window_fraction
+            if isinstance(self.window_fraction, list)
+            else (self.window_fraction,)
+        )
+        can_draw_below_one = any(min_window_fraction(spec) < 1.0 for spec in specs)
+        if self.points == "spline" and can_draw_below_one and "measured" in sources:
+            raise ValueError(
+                "initial_value_source='measured' needs a measurement at the "
+                "child's start, which a spline window starting at a random time "
+                "does not have; use 'spline' or 'augmented', or "
+                "points='measurements'"
+            )
+        return self
+
+    def child_window_fraction(self, child_index: int) -> WindowFractionSpec:
+        """Return one child's ``window_fraction`` entry without copying."""
+        if isinstance(self.window_fraction, list):
+            return self.window_fraction[child_index]
+        return self.window_fraction
+
+    @property
+    def windows_active(self) -> bool:
+        """Whether any child can differ from a full-run spline resample.
+
+        True for ``points="measurements"`` or any ``window_fraction`` entry
+        other than the fixed default ``1.0``. Without windows, augmentation
+        output is the same as before windows existed.
+        """
+        specs = (
+            self.window_fraction
+            if isinstance(self.window_fraction, list)
+            else (self.window_fraction,)
+        )
+        return self.points == "measurements" or any(spec != 1.0 for spec in specs)
 
 
 class PrepareConfig(ConfigBase):

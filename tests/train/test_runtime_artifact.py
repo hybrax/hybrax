@@ -35,6 +35,7 @@ from hybrax.format.dataclasses import (
 from hybrax.format.mechanistic import build_rhs_ode
 from hybrax.format.serialization import load_process_collection, save_process_collection
 from hybrax.format.time_series import PPoly
+from hybrax.format.time_series.spline_ops import rebase_to_breaks
 from hybrax.train import runtime_artifact
 from hybrax.train.defaults import default_build_reaction_module
 from hybrax.train.harness import (
@@ -1642,6 +1643,50 @@ def test_flow_sign_validation_keeps_float32_rounding(coefficients, width):
         runtime_artifact._validate_flow_control_signs(
             controls, arrays, n_inflows=1, n_outflows=0
         )
+
+
+@pytest.mark.parametrize(
+    ("src_end", "volume", "crop_start"),
+    [
+        # (1 - (1 - t/2)^3) / 8 on [0, 2]: exact derivative 0 at t=2.
+        (2.0, 0.125, 2.0 / 3.0),
+        # Large late crop with heavier float64 cancellation (~3.6e-13 at t=12).
+        (12.0, 5000.0, 11.0),
+    ],
+)
+def test_flow_sign_validation_tolerates_float64_rebase_roundoff(
+    src_end, volume, crop_start
+):
+    """A monotone cubic cropped at a non-binary or late timestamp keeps float64
+    roundoff at a zero-slope endpoint and must pass runtime validation."""
+    src_breaks = np.array([0.0, src_end], dtype=np.float64)
+    src_coeffs = np.array(
+        [
+            [
+                0.0,
+                3.0 * volume / src_end,
+                -3.0 * volume / src_end**2,
+                volume / src_end**3,
+            ]
+        ]
+    )
+    target_breaks = np.array([crop_start, src_end], dtype=np.float64)
+    rebased = np.array(
+        rebase_to_breaks(src_breaks, src_coeffs, target_breaks), dtype=np.float64
+    )
+    rebased[:, 0] -= rebased[0, 0]
+    controls = {"linear_indices": [], "spline_indices": [0]}
+    arrays = {
+        "shared.controls.grid_lengths": np.zeros(1, dtype=np.int32),
+        "shared.controls.control_values": np.zeros((1, 0, 0), dtype=np.float64),
+        "shared.controls.control_derivatives": np.zeros((1, 0, 0), dtype=np.float64),
+        "shared.controls.spline_breaks": target_breaks[None, :],
+        "shared.controls.spline_coeffs": rebased[None, :, None, :],
+    }
+
+    runtime_artifact._validate_flow_control_signs(
+        controls, arrays, n_inflows=1, n_outflows=0
+    )
 
 
 def test_flow_sign_validation_runs_once_at_publication(tmp_path, monkeypatch):

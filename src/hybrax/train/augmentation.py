@@ -2,10 +2,13 @@
 :class:`~hybrax.train.run_config.AugmentationConfig`.
 
 Resamples each real (parent) process's fitted state splines onto a new,
-randomly jittered time grid, optionally adds Gaussian noise, and stores the
-result as new :class:`~hybrax.format.dataclasses.AugmentedBioProcess` entries
-in the collection. See ``AugmentationConfig`` for the full parameter
-semantics (seed, grid spacing, noise, initial-value handling).
+randomly jittered time grid, or keeps its real measurement times, optionally
+adds Gaussian noise, and stores the result as new
+:class:`~hybrax.format.dataclasses.AugmentedBioProcess` entries in the
+collection. A child can cover only a window of its parent's run; it is then
+cut from the parent with :func:`hybrax.format.crop_process`. See
+``AugmentationConfig`` for the full parameter semantics (seed, points,
+windows, grid spacing, noise, initial-value handling).
 """
 
 from __future__ import annotations
@@ -18,17 +21,25 @@ from typing import Any
 
 import numpy as np
 
+from hybrax.format.crop import crop_process
 from hybrax.format.dataclasses import (
     AugmentedBioProcess,
     BioProcess,
     BioProcessCollection,
+    Bounds,
     Outflow,
     StaticVariable,
     TimeSeries,
 )
 from hybrax.format.mechanistic import get_process_ordering
 
-from .run_config import AugmentationConfig, InitialValueSource, RunConfig
+from .run_config import (
+    AugmentationConfig,
+    InitialValueSource,
+    RunConfig,
+    WindowFractionRange,
+    min_window_fraction,
+)
 
 _TIME_ATOL = 1e-9
 _SPLINE_ROOT_IMAG_ATOL = 1e-12
@@ -41,6 +52,10 @@ _MIN_SPACING_MIN_ULPS = 4
 # Matches hybrax.format.validate_measurement_sampling_alignment's default.
 _SAMPLING_NEAR_MISS_REL_THRESHOLD = 1e-4
 _MAX_GRID_ATTEMPTS = 100
+# Relative slack (of the parent's measurement span) when comparing a
+# measurement-window end with measurement times, so a full-length window
+# (`window_fraction` 1.0) starts at the first and reaches the last one.
+_WINDOW_TIME_RTOL = 1e-9
 
 
 def _times_match(left, right):
@@ -57,6 +72,16 @@ def _child_name(parent_name: str, child_index: int) -> str:
     return f"{parent_name}__aug_{child_index:03d}"
 
 
+def _window_fraction(
+    augmentation: AugmentationConfig, child_index: int, rng: np.random.Generator
+) -> float:
+    """Return a child's window fraction, drawn from ``rng`` for a range."""
+    spec = augmentation.child_window_fraction(child_index)
+    if isinstance(spec, WindowFractionRange):
+        return rng.uniform(spec.min, spec.max)
+    return spec
+
+
 def _child_grid(
     augmentation: AugmentationConfig,
     parent_name: str,
@@ -65,48 +90,46 @@ def _child_grid(
     t_end: float,
     sampling_times: tuple[float, ...] = (),
 ) -> np.ndarray:
-    n_intervals = augmentation.n_time_points - 1
-    duration = t_end - t0
-    min_spacing = augmentation.min_spacing_fraction * duration / n_intervals
-    remaining_duration = duration * (1.0 - augmentation.min_spacing_fraction)
-    resolution = np.spacing(max(abs(t0), abs(t_end)))
-    if min_spacing <= _MIN_SPACING_MIN_ULPS * resolution:
-        raise ValueError(
-            f"{_child_name(parent_name, child_index)}: cannot represent the "
-            "requested minimum child-grid spacing"
-        )
+    """Draw a child's spline-resampling grid (``points="spline"``).
 
-    samples = np.asarray(sampling_times)
+    Without a window (the child's ``window_fraction`` is the fixed 1.0) the
+    grid spans ``[t0, t_end]``. Otherwise each attempt draws the window
+    (fraction and start) and then the grid on it, so a sampling-event
+    near-miss moves the whole window. A full-run grid with no random interior
+    points cannot change between attempts and fails on the first near-miss.
+    """
+    spec = augmentation.child_window_fraction(child_index)
+    windowed = spec != 1.0
+    deterministic = min_window_fraction(spec) == 1.0 and (
+        augmentation.min_spacing_fraction == 1.0 or augmentation.n_time_points == 2
+    )
+    samples = np.asarray(sampling_times, dtype=float)
     for attempt in range(_MAX_GRID_ATTEMPTS):
-        identity = (
-            (augmentation.seed, parent_name, child_index, "grid")
-            if attempt == 0
-            else (augmentation.seed, parent_name, child_index, "grid", attempt)
+        retry = () if attempt == 0 else (attempt,)
+        start, end = t0, t_end
+        if windowed:
+            rng = _rng(augmentation.seed, parent_name, child_index, "window", *retry)
+            frac = _window_fraction(augmentation, child_index, rng)
+            if frac < 1.0:
+                length = frac * (t_end - t0)
+                start = rng.uniform(t0, max(t0, t_end - length))
+                end = min(start + length, t_end)
+        grid = _grid_on_window(
+            augmentation, parent_name, child_index, start, end, retry
         )
-        cuts = np.sort(
-            _rng(*identity).uniform(
-                0.0,
-                remaining_duration,
-                augmentation.n_time_points - 2,
-            )
-        )
-        interior = t0 + np.arange(1, n_intervals) * min_spacing + cuts
-        grid = np.concatenate(([t0], interior, [t_end]))
-        diffs = np.diff(grid)
-        if np.any(diffs <= 0.0) or np.any(
-            diffs < min_spacing * (1.0 - _MIN_SPACING_REL_TOL)
-        ):
+        window_samples = samples[(samples >= start) & (samples <= end)]
+        deltas = grid[:, None] - window_samples[None, :]
+        threshold = _SAMPLING_NEAR_MISS_REL_THRESHOLD * (end - start)
+        if not np.any((deltas > 0.0) & (deltas <= threshold)):
+            return grid
+        if deterministic:
             raise ValueError(
-                f"{_child_name(parent_name, child_index)}: cannot represent the "
-                "requested minimum child-grid spacing"
+                f"{_child_name(parent_name, child_index)}: could not sample a "
+                "child grid away from sampling-event near-misses: a full-run "
+                "grid with min_spacing_fraction 1.0 or n_time_points 2 is the "
+                "same on every attempt; use min_spacing_fraction < 1.0, another "
+                "n_time_points, or points: measurements"
             )
-        if samples.size == 0:
-            return grid
-        deltas = grid[:, None] - samples[None, :]
-        if not np.any(
-            (deltas > 0.0) & (deltas <= _SAMPLING_NEAR_MISS_REL_THRESHOLD * duration)
-        ):
-            return grid
 
     raise ValueError(
         f"{_child_name(parent_name, child_index)}: could not sample a child grid "
@@ -114,10 +137,167 @@ def _child_grid(
     )
 
 
+def _grid_on_window(
+    augmentation: AugmentationConfig,
+    parent_name: str,
+    child_index: int,
+    start: float,
+    end: float,
+    retry: tuple[int, ...],
+) -> np.ndarray:
+    """Draw ``n_time_points`` jittered points on ``[start, end]``."""
+    n_intervals = augmentation.n_time_points - 1
+    duration = end - start
+    min_spacing = augmentation.min_spacing_fraction * duration / n_intervals
+    remaining_duration = duration * (1.0 - augmentation.min_spacing_fraction)
+    resolution = np.spacing(max(abs(start), abs(end)))
+    if min_spacing <= _MIN_SPACING_MIN_ULPS * resolution:
+        raise ValueError(
+            f"{_child_name(parent_name, child_index)}: cannot represent the "
+            "requested minimum child-grid spacing"
+        )
+    cuts = np.sort(
+        _rng(augmentation.seed, parent_name, child_index, "grid", *retry).uniform(
+            0.0,
+            remaining_duration,
+            augmentation.n_time_points - 2,
+        )
+    )
+    interior = start + np.arange(1, n_intervals) * min_spacing + cuts
+    grid = np.concatenate(([start], interior, [end]))
+    diffs = np.diff(grid)
+    if np.any(diffs <= 0.0) or np.any(
+        diffs < min_spacing * (1.0 - _MIN_SPACING_REL_TOL)
+    ):
+        raise ValueError(
+            f"{_child_name(parent_name, child_index)}: cannot represent the "
+            "requested minimum child-grid spacing"
+        )
+    return grid
+
+
+def _sample_times(
+    series: TimeSeries, t0: float | None = None, t_end: float | None = None
+) -> np.ndarray:
+    if series.times is None:
+        return np.zeros(0)
+    times = np.asarray(series.times, dtype=float)
+    if t0 is not None and t_end is not None:
+        times = np.clip(times, t0, t_end)
+    return times
+
+
+def _measurement_grid(
+    parent_name: str,
+    parent: BioProcess,
+    spline_names: tuple[str, ...],
+    augmentation: AugmentationConfig,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return ``(rows, eligible_starts)`` for ``points="measurements"``."""
+    t0 = float(parent.time_axis.start)
+    t_end = float(parent.time_axis.end)
+    rows = np.unique(
+        np.concatenate(
+            [
+                _sample_times(_state_series(parent, name), t0, t_end)
+                for name in spline_names
+            ]
+        )
+    )
+    if rows.size < 2:
+        raise ValueError(
+            f"{parent_name}: points='measurements' needs at least two measurement times"
+        )
+    t_last = rows[-1]
+    noised_times = [
+        _sample_times(_state_series(parent, name), t0, t_end)
+        for name in augmentation.noise_std
+    ]
+    eligible = rows[
+        (rows < t_last)
+        & np.all([np.isin(rows, times) for times in noised_times], axis=0)
+    ]
+    if eligible.size == 0:
+        raise ValueError(
+            f"{parent_name}: no measurement time before the last one has every "
+            f"state in noise_std measured, so no measurement window can start"
+        )
+    return rows, eligible
+
+
+def _measurement_window(
+    augmentation: AugmentationConfig,
+    parent_name: str,
+    child_index: int,
+    rows: np.ndarray,
+    eligible: np.ndarray,
+) -> tuple[float, float]:
+    """Draw a child's window ``(t_s, t_e)`` on the parent's measurement rows.
+
+    The start is drawn uniformly from ``eligible`` up to the first row whose
+    window reaches the last row. The end is the last row in the window, or the
+    next row after the start if the window holds none.
+    """
+    t_last = rows[-1]
+    span = t_last - rows[0]
+    tolerance = _WINDOW_TIME_RTOL * span
+    rng = _rng(augmentation.seed, parent_name, child_index, "window")
+    length = _window_fraction(augmentation, child_index, rng) * span
+    last_start = min(
+        int(np.searchsorted(eligible, t_last - length - tolerance, side="left")),
+        eligible.size - 1,
+    )
+    t_s = float(eligible[rng.integers(last_start + 1)])
+    in_window = rows[(rows > t_s) & (rows <= t_s + length + tolerance)]
+    if in_window.size == 0:
+        return t_s, float(rows[np.searchsorted(rows, t_s, side="right")])
+    return t_s, float(in_window[-1])
+
+
+def _window_rows(
+    series: TimeSeries,
+    t_s: float,
+    t_e: float,
+    t0: float,
+    t_end: float,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return a state's measured rows in ``[t_s, t_e]``, starting at ``t_s``.
+
+    The values of the rows are the measurements. Without a measurement at
+    ``t_s``, the state gets its pre-event spline value there.
+    """
+    times = _sample_times(series, t0, t_end)
+    values = (
+        np.zeros(0) if series.values is None else np.asarray(series.values, dtype=float)
+    )
+    keep = (times >= t_s) & (times <= t_e)
+    times, values = times[keep], values[keep]
+    if times.size == 0 or times[0] != t_s:
+        start_val = float(series.evaluate(t_s, side="left"))
+        times = np.concatenate(([t_s], times))
+        values = np.concatenate(([start_val], values))
+    return times, values
+
+
+def _clip_array_to_bounds(values: np.ndarray, bounds: Bounds) -> np.ndarray:
+    if bounds is None:
+        return values
+    lo, hi = bounds
+    if lo is None and hi is None:
+        return values
+    return np.clip(values, lo, hi)
+
+
 def _state_series(process, state_name: str) -> TimeSeries | StaticVariable:
     if state_name in process.reactor_medium.components:
         return process.reactor_medium.components[state_name].concentration
     return process.process_variables[state_name].values
+
+
+def _state_bounds(process, state_name: str) -> Bounds:
+    if state_name in process.reactor_medium.components:
+        return process.reactor_medium.components[state_name].bounds
+    return process.process_variables[state_name].bounds
 
 
 def _parent_processes(
@@ -204,6 +384,19 @@ def _validate_requested_states(
 ) -> tuple[str, ...]:
     ordering = get_process_ordering(process)
     modeled_names = ordering.name_modeled_RMCs + ordering.name_modeled_PVs
+    spline_names: list[str] = []
+    for state_name in modeled_names:
+        series = _state_series(process, state_name)
+        has_spline = isinstance(series, TimeSeries) and series.breaks is not None
+        if has_spline:
+            spline_names.append(state_name)
+        elif augmentation.windows_active and state_name not in augmentation.noise_std:
+            raise ValueError(
+                f"{parent_name}: modeled state {state_name!r} has no spline, "
+                "so augmentation windows cannot give it a value at their "
+                "start; fit a spline to it"
+            )
+    spline_set = set(spline_names)
     for state_name in augmentation.noise_std:
         if state_name in ordering.name_controlled_PVs:
             raise ValueError(
@@ -212,12 +405,46 @@ def _validate_requested_states(
             )
         if state_name not in modeled_names:
             raise ValueError(f"{parent_name}: {state_name!r} is not a modeled state")
-        series = _state_series(process, state_name)
-        if not isinstance(series, TimeSeries) or series.poly is None:
+        if state_name not in spline_set:
             raise ValueError(
                 f"{parent_name}: modeled state {state_name!r} requires a spline"
             )
-    return modeled_names
+    return tuple(spline_names)
+
+
+def _child_rows(
+    augmentation: AugmentationConfig,
+    parent_name: str,
+    child_index: int,
+    parent: BioProcess,
+    spline_names: tuple[str, ...],
+    measurement_grid: tuple[np.ndarray, np.ndarray] | None = None,
+) -> tuple[tuple[float, float] | None, dict[str, tuple[np.ndarray, np.ndarray | None]]]:
+    """Return a child's window and, per spline state, its times and values.
+
+    The window is ``None`` for a full-run child resampled on the spline. The
+    values are the parent's measurements with ``points="measurements"`` and
+    ``None`` (evaluate the spline) with ``points="spline"``.
+    """
+    t0 = float(parent.time_axis.start)
+    t_end = float(parent.time_axis.end)
+    if augmentation.points == "measurements":
+        assert measurement_grid is not None
+        rows, eligible = measurement_grid
+        window = _measurement_window(
+            augmentation, parent_name, child_index, rows, eligible
+        )
+        return window, {
+            name: _window_rows(_state_series(parent, name), *window, t0, t_end)
+            for name in spline_names
+        }
+    grid = _child_grid(
+        augmentation, parent_name, child_index, t0, t_end, _sampling_times(parent)
+    )
+    window = None
+    if augmentation.child_window_fraction(child_index) != 1.0:
+        window = (float(grid[0]), float(grid[-1]))
+    return window, {name: (grid, None) for name in spline_names}
 
 
 def augment_process_collection(
@@ -230,15 +457,19 @@ def augment_process_collection(
 
     No-op (returns ``collection`` unchanged) when ``run_config.prepare.augmentation``
     is unset. Otherwise, for each real (non-augmented) process, generates
-    ``augmentation.n_children_per_process`` synthetic children: each gets its
-    own randomly jittered time grid, and every modeled state named in
-    ``augmentation.noise_std`` is resampled from the parent's fitted spline
-    onto that grid with Gaussian noise added. Other modeled states with fitted
-    splines are resampled onto the child's grid without noise; other states are
-    copied from the parent unchanged. Resampled reactor-medium values are
-    clipped to be non-negative before the optional custom hook, whose results
-    are not clipped again. Mutates `collection.processes` in place with
-    the new children and also returns ``collection``.
+    ``augmentation.n_children_per_process`` synthetic children. With
+    ``points="spline"``, each child gets its own randomly jittered time grid,
+    and every modeled state with a fitted spline is resampled from it onto
+    that grid. With ``points="measurements"``, each child keeps the parent's
+    measurements in its window. Every modeled state named in
+    ``augmentation.noise_std`` gets Gaussian noise added; other modeled states
+    with fitted splines get none, and other states are copied from the parent
+    unchanged. A child with a window shorter than the parent's run is cut from
+    the parent with :func:`hybrax.format.crop_process` before its state values
+    are set. Resampled reactor-medium values are clipped to be non-negative
+    before the optional custom hook, whose results are not clipped again.
+    Mutates `collection.processes` in place with the new children and also
+    returns ``collection``.
 
     Args:
         collection: Parent process collection to augment; every non-augmented
@@ -256,10 +487,12 @@ def augment_process_collection(
     Raises:
         ValueError: If a generated child name collides with an existing
             process, a requested state cannot be augmented (controlled PV,
-            unmodeled, or spline-less), the degenerate case ``t0 == t_end``,
-            the requested grid spacing cannot be represented, no acceptable
+            unmodeled, or spline-less), a modeled state has no spline while
+            windows are active, the degenerate case ``t0 == t_end``, the
+            requested grid spacing cannot be represented, no acceptable
             child grid is found within the attempt limit, a `measured` initial
-            value has no observation at the process start, or a custom
+            value has no observation at the process start, no measurement
+            window can start (``points="measurements"``), or a custom
             ``augment_state_values`` hook returns a mismatched shape or
             non-finite values.
     """
@@ -280,11 +513,13 @@ def augment_process_collection(
 
     validated_parents = []
     for parent_name, parent in parents:
-        modeled_names = _validate_requested_states(parent_name, parent, augmentation)
+        spline_names = _validate_requested_states(parent_name, parent, augmentation)
         t0 = float(parent.time_axis.start)
         t_end = float(parent.time_axis.end)
         if t0 == t_end:
             raise ValueError(f"{parent_name}: cannot augment a degenerate time range")
+        # A measurement window starts at a row where every noised state is
+        # measured, so only full-run spline children need the value at t0.
         measured_initial_values = {
             state_name: _measured_initial_value(
                 parent_name,
@@ -293,45 +528,39 @@ def augment_process_collection(
                 t0,
             )
             for state_name in augmentation.noise_std
-            if _initial_value_source(augmentation, state_name) == "measured"
+            if augmentation.points == "spline"
+            and _initial_value_source(augmentation, state_name) == "measured"
         }
+        measurement_grid = (
+            _measurement_grid(parent_name, parent, spline_names, augmentation)
+            if augmentation.points == "measurements"
+            else None
+        )
         validated_parents.append(
             (
                 parent_name,
                 parent,
-                modeled_names,
+                spline_names,
                 t0,
                 t_end,
                 measured_initial_values,
+                measurement_grid,
             )
         )
 
-    child_times = {
-        (parent_name, child_index): _child_grid(
-            augmentation,
-            parent_name,
-            child_index,
-            t0,
-            t_end,
-            _sampling_times(parent),
-        )
-        for parent_name, parent, _, t0, t_end, _ in validated_parents
-        for child_index in range(augmentation.n_children_per_process)
-    }
     children = {}
 
     for (
         parent_name,
         parent,
-        modeled_names,
+        spline_names,
         t0,
         t_end,
         measured_initial_values,
+        measurement_grid,
     ) in validated_parents:
-        for state_name in modeled_names:
+        for state_name in spline_names:
             series = _state_series(parent, state_name)
-            if not isinstance(series, TimeSeries) or series.poly is None:
-                continue
             source = (
                 _initial_value_source(augmentation, state_name)
                 if state_name in augmentation.noise_std
@@ -367,8 +596,19 @@ def augment_process_collection(
 
         for child_index in range(augmentation.n_children_per_process):
             child_name = _child_name(parent_name, child_index)
+            window, rows = _child_rows(
+                augmentation,
+                parent_name,
+                child_index,
+                parent,
+                spline_names,
+                measurement_grid,
+            )
+            source_process = (
+                deepcopy(parent) if window is None else crop_process(parent, *window)
+            )
             child = AugmentedBioProcess(
-                **vars(deepcopy(parent)),
+                **vars(source_process),
                 parent_process=parent_name,
             )
             if child.metadata is not None:
@@ -376,18 +616,24 @@ def augment_process_collection(
                 # Children are new processes, not renames of their parent.
                 if hasattr(child.metadata, "_pre_transform_key"):
                     del child.metadata._pre_transform_key
-            times = child_times[parent_name, child_index]
 
-            for state_name in modeled_names:
-                series = _state_series(child, state_name)
-                if not isinstance(series, TimeSeries) or series.poly is None:
-                    continue
+            for state_name in spline_names:
+                times, measured = rows[state_name]
                 is_rmc = state_name in child.reactor_medium.components
-                base_values = np.array(
-                    series.evaluate_many(times),
-                    dtype=float,
-                    copy=True,
-                )
+                parent_series = _state_series(parent, state_name)
+                bounds = _state_bounds(parent, state_name)
+                if measured is None:
+                    base_values = np.array(
+                        parent_series.evaluate_many(times),
+                        dtype=float,
+                        copy=True,
+                    )
+                    if window is not None:
+                        base_values[0] = float(
+                            parent_series.evaluate(times[0], side="left")
+                        )
+                else:
+                    base_values = measured
                 if state_name in augmentation.noise_std:
                     noise_std = augmentation.noise_std[state_name]
                     if noise_std == 0.0:
@@ -403,13 +649,24 @@ def augment_process_collection(
                         values = base_values + noise_std * standard_normal
                     source = _initial_value_source(augmentation, state_name)
                     if source == "measured":
-                        values[0] = measured_initial_values[state_name]
+                        values[0] = (
+                            measured_initial_values[state_name]
+                            if measured is None
+                            else measured[0]
+                        )
                     elif source == "spline":
-                        values[0] = base_values[0]
+                        if measured is None:
+                            values[0] = base_values[0]
+                        else:
+                            values[0] = float(
+                                parent_series.evaluate(times[0], side="left")
+                            )
                 else:
                     values = base_values
                 if is_rmc:
                     values = np.clip(values, 0.0, None)
+                if window is not None:
+                    values = _clip_array_to_bounds(values, bounds)
                 if (
                     state_name in augmentation.noise_std
                     and augment_state_values is not None
@@ -442,7 +699,7 @@ def augment_process_collection(
                     child,
                     state_name,
                     replace(
-                        series,
+                        _state_series(child, state_name),
                         times=times,
                         values=values,
                         breaks=None,

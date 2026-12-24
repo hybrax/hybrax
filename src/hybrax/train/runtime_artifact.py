@@ -22,6 +22,7 @@ import numpy as np
 from hybrax.format.dataclasses import AugmentedBioProcess, BioProcessCollection
 from hybrax.format.mechanistic import RhsOde, build_rhs_ode
 from hybrax.format.serialization import load_process_collection, save_process_collection
+from hybrax.format.time_series.spline_ops import break_tolerances
 from hybrax.format.validate import validate_reaction_ode_equivalence
 
 from .controls_store import ControlsStore, derive_control_partition
@@ -1012,15 +1013,20 @@ def _polynomial_has_wrong_sign(
 
 
 def _polynomials_have_wrong_sign(
-    coeffs: np.ndarray, widths: np.ndarray, *, positive: bool
+    coeffs: np.ndarray,
+    widths: np.ndarray,
+    *,
+    positive: bool,
+    tolerance: np.ndarray | float = 0.0,
 ) -> bool:
     """Check cubic pieces at endpoints and stationary points in batches."""
     coeffs = np.asarray(coeffs)
     widths = np.broadcast_to(widths, coeffs.shape[:-1]).reshape(-1)
     pieces = coeffs.reshape(-1, coeffs.shape[-1])
+    tol = np.broadcast_to(np.asarray(tolerance, dtype=np.float64), pieces.shape[0])
 
-    def wrong(values: np.ndarray) -> bool:
-        return bool(np.any(values < 0 if positive else values > 0))
+    def wrong(values: np.ndarray, row_tol: np.ndarray) -> bool:
+        return bool(np.any(values < -row_tol if positive else values > row_tol))
 
     def evaluate(rows: np.ndarray, x: np.ndarray) -> np.ndarray:
         out = rows[:, -1].copy()
@@ -1030,14 +1036,16 @@ def _polynomials_have_wrong_sign(
 
     # Endpoints in float64, as polyval does with Python floats; float32
     # cancellation could otherwise round a negative endpoint to zero.
-    if wrong(pieces[:, 0]) or wrong(evaluate(pieces, widths.astype(np.float64))):
+    if wrong(pieces[:, 0], tol) or wrong(
+        evaluate(pieces, widths.astype(np.float64)), tol
+    ):
         return True
 
     # polyroots trims trailing zeros before building a companion matrix.
     # Partition by degree so batched eigvals uses the same matrix for each row.
     for order in range(1, pieces.shape[1] - 1):
         indices = np.flatnonzero(
-            (pieces[:, order + 1] != 0) & np.all(pieces[:, order + 2 :] == 0, axis=1)
+            (pieces[:, order + 1] != 0) & (np.all(pieces[:, order + 2 :] == 0, axis=1))
         )
         if not len(indices):
             continue
@@ -1062,9 +1070,39 @@ def _polynomials_have_wrong_sign(
                 # Evaluate at float64 roots, as polyval does with Python floats.
                 roots_here = roots[selected, root_column].real.astype(np.float64)
                 values = evaluate(pieces[rows], roots_here)
-                if wrong(values):
+                if wrong(values, tol[rows]):
                     return True
     return False
+
+
+def _spline_sign_tolerances(
+    breaks: np.ndarray,
+    coeffs: np.ndarray,
+    active: np.ndarray,
+) -> tuple[np.ndarray | float, np.ndarray | float]:
+    """Per-piece value and slope tolerances matching ``format/validate.py``.
+
+    Float64 splines reuse :func:`break_tolerances` per process so any spline
+    accepted by format validation (including rebased crops whose derivative
+    touches zero) passes runtime validation. Float32 keeps exact 0.0.
+    """
+    if coeffs.dtype != np.float64 or not np.any(active):
+        return 0.0, 0.0
+    val_tols: list[float] = []
+    slope_tols: list[float] = []
+    for row in range(breaks.shape[0]):
+        row_active = active[row]
+        count = int(np.sum(row_active))
+        if count == 0:
+            continue
+        row_breaks = breaks[row, : count + 1]
+        row_coeffs = coeffs[row, row_active]
+        vtol, stol = break_tolerances(row_breaks, row_coeffs)
+        val_tols.extend([vtol] * count)
+        slope_tols.extend([stol] * count)
+    return np.asarray(val_tols, dtype=np.float64), np.asarray(
+        slope_tols, dtype=np.float64
+    )
 
 
 def _validate_flow_control_signs(
@@ -1101,9 +1139,20 @@ def _validate_flow_control_signs(
         derivatives = polynomials[:, 1:] * np.arange(
             1, polynomials.shape[1], dtype=polynomials.dtype
         )
+        val_tol, slope_tol = _spline_sign_tolerances(
+            breaks, coeffs[:, :, column, :], active
+        )
         if _polynomials_have_wrong_sign(
-            polynomials, piece_widths, positive=positive
-        ) or _polynomials_have_wrong_sign(derivatives, piece_widths, positive=positive):
+            polynomials,
+            piece_widths,
+            positive=positive,
+            tolerance=val_tol,
+        ) or _polynomials_have_wrong_sign(
+            derivatives,
+            piece_widths,
+            positive=positive,
+            tolerance=slope_tol,
+        ):
             raise ValueError("runtime controls contain sign-invalid flows")
 
 

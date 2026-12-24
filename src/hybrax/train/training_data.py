@@ -20,6 +20,7 @@ from hybrax.format.mechanistic import RhsOde, build_rhs_ode
 from hybrax.format.serialization import load_process_collection
 from hybrax.format.validate import validate_reaction_ode_equivalence
 
+from .constants import METADATA_NAMESPACE
 from .controls_store import BatchControls, ControlsStore, PerProcessControls
 from .wrapper import validate_rhs_ode_compatibility
 
@@ -524,8 +525,9 @@ class TrainingDataStore(eqx.Module):
         target_source: str = TARGET_SOURCE_PROCESS_VARIABLES,
     ) -> TrainingDataStore:
         """Build training-data tensors from a prepared process collection."""
-        controls_store = ControlsStore.from_collection(collection)
-        process_order = list(controls_store.process_order)
+        process_order = ControlsStore._process_order(
+            collection, dict(collection.metadata or {}), METADATA_NAMESPACE
+        )
         if not process_order:
             raise ValueError("process collection is empty")
         rhs_odes = [build_rhs_ode(collection.processes[name]) for name in process_order]
@@ -768,6 +770,13 @@ class TrainingDataStore(eqx.Module):
             y_measured[index, :n_measured, :] = ys.astype(np.float64)
             mask_measured[index, :n_measured, :] = mk
 
+        controls_store = ControlsStore.from_collection(
+            collection,
+            measured_times_by_process=dict(
+                zip(process_order, per_process_times, strict=True)
+            ),
+        )
+
         return cls(
             process_order=process_order,
             name_measured_RMCs=name_measured_RMCs,
@@ -844,6 +853,14 @@ class TrainingDataStore(eqx.Module):
             controlled_retention[0],
             modeled_retention[0],
         )
+        selected_t_measured = rows(self.t_measured, max_measurements)
+        selected_n_measured_np = np.asarray(n_measured)
+        selected_t_measured_np = np.asarray(selected_t_measured)
+        measured_times_by_process = {
+            name: selected_t_measured_np[i, : int(selected_n_measured_np[i])]
+            for i, name in enumerate(process_names)
+        }
+
         return TrainingDataStore(
             process_order=list(process_names),
             name_measured_RMCs=self.name_measured_RMCs,
@@ -855,12 +872,13 @@ class TrainingDataStore(eqx.Module):
                 process_names,
                 collection,
                 modeled_rmc_names=tuple(self.rhs_ode.name_modeled_RMCs),
+                measured_times_by_process=measured_times_by_process,
             ),
             Cin_controlled_Inflows=controlled_cin,
             Cin_modeled_Inflows=modeled_cin,
             retention_controlled_Outflows=controlled_retention,
             retention_modeled_Outflows=modeled_retention,
-            t_measured=rows(self.t_measured, max_measurements),
+            t_measured=selected_t_measured,
             y_measured=rows(self.y_measured, max_measurements),
             mask_measured=rows(self.mask_measured, max_measurements),
             n_measured=n_measured,

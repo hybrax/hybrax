@@ -161,6 +161,58 @@ set leaks the held-out parent.
 The `augment_state_values` hook lets you control the generated values per state. This is
 advanced; see [Gallery](../gallery/index.md).
 
+### Window children
+
+By default every child covers its parent's whole run. `window_fraction` makes children
+cover a window of it instead, so training also sees solves that start mid-run from a
+real state. `points` chooses where the child's state values come from:
+
+```json
+{
+  "seed": 0,
+  "n_children_per_process": 15,
+  "points": "measurements",
+  "window_fraction": {"min": 0.15, "max": 0.35},
+  "noise_std": {"biomass": 0.05, "glucose": 0.05},
+  "initial_value_source": "augmented"
+}
+```
+
+- **`window_fraction`** (default `1.0`) is the window length as a fraction of the
+  parent's duration. It is a number in `(0, 1]`, a `{"min": ..., "max": ...}` range
+  that each child draws its own fraction from uniformly, or a list with one number or
+  range per child (its length must equal `n_children_per_process`), for example ten
+  short and five long windows.
+- **`points: "spline"`** (default) resamples the parent's splines onto
+  `n_time_points` jittered points, as without windows. The window start is drawn
+  uniformly so that the window fits inside the parent's time axis. If a grid point
+  lands just after a sampling event, the whole window is drawn again.
+- **`points: "measurements"`** keeps the parent's real measurement times and values
+  in the window, plus noise; leave `n_time_points` unset. The window starts at a
+  measurement time at which every state in `noise_std` is measured, drawn uniformly
+  from those up to the first one whose window reaches the last measurement, so no
+  child is a short stub at the end of the run. If no measurement falls in the window
+  after its start, the window reaches to the next one. A modeled state not measured at
+  the window start gets its spline value there.
+
+A child shorter than its parent is cut from it with
+[`hxf.crop_process`](../format/volume_feeds_events.md#cropping-a-process-to-a-window):
+it keeps absolute time and the parent's feeds, events and controls on the window, and
+starts from the parent's volume at the window start. Without windows (the default
+`window_fraction` of `1.0` with `points: "spline"`), children are exactly what they
+were before windows existed.
+
+Windows have a few requirements:
+
+- Every modeled state needs a fitted spline, not only those in `noise_std`: the child
+  needs a value for each state at its start.
+- `initial_value_source: "measured"` cannot be combined with `points: "spline"` and a
+  `window_fraction` that can be below 1, because a randomly placed window start has no
+  measurement. Use `"spline"`, `"augmented"` or `points: "measurements"`.
+- A stateful reaction module (`n_latent > 0`) cannot train on children that start
+  after their parent: their latent state would start from `initial_latent` without the
+  history before the window. Training raises if the training selection contains one.
+
 ## Gotchas
 
 - **Prepare does not overwrite without `--overwrite`.** It exits non-zero with an error.

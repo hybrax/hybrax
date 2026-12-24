@@ -100,10 +100,11 @@ def _offline_measurement_times(process: BioProcess) -> np.ndarray:
 
 def _output_window_bounds(
     collection: BioProcessCollection,
-    process_order: list[str],
+    process_order: list[str] | tuple[str, ...],
     *,
     modeled_rmc_names_by_process: Mapping[str, tuple[str, ...]] | None = None,
     event_metadata_by_process: Mapping[str, dict[str, Any]] | None = None,
+    measured_times_by_process: Mapping[str, np.ndarray] | None = None,
 ) -> tuple[float, int]:
     """Collection-wide constants that size the solver's per-segment output window.
 
@@ -140,7 +141,11 @@ def _output_window_bounds(
     spans: list[tuple[np.ndarray, np.ndarray]] = []
     for process_name in process_order:
         process = collection.processes[process_name]
-        measured = _offline_measurement_times(process)
+        measured = (
+            _offline_measurement_times(process)
+            if measured_times_by_process is None
+            else np.asarray(measured_times_by_process[process_name], dtype=np.float64)
+        )
         if measured.size < 2:
             continue
         t0, t1 = float(measured[0]), float(measured[-1])
@@ -1066,6 +1071,8 @@ class ControlsStore(eqx.Module):
     def from_collection(
         cls,
         collection: BioProcessCollection,
+        *,
+        measured_times_by_process: Mapping[str, np.ndarray] | None = None,
     ) -> ControlsStore:
         """Build a JAX-backed runtime store from a prepared
         :class:`~hybrax.format.dataclasses.BioProcessCollection`.
@@ -1243,6 +1250,7 @@ class ControlsStore(eqx.Module):
             collection,
             process_order,
             event_metadata_by_process=event_metadata_by_process,
+            measured_times_by_process=measured_times_by_process,
         )
 
         shape_metadata = {
@@ -1306,6 +1314,7 @@ class ControlsStore(eqx.Module):
         collection: BioProcessCollection,
         *,
         modeled_rmc_names: tuple[str, ...] | None = None,
+        measured_times_by_process: Mapping[str, np.ndarray] | None = None,
     ) -> ControlsStore:
         """Return a closed row-selected store without rebuilding controls.
 
@@ -1349,6 +1358,7 @@ class ControlsStore(eqx.Module):
                 if modeled_rmc_names is None
                 else dict.fromkeys(process_names, modeled_rmc_names)
             ),
+            measured_times_by_process=measured_times_by_process,
         )
         shape_metadata = {
             **self.shape_metadata,

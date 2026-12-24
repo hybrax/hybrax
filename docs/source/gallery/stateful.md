@@ -170,6 +170,10 @@ to reach for this.
 ## Gotchas
 
 - **`allow_stateful_models: true` is required**, or training raises before it starts.
+- **Augmented children must start with their parent.** A child from an augmentation
+  window that starts mid-run would start its latent state without the history before
+  the window, so training rejects it (see
+  [window children](../train/prepare.md#window-children)).
 - **The built-in reads from the current latent, not the target.** Custom recurrent
   modules should do the same: using `h_new` instead of `h` in the rate head quietly
   changes the model's causal structure.

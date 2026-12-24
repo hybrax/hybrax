@@ -70,6 +70,9 @@ per state, expressed in that state's units. Here, `0.05` means 0.05 g/L.
 Only states named in `noise_std` receive noise. Other modeled states with fitted
 splines are resampled without noise; states without splines are copied unchanged.
 `n_time_points` need not match the parent's own sampling.
+Children can also cover only a window of the parent's run, or keep its real
+measurement times instead of resampling; see
+[window children](../train/prepare.md#window-children).
 
 ## Splines First
 

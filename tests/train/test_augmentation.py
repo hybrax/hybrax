@@ -15,18 +15,20 @@ from pydantic import ValidationError
 import hybrax.train.augmentation as augmentation_module
 import hybrax.train.augmentation_plot as augmentation_plot_module
 import hybrax.train.prepare as prepare_module
-from hybrax.format import validate_measurement_sampling_alignment
+from hybrax.format import validate_measurement_sampling_alignment, validate_process
 from hybrax.format.dataclasses import (
     AugmentedBioProcess,
     BioProcess,
     BioProcessCollection,
     BioProcessMetadata,
     FeedMedium,
+    FeedMediumComponent,
     Inflow,
     Outflow,
     ProcessVariable,
     ReactorMedium,
     ReactorMediumComponent,
+    StaticVariable,
     TimeAxis,
     TimeSeries,
     Volume,
@@ -43,6 +45,8 @@ from hybrax.train.run_config import (
     load_prepare_config,
 )
 from hybrax.train.training_data import TrainingDataStore
+
+_ROWS = np.linspace(0.0, 4.0, 7)
 
 
 def _spline(values: list[float], *, smoothing_s: float = 0.08) -> TimeSeries:
@@ -685,12 +689,10 @@ def test_child_grid_retries_sampling_event_near_misses():
 
 
 def test_child_grid_sampling_event_retries_are_bounded(monkeypatch):
-    augmentation = _config(
-        n_time_points=20, min_spacing_fraction=1.0
-    ).prepare.augmentation
+    augmentation = _config(n_time_points=20).prepare.augmentation
     assert augmentation is not None
     first = augmentation_module._child_grid(augmentation, "p1", 0, 0.0, 4.0)
-    monkeypatch.setattr(augmentation_module, "_MAX_GRID_ATTEMPTS", 2)
+    monkeypatch.setattr(augmentation_module, "_MAX_GRID_ATTEMPTS", 1)
 
     with pytest.raises(ValueError, match="away from sampling-event near-misses"):
         augmentation_module._child_grid(
@@ -1326,3 +1328,679 @@ def test_prepare_rejects_invalid_augmented_parent_reference(tmp_path):
             "prepared-invalid-parent",
             custom_py=custom_py,
         )
+
+
+# --- Window children -------------------------------------------------------
+
+
+def _window_collection(
+    biomass_times: np.ndarray = _ROWS, product_times: np.ndarray = _ROWS
+) -> BioProcessCollection:
+    """A fed-batch parent on [0, 4] whose modeled states all have splines."""
+    collection = _collection()
+    parent = collection.processes["p1"]
+
+    def spline_at(times):
+        return fit_timeseries_spline(
+            TimeSeries(times=times, values=0.5 + 0.4 * times), smoothing_s=0.0
+        )
+
+    parent.reactor_medium.components["biomass"].concentration = spline_at(biomass_times)
+    parent.reactor_medium.components["product"].concentration = spline_at(product_times)
+    parent.process_variables["ratio"].values = spline_at(biomass_times)
+    feed_times = np.linspace(0.0, 4.0, 9)
+    parent.volume.volume_changes["feed"] = Inflow(
+        name="feed",
+        unit="L",
+        is_controlled=True,
+        is_continuous=True,
+        values=fit_timeseries_spline(
+            TimeSeries(times=feed_times, values=0.02 * feed_times), smoothing_s=0.0
+        ),
+        feed_medium=FeedMedium(
+            name="feed",
+            components={
+                "product": FeedMediumComponent("product", "g/L", StaticVariable(1.0))
+            },
+        ),
+    )
+    parent.volume.volume_changes["sample"] = Outflow(
+        name="sample",
+        unit="L",
+        is_controlled=False,
+        is_continuous=False,
+        values=TimeSeries(times=[1.0, 2.0, 3.0], values=[-0.01] * 3),
+    )
+    return collection
+
+
+def _window_config(**updates) -> RunConfig:
+    fields = {
+        "seed": 3,
+        "n_children_per_process": 12,
+        "n_time_points": 5,
+        "noise_std": {"biomass": 0.05},
+        "initial_value_source": "spline",
+    } | updates
+    return RunConfig(
+        prepare=PrepareConfig(
+            raw_input=Path("unused.json"),
+            augmentation=AugmentationConfig.model_validate(fields),
+        )
+    )
+
+
+def _children(collection: BioProcessCollection) -> list[AugmentedBioProcess]:
+    return [
+        process
+        for process in collection.processes.values()
+        if isinstance(process, AugmentedBioProcess)
+    ]
+
+
+def test_default_config_children_are_unchanged_by_window_support():
+    """Golden values from the augmentation code before windows existed."""
+    collection = augment_process_collection(
+        _collection(), _config(n_children=2, n_time_points=4)
+    )
+    expected = {
+        "p1__aug_000": (
+            [0.0, 0.8796399761537561, 3.582259030852644, 4.0],
+            [0.4, 0.0, 1.6912750456077346, 2.5167613601634455],
+            [0.8047619047619047, 0.888433213021847, 1.2183331500356347],
+        ),
+        "p1__aug_001": (
+            [0.0, 0.6399851923642588, 2.829319084836695, 4.0],
+            [0.4, 0.22930480721156032, 1.1284264760479725, 2.054210413811627],
+            [0.8047619047619047, 0.8665988678827143, 1.0959124153676614],
+        ),
+    }
+
+    for name, (times, biomass, ratio) in expected.items():
+        child = collection.processes[name]
+        np.testing.assert_array_equal(_state_series(child, "biomass").times, times)
+        np.testing.assert_array_equal(_state_series(child, "biomass").values, biomass)
+        np.testing.assert_array_equal(_state_series(child, "ratio").values[:3], ratio)
+        assert child.time_axis.start == 0.0
+        assert child.time_axis.end == 4.0
+
+
+@pytest.mark.parametrize(
+    "window_fraction",
+    [0.4, {"min": 0.2, "max": 0.6}],
+)
+def test_spline_windows_span_the_drawn_fraction(window_fraction):
+    config = _window_config(window_fraction=window_fraction)
+    collection = augment_process_collection(_window_collection(), config)
+    again = augment_process_collection(_window_collection(), config)
+
+    spans = []
+    for child in _children(collection):
+        times = np.asarray(_state_series(child, "biomass").times)
+        span = times[-1] - times[0]
+        spans.append(span)
+        assert times.size == 5
+        assert (child.time_axis.start, child.time_axis.end) == (times[0], times[-1])
+        assert 0.0 <= times[0] and times[-1] <= 4.0
+        np.testing.assert_array_equal(_state_series(child, "ratio").times, times)
+        np.testing.assert_array_equal(
+            times, _state_series(again.processes[child.metadata.name], "biomass").times
+        )
+    if isinstance(window_fraction, float):
+        np.testing.assert_allclose(spans, window_fraction * 4.0, rtol=1e-12)
+    else:
+        assert 0.2 * 4.0 <= min(spans) and max(spans) <= 0.6 * 4.0
+        assert np.ptp(spans) > 0.1
+    starts = [child.time_axis.start for child in _children(collection)]
+    assert len(set(starts)) == len(starts)
+
+
+def test_mixed_window_list_keeps_full_run_children_unchanged():
+    window_fraction = [0.3, {"min": 0.5, "max": 0.7}, 1.0]
+    windowed = augment_process_collection(
+        _window_collection(),
+        _window_config(n_children_per_process=3, window_fraction=window_fraction),
+    )
+    full = augment_process_collection(
+        _window_collection(), _window_config(n_children_per_process=3)
+    )
+
+    spans = [
+        child.time_axis.end - child.time_axis.start for child in _children(windowed)
+    ]
+    assert spans[0] == pytest.approx(0.3 * 4.0, rel=1e-12)
+    assert 0.5 * 4.0 <= spans[1] <= 0.7 * 4.0
+    for name in ("biomass", "ratio"):
+        np.testing.assert_array_equal(
+            _state_series(windowed.processes["p1__aug_002"], name).values,
+            _state_series(full.processes["p1__aug_002"], name).values,
+        )
+
+
+def test_spline_window_child_is_a_crop_of_its_parent():
+    collection = augment_process_collection(
+        _window_collection(), _window_config(window_fraction=0.5)
+    )
+    parent = collection.processes["p1"]
+
+    for child in _children(collection):
+        start = child.time_axis.start
+        feed = child.volume.volume_changes["feed"].values
+        assert feed.values[0] == 0.0
+        assert child.volume.initial_volume == pytest.approx(
+            1.0
+            + float(parent.volume.volume_changes["feed"].values.evaluate(start))
+            - 0.01 * np.sum(np.asarray([1.0, 2.0, 3.0]) < start),
+            rel=1e-12,
+        )
+
+
+def test_spline_window_shifts_past_sampling_near_misses_with_even_grid():
+    config = _window_config(window_fraction=0.5, min_spacing_fraction=1.0)
+    augmentation = config.prepare.augmentation
+    first = augmentation_module._child_grid(augmentation, "p1", 0, 0.0, 4.0)
+    sampling_time = first[2] - 1e-5
+
+    grid = augmentation_module._child_grid(
+        augmentation, "p1", 0, 0.0, 4.0, (sampling_time,)
+    )
+
+    assert grid[0] != first[0]
+    np.testing.assert_allclose(grid, np.linspace(grid[0], grid[0] + 2.0, 5))
+    deltas = grid - sampling_time
+    threshold = augmentation_module._SAMPLING_NEAR_MISS_REL_THRESHOLD * 2.0
+    assert not np.any((deltas > 0.0) & (deltas <= threshold))
+
+
+def test_deterministic_full_run_grid_fails_on_first_near_miss(monkeypatch):
+    augmentation = _window_config(min_spacing_fraction=1.0).prepare.augmentation
+    grid = augmentation_module._child_grid(augmentation, "p1", 0, 0.0, 4.0)
+    attempts = []
+    grid_on_window = augmentation_module._grid_on_window
+
+    def count_attempts(*args):
+        attempts.append(args)
+        return grid_on_window(*args)
+
+    monkeypatch.setattr(augmentation_module, "_grid_on_window", count_attempts)
+
+    with pytest.raises(ValueError, match="min_spacing_fraction < 1.0"):
+        augmentation_module._child_grid(
+            augmentation, "p1", 0, 0.0, 4.0, (grid[1] - 1e-5,)
+        )
+    assert len(attempts) == 1
+
+
+def test_measurement_windows_keep_parent_rows_up_to_first_full_reach():
+    config = _window_config(
+        points="measurements",
+        n_time_points=None,
+        n_children_per_process=40,
+        window_fraction=0.5,
+    )
+    collection = augment_process_collection(_window_collection(), config)
+
+    starts = set()
+    for child in _children(collection):
+        start = child.time_axis.start
+        times = np.asarray(_state_series(child, "biomass").times)
+        starts.add(start)
+        assert np.all(np.isin(times, _ROWS))
+        # The window [start, start + 2] keeps every row in it.
+        np.testing.assert_array_equal(
+            times, _ROWS[(_ROWS >= start) & (_ROWS <= start + 2.0 + 1e-12)]
+        )
+        assert child.time_axis.end == times[-1]
+    # Starts up to 2.0, the first row whose window reaches 4.0; never later.
+    assert starts == set(_ROWS[:4])
+
+
+def test_full_measurement_windows_start_at_the_first_row():
+    config = _window_config(points="measurements", n_time_points=None)
+    collection = augment_process_collection(_window_collection(), config)
+
+    for child in _children(collection):
+        assert (child.time_axis.start, child.time_axis.end) == (0.0, 4.0)
+        np.testing.assert_array_equal(_state_series(child, "biomass").times, _ROWS)
+
+
+def test_measurement_window_reaches_the_next_row_across_a_gap():
+    rows = np.asarray([0.0, 0.5, 3.5, 4.0])
+    config = _window_config(
+        points="measurements",
+        n_time_points=None,
+        n_children_per_process=30,
+        window_fraction=0.1,
+    )
+    collection = augment_process_collection(_window_collection(rows, rows), config)
+
+    ends = {
+        child.time_axis.start: child.time_axis.end for child in _children(collection)
+    }
+    # Window length 0.4: no window reaches 4.0, so starts run up to the last
+    # row before it. No start has a row within 0.4 after it, so each window
+    # reaches the next row.
+    assert ends == {0.0: 0.5, 0.5: 3.5, 3.5: 4.0}
+
+
+def test_measured_start_value_is_unnoised_and_missing_start_uses_spline():
+    product_times = _ROWS[::2]
+    collection = _window_collection(product_times=product_times)
+    parent_biomass = _state_series(collection.processes["p1"], "biomass")
+    parent_product = _state_series(collection.processes["p1"], "product")
+    config = _window_config(
+        points="measurements",
+        n_time_points=None,
+        window_fraction=0.5,
+        noise_std={"biomass": 0.5},
+        initial_value_source="measured",
+    )
+    augment_process_collection(collection, config)
+
+    product_spline_starts = 0
+    for child in _children(collection):
+        start = child.time_axis.start
+        biomass = _state_series(child, "biomass")
+        measured = np.asarray(parent_biomass.values)[np.isin(_ROWS, biomass.times)]
+        assert biomass.values[0] == measured[0]
+        assert np.all(np.asarray(biomass.values)[1:] != measured[1:])
+        product = _state_series(child, "product")
+        assert product.times[0] == start
+        if start not in product_times:
+            product_spline_starts += 1
+            assert product.values[0] == float(parent_product.evaluate(start))
+    assert product_spline_starts > 0
+
+
+def test_window_children_pass_prepare_validation(tmp_path):
+    for name, augmentation in {
+        "spline": _augmentation_dict(
+            window_fraction={"min": 0.2, "max": 0.8},
+            initial_value_source="spline",
+        ),
+        "measurements": _augmentation_dict(
+            points="measurements",
+            n_time_points=None,
+            window_fraction=0.5,
+        ),
+    }.items():
+        collection = _prepare_collection(
+            tmp_path,
+            name,
+            collection=_window_collection(),
+            augmentation={k: v for k, v in augmentation.items() if v is not None},
+        )
+        assert any(process.time_axis.start > 0.0 for process in _children(collection))
+
+
+@pytest.mark.parametrize(
+    ("updates", "message"),
+    [
+        ({"window_fraction": 0.0}, "greater than 0"),
+        ({"window_fraction": 1.5}, "less than or equal to 1"),
+        ({"window_fraction": True}, "valid number"),
+        ({"window_fraction": {"min": 0.0, "max": 0.5}}, "greater than 0"),
+        ({"window_fraction": {"min": 0.6, "max": 0.5}}, "must not exceed max"),
+        ({"window_fraction": {"min": 0.2, "max": 1.2}}, "less than or equal to 1"),
+        ({"window_fraction": {"min": 0.2, "max": 0.5, "mode": "x"}}, "Extra inputs"),
+        ({"window_fraction": [0.5]}, "expected one per child"),
+        ({"window_fraction": [0.5, 2.0]}, "less than or equal to 1"),
+        ({"points": "measurements"}, "leave n_time_points unset"),
+        ({"n_time_points": None}, "requires n_time_points"),
+        ({"points": "grid", "n_time_points": None}, "'spline' or 'measurements'"),
+        (
+            {"window_fraction": 0.5, "initial_value_source": "measured"},
+            "initial_value_source='measured'",
+        ),
+        (
+            {
+                "window_fraction": {"min": 0.5, "max": 1.0},
+                "initial_value_source": {"biomass": "measured"},
+            },
+            "initial_value_source='measured'",
+        ),
+    ],
+)
+def test_invalid_window_config_fails_fast(updates, message):
+    config = {
+        "n_children_per_process": 2,
+        "n_time_points": 3,
+        "noise_std": {"biomass": 0.1},
+        "initial_value_source": "spline",
+    } | updates
+    with pytest.raises(ValidationError, match=message):
+        AugmentationConfig.model_validate(config)
+
+
+@pytest.mark.parametrize(
+    "updates",
+    [
+        {"window_fraction": 1.0, "initial_value_source": "measured"},
+        {"window_fraction": [1.0, 1.0], "initial_value_source": "measured"},
+        {"window_fraction": 1.0, "min_spacing_fraction": 1.0},
+        {
+            "points": "measurements",
+            "n_time_points": None,
+            "window_fraction": [0.5, {"min": 0.1, "max": 0.3}],
+            "initial_value_source": "measured",
+        },
+    ],
+)
+def test_valid_window_config_is_accepted(updates):
+    config = {
+        "n_children_per_process": 2,
+        "n_time_points": 3,
+        "noise_std": {"biomass": 0.1},
+        "initial_value_source": "spline",
+    } | updates
+    AugmentationConfig.model_validate(config)
+
+
+def test_windows_require_a_spline_for_every_modeled_state():
+    config = _window_config(window_fraction=0.5)
+
+    with pytest.raises(ValueError, match="p1: modeled state 'product' has no spline"):
+        augment_process_collection(_collection(), config)
+
+
+def test_windows_reject_static_modeled_reactor_component():
+    collection = _window_collection()
+    collection.processes["p1"].reactor_medium.components[
+        "product"
+    ].concentration = StaticVariable(0.0)
+    config = _window_config(window_fraction=0.5)
+
+    with pytest.raises(ValueError, match="p1: modeled state 'product' has no spline"):
+        augment_process_collection(collection, config)
+
+
+def test_measurement_window_missing_start_clips_bounded_pv_spline():
+    collection = _window_collection()
+    parent = collection.processes["p1"]
+    pv_times = np.asarray([0.0, 1.0, 2.0, 3.0, 4.0])
+    pv_values = np.asarray([0.1, 0.11, 1.0, 0.11, 0.1])
+    parent.process_variables["ratio"] = ProcessVariable(
+        name="ratio",
+        unit="1",
+        is_controlled=False,
+        bounds=(0.0, 1.0),
+        values=fit_timeseries_spline(
+            TimeSeries(times=pv_times, values=pv_values), smoothing_s=0.0
+        ),
+    )
+    config = _window_config(
+        points="measurements",
+        n_time_points=None,
+        window_fraction=0.5,
+        noise_std={"biomass": 0.0},
+        initial_value_source="measured",
+    )
+
+    augment_process_collection(collection, config)
+
+    for child in _children(collection):
+        ok, results = validate_process(child)
+        assert ok, [message for passed, message in results if not passed]
+        ratio_vals = np.asarray(_state_series(child, "ratio").values)
+        assert np.all((ratio_vals >= 0.0) & (ratio_vals <= 1.0))
+
+
+def test_full_range_window_on_nonzero_start_preserves_endpoints():
+    augmentation = _window_config(
+        window_fraction={"min": 1.0, "max": 1.0},
+        n_children_per_process=4,
+    ).prepare.augmentation
+    for t0 in (0.1, 0.3):
+        grid = augmentation_module._child_grid(augmentation, "p1", 0, t0, 4.0)
+        assert grid[0] == t0
+        assert grid[-1] == 4.0
+
+
+def test_measurement_windows_handle_float_roundoff_at_time_axis_end():
+    rows = np.arange(4) * 0.1  # final row is 0.30000000000000004 > 0.3
+    collection = _window_collection(rows, rows)
+    parent = collection.processes["p1"]
+    parent.time_axis.end = 0.3
+    parent.volume.volume_changes["feed"].values = fit_timeseries_spline(
+        TimeSeries(times=rows, values=0.02 * rows), smoothing_s=0.0
+    )
+    parent.volume.volume_changes["sample"].values = TimeSeries(
+        times=[0.1, 0.2, float(rows[-1])], values=[-0.01, -0.01, -0.01]
+    )
+    parent.process_variables["temperature"].values = TimeSeries(
+        times=rows, values=np.full_like(rows, 30.0)
+    )
+    config = _window_config(
+        points="measurements",
+        n_time_points=None,
+        window_fraction=1.0,
+        noise_std={"biomass": 0.0},
+        initial_value_source="measured",
+    )
+
+    augment_process_collection(collection, config)
+
+    for child in _children(collection):
+        assert child.time_axis.end == 0.3
+        ok, results = validate_process(child)
+        assert ok, [message for passed, message in results if not passed]
+
+
+def test_spline_windows_clip_bounded_pv_values():
+    collection = _window_collection()
+    parent = collection.processes["p1"]
+    pv_times = np.asarray([0.0, 1.0, 2.0, 3.0, 4.0])
+    pv_values = np.asarray([0.1, 0.11, 1.0, 0.11, 0.1])
+    parent.process_variables["ratio"] = ProcessVariable(
+        name="ratio",
+        unit="1",
+        is_controlled=False,
+        bounds=(0.0, 1.0),
+        values=fit_timeseries_spline(
+            TimeSeries(times=pv_times, values=pv_values), smoothing_s=0.0
+        ),
+    )
+    config = _window_config(
+        points="spline",
+        n_time_points=2,
+        window_fraction=0.5,
+        noise_std={"biomass": 0.0},
+        initial_value_source="spline",
+    )
+
+    augment_process_collection(collection, config)
+
+    for child in _children(collection):
+        ok, results = validate_process(child)
+        assert ok, [message for passed, message in results if not passed]
+        ratio_vals = np.asarray(_state_series(child, "ratio").values)
+        assert np.all((ratio_vals >= 0.0) & (ratio_vals <= 1.0))
+
+
+def test_measurement_window_bolus_start_uses_pre_event_spline_value():
+    """Both a missing start and initial_value_source='spline' at a bolus jump
+    must use the parent's left-limit (pre-bolus) value."""
+    collection = _window_collection()
+    parent = collection.processes["p1"]
+    bolus_t = 2.0
+    rows_b = np.asarray([0.0, bolus_t, 4.0])
+    rows_p = np.asarray([0.0, 4.0])
+    parent.reactor_medium.components["biomass"].concentration = TimeSeries(
+        times=rows_b,
+        values=np.asarray([1.0, 1.5, 2.0]),
+        breaks=np.asarray([0.0, bolus_t, 4.0]),
+        coeffs=np.asarray([[1.0, 0.25, 0.0, 0.0], [3.0, 0.0, 0.0, 0.0]]),
+        segment_start_piece_idx=[0, 1],
+        jump_times=[bolus_t],
+    )
+    parent.reactor_medium.components["product"].concentration = TimeSeries(
+        times=rows_p,
+        values=np.asarray([1.0, 4.0]),
+        breaks=np.asarray([0.0, bolus_t, 4.0]),
+        coeffs=np.asarray([[1.0, 0.0, 0.0, 0.0], [4.0, 0.0, 0.0, 0.0]]),
+        segment_start_piece_idx=[0, 1],
+        jump_times=[bolus_t],
+    )
+    config = _window_config(
+        points="measurements",
+        n_time_points=None,
+        n_children_per_process=20,
+        window_fraction=0.5,
+        noise_std={"biomass": 0.0},
+        initial_value_source="spline",
+    )
+
+    augment_process_collection(collection, config)
+
+    bolus_children = [c for c in _children(collection) if c.time_axis.start == bolus_t]
+    assert bolus_children
+    for child in bolus_children:
+        assert _state_series(child, "biomass").values[0] == pytest.approx(1.5)
+        assert _state_series(child, "product").values[0] == pytest.approx(1.0)
+
+
+@pytest.mark.parametrize("points", ["spline", "measurements"])
+def test_window_children_clip_noisy_rmc_values_to_declared_upper_bound(points):
+    collection = _window_collection()
+    collection.processes["p1"].reactor_medium.components["biomass"].bounds = (0.0, 2.1)
+    extra = {"n_time_points": 5} if points == "spline" else {"n_time_points": None}
+    config = _window_config(
+        points=points,
+        window_fraction=0.5,
+        noise_std={"biomass": 0.2},
+        initial_value_source="augmented",
+        **extra,
+    )
+
+    augment_process_collection(collection, config)
+
+    for child in _children(collection):
+        vals = np.asarray(_state_series(child, "biomass").values)
+        assert np.all((vals >= 0.0) & (vals <= 2.1))
+        ok, results = validate_process(child)
+        assert ok, [message for passed, message in results if not passed]
+
+
+def test_spline_window_hook_receives_unclipped_base_values_and_noise_before_clip():
+    collection = _window_collection()
+    collection.processes["p1"].reactor_medium.components[
+        "biomass"
+    ].concentration = _dipping_spline()
+    seen_min_base = []
+    # Noise is small enough that a deep negative dip stays <= 0 after adding
+    # noise, whereas clipping before noise would lift it above 0 whenever noise > 0.
+    neg_augmented = []
+
+    def hook(*, base_values, augmented_values, **_kw):
+        seen_min_base.append(float(np.min(base_values)))
+        deep_neg = base_values < -0.2
+        if np.any(deep_neg):
+            neg_augmented.extend(augmented_values[deep_neg].tolist())
+        return augmented_values
+
+    config = _window_config(
+        points="spline",
+        n_time_points=5,
+        window_fraction=0.5,
+        noise_std={"biomass": 0.02},
+        initial_value_source="augmented",
+    )
+
+    augment_process_collection(collection, config, augment_state_values=hook)
+
+    assert min(seen_min_base) < -0.2
+    assert neg_augmented and all(v == 0.0 for v in neg_augmented)
+
+
+def test_prepare_measurements_window_plot_tolerates_float32_start_offset(tmp_path):
+    """Mandatory prepare plotting must not require an exact axis-start sample
+    in measurement window mode (e.g. float32-widened start timestamp)."""
+    collection = _window_collection()
+    parent = collection.processes["p1"]
+    axis_start = 0.3
+    rows = np.asarray([float(np.float32(0.3)), 1.0, 2.0, 3.0, 4.0])
+    parent.time_axis.start = axis_start
+    for name in ("biomass", "product"):
+        parent.reactor_medium.components[name].concentration = fit_timeseries_spline(
+            TimeSeries(times=rows, values=0.5 + 0.4 * rows), smoothing_s=0.0
+        )
+    parent.process_variables["ratio"].values = fit_timeseries_spline(
+        TimeSeries(times=rows, values=0.5 + 0.4 * rows), smoothing_s=0.0
+    )
+    parent.process_variables["temperature"].values = TimeSeries(
+        times=rows, values=np.full_like(rows, 30.0)
+    )
+    parent.volume.volume_changes["feed"].values = fit_timeseries_spline(
+        TimeSeries(times=rows, values=0.02 * (rows - rows[0])), smoothing_s=0.0
+    )
+
+    prepared = _prepare_collection(
+        tmp_path,
+        "float32-start-measurements",
+        collection=collection,
+        augmentation={
+            "seed": 0,
+            "n_children_per_process": 4,
+            "points": "measurements",
+            "window_fraction": 0.5,
+            "noise_std": {"biomass": 0.05},
+            "initial_value_source": "measured",
+        },
+    )
+    assert len(_children(prepared)) == 4
+
+
+def test_measurement_windows_handle_mixed_endpoint_roundoff_without_collision():
+    """Mixed endpoint timestamps within tolerance (e.g. np.arange*0.1 vs
+    np.linspace at 0.3, or 0.3 vs 0.1+0.2 at start) normalize cleanly."""
+    rows_b = np.arange(4) * 0.1  # ends at 0.30000000000000004
+    rows_p = np.linspace(0.0, 0.3, 4)  # ends at 0.3
+    collection = _window_collection(rows_b, rows_p)
+    parent = collection.processes["p1"]
+    parent.time_axis.end = 0.3
+    parent.process_variables["ratio"].values = fit_timeseries_spline(
+        TimeSeries(times=rows_p, values=0.5 + 0.4 * rows_p), smoothing_s=0.0
+    )
+    parent.volume.volume_changes["feed"].values = fit_timeseries_spline(
+        TimeSeries(times=rows_p, values=0.02 * rows_p), smoothing_s=0.0
+    )
+    parent.volume.volume_changes["sample"].values = TimeSeries(
+        times=[0.1, 0.2, 0.3], values=[-0.01, -0.01, -0.01]
+    )
+    parent.process_variables["temperature"].values = TimeSeries(
+        times=rows_p, values=np.full_like(rows_p, 30.0)
+    )
+    config = _window_config(
+        points="measurements",
+        n_time_points=None,
+        n_children_per_process=12,
+        window_fraction=0.2,
+        noise_std={"product": 0.01},
+        initial_value_source="measured",
+    )
+
+    augment_process_collection(collection, config)
+
+    for child in _children(collection):
+        assert child.time_axis.start < child.time_axis.end <= 0.3
+        ok, results = validate_process(child)
+        assert ok, [message for passed, message in results if not passed]
+
+
+def test_measurement_windows_need_a_jointly_measured_start():
+    collection = _window_collection()
+    parent = collection.processes["p1"]
+    parent.process_variables["ratio"].values = fit_timeseries_spline(
+        TimeSeries(times=_ROWS[1::2], values=_ROWS[1::2]), smoothing_s=0.0
+    )
+    config = _window_config(
+        points="measurements",
+        n_time_points=None,
+        noise_std={"biomass": 0.1, "ratio": 0.1},
+    )
+    parent.reactor_medium.components["biomass"].concentration = fit_timeseries_spline(
+        TimeSeries(times=_ROWS[::2], values=_ROWS[::2]), smoothing_s=0.0
+    )
+
+    with pytest.raises(ValueError, match="p1: no measurement time before the last"):
+        augment_process_collection(collection, config)

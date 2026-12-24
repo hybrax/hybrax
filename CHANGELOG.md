@@ -39,6 +39,11 @@ public API; such entries are marked **Breaking**.
 - `hxf.crop_process(process, start, end)` restricts a process to a time window: it cuts
   every time series, restarts cumulative flows at 0, keeps the events in the window and
   sets the initial volume to the volume just before `start`.
+- Augmentation window children: `prepare.augmentation.window_fraction` (a fraction, a
+  `{min, max}` range or a per-child list) makes children cover part of their parent's
+  run, and `prepare.augmentation.points: "measurements"` keeps the parent's measurement
+  times instead of resampling the spline. Defaults leave children unchanged. Training a
+  stateful reaction module on children that start mid-run raises.
 
 ### Changed
 

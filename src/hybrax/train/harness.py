@@ -133,6 +133,8 @@ _BATCHED_LOSS_FN_JIT = eqx.filter_jit(_BATCHED_LOSS_FN)
 logger = logging.getLogger(__name__)
 
 _EVALUATION_BATCH_SIZE = 32
+# Process names an error message lists before abbreviating.
+_MAX_LISTED_PROCESSES = 5
 
 
 def _host_view(store: TrainingDataStore) -> TrainingDataStore:
@@ -697,6 +699,74 @@ def _require_stateful_opt_in(reaction_module, allow_stateful_models: bool) -> No
         raise ValueError(
             "Stateful reaction modules (n_latent > 0) require explicit opt-in: "
             "set train.allow_stateful_models=true."
+        )
+
+
+def _reject_empty_window_children(
+    store: TrainingDataStore,
+    augmentation_parents: tuple[str | None, ...],
+    selected_processes: tuple[str, ...],
+) -> None:
+    """Reject selected augmented children that have no post-start target row.
+
+    A measurement window built across all modeled states can end up with only
+    the initial ``t0`` row once training narrows to a subset of ``targets``;
+    ``DefaultLossModule`` excludes row 0, so such children contribute zero
+    loss.
+    """
+    parent_of = dict(zip(store.process_order, augmentation_parents, strict=True))
+    children = [name for name in selected_processes if parent_of[name] is not None]
+    if not children:
+        return
+    counts = dict(zip(store.process_order, np.asarray(store.n_measured), strict=True))
+    empty = [name for name in children if int(counts[name]) < 2]
+    if empty:
+        raise ValueError(
+            "Selected augmented children have only a single measurement row "
+            "(no post-start target observations for the configured targets): "
+            f"{len(empty)} children, e.g. {empty[:_MAX_LISTED_PROCESSES]}. "
+            "Use a larger window_fraction or align targets with the parent's "
+            "measurement rows."
+        )
+
+
+def _reject_stateful_window_children(
+    reaction_module,
+    store: TrainingDataStore,
+    augmentation_parents: tuple[str | None, ...],
+    selected_processes: tuple[str, ...],
+) -> None:
+    """Reject a stateful module when a selected child starts after its parent.
+
+    An augmentation window child starts mid-run from
+    ``initial_latent(y0)`` (zeros by default), so a stateful (``n_latent >
+    0``) module cannot recover the history before the window. Compare each
+    process's ``time_axis.start`` from ``controls_store.linear_grid[:, 0]``
+    so 1-ULP measurement roundoff at the parent's start cannot trigger a false
+    rejection on full-run children.
+    """
+    if reaction_module.n_latent == 0:
+        return
+    parent_of = dict(zip(store.process_order, augmentation_parents, strict=True))
+    starts = dict(
+        zip(
+            store.process_order,
+            np.asarray(store.controls_store.linear_grid[:, 0]),
+            strict=True,
+        )
+    )
+    mid_run = [
+        name
+        for name in selected_processes
+        if parent_of[name] is not None and starts[name] > starts[parent_of[name]]
+    ]
+    if mid_run:
+        raise ValueError(
+            "Stateful reaction modules (n_latent > 0) cannot train on augmented "
+            "children that start after their parent (prepare.augmentation "
+            "window_fraction < 1 or points='measurements'): their latent state "
+            f"would start without the earlier history. {len(mid_run)} mid-run "
+            f"children, e.g. {mid_run[:_MAX_LISTED_PROCESSES]}"
         )
 
 
@@ -2133,6 +2203,10 @@ def _prepare_training_from_selected_parents(
         build_loss=True,
     )
     assert loss_module is not None
+    _reject_empty_window_children(store, augmentation_parents, selected_processes)
+    _reject_stateful_window_children(
+        reaction_module, store, augmentation_parents, selected_processes
+    )
     _, _, total_updates = derive_update_budget(
         train_cfg, selected_process_count=len(selected_processes)
     )
