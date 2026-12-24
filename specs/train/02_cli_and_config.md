@@ -489,9 +489,10 @@ remain invalid. The stdlib parser and generated files retain its
 | `workers_per_run` | 1 | Worker processes for each update's per-process ODE solves. CPU-only with multiple workers; capped at batch size. Trades memory and a few seconds of startup for faster updates. `train.microbatch_size` requires `workers_per_run: 1`. See [01_design_rationale.md](01_design_rationale.md#9-opt-in-worker-processes). |
 | `xla_threads` | 1 | `PJRT_NPROC` for every computer process of the command, set when the config loads, before `custom.py` is imported. Sizes the XLA CPU client thread pools, which otherwise follow the machine's CPU count. `null` keeps the JAX default; an exported `PJRT_NPROC` wins. Not a hard thread cap: XLA's code-generation pool (up to 32 threads) is unaffected. |
 
-Run directories saved before this section existed record `train.workers` and
-`loo.parallel_folds`/`workers_per_fold`/`cpus_per_fold`; loading their
-`config.json` ignores those keys, and the removed `train.batch_seed`.
+Run directories saved before this section existed record `train.devices` or
+`train.workers`, and `loo.parallel_folds`/`devices_per_fold`/`workers_per_fold`/
+`cpus_per_fold`; loading their `config.json` ignores those keys, and the removed
+`train.batch_seed`. New configs that set any of them fail validation.
 
 ## Example: `train-config.json`
 

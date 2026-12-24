@@ -200,8 +200,9 @@ Reloads the bundled `loo-config.json` verbatim (**no overrides**) and re-runs ev
 fold that did not complete, from the start; for a seed sweep, every unfinished fold of
 every seed. That is what the self-contained run directory buys you:
 an interrupted twelve-hour cross-validation picks up where it stopped. A run whose
-bundled config still sets a removed key (`loo.parallel_folds`, `loo.workers_per_fold`,
-`loo.cpus_per_fold` or `train.workers`) fails validation and cannot be resumed.
+bundled config still sets a removed key (`loo.parallel_folds`, `loo.devices_per_fold`,
+`loo.workers_per_fold`, `loo.cpus_per_fold`, `train.devices` or `train.workers`) fails
+validation and cannot be resumed.
 
 `--resume` and `--config` are mutually exclusive.
 
