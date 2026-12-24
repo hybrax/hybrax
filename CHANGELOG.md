@@ -36,6 +36,9 @@ public API; such entries are marked **Breaking**.
 - `hybrax.format.time_series.spline_ops.break_tolerances` and `classify_breaks` give
   the value and slope tolerances of a spline's roundoff checks and flag the value and
   slope steps at its breaks.
+- `hxf.crop_process(process, start, end)` restricts a process to a time window: it cuts
+  every time series, restarts cumulative flows at 0, keeps the events in the window and
+  sets the initial volume to the volume just before `start`.
 
 ### Changed
 
@@ -169,6 +172,9 @@ public API; such entries are marked **Breaking**.
 
 ### Fixed
 
+- `rebase_to_breaks` takes each target piece from the source piece under its midpoint,
+  not its start, so a spline cut a few ULP before a break no longer extrapolates the
+  piece before it.
 - Smoothing fits with every sample a knot now use the whole budget `s` when it
   asks for a very smooth curve, up to the straight line. Before, the search for the
   smoothing strength stopped at a fixed cap, and fits on thousands of samples came

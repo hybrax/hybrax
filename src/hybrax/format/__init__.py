@@ -15,6 +15,7 @@ from hybrax import __version__
 
 if TYPE_CHECKING:
     from . import mechanistic, serialization, splines, validate  # noqa: F401
+    from .crop import crop_process  # noqa: F401
     from .dataclasses import (  # noqa: F401
         AugmentedBioProcess,
         BioProcess,
@@ -100,6 +101,7 @@ _EXPORT_MODULES = {
         "silence_assumptions",
     ),
     ".simulation": ("Simulation", "SimulationEvent", "SimulationResult"),
+    ".crop": ("crop_process",),
     ".inspect": (
         "print_process_structure",
         "print_process_events",

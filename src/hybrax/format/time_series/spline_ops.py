@@ -84,14 +84,26 @@ def rebase_to_breaks(
     """Express spline coeffs on a refined breakpoint grid.
 
     Each target piece starts at a target break ``u``; it takes the source piece
-    containing ``u`` (clamped to the first/last piece outside the source range)
-    and shifts that piece's origin to ``u``, as :func:`rebase_piece` does for one
-    piece. All pieces are rebased at once.
+    containing the target piece's midpoint (clamped to the first/last piece
+    outside the source range) and shifts that piece's origin to ``u``, as
+    :func:`rebase_piece` does for one piece. All pieces are rebased at once.
+
+    Matching on the midpoint rather than on ``u`` picks the source piece that
+    covers most of the target piece. The two agree on a refinement of the
+    source breaks. They differ when a target piece starts a little before a
+    source break it does not keep, for example a crop starting a few ULP before
+    a jump: the target piece then continues the piece after the break instead
+    of extrapolating the one before it.
     """
     src_b = np.asarray(breaks, dtype=np.float64)
     src_c = np.asarray(coeffs, dtype=np.float64)
-    starts = np.asarray(target_breaks, dtype=np.float64)[:-1]
-    src_idx = np.searchsorted(src_b, starts, side="right") - 1
+    target = np.asarray(target_breaks, dtype=np.float64)
+    starts = target[:-1]
+    ends = target[1:]
+    # Clamp strictly below each piece's right endpoint so a 1-ULP piece
+    # `[a, nextafter(a, inf)]` does not round its midpoint onto a jump at `b`.
+    midpoints = np.minimum(0.5 * (starts + ends), np.nextafter(ends, starts))
+    src_idx = np.searchsorted(src_b, midpoints, side="right") - 1
     src_idx = np.clip(src_idx, 0, src_c.shape[0] - 1)
     s = starts - src_b[src_idx]
     a, b, c, d = src_c[src_idx].T
