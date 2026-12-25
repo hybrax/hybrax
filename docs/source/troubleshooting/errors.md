@@ -125,11 +125,14 @@ state changes what the model *is*, not just its size.
 
 ### `TypeError` from a hook return value
 
-**Why.** `estimate_all_scales`, `build_reaction_module` and `build_loss_module` are
-type-checked.
+**Why.** `transform_process_collection`, `transform_augmented_process_collection`,
+`estimate_all_scales`, `build_reaction_module`, `build_loss_module` and `build_solver`
+are type-checked.
 
-**Fix.** Return `EstimatedScales`, a `RateModule` and a `UserLossModule`
-respectively. The other four hooks are not checked.
+**Fix.** Return a `BioProcessCollection` from both collection hooks, and
+`EstimatedScales`, a `RateModule`, a `UserLossModule` and a `diffrax.AbstractSolver`
+instance from the others. See the
+[Customization](../train/hooks_cheatsheet.md) page for all hooks.
 
 ### `ReactionOutputs.__init__() missing 1 required positional argument: 'SCL_modeled_Inflows_rates'`
 

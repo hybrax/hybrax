@@ -22,12 +22,13 @@ custom module isn't doing anything". `hybrax train --config train-config.json --
 prints the `train` lines (and the resulting model) without training.
 :::
 
-## The eight hooks
+## The nine hooks
 
 | Hook | Stage | Returns | If omitted |
 |---|---|---|---|
 | [`transform_process_collection`](prepare.md#hook-transform_process_collection) | prepare | the collection | applies `prepare.process_rename_map` |
 | `augment_state_values` | prepare | an array of values | no-op |
+| [`transform_augmented_process_collection`](prepare.md#hook-transform_augmented_process_collection) | prepare | the collection | no-op |
 | [`estimate_all_scales`](scaling.md#the-hook) | train setup | `EstimatedScales` | **every scale is 1.0** |
 | [`build_reaction_module`](reaction_module.md#the-hook) | train setup | `RateModule` | `DefaultReactionModule` (2-layer MLP) |
 | [`build_loss_module`](loss_module.md#the-hook) | train setup | `UserLossModule` | `DefaultLossModule` (per-target MSE) |
@@ -35,26 +36,35 @@ prints the `train` lines (and the resulting model) without training.
 | [`build_optimizer`](train.md#hook-build_optimizer) | train setup | `optax.GradientTransformation` | clip + adam/sgd |
 | [`build_solver`](train.md#hook-build_solver) | train and prediction setup | `diffrax.AbstractSolver` instance | `diffrax.Tsit5()` |
 
+**Prepare order:** `transform_process_collection` → augmentation, which calls
+`augment_state_values` → `transform_augmented_process_collection`.
+
 **Setup order:** `estimate_all_scales` → `build_reaction_module` →
 `build_loss_module` → `build_learning_rate` → `build_optimizer`.
 
 That ordering is why scales arrive at the reaction module as `**scale_kwargs`: they
 already exist by the time it is built.
 
-**Type-checked:** `estimate_all_scales`, `build_reaction_module`, `build_loss_module`
-and `build_solver`
-raise `TypeError` if they return the wrong type. The other four do not.
+**Type-checked:** `transform_process_collection`,
+`transform_augmented_process_collection`, `estimate_all_scales`,
+`build_reaction_module`, `build_loss_module` and `build_solver` raise `TypeError` if
+they return the wrong type. `augment_state_values` raises `ValueError` for a wrong
+shape or non-finite values. `build_learning_rate` and `build_optimizer` are not
+checked.
 
 ## Signatures
 
 ```python
 def transform_process_collection(collection, config): ...
-    # -> collection.  Must RETURN it; mutating in place and returning None
-    #    hands None downstream.
+    # -> collection.  Must RETURN it, even after changing it in place.
 
 def augment_state_values(*, parent_name, child_name, state_name,
                          times, base_values, augmented_values, config): ...
     # -> ndarray of values for this synthetic child's state.
+
+def transform_augmented_process_collection(collection, config): ...
+    # -> collection, parents plus augmented children.  Runs even without
+    #    prepare.augmentation.  Must RETURN it, even after changing it in place.
 
 def estimate_all_scales(runtime_data, target_names, config): ...
     # -> EstimatedScales.  runtime_data is a RuntimeDataContext: collection-free
@@ -157,9 +167,11 @@ A runnable version, with the scale hook filled in, is in
 - **A missing `custom_py` *path*** is a `FileNotFoundError`; a missing *hook inside* it is
   silent. Two very different failure modes.
 - **Treat hook arguments as read-only.** Hooks must not modify the objects they receive:
-  collections, `runtime_data`, controls metadata, arrays. Two exceptions.
-  `transform_process_collection` gets its own copy of the collection and may change it
-  in place, but must still return it. `augment_state_values` gets copies of its arrays.
+  collections, `runtime_data`, controls metadata, arrays. Three exceptions.
+  `transform_process_collection` and `transform_augmented_process_collection` get
+  prepare's own working collection and may change it in place, but must still return
+  it.
+  `augment_state_values` gets copies of its arrays.
 - **`config` is shared within one model, not across models.** The hooks of one `train`
   run receive the same `config` object, so one hook can leave state on `config.custom`
   for a later one. Each LOO fold and each ensemble model gets its own copy, so nothing

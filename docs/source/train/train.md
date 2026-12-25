@@ -14,8 +14,8 @@ hybrax train --resume SWEEP_DIR
 Before the first step, training resolves six hooks from `custom.py`:
 `build_learning_rate` → `build_optimizer` → `estimate_all_scales` →
 `build_reaction_module` → `build_loss_module`, plus `build_solver`.
-Two more, `transform_process_collection`
-and `augment_state_values`, already ran during `prepare`. See
+Three more, `transform_process_collection`, `augment_state_values` and
+`transform_augmented_process_collection`, already ran during `prepare`. See
 [Customization](hooks_cheatsheet.md) for the full table, with every signature.
 
 This page covers `build_learning_rate`, `build_optimizer`, and `build_solver`.

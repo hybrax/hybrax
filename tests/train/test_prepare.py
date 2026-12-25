@@ -795,10 +795,10 @@ def test_prepare_artifact_logs_default_hooks_by_default(tmp_path, caplog):
     output_dir = tmp_path / "prepared-hooks-default"
     with caplog.at_level(logging.INFO, logger="hybrax.train.prepare"):
         _prepare_from_collection(_make_two_process_collection(), tmp_path, output_dir)
-    assert "prepare hooks detected: none" in caplog.text
+    assert "prepare hooks detected: none" in caplog.messages
     assert (
-        "prepare hooks default: transform_process_collection, augment_state_values"
-        in caplog.text
+        "prepare hooks default: transform_process_collection, augment_state_values, "
+        "transform_augmented_process_collection" in caplog.messages
     )
 
 
@@ -816,8 +816,11 @@ def test_prepare_artifact_logs_custom_hooks_when_supplied(tmp_path, caplog):
         _prepare_from_collection(
             _make_two_process_collection(), tmp_path, output_dir, custom_py=custom_py
         )
-    assert "prepare hooks detected: transform_process_collection" in caplog.text
-    assert "prepare hooks default: augment_state_values" in caplog.text
+    assert "prepare hooks detected: transform_process_collection" in caplog.messages
+    assert (
+        "prepare hooks default: augment_state_values, "
+        "transform_augmented_process_collection" in caplog.messages
+    )
 
 
 def test_prepare_artifact_builds_sample_acc_amount_correctly(tmp_path):

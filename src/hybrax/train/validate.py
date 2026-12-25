@@ -62,8 +62,8 @@ def validate_for_training(
         collection: Process collection to validate.
         strict: Raise instead of returning a report containing failures.
         require_reaction_ode: Also fail any process missing
-            ``reaction_ode`` (checked after ``transform_process_collection``
-            would have added one).
+            ``reaction_ode`` (checked after the prepare hooks would have added
+            one).
 
     Returns:
         One report entry per process name (plus ``"__consistency__"`` for the
@@ -85,7 +85,7 @@ def validate_for_training(
                 _check_result(
                     "FAIL",
                     "reaction_ode_required",
-                    "reaction_ode is missing after transform_process_collection",
+                    "reaction_ode is missing after the prepare hooks",
                 )
             )
         report[process_name] = {
@@ -173,9 +173,8 @@ def summarize_process_semantics(process) -> dict[str, object]:
     """Snapshot one process's reactor/feed component structure for provenance diffing.
 
     Used by :func:`~hybrax.train.prepare.prepare_artifact` to compare a
-    process's semantics before and after the ``transform_process_collection``
-    hook, and by :func:`ensure_prepared_training_semantics` to check the
-    prepared result.
+    process's semantics before and after the prepare hooks, and by
+    :func:`ensure_prepared_training_semantics` to check the prepared result.
 
     Args:
         process: Process to summarize.
@@ -246,7 +245,7 @@ def ensure_prepared_training_semantics(
 ) -> dict[str, dict[str, object]]:
     """Check every process still has reactor/biomass/feed-medium semantics after prep.
 
-    Runs after ``transform_process_collection`` and augmentation, to catch a
+    Runs after all prepare hooks and augmentation, to catch a
     hook that silently dropped required structure (an empty
     ``reactor_medium.components``, a missing biomass component, or a feed with
     no ``feed_medium``/component metadata).

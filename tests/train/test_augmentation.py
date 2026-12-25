@@ -47,6 +47,23 @@ from hybrax.train.run_config import (
 from hybrax.train.training_data import TrainingDataStore
 
 _ROWS = np.linspace(0.0, 4.0, 7)
+_G0_HOOK = (
+    "from hybrax.format.dataclasses import (",
+    "    AugmentedBioProcess, ProcessVariable, StaticVariable,",
+    ")",
+    "",
+    "def transform_augmented_process_collection(collection, config):",
+    "    for process in collection.processes.values():",
+    "        assert not hasattr(process.metadata, '_pre_transform_key')",
+    "        g0 = 0.0",
+    "        if isinstance(process, AugmentedBioProcess):",
+    "            parent = collection.processes[process.parent_process]",
+    "            g0 = process.time_axis.start - parent.time_axis.start",
+    "        process.process_variables['g0'] = ProcessVariable(",
+    "            name='g0', unit='-', is_controlled=True, values=StaticVariable(g0)",
+    "        )",
+    "    return collection",
+)
 
 
 def _spline(values: list[float], *, smoothing_s: float = 0.08) -> TimeSeries:
@@ -290,9 +307,9 @@ def test_augmentation_plot_shares_y_axis_by_state_column(tmp_path, monkeypatch):
     second = deepcopy(collection.processes["p1"])
     second.metadata.name = "p2"
     collection.processes["p2"] = second
-    augmentation = _config(
-        noise_std={"biomass": 0.7, "ratio": 0.4}
-    ).prepare.augmentation
+    config = _config(noise_std={"biomass": 0.7, "ratio": 0.4})
+    augment_process_collection(collection, config)
+    augmentation = config.prepare.augmentation
     shared = {}
 
     def inspect_axes(figure, *_args, **_kwargs):
@@ -2012,3 +2029,200 @@ def test_measurement_windows_need_a_jointly_measured_start():
 
     with pytest.raises(ValueError, match="p1: no measurement time before the last"):
         augment_process_collection(collection, config)
+
+
+# --- transform_augmented_process_collection hook ------------------------------------
+
+
+def _g0(process) -> float:
+    pv = process.process_variables["g0"]
+    assert pv.is_controlled
+    assert isinstance(pv.values, StaticVariable)
+    return pv.values.value
+
+
+def test_transform_augmented_hook_tags_measurement_window_children(tmp_path):
+    prepared = _prepare_collection(
+        tmp_path,
+        "augmented-transform-windows",
+        collection=_window_collection(),
+        augmentation={
+            "seed": 0,
+            "n_children_per_process": 6,
+            "points": "measurements",
+            "window_fraction": 0.5,
+            "noise_std": {"biomass": 0.05},
+            "initial_value_source": "measured",
+        },
+        custom_py=_write_custom_module(tmp_path, "g0", *_G0_HOOK),
+    )
+
+    children = _children(prepared)
+    assert len(children) == 6
+    assert any(child.time_axis.start > 0.0 for child in children)
+    assert _g0(prepared.processes["p1"]) == 0.0
+    for child in children:
+        assert _g0(child) == child.time_axis.start
+    metadata = prepared.metadata["hybrax.train"]
+    assert metadata["transform_hooks"]["transform_augmented_process_collection"] == (
+        "transform_augmented_process_collection"
+    )
+    for name in prepared.processes:
+        assert "g0" in metadata["processes"][name]["name_controlled_PVs"]
+    provenance = metadata["semantics_provenance"]["processes"]
+    assert provenance["p1"]["changed_by_hooks"] == []
+    assert provenance[children[0].metadata.name]["changed_by_hooks"] == ["augmentation"]
+    assert (tmp_path / "augmented-transform-windows" / "augmented-data.png").is_file()
+    reloaded = load_process_collection(
+        tmp_path / "augmented-transform-windows" / "prepared.json"
+    )
+    for name, process in prepared.processes.items():
+        assert _g0(reloaded.processes[name]) == _g0(process)
+
+
+def test_transform_augmented_hook_runs_without_augmentation(tmp_path):
+    prepared = _prepare_collection(
+        tmp_path,
+        "augmented-transform-plain",
+        custom_py=_write_custom_module(tmp_path, "g0", *_G0_HOOK),
+    )
+
+    assert list(prepared.processes) == ["p1"]
+    assert _g0(prepared.processes["p1"]) == 0.0
+    metadata = prepared.metadata["hybrax.train"]
+    assert "transform_augmented_process_collection" in metadata["transform_hooks"]
+    assert metadata["processes"]["p1"]["name_controlled_PVs"] == ["g0", "temperature"]
+
+
+def test_transform_augmented_hook_changes_are_attributed_to_it(tmp_path):
+    collection = _collection()
+    second = deepcopy(collection.processes["p1"])
+    second.metadata.name = "p2"
+    collection.processes["p2"] = second
+    custom_py = _write_custom_module(
+        tmp_path,
+        "attributed",
+        "from copy import deepcopy",
+        "from dataclasses import replace",
+        "",
+        "def transform_augmented_process_collection(collection, config):",
+        "    collection = deepcopy(collection)",
+        "    extra = deepcopy(collection.processes['renamed_p1'])",
+        "    extra.metadata.name = 'extra'",
+        "    # Without a fitted spline, as the augmentation plot cannot draw it.",
+        "    biomass = extra.reactor_medium.components['biomass']",
+        "    biomass.concentration = replace(",
+        "        biomass.concentration, breaks=None, coeffs=None,",
+        "        segment_start_piece_idx=None,",
+        "    )",
+        "    collection.processes['extra'] = extra",
+        "    for name in ('renamed_p1', 'p2', 'renamed_p1__aug_000'):",
+        "        process = collection.processes[name]",
+        "        product = process.reactor_medium.components['product']",
+        "        product.concentration = replace(",
+        "            product.concentration,",
+        "            values=product.concentration.values + 0.01,",
+        "        )",
+        "    return collection",
+    )
+    prepared = _prepare_collection(
+        tmp_path,
+        "augmented-transform-attributed",
+        collection=collection,
+        augmentation=_augmentation_dict(),
+        process_rename_map={"p1": "renamed_p1"},
+        custom_py=custom_py,
+    )
+
+    provenance = prepared.metadata["hybrax.train"]["semantics_provenance"]["processes"]
+    assert {name: entry["changed_by_hooks"] for name, entry in provenance.items()} == {
+        "renamed_p1": [
+            "transform_process_collection",
+            "transform_augmented_process_collection",
+        ],
+        "renamed_p1__aug_000": [
+            "augmentation",
+            "transform_augmented_process_collection",
+        ],
+        "renamed_p1__aug_001": ["augmentation"],
+        "p2": ["transform_augmented_process_collection"],
+        "p2__aug_000": ["augmentation"],
+        "p2__aug_001": ["augmentation"],
+        "extra": ["transform_augmented_process_collection"],
+    }
+    assert provenance["renamed_p1"]["reactor_components_modified"] == ["product"]
+    assert provenance["extra"]["raw"] is None
+
+
+@pytest.mark.parametrize(
+    ("hook_lines", "error", "message"),
+    [
+        (
+            (
+                "def transform_augmented_process_collection(collection, config):",
+                "    collection.processes.clear()",
+            ),
+            TypeError,
+            "transform_augmented_process_collection must return a BioProcessCollection",
+        ),
+        (
+            ("def transform_process_collection(collection, config):", "    pass"),
+            TypeError,
+            "transform_process_collection must return a BioProcessCollection",
+        ),
+        (
+            (
+                "def transform_augmented_process_collection(collection, config):",
+                "    del collection.processes['p1']",
+                "    return collection",
+            ),
+            ValueError,
+            "augmented parent validation failed",
+        ),
+        (
+            (
+                *_G0_HOOK[:-1],
+                "    collection.processes['p1'].process_variables.pop('g0')",
+                "    return collection",
+            ),
+            ValueError,
+            "process variables differ from 'p1'",
+        ),
+    ],
+    ids=["returns-none", "transform-returns-none", "drops-parent", "untagged-parent"],
+)
+def test_invalid_collection_hook_result_fails_prepare(
+    tmp_path, hook_lines, error, message
+):
+    with pytest.raises(error, match=message):
+        _prepare_collection(
+            tmp_path,
+            "invalid-hook",
+            augmentation=_augmentation_dict(n_children_per_process=1),
+            custom_py=_write_custom_module(tmp_path, "invalid", *hook_lines),
+        )
+
+    assert not (tmp_path / "invalid-hook" / "prepared.json").exists()
+
+
+def test_transform_augmented_hook_removing_all_children_skips_plot(tmp_path):
+    plot_path = tmp_path / "augmented-transform-no-children" / "augmented-data.png"
+    plot_path.parent.mkdir()
+    plot_path.write_bytes(b"stale plot")
+    custom_py = _write_custom_module(
+        tmp_path,
+        "no-children",
+        "def transform_augmented_process_collection(collection, config):",
+        "    collection.processes = {'p1': collection.processes['p1']}",
+        "    return collection",
+    )
+
+    prepared = _prepare_collection(
+        tmp_path,
+        "augmented-transform-no-children",
+        augmentation=_augmentation_dict(),
+        custom_py=custom_py,
+    )
+
+    assert list(prepared.processes) == ["p1"]
+    assert not plot_path.exists()

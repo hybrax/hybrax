@@ -39,13 +39,18 @@ def render_augmentation_plot(
     # Keep non-plotting CLI commands from paying matplotlib's import cost.
     from matplotlib.figure import Figure
 
-    parent_items = _parent_processes(collection)
-    parents = dict(parent_items)
     state_names = tuple(augmentation.noise_std)
-    children_by_parent = {name: [] for name in parents}
+    children_by_parent: dict[str, list[AugmentedBioProcess]] = {}
     for process in collection.processes.values():
         if isinstance(process, AugmentedBioProcess):
-            children_by_parent[process.parent_process].append(process)
+            children_by_parent.setdefault(process.parent_process, []).append(process)
+    # A process added by `transform_augmented_process_collection` has no children and
+    # was never checked by augmentation, so it gets no row.
+    parents = {
+        name: process
+        for name, process in _parent_processes(collection)
+        if name in children_by_parent
+    }
 
     figure = Figure(
         figsize=(

@@ -44,9 +44,15 @@ public API; such entries are marked **Breaking**.
   run, and `prepare.augmentation.points: "measurements"` keeps the parent's measurement
   times instead of resampling the spline. Defaults leave children unchanged. Training a
   stateful reaction module on children that start mid-run raises.
+- A `transform_augmented_process_collection(collection, config)` hook in `custom.py`
+  runs during `hybrax prepare` after augmentation and before validation, also when
+  `prepare.augmentation` is unset. It can edit parents and augmented children, for
+  example to attach a control that depends on where a window child starts.
 
 ### Changed
 
+- `transform_process_collection` raises `TypeError` when it does not return a
+  `BioProcessCollection`, instead of failing later with an unrelated error.
 - Training and leave-one-out runs use gzip level 5 for new prepared-data
   archives, reducing startup time at a small cost in disk space. Hashing large
   datasets uses less peak memory and preserves existing checkpoint hashes.

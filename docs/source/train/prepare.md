@@ -14,8 +14,8 @@ dataset* rather than *the model*:
 
 - **validation** of the raw dataset, and again after the hooks below, under the stricter
   training rules;
-- your **preparation hooks**: `transform_process_collection` and, if configured,
-  augmentation;
+- your **preparation hooks**: `transform_process_collection`, then, if configured,
+  augmentation, then `transform_augmented_process_collection`;
 - the **controls**: which inflows, outflows and process variables drive each process,
   checked against `prepare.required_control_names` and, by default, across processes;
 - **provenance**: input and `custom.py` hashes, package versions and a content hash.
@@ -35,7 +35,7 @@ prepared/
 ├── prepare_config.json               exactly what produced it
 ├── prepare_diagnostics/              if prepare.diagnostics (default) and controls exist
 │   └── <process>_controls.png        how each control was interpreted
-└── augmented-data.png                only if augmentation is configured
+└── augmented-data.png                only if augmentation produced children
 ```
 
 Each process with at least one control gets a diagnostics PNG. If drawing the control
@@ -74,8 +74,9 @@ spline in `transform_process_collection` and pass a nonzero `smoothing_s`: see
 **Signature:** `(collection, config) -> collection`
 **Default:** applies `prepare.process_rename_map`.
 
-This is the hook for "my dataset needs one adjustment before it is usable". It is the
-last point at which you can change the *data*; everything after it is derived.
+This is the hook for "my dataset needs one adjustment before it is usable". Augmentation
+works from what it returns. To change augmented children too, use
+[`transform_augmented_process_collection`](#hook-transform_augmented_process_collection).
 
 ```python
 def transform_process_collection(collection, config):
@@ -121,6 +122,51 @@ the fix for the pseudobatch performance cliff described in
 
 **Trimming events outside the time axis.** An event recorded at or after `time_axis.end`
 has nowhere to be applied.
+
+## Hook: `transform_augmented_process_collection`
+
+**Fires:** during prepare, after augmentation and before the prepared collection is
+validated.
+It runs whenever `custom.py` defines it, also without `prepare.augmentation`.
+**Signature:** `(collection, config) -> collection`
+**Default:** none; the collection is used as augmentation left it.
+
+Use it for anything that depends on the augmented children, such as a value computed
+from where a [window child](#window-children) starts. Children are
+`AugmentedBioProcess` instances with a `parent_process` name, and a window child keeps
+absolute time, so `process.time_axis.start` is where its window starts. Because the hook
+also runs without augmentation, one `custom.py` serves augmented and unaugmented
+configs alike.
+
+```python
+from hybrax.format.dataclasses import (
+    AugmentedBioProcess, ProcessVariable, StaticVariable,
+)
+
+def transform_augmented_process_collection(collection, config):
+    """Give every process a static control: time since its parent started."""
+    del config
+    for process in collection.processes.values():
+        offset = 0.0
+        if isinstance(process, AugmentedBioProcess):
+            parent = collection.processes[process.parent_process]
+            offset = process.time_axis.start - parent.time_axis.start
+        process.process_variables["t_offset"] = ProcessVariable(
+            name="t_offset", unit=process.time_axis.unit, is_controlled=True,
+            values=StaticVariable(offset),
+        )
+    return collection
+```
+
+Everything after it checks its result as it checks augmentation's: the training
+validation, the `parent_process` references and the controls. Every process needs the
+same process variables, so give parents the new control too, as above; this holds even
+with `require_consistent_controls` off. The augmentation preview plot shows the
+collection the hook returns, one row per parent with children, and is skipped if the
+hook removes every child; it needs the fitted splines of the parents' `noise_std`
+states. In `semantics_provenance`, changes the hook makes to a process's reactor or
+feed components are attributed to `transform_augmented_process_collection`; a process
+it adds, or renames, counts as created by it.
 
 ## Targets
 
@@ -220,8 +266,9 @@ Windows have a few requirements:
   there, before writing fresh output. There is no partial or selective overwrite.
 - **`--output-dir` is optional.** It overrides `output.dir` from the config, which itself
   falls back to the literal `output/` if neither is set.
-- **`transform_process_collection` must return the collection.** Mutating in place and
-  returning `None` gives you a `None` collection downstream.
+- **`transform_process_collection` and `transform_augmented_process_collection` must
+  return the collection.** Returning anything else, such as `None` after changing it in
+  place, raises `TypeError`.
 - **Prepare is where bad volume descriptions become visible**: via the diagnostic plots,
   not via an error. Look at them.
 - **Programmatic prepare takes a loaded config, not a path**: call `load_prepare_config`

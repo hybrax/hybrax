@@ -20,6 +20,7 @@ import numpy as np
 
 from hybrax.format import validate_augmented_parent_refs
 from hybrax.format.dataclasses import (
+    AugmentedBioProcess,
     BioProcess,
     BioProcessCollection,
     StaticVariable,
@@ -112,23 +113,56 @@ def _modified_names(
     return sorted(name for name in shared if before[name] != after[name])
 
 
+def _run_collection_hook(
+    name: str, hook: Any, collection: BioProcessCollection, config: Any
+) -> BioProcessCollection:
+    """Call a ``(collection, config) -> collection`` hook and check its return type."""
+    result = hook(collection, config)
+    if not isinstance(result, BioProcessCollection):
+        raise TypeError(
+            f"{name} must return a BioProcessCollection, got {type(result).__name__}"
+        )
+    return result
+
+
 def _build_semantics_provenance(
     raw_snapshots: dict[str, dict[str, object]],
+    augmented_snapshots: dict[str, dict[str, object]],
     prepared_snapshots: dict[str, dict[str, object]],
     reverse_rename_map: dict[str, str],
     augmentation_created_names: set[str],
 ) -> dict[str, dict[str, object]]:
+    """Diff each prepared process against its raw input and attribute the changes.
+
+    ``augmented_snapshots`` are taken after augmentation and before
+    ``transform_augmented_process_collection``, so changes before and after that point
+    are attributed to the right hook. A process missing from them was created
+    by ``transform_augmented_process_collection``.
+    """
     provenance: dict[str, dict[str, object]] = {}
 
     for process_name, prepared_summary in prepared_snapshots.items():
-        old_name = reverse_rename_map.get(process_name, process_name)
-        raw_summary = raw_snapshots.get(old_name)
+        augmented_summary = augmented_snapshots.get(process_name)
+        if augmented_summary is None:
+            raw_summary = None
+            changed_by_hooks = ["transform_augmented_process_collection"]
+        else:
+            old_name = reverse_rename_map.get(process_name, process_name)
+            raw_summary = raw_snapshots.get(old_name)
+            changed_by_hooks = []
+            if raw_summary is None:
+                changed_by_hooks.append(
+                    "augmentation"
+                    if process_name in augmentation_created_names
+                    else "transform_process_collection"
+                )
+            # A pure rename (no semantic changes) should still be flagged.
+            elif process_name in reverse_rename_map or augmented_summary != raw_summary:
+                changed_by_hooks.append("transform_process_collection")
+            if augmented_summary != prepared_summary:
+                changed_by_hooks.append("transform_augmented_process_collection")
+
         if raw_summary is None:
-            changed_by_hooks = [
-                "augmentation"
-                if process_name in augmentation_created_names
-                else "transform_process_collection"
-            ]
             provenance[process_name] = {
                 "raw": None,
                 "prepared": prepared_summary,
@@ -141,11 +175,6 @@ def _build_semantics_provenance(
                 "feed_components_modified": {},
             }
             continue
-        changed_by_hooks: list[str] = []
-        # A pure rename (no semantic changes) should still be flagged.
-        was_renamed = process_name in reverse_rename_map
-        if was_renamed or prepared_summary != raw_summary:
-            changed_by_hooks.append("transform_process_collection")
 
         raw_feed = raw_summary["feed_component_names_by_change"]
         prepared_feed = prepared_summary["feed_component_names_by_change"]
@@ -234,17 +263,18 @@ def prepare_artifact(
     """Run the full ``prepare`` pipeline and write ``output_dir/prepared.json``.
 
     Loads the raw collection at ``config.prepare.raw_input``, validates it,
-    applies the ``transform_process_collection`` hook (default: identity),
-    generates augmented children via
-    :func:`~hybrax.train.augmentation.augment_process_collection`,
-    re-validates the result under strict training semantics, extracts and
-    validates each process's control sources, and assembles the
-    `hybrax.train` metadata block (provenance, semantics diffs vs. the raw
-    input, per-process control names, a stable ``content_hash``). Writes the
-    prepared collection to ``prepared.json``, a standalone
-    ``prepare_config.json`` record of the run, and (unless disabled) a
-    per-process control diagnostics plot and, if augmentation ran, an
-    augmentation preview plot.
+    applies the ``transform_process_collection`` hook (default: applies
+    ``prepare.process_rename_map``), generates augmented children via
+    :func:`~hybrax.train.augmentation.augment_process_collection`, applies the
+    optional ``transform_augmented_process_collection`` hook (whether or not
+    augmentation is configured), re-validates the result under strict
+    training semantics, extracts and validates each process's control sources,
+    and assembles the `hybrax.train` metadata block (provenance, semantics
+    diffs vs. the raw input, per-process control names, a stable
+    ``content_hash``). Writes the prepared collection to ``prepared.json``, a
+    standalone ``prepare_config.json`` record of the run, and (unless
+    disabled) a per-process control diagnostics plot and, if augmentation ran
+    and children remain, an augmentation preview plot.
 
     Args:
         loaded_config: A :func:`~hybrax.train.run_config.load_prepare_config`
@@ -263,6 +293,9 @@ def prepare_artifact(
             transform/augmentation hook produces an ambiguous rename, or the
             prepared collection fails required-control or augmented-parent
             validation.
+        TypeError: If ``transform_process_collection`` or
+            ``transform_augmented_process_collection`` does not return a
+            ``BioProcessCollection``.
     """
     config = loaded_config.config
     custom_module = loaded_config.custom_module
@@ -294,9 +327,16 @@ def prepare_artifact(
         default_transform_process_collection,
     )
     augment_state_values = get_hook(custom_module, "augment_state_values", None)
+    transform_augmented_process_collection = get_hook(
+        custom_module, "transform_augmented_process_collection", None
+    )
     customized_hooks, default_hooks = split_hooks_by_customization(
         custom_module,
-        ("transform_process_collection", "augment_state_values"),
+        (
+            "transform_process_collection",
+            "augment_state_values",
+            "transform_augmented_process_collection",
+        ),
     )
     logger.info("prepare hooks detected: %s", ", ".join(customized_hooks) or "none")
     logger.info("prepare hooks default: %s", ", ".join(default_hooks) or "none")
@@ -315,7 +355,12 @@ def prepare_artifact(
             )
         else:
             process.metadata._pre_transform_key = process_name
-    collection = transform_process_collection(collection, config)
+    collection = _run_collection_hook(
+        "transform_process_collection",
+        transform_process_collection,
+        collection,
+        config,
+    )
     transformed_process_names = set(collection.processes)
     collection = augment_process_collection(
         collection,
@@ -358,11 +403,28 @@ def prepare_artifact(
         if old_name != process_name
     }
 
-    prepared_semantics: dict[str, dict[str, object]] = {}
-    for process_name, process in collection.processes.items():
-        prepared_semantics[process_name] = summarize_process_semantics(process)
+    augmented_semantics = None
+    # Runs after the rename breadcrumbs are cleared, so the hook never sees
+    # them; a process it renames counts as one it created.
+    if transform_augmented_process_collection is not None:
+        augmented_semantics = {
+            process_name: summarize_process_semantics(process)
+            for process_name, process in collection.processes.items()
+        }
+        collection = _run_collection_hook(
+            "transform_augmented_process_collection",
+            transform_augmented_process_collection,
+            collection,
+            config,
+        )
 
     semantics_validation_report = ensure_prepared_training_semantics(collection)
+    prepared_semantics = {
+        process_name: entry["summary"]
+        for process_name, entry in semantics_validation_report.items()
+    }
+    if augmented_semantics is None:
+        augmented_semantics = prepared_semantics
     augmented_parents_ok, augmented_parent_results = validate_augmented_parent_refs(
         collection
     )
@@ -379,6 +441,7 @@ def prepare_artifact(
     )
     semantics_provenance = _build_semantics_provenance(
         raw_snapshots=raw_semantics,
+        augmented_snapshots=augmented_semantics,
         prepared_snapshots=prepared_semantics,
         reverse_rename_map=reverse_rename_map,
         augmentation_created_names=augmentation_created_names,
@@ -422,12 +485,15 @@ def prepare_artifact(
             str(transform_process_collection),
         ),
     }
-    if augment_state_values is not None:
-        transform_hooks["augment_state_values"] = getattr(
-            augment_state_values,
-            "__name__",
-            str(augment_state_values),
-        )
+    for hook_name, hook in (
+        ("augment_state_values", augment_state_values),
+        (
+            "transform_augmented_process_collection",
+            transform_augmented_process_collection,
+        ),
+    ):
+        if hook is not None:
+            transform_hooks[hook_name] = getattr(hook, "__name__", str(hook))
 
     hybrax_train_metadata: dict[str, Any] = {
         "prepared_at": _utc_now_iso(),
@@ -478,14 +544,17 @@ def prepare_artifact(
 
     output_dir.mkdir(parents=True, exist_ok=True)
     augmentation_plot_path = output_dir / AUGMENTATION_PLOT_FILENAME
-    if prepare.augmentation is not None:
+    augmentation_plot_path.unlink(missing_ok=True)
+    # `transform_augmented_process_collection` may have removed every child.
+    if prepare.augmentation is not None and any(
+        isinstance(process, AugmentedBioProcess)
+        for process in collection.processes.values()
+    ):
         render_augmentation_plot(
             collection,
             prepare.augmentation,
             augmentation_plot_path,
         )
-    elif augmentation_plot_path.exists():
-        augmentation_plot_path.unlink()
 
     save_process_collection(collection, output_path)
     # Standalone, inspectable record of how this prepare ran (clash-free with
