@@ -158,7 +158,7 @@ class ProcessVariable:
     """One process variable: a controlled input, or a modeled state."""
 
     name: str  # original name from paper
-    unit: str  # e.g. "g/L", "g/L/h", "°C"
+    unit: str  # e.g. "g/L", "g/L/h", "°C", "-" (dimensionless)
     is_controlled: (
         bool  # True if this variable is a control input, False if it's a state variable
     )

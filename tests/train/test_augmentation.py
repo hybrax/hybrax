@@ -1738,7 +1738,7 @@ def test_measurement_window_missing_start_clips_bounded_pv_spline():
     pv_values = np.asarray([0.1, 0.11, 1.0, 0.11, 0.1])
     parent.process_variables["ratio"] = ProcessVariable(
         name="ratio",
-        unit="1",
+        unit="-",
         is_controlled=False,
         bounds=(0.0, 1.0),
         values=fit_timeseries_spline(
@@ -1810,7 +1810,7 @@ def test_spline_windows_clip_bounded_pv_values():
     pv_values = np.asarray([0.1, 0.11, 1.0, 0.11, 0.1])
     parent.process_variables["ratio"] = ProcessVariable(
         name="ratio",
-        unit="1",
+        unit="-",
         is_controlled=False,
         bounds=(0.0, 1.0),
         values=fit_timeseries_spline(
