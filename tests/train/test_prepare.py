@@ -884,7 +884,8 @@ def test_prepare_artifact_logs_default_hooks_by_default(tmp_path, caplog):
     assert "prepare hooks detected: none" in caplog.messages
     assert (
         "prepare hooks default: transform_process_collection, augment_state_values, "
-        "transform_augmented_process_collection" in caplog.messages
+        "transform_augmented_child, transform_augmented_process_collection"
+        in caplog.messages
     )
 
 
@@ -905,7 +906,8 @@ def test_prepare_artifact_logs_custom_hooks_when_supplied(tmp_path, caplog):
     assert "prepare hooks detected: transform_process_collection" in caplog.messages
     assert (
         "prepare hooks default: augment_state_values, "
-        "transform_augmented_process_collection" in caplog.messages
+        "transform_augmented_child, transform_augmented_process_collection"
+        in caplog.messages
     )
 
 

@@ -9,6 +9,13 @@ public API; such entries are marked **Breaking**.
 
 ### Added
 
+- A `transform_augmented_child(*, child, parent, config)` hook in `custom.py` is called
+  once per generated augmented child — full-run, window and `points: "measurements"`
+  children alike — after every state value is set and before the child enters the
+  collection. It returns the child and reads the parent. Use it for a value that depends
+  on where a child starts, such as a constant `crop_process` copied from the parent
+  unchanged. Prepare logs one `INFO` line per run when children start after their parent
+  and no such hook is defined, naming the constants they inherit.
 - `hxf.ProcessVariable.constant(name, value, unit)` builds a constant: a controlled
   process variable holding a single `StaticVariable` value for the whole run, such as an
   inoculum property or a value derived from the run's history before its start.

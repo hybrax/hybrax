@@ -2031,6 +2031,183 @@ def test_measurement_windows_need_a_jointly_measured_start():
         augment_process_collection(collection, config)
 
 
+# --- transform_augmented_child hook -------------------------------------------------
+
+
+def _collection_with_constant(collection: BioProcessCollection) -> BioProcessCollection:
+    for process in collection.processes.values():
+        process.process_variables["g0"] = ProcessVariable.constant("g0", 0.0, "-")
+    return collection
+
+
+@pytest.mark.parametrize(
+    ("config", "collection", "expected_children"),
+    [
+        (_window_config(n_children_per_process=3, window_fraction=1.0), None, 3),
+        (_window_config(n_children_per_process=3, window_fraction=0.5), None, 3),
+        (
+            _window_config(
+                n_children_per_process=3,
+                window_fraction=0.5,
+                points="measurements",
+                n_time_points=None,
+            ),
+            None,
+            3,
+        ),
+    ],
+    ids=["full-length-spline", "window-spline", "measurements"],
+)
+def test_transform_augmented_child_runs_for_every_finished_child(
+    config, collection, expected_children
+):
+    collection = _collection_with_constant(collection or _window_collection())
+    parent = collection.processes["p1"]
+    seen = []
+
+    def hook(*, child, parent, config):
+        del config
+        # Every state value is final by the time the hook runs.
+        seen.append(
+            (
+                child.metadata.name,
+                child.parent_process,
+                float(child.time_axis.start),
+                np.asarray(_state_series(child, "biomass").values).copy(),
+            )
+        )
+        child.process_variables["g0"].values.value = (
+            child.time_axis.start - parent.time_axis.start
+        )
+        return child
+
+    augment_process_collection(collection, config, None, hook)
+
+    children = _children(collection)
+    assert len(children) == expected_children
+    assert [entry[0] for entry in seen] == [child.metadata.name for child in children]
+    for (_, parent_name, start, biomass), child in zip(seen, children, strict=True):
+        assert parent_name == "p1"
+        np.testing.assert_array_equal(
+            biomass, np.asarray(_state_series(child, "biomass").values)
+        )
+        assert child.constants["g0"].values.value == start - parent.time_axis.start
+    # The parent itself is untouched by the hook.
+    assert parent.constants["g0"].values.value == 0.0
+
+
+def test_transform_augmented_child_runs_before_the_collection_hook(tmp_path):
+    custom_py = _write_custom_module(
+        tmp_path,
+        "child-then-collection",
+        "from hybrax.format.dataclasses import ProcessVariable",
+        "",
+        "def transform_augmented_child(*, child, parent, config):",
+        "    del config",
+        "    child.process_variables['g0'] = ProcessVariable.constant(",
+        "        'g0', child.time_axis.start - parent.time_axis.start, '-'",
+        "    )",
+        "    return child",
+        "",
+        "def transform_augmented_process_collection(collection, config):",
+        "    del config",
+        "    for name, process in collection.processes.items():",
+        "        if name.endswith('__aug_000') or name.endswith('__aug_001'):",
+        "            # Already set by the per-child hook, which runs first.",
+        "            assert 'g0' in process.constants, name",
+        "        else:",
+        "            process.process_variables['g0'] = ProcessVariable.constant(",
+        "                'g0', 0.0, '-'",
+        "            )",
+        "    return collection",
+    )
+
+    prepared = _prepare_collection(
+        tmp_path,
+        "augmented-child-hook",
+        collection=_window_collection(),
+        augmentation=_augmentation_dict(
+            points="measurements",
+            n_time_points=None,
+            window_fraction=0.5,
+            noise_std={"biomass": 0.05},
+            initial_value_source="spline",
+        ),
+        custom_py=custom_py,
+    )
+
+    children = _children(prepared)
+    assert len(children) == 2
+    assert any(child.time_axis.start > 0.0 for child in children)
+    for child in children:
+        assert child.constants["g0"].values.value == child.time_axis.start
+    assert prepared.processes["p1"].constants["g0"].values.value == 0.0
+    hooks = prepared.metadata["hybrax.train"]["transform_hooks"]
+    assert hooks["transform_augmented_child"] == "transform_augmented_child"
+
+
+@pytest.mark.parametrize(
+    ("hook_lines", "error", "message"),
+    [
+        (
+            (
+                "def transform_augmented_child(*, child, parent, config):",
+                "    return None",
+            ),
+            TypeError,
+            "transform_augmented_child must return an AugmentedBioProcess",
+        ),
+        (
+            (
+                "def transform_augmented_child(*, child, parent, config):",
+                "    child.parent_process = 'somewhere_else'",
+                "    return child",
+            ),
+            ValueError,
+            r"p1__aug_000: transform_augmented_child changed parent_process",
+        ),
+    ],
+    ids=["returns-none", "reparents-child"],
+)
+def test_invalid_child_hook_result_fails_prepare(tmp_path, hook_lines, error, message):
+    with pytest.raises(error, match=message):
+        _prepare_collection(
+            tmp_path,
+            "invalid-child-hook",
+            augmentation=_augmentation_dict(n_children_per_process=1),
+            custom_py=_write_custom_module(tmp_path, "invalid-child", *hook_lines),
+        )
+
+    assert not (tmp_path / "invalid-child-hook" / "prepared.json").exists()
+
+
+@pytest.mark.parametrize(
+    ("window_fraction", "with_hook", "expect_log"),
+    [(0.5, False, True), (0.5, True, False), (1.0, False, False)],
+    ids=["mid-run-no-hook", "mid-run-with-hook", "full-run-no-hook"],
+)
+def test_mid_run_children_without_a_hook_log_their_inherited_constants(
+    caplog, window_fraction, with_hook, expect_log
+):
+    collection = _collection_with_constant(_window_collection())
+    config = _window_config(n_children_per_process=4, window_fraction=window_fraction)
+    hook = (lambda *, child, parent, config: child) if with_hook else None
+
+    with caplog.at_level("INFO", logger=augmentation_module.__name__):
+        augment_process_collection(collection, config, None, hook)
+
+    records = [
+        record
+        for record in caplog.records
+        if "inherit its constants unchanged" in record.getMessage()
+    ]
+    assert len(records) == (1 if expect_log else 0)
+    if expect_log:
+        message = records[0].getMessage()
+        assert "g0" in message
+        assert "transform_augmented_child" in message
+
+
 # --- transform_augmented_process_collection hook ------------------------------------
 
 

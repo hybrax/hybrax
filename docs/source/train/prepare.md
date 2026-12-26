@@ -15,7 +15,8 @@ dataset* rather than *the model*:
 - **validation** of the raw dataset, and again after the hooks below, under the stricter
   training rules;
 - your **preparation hooks**: `transform_process_collection`, then, if configured,
-  augmentation, then `transform_augmented_process_collection`;
+  augmentation with `transform_augmented_child`, then
+  `transform_augmented_process_collection`;
 - the **controls**: which inflows, outflows and process variables drive each process,
   checked against `prepare.required_control_names` and, by default, across processes;
 - **provenance**: input and `custom.py` hashes, package versions and a content hash.
@@ -80,7 +81,9 @@ The hook sees the renamed process names. Do not rename the processes in
 
 This is the hook for "my dataset needs one adjustment before it is usable". Augmentation
 works from what it returns. To change augmented children too, use
-[`transform_augmented_process_collection`](#hook-transform_augmented_process_collection).
+[`transform_augmented_child`](#hook-transform_augmented_child) for one child at a time or
+[`transform_augmented_process_collection`](#hook-transform_augmented_process_collection)
+for the finished collection.
 
 ```python
 def transform_process_collection(collection, config):
@@ -126,6 +129,49 @@ the fix for the pseudobatch performance cliff described in
 
 **Trimming events outside the time axis.** An event recorded at or after `time_axis.end`
 has nowhere to be applied.
+
+## Hook: `transform_augmented_child`
+
+**Fires:** during prepare, once per generated augmented child, after all of its state
+values are set and before it enters the collection.
+**Signature:** `(*, child, parent, config) -> child`
+**Default:** none; children are used as augmentation built them.
+
+Every child goes through it — full-run children, [window children](#window-children) and
+`points: "measurements"` children alike — so the hook is the place for anything one child
+needs that depends on where it starts or on the parent it came from. `parent` is the
+parent process itself, for reading: do not change it, or every later child of that parent
+inherits the change. Return the child; it keeps the key and `parent_process` link
+augmentation gave it, and returning a child of another parent is an error.
+
+The typical use is a [constant](../format/data_model.md#constants) whose value describes
+the run up to the child's start. `hxf.crop_process` copies constants unchanged, so a
+window child would otherwise carry its parent's value:
+
+```python
+import numpy as np
+
+def transform_augmented_child(*, child, parent, config):
+    """Recompute generations completed before this child's start."""
+    del config
+    biomass = parent.reactor_medium.components["biomass"].concentration
+    start = child.time_axis.start
+    g0 = np.log2(
+        float(biomass.evaluate(start, side="left"))
+        / float(biomass.evaluate(parent.time_axis.start))
+    )
+    child.process_variables["g0"].values.value = g0
+    return child
+```
+
+Prepare logs one `INFO` line per run when children really start after their parent and no
+hook is defined, naming the constants they inherit unchanged. A constant that does not
+depend on the start — a setpoint, an inoculum property — needs nothing; the line is there
+because the ones that do depend on it are silent otherwise.
+
+For changes that need the whole collection, or that also apply to parents, use
+[`transform_augmented_process_collection`](#hook-transform_augmented_process_collection),
+which runs after every child has passed through this hook.
 
 ## Hook: `transform_augmented_process_collection`
 
@@ -272,7 +318,8 @@ Windows have a few requirements:
   falls back to the literal `output/` if neither is set.
 - **`transform_process_collection` and `transform_augmented_process_collection` must
   return the collection.** Returning anything else, such as `None` after changing it in
-  place, raises `TypeError`.
+  place, raises `TypeError`. The same holds for `transform_augmented_child` and its
+  child.
 - **Prepare is where bad volume descriptions become visible**: via the diagnostic plots,
   not via an error. Look at them.
 - **Programmatic prepare takes a loaded config, not a path**: call `load_prepare_config`

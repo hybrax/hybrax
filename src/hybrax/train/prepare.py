@@ -296,7 +296,8 @@ def prepare_artifact(
     applies ``prepare.process_rename_map``, then the
     ``transform_process_collection`` hook (default: no-op), generates
     augmented children via
-    :func:`~hybrax.train.augmentation.augment_process_collection`, applies the
+    :func:`~hybrax.train.augmentation.augment_process_collection` (passing the
+    optional per-child ``transform_augmented_child`` hook), applies the
     optional ``transform_augmented_process_collection`` hook (whether or not
     augmentation is configured), re-validates the result under strict
     training semantics, extracts and validates each process's control sources,
@@ -326,7 +327,8 @@ def prepare_artifact(
             required-control or augmented-parent validation.
         TypeError: If ``transform_process_collection`` or
             ``transform_augmented_process_collection`` does not return a
-            ``BioProcessCollection``.
+            ``BioProcessCollection``, or ``transform_augmented_child`` does not
+            return an ``AugmentedBioProcess``.
     """
     config = loaded_config.config
     custom_module = loaded_config.custom_module
@@ -358,6 +360,9 @@ def prepare_artifact(
         default_transform_process_collection,
     )
     augment_state_values = get_hook(custom_module, "augment_state_values", None)
+    transform_augmented_child = get_hook(
+        custom_module, "transform_augmented_child", None
+    )
     transform_augmented_process_collection = get_hook(
         custom_module, "transform_augmented_process_collection", None
     )
@@ -366,6 +371,7 @@ def prepare_artifact(
         (
             "transform_process_collection",
             "augment_state_values",
+            "transform_augmented_child",
             "transform_augmented_process_collection",
         ),
     )
@@ -400,6 +406,7 @@ def prepare_artifact(
         collection,
         config,
         augment_state_values,
+        transform_augmented_child,
     )
     augmentation_created_names = set(collection.processes) - transformed_process_names
     tagged_processes: list[tuple[str, str]] = []
@@ -521,6 +528,7 @@ def prepare_artifact(
     }
     for hook_name, hook in (
         ("augment_state_values", augment_state_values),
+        ("transform_augmented_child", transform_augmented_child),
         (
             "transform_augmented_process_collection",
             transform_augmented_process_collection,

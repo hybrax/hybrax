@@ -13,6 +13,7 @@ windows, grid spacing, noise, initial-value handling).
 
 from __future__ import annotations
 
+import logging
 import warnings
 from copy import deepcopy
 from dataclasses import replace
@@ -41,6 +42,8 @@ from .run_config import (
     min_window_fraction,
 )
 
+logger = logging.getLogger(__name__)
+
 _TIME_ATOL = 1e-9
 _SPLINE_ROOT_IMAG_ATOL = 1e-12
 _MOSTLY_NONNEGATIVE_FRACTION = 0.5
@@ -60,6 +63,11 @@ _WINDOW_TIME_RTOL = 1e-9
 
 def _times_match(left, right):
     return np.isclose(left, right, atol=_TIME_ATOL, rtol=0.0)
+
+
+def _starts_after(child_start: float, parent_start: float) -> bool:
+    """Whether a child's window really starts later than its parent's run."""
+    return child_start > parent_start and not _times_match(child_start, parent_start)
 
 
 def _rng(seed: int, *identity: object) -> np.random.Generator:
@@ -446,10 +454,68 @@ def _child_rows(
     return window, {name: (grid, None) for name in spline_names}
 
 
+def _run_child_hook(
+    transform_augmented_child: Any,
+    *,
+    child: AugmentedBioProcess,
+    parent: BioProcess,
+    parent_name: str,
+    child_name: str,
+    run_config: RunConfig,
+) -> AugmentedBioProcess:
+    """Call ``transform_augmented_child`` and check what it returns.
+
+    ``parent`` is passed as-is (no copy per child); the hook is documented as
+    read-only on it. The returned child keeps the key and parent link
+    augmentation gave it, so a hook cannot reattach a child to another parent.
+    """
+    result = transform_augmented_child(child=child, parent=parent, config=run_config)
+    if not isinstance(result, AugmentedBioProcess):
+        raise TypeError(
+            "transform_augmented_child must return an AugmentedBioProcess, got "
+            f"{type(result).__name__}"
+        )
+    if result.parent_process != parent_name:
+        raise ValueError(
+            f"{child_name}: transform_augmented_child changed parent_process to "
+            f"{result.parent_process!r}; expected {parent_name!r}"
+        )
+    return result
+
+
+def _log_inherited_constants(
+    mid_run_children: list[AugmentedBioProcess],
+) -> None:
+    """Point at ``transform_augmented_child`` for start-dependent constants.
+
+    Children cut from a window start later than their parent but inherit every
+    constant of it, because :func:`crop_process` copies static process
+    variables unchanged. That is right for a setpoint and wrong for a value
+    that describes the run up to the child's start, so say which constants are
+    involved once per prepare run.
+    """
+    constant_names = sorted(
+        {name for child in mid_run_children for name in child.constants}
+    )
+    if not constant_names:
+        return
+    logger.info(
+        "augmentation: %d augmented child(ren) start after their parent and "
+        "inherit its constants unchanged: %s. A constant whose value depends on "
+        "where the child starts (e.g. the generations a culture had completed "
+        "by then) has to be recomputed per child: define "
+        "transform_augmented_child(child, parent, config) in custom.py and set "
+        "it there.",
+        len(mid_run_children),
+        ", ".join(constant_names),
+    )
+
+
 def augment_process_collection(
     collection: BioProcessCollection,
     run_config: RunConfig,
     augment_state_values: Any = None,
+    transform_augmented_child: Any = None,
 ) -> BioProcessCollection:
     """Generate augmented children for every parent process and add them to
     ``collection``.
@@ -479,6 +545,11 @@ def augment_process_collection(
             When given, called once per augmented state per child to override
             the noised values before they are stored; must return an array of
             the same shape with only finite values.
+        transform_augmented_child: Optional ``transform_augmented_child`` custom
+            hook. When given, called once per generated child — full-run,
+            window and measurement children alike — after every state value is
+            set and before the child enters the collection; must return the
+            child (an ``AugmentedBioProcess`` with the same ``parent_process``).
 
     Returns:
         ``collection``, with the generated children added.
@@ -491,9 +562,12 @@ def augment_process_collection(
             requested grid spacing cannot be represented, no acceptable
             child grid is found within the attempt limit, a `measured` initial
             value has no observation at the process start, no measurement
-            window can start (``points="measurements"``), or a custom
+            window can start (``points="measurements"``), a custom
             ``augment_state_values`` hook returns a mismatched shape or
-            non-finite values.
+            non-finite values, or a custom ``transform_augmented_child`` hook
+            returns a child of another parent.
+        TypeError: If a custom ``transform_augmented_child`` hook does not
+            return an ``AugmentedBioProcess``.
     """
     prepare = run_config.prepare
     if prepare is None or prepare.augmentation is None:
@@ -548,6 +622,9 @@ def augment_process_collection(
         )
 
     children = {}
+    # Children that really start later than their parent, kept only to name
+    # the constants they inherit when no per-child hook recomputes them.
+    mid_run_children: list[AugmentedBioProcess] = []
 
     for (
         parent_name,
@@ -707,7 +784,20 @@ def augment_process_collection(
                     ),
                 )
 
+            if transform_augmented_child is not None:
+                child = _run_child_hook(
+                    transform_augmented_child,
+                    child=child,
+                    parent=parent,
+                    parent_name=parent_name,
+                    child_name=child_name,
+                    run_config=run_config,
+                )
+            elif window is not None and _starts_after(window[0], t0):
+                mid_run_children.append(child)
+
             children[child_name] = child
 
+    _log_inherited_constants(mid_run_children)
     collection.processes.update(children)
     return collection
