@@ -804,7 +804,7 @@ def augment_process_collection(
                     child_name=child_name,
                     run_config=run_config,
                 )
-            elif window is not None and starts_after(window[0], t0):
+            elif window is not None and starts_after(window[0], t0) and child.constants:
                 n_mid_run_children += 1
                 inherited_constant_names.update(child.constants)
 
