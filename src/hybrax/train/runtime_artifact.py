@@ -266,13 +266,12 @@ def _rhs_names_from_payload(raw: Any) -> RhsNames:
 def _base_metadata(
     store: TrainingDataStore,
     rhs_names: RhsNames,
-    augmentation_parents: tuple[str | None, ...],
     identity_inputs: dict[str, str],
 ) -> dict[str, Any]:
     controls = store.controls_store
     return {
         "identity_inputs": _json_value(identity_inputs),
-        "augmentation_parents": _json_value(augmentation_parents),
+        "augmentation_parents": _json_value(store.augmentation_parents),
         "rhs": _rhs_names_payload(rhs_names),
         "store": _json_value(
             {
@@ -342,15 +341,11 @@ def _validate_fold(
         raise ValueError("fold train/test sets leak an augmentation group")
 
 
-def _validate_shared_payload(
-    store: TrainingDataStore,
-    rhs_names: RhsNames,
-    augmentation_parents: tuple[str | None, ...],
-) -> None:
+def _validate_shared_payload(store: TrainingDataStore, rhs_names: RhsNames) -> None:
     _validate_rhs_names(rhs_names)
     if RhsNames.from_rhs_ode(store.rhs_ode) != rhs_names:
         raise ValueError("RhsOde names differ from the training store")
-    base = _base_metadata(store, rhs_names, augmentation_parents, {})
+    base = _base_metadata(store, rhs_names, {})
     _validate_base_metadata(base)
     _validate_semantic_arrays(
         base,
@@ -422,7 +417,7 @@ def write_runtime_artifact(
     # The store owns provenance; the manifest records exactly what it holds, so
     # a fold cannot be written against a mapping the data disagrees with.
     augmentation_parents = training_data.augmentation_parents
-    _validate_shared_payload(training_data, rhs_names, augmentation_parents)
+    _validate_shared_payload(training_data, rhs_names)
     expected_parent_names = original_parent_processes(
         process_order, augmentation_parents
     )
@@ -472,9 +467,7 @@ def write_runtime_artifact(
                 }
             )
             fold_records.append({"fold": _json_value(fold.__dict__), "scales": scales})
-        base = _base_metadata(
-            training_data, rhs_names, augmentation_parents, identity_inputs
-        )
+        base = _base_metadata(training_data, rhs_names, identity_inputs)
         parent_collection_path = temporary / "training-parents.json"
         save_process_collection(parent_collection, parent_collection_path)
         parent_collection_record = {
