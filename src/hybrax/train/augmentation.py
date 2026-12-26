@@ -489,12 +489,16 @@ def _run_child_hook(
             f"{child_name}: transform_augmented_child changed parent_process to "
             f"{result.parent_process!r}; expected {parent_name!r}"
         )
+    if result.metadata is not None and result.metadata.name != child_name:
+        raise ValueError(
+            f"{child_name}: transform_augmented_child renamed the child to "
+            f"{result.metadata.name!r}; it is stored under the name augmentation "
+            "gave it"
+        )
     return result
 
 
-def _log_inherited_constants(
-    mid_run_children: list[AugmentedBioProcess],
-) -> None:
+def _log_inherited_constants(n_children: int, constant_names: set[str]) -> None:
     """Point at ``transform_augmented_child`` for start-dependent constants.
 
     Children cut from a window start later than their parent but inherit every
@@ -503,9 +507,6 @@ def _log_inherited_constants(
     that describes the run up to the child's start, so say which constants are
     involved once per prepare run.
     """
-    constant_names = sorted(
-        {name for child in mid_run_children for name in child.constants}
-    )
     if not constant_names:
         return
     logger.info(
@@ -515,8 +516,8 @@ def _log_inherited_constants(
         "by then) has to be recomputed per child: define "
         "transform_augmented_child(*, child, parent, config) in custom.py and "
         "set it there.",
-        len(mid_run_children),
-        ", ".join(constant_names),
+        n_children,
+        ", ".join(sorted(constant_names)),
     )
 
 
@@ -631,9 +632,10 @@ def augment_process_collection(
         )
 
     children = {}
-    # Children that really start later than their parent, kept only to name
-    # the constants they inherit when no per-child hook recomputes them.
-    mid_run_children: list[AugmentedBioProcess] = []
+    # Children that really start later than their parent: their count and the
+    # constants they inherit, for the notice when no per-child hook runs.
+    n_mid_run_children = 0
+    inherited_constant_names: set[str] = set()
 
     for (
         parent_name,
@@ -803,10 +805,11 @@ def augment_process_collection(
                     run_config=run_config,
                 )
             elif window is not None and starts_after(window[0], t0):
-                mid_run_children.append(child)
+                n_mid_run_children += 1
+                inherited_constant_names.update(child.constants)
 
             children[child_name] = child
 
-    _log_inherited_constants(mid_run_children)
+    _log_inherited_constants(n_mid_run_children, inherited_constant_names)
     collection.processes.update(children)
     return collection

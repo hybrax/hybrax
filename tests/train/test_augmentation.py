@@ -2213,8 +2213,17 @@ def test_transform_augmented_child_runs_before_the_collection_hook(tmp_path):
             ValueError,
             r"p1__aug_000: transform_augmented_child changed parent_process",
         ),
+        (
+            (
+                "def transform_augmented_child(*, child, parent, config):",
+                "    child.metadata.name = 'something_else'",
+                "    return child",
+            ),
+            ValueError,
+            r"p1__aug_000: transform_augmented_child renamed the child",
+        ),
     ],
-    ids=["returns-none", "reparents-child"],
+    ids=["returns-none", "reparents-child", "renames-child"],
 )
 def test_invalid_child_hook_result_fails_prepare(tmp_path, hook_lines, error, message):
     with pytest.raises(error, match=message):

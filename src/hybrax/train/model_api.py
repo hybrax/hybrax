@@ -25,6 +25,7 @@ through the shared ODE solve; this module defines the contract, not the solve.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import MISSING, dataclass, fields
 from typing import TYPE_CHECKING, Any
 
@@ -56,7 +57,9 @@ def frozen_field(**kwargs: Any) -> Any:
     return eqx.field(metadata=metadata, **kwargs)
 
 
-def supports_mid_run_latent(initial_latent):
+def supports_mid_run_latent(
+    initial_latent: Callable[..., jax.Array],
+) -> Callable[..., jax.Array]:
     """Mark a :meth:`RateModule.initial_latent` override as mid-run capable.
 
     A solve that starts part-way through a run — an augmented child cut from a
@@ -74,12 +77,16 @@ def supports_mid_run_latent(initial_latent):
     describing what happened before it. The resolved class method is what
     counts, so a subclass inherits the marker with the implementation and
     loses it by overriding ``initial_latent`` without marking the override.
+
+    Use it as a decorator on a method of your own: it marks the function
+    object it is handed, so calling it on another class's ``initial_latent``
+    marks that class too.
     """
     setattr(initial_latent, MID_RUN_LATENT_ATTRIBUTE, True)
     return initial_latent
 
 
-def supports_mid_run_latent_start(module) -> bool:
+def _supports_mid_run_latent_start(module: RateModule) -> bool:
     """Whether ``module``'s resolved ``initial_latent`` carries the marker."""
     return bool(getattr(type(module).initial_latent, MID_RUN_LATENT_ATTRIBUTE, False))
 

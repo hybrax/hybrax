@@ -76,8 +76,8 @@ from .model_api import (
     UserLossModule,
     _as_scaler,
     _scale_axis_shapes,
+    _supports_mid_run_latent_start,
     partition_trainable,
-    supports_mid_run_latent_start,
 )
 from .physical_solve import within_fail_time
 from .postprocessing import (
@@ -759,7 +759,7 @@ def _reject_stateful_mid_run_children(
     augmentation uses, so measurement roundoff at the parent's start cannot
     trigger a false rejection on full-run children.
     """
-    if reaction_module.n_latent == 0 or supports_mid_run_latent_start(reaction_module):
+    if reaction_module.n_latent == 0 or _supports_mid_run_latent_start(reaction_module):
         return
     parent_of = dict(zip(store.process_order, store.augmentation_parents, strict=True))
     starts = dict(
