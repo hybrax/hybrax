@@ -470,6 +470,32 @@ def test_prepare_training_rejects_a_mid_run_holdout_child():
         )
 
 
+def test_forward_evaluation_rejects_a_mid_run_child_before_any_solve(monkeypatch):
+    """A mixed scope fails on the whole selection, not after the exports."""
+    store = _biomass_store(_collection_with_child(1.0))
+    wrapper = _build_template_wrapper(
+        store,
+        reaction_module=_StatefulHarnessModule(),
+        selected_processes=("p1",),
+        loss_module=_biomass_loss(),
+    )
+    monkeypatch.setattr(
+        harness_module,
+        "_BATCHED_LOSS_FN_JIT",
+        lambda *_args, **_kwargs: pytest.fail("solved before rejecting the child"),
+    )
+
+    with pytest.raises(ValueError, match=r"evaluate augmented children.*aug_000"):
+        harness_module.evaluate_trained_wrapper(
+            wrapper,
+            store,
+            config=harness_module.ForwardConfig(process_names=("p1", "p1__aug_000")),
+            target_names=("biomass",),
+            # The child is loss-only: only the parent would be exported.
+            prediction_process_names=("p1",),
+        )
+
+
 @pytest.mark.parametrize("predicted", [True, False], ids=["exported", "loss-only"])
 def test_forward_evaluation_rejects_unmarked_stateful_mid_run_children(predicted):
     store = _biomass_store(_collection_with_child(1.0))

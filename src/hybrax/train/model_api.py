@@ -35,6 +35,7 @@ import jax.tree_util as jtu
 import numpy as np
 
 TRAINABLE_METADATA_KEY = "hybrax_train_trainable"
+MID_RUN_LATENT_ATTRIBUTE = "_hybrax_supports_mid_run_latent"
 
 
 def trainable_field(**kwargs: Any) -> Any:
@@ -53,9 +54,6 @@ def frozen_field(**kwargs: Any) -> Any:
     metadata = dict(kwargs.pop("metadata", {}) or {})
     metadata[TRAINABLE_METADATA_KEY] = False
     return eqx.field(metadata=metadata, **kwargs)
-
-
-MID_RUN_LATENT_ATTRIBUTE = "_hybrax_supports_mid_run_latent"
 
 
 def supports_mid_run_latent(initial_latent):

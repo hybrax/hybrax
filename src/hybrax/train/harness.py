@@ -1399,6 +1399,12 @@ def evaluate_trained_wrapper(
         raise ValueError("solver_rtol must be positive")
     if config.solver_atol <= 0.0:
         raise ValueError("solver_atol must be positive")
+    # The batched path checks each group it is handed; check the whole scope
+    # here too, so a mid-run loss-only child fails before the exported
+    # processes are solved.
+    _reject_stateful_mid_run_children(
+        trained_wrapper.reaction_module, store, eval_processes, action="evaluate"
+    )
 
     prediction_processes = (
         eval_processes
