@@ -125,6 +125,31 @@ def _run_collection_hook(
     return result
 
 
+def _rename_processes(
+    collection: BioProcessCollection, rename_map: dict[str, str]
+) -> None:
+    """Apply ``prepare.process_rename_map`` to ``collection`` in place.
+
+    Renames are simultaneous, so ``{"a": "b", "b": "a"}`` swaps two processes.
+    A renamed process with metadata gets the new name there too. Names missing
+    from the map are kept.
+
+    Raises:
+        ValueError: If two processes end up with the same name.
+    """
+    renamed_processes: dict[str, BioProcess] = {}
+    for process_name, process in collection.processes.items():
+        new_name = process_name
+        if process_name in rename_map:
+            new_name = rename_map[process_name]
+            if process.metadata is not None:
+                process.metadata.name = new_name
+        if new_name in renamed_processes:
+            raise ValueError(f"duplicate renamed process key: {new_name}")
+        renamed_processes[new_name] = process
+    collection.processes = renamed_processes
+
+
 def _build_semantics_provenance(
     raw_snapshots: dict[str, dict[str, object]],
     augmented_snapshots: dict[str, dict[str, object]],
@@ -263,8 +288,9 @@ def prepare_artifact(
     """Run the full ``prepare`` pipeline and write ``output_dir/prepared.json``.
 
     Loads the raw collection at ``config.prepare.raw_input``, validates it,
-    applies the ``transform_process_collection`` hook (default: applies
-    ``prepare.process_rename_map``), generates augmented children via
+    applies ``prepare.process_rename_map``, then the
+    ``transform_process_collection`` hook (default: no-op), generates
+    augmented children via
     :func:`~hybrax.train.augmentation.augment_process_collection`, applies the
     optional ``transform_augmented_process_collection`` hook (whether or not
     augmentation is configured), re-validates the result under strict
@@ -289,10 +315,10 @@ def prepare_artifact(
         (the same object written to ``prepared.json``).
 
     Raises:
-        ValueError: If ``loaded_config.config.prepare`` is unset, a
-            transform/augmentation hook produces an ambiguous rename, or the
-            prepared collection fails required-control or augmented-parent
-            validation.
+        ValueError: If ``loaded_config.config.prepare`` is unset, the rename
+            map or a transform/augmentation hook produces a duplicate or
+            ambiguous rename, or the prepared collection fails
+            required-control or augmented-parent validation.
         TypeError: If ``transform_process_collection`` or
             ``transform_augmented_process_collection`` does not return a
             ``BioProcessCollection``.
@@ -355,6 +381,9 @@ def prepare_artifact(
             )
         else:
             process.metadata._pre_transform_key = process_name
+    # The rename map applies before the hook, so the default and custom hooks
+    # see the same names. Provenance attributes it to transform_process_collection.
+    _rename_processes(collection, prepare.process_rename_map)
     collection = _run_collection_hook(
         "transform_process_collection",
         transform_process_collection,

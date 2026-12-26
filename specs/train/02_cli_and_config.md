@@ -268,7 +268,8 @@ def transform_process_collection(collection, config: RunConfig) -> collection
 ```
 Mutate/replace the collection before scales and controls are built — e.g. swap a
 fixed `reaction_ode` derivative for an `r_<pv>` rate so the reaction module
-learns it. Default applies `prepare.process_rename_map`.
+learns it. `prepare.process_rename_map` is applied before this hook, so it sees
+the renamed processes. Default returns the collection unchanged.
 
 ### `augment_state_values`
 
@@ -450,7 +451,7 @@ directory.
 | `strict_format_validation` | false | Fail on hybrax.format validation warnings. |
 | `required_control_names` | () | Continuous controlled-feed/PV names that must exist (tuple, or per-process dict). |
 | `require_consistent_controls` | true | All processes share the same continuous controlled-feed/PV names. |
-| `process_rename_map` | {} | Old→new process-name map (used by the default transform). |
+| `process_rename_map` | {} | Old→new process-name map, applied before `transform_process_collection`. |
 | `diagnostics` | true | Write per-process control diagnostic plots into `prepare_diagnostics/`; rendering failures only warn. |
 
 The `prepare.augmentation` object has these fields.

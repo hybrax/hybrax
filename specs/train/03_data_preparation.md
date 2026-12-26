@@ -45,7 +45,7 @@ prepare_artifact(loaded_config: LoadedRunConfig, output_dir, *, overwrite=False)
   in-memory or as a path to its JSON file. `case_id`/`organism`/`citation`
   (set when the collection is a published case study) are native fields on
   `BioProcessCollection` itself.
-- `prepare_artifact` runs
+- `prepare_artifact` applies `prepare.process_rename_map`, then runs
   [`transform_process_collection`](02_cli_and_config.md#transform_process_collection)
   and the optional
   [`augment_state_values`](02_cli_and_config.md#augment_state_values) hook,

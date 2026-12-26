@@ -51,6 +51,11 @@ public API; such entries are marked **Breaking**.
 
 ### Changed
 
+- **Breaking:** `hybrax prepare` applies `prepare.process_rename_map` before the
+  `transform_process_collection` hook, also when `custom.py` defines that hook. Before,
+  a custom hook silently skipped the map. Such a hook now sees the renamed process
+  names. `default_transform_process_collection` returns the collection unchanged, so a
+  hook that calls it does not rename twice.
 - `transform_process_collection` raises `TypeError` when it does not return a
   `BioProcessCollection`, instead of failing later with an unrelated error.
 - Training and leave-one-out runs use gzip level 5 for new prepared-data

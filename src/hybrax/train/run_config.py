@@ -512,9 +512,9 @@ class PrepareConfig(ConfigBase):
     controls into the same inflow/outflow/process-variable layout; disable
     it to allow processes with heterogeneous control layouts in the same
     prepare run. ``process_rename_map`` (default empty) renames processes
-    by key, applied by the default ``transform_process_collection`` hook —
-    a custom hook of that name in ``custom.py`` overrides this default
-    entirely. ``diagnostics`` (default ``True``) emits per-process control
+    by key; prepare applies it before the ``transform_process_collection``
+    hook, whether that hook is the default or defined in ``custom.py``.
+    ``diagnostics`` (default ``True``) emits per-process control
     diagnostic plots (raw data vs. the stored control spline) into
     ``<output-dir>/prepare_diagnostics/`` at the end of prepare.
     """

@@ -9,7 +9,7 @@ import equinox as eqx
 import jax
 import jax.numpy as jnp
 
-from hybrax.format.dataclasses import BioProcess, BioProcessCollection
+from hybrax.format.dataclasses import BioProcessCollection
 from hybrax.format.mechanistic import RhsOde
 
 from .model_api import (
@@ -29,27 +29,13 @@ from .runtime_context import rhs_ode_from_training_parents
 
 
 def default_transform_process_collection(collection, config: RunConfig):
-    """Default prep hook for process-collection transformation."""
-    if config.prepare is None:
-        raise ValueError("prepare config section is required")
-    rename_map = config.prepare.process_rename_map
-    if rename_map is None:
-        return collection
-    if not isinstance(rename_map, dict):
-        raise TypeError("process_rename_map must be a dict from old name to new name")
+    """Default ``transform_process_collection`` hook: return the collection unchanged.
 
-    renamed_processes: dict[str, BioProcess] = {}
-    for process_name, process in collection.processes.items():
-        new_name = process_name
-        if process_name in rename_map:
-            new_name = str(rename_map[process_name])
-            if process.metadata is not None:
-                process.metadata.name = new_name
-        if new_name in renamed_processes:
-            raise ValueError(f"duplicate renamed process key: {new_name}")
-        renamed_processes[new_name] = process
-
-    collection.processes = renamed_processes
+    ``prepare`` applies ``prepare.process_rename_map`` before calling this hook,
+    so a custom hook that chains to this default sees renamed processes and is
+    not renamed a second time.
+    """
+    del config
     return collection
 
 

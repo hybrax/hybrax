@@ -70,9 +70,13 @@ spline in `transform_process_collection` and pass a nonzero `smoothing_s`: see
 
 ## Hook: `transform_process_collection`
 
-**Fires:** during prepare, on the loaded collection, before anything is derived.
+**Fires:** during prepare, on the loaded collection after `prepare.process_rename_map`
+is applied, before anything is derived.
 **Signature:** `(collection, config) -> collection`
-**Default:** applies `prepare.process_rename_map`.
+**Default:** returns the collection unchanged.
+
+The hook sees the renamed process names. Do not rename the processes in
+`process_rename_map` again in the hook.
 
 This is the hook for "my dataset needs one adjustment before it is usable". Augmentation
 works from what it returns. To change augmented children too, use

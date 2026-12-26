@@ -734,6 +734,66 @@ def test_prepare_artifact_rejects_duplicate_process_renames(tmp_path):
         )
 
 
+def test_prepare_artifact_applies_rename_map_before_custom_transform_hook(tmp_path):
+    custom_py = tmp_path / "custom-noop-transform.py"
+    custom_py.write_text(
+        dedent("""\
+            def transform_process_collection(collection, config):
+                assert list(collection.processes) == ["renamed_p1", "p2"]
+                assert collection.processes["renamed_p1"].metadata.name == (
+                    "renamed_p1"
+                )
+                return collection
+        """),
+        encoding="utf-8",
+    )
+
+    prepared = _prepare_from_collection(
+        _make_two_process_collection(),
+        tmp_path,
+        tmp_path / "prepared-rename-custom-hook",
+        custom_py=custom_py,
+        prepare_config={"process_rename_map": {"p1": "renamed_p1"}},
+    )
+
+    assert list(prepared.processes) == ["renamed_p1", "p2"]
+    provenance = prepared.metadata["hybrax.train"]["semantics_provenance"]["processes"]
+    assert provenance["renamed_p1"]["raw"] is not None
+    assert provenance["renamed_p1"]["changed_by_hooks"] == [
+        "transform_process_collection"
+    ]
+
+
+def test_prepare_artifact_hook_chaining_default_does_not_rename_twice(tmp_path):
+    # A swap shows a second application: it would undo the first.
+    collection = _make_two_process_collection()
+    collection.processes["p2"].volume.initial_volume = 2.0
+    custom_py = tmp_path / "custom-chained-transform.py"
+    custom_py.write_text(
+        dedent("""\
+            from hybrax.train.defaults import default_transform_process_collection
+
+            def transform_process_collection(collection, config):
+                return default_transform_process_collection(collection, config)
+        """),
+        encoding="utf-8",
+    )
+
+    prepared = _prepare_from_collection(
+        collection,
+        tmp_path,
+        tmp_path / "prepared-rename-chained-hook",
+        custom_py=custom_py,
+        prepare_config={"process_rename_map": {"p1": "p2", "p2": "p1"}},
+    )
+
+    assert list(prepared.processes) == ["p2", "p1"]
+    assert prepared.processes["p2"].volume.initial_volume == 1.0
+    assert prepared.processes["p2"].metadata.name == "p2"
+    assert prepared.processes["p1"].volume.initial_volume == 2.0
+    assert prepared.processes["p1"].metadata.name == "p1"
+
+
 def test_prepare_artifact_partial_process_rename_preserves_unmapped_metadata_name(
     tmp_path,
 ):

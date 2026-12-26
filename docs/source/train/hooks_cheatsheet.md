@@ -26,7 +26,7 @@ prints the `train` lines (and the resulting model) without training.
 
 | Hook | Stage | Returns | If omitted |
 |---|---|---|---|
-| [`transform_process_collection`](prepare.md#hook-transform_process_collection) | prepare | the collection | applies `prepare.process_rename_map` |
+| [`transform_process_collection`](prepare.md#hook-transform_process_collection) | prepare | the collection | no-op |
 | `augment_state_values` | prepare | an array of values | no-op |
 | [`transform_augmented_process_collection`](prepare.md#hook-transform_augmented_process_collection) | prepare | the collection | no-op |
 | [`estimate_all_scales`](scaling.md#the-hook) | train setup | `EstimatedScales` | **every scale is 1.0** |
@@ -36,8 +36,9 @@ prints the `train` lines (and the resulting model) without training.
 | [`build_optimizer`](train.md#hook-build_optimizer) | train setup | `optax.GradientTransformation` | clip + adam/sgd |
 | [`build_solver`](train.md#hook-build_solver) | train and prediction setup | `diffrax.AbstractSolver` instance | `diffrax.Tsit5()` |
 
-**Prepare order:** `transform_process_collection` → augmentation, which calls
-`augment_state_values` → `transform_augmented_process_collection`.
+**Prepare order:** `prepare.process_rename_map` → `transform_process_collection` →
+augmentation, which calls `augment_state_values` →
+`transform_augmented_process_collection`.
 
 **Setup order:** `estimate_all_scales` → `build_reaction_module` →
 `build_loss_module` → `build_learning_rate` → `build_optimizer`.
