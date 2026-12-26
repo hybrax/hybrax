@@ -91,6 +91,14 @@ public API; such entries are marked **Breaking**.
   `prepare` checked before. A spline's wrong-sign rate is now tolerated up to
   `1e-9 * span / duration` of its sampled values, instead of `1e-9` of its largest
   rate.
+- **Breaking:** `validate_reaction_ode`, and with it `validate_process`,
+  `validate_for_publication` and `validate_for_training`, now fail a process that
+  uses one name in two of the groups `get_process_ordering` keeps apart, for example
+  a reactor-medium component and a process variable both called `glucose`, or a
+  continuous feed named like a component (a discrete bolus may share a component's
+  name). The report names the clashing key and groups. Before, the validators passed
+  such processes, and only building the mechanistic model rejected them. The check
+  also runs when `reaction_ode` is `None`.
 - **Breaking:** pseudobatch helper traces built by `build_pseudobatch_transform` are
   marked `derived`, including the `volume.total_volume` it fills in when none is
   measured. A collection saved with a pseudobatch transform before this release can

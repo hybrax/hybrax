@@ -245,8 +245,15 @@ to check those against.
 
 ### `validate_reaction_ode(process)`
 
-The aggregate check for `process.reaction_ode`. No-op when it is `None`.
+The aggregate check for `process.reaction_ode`. When it is `None`, only the first
+(name) check runs.
 
+- No name appears in two `ProcessOrdering` groups: reactor components, modeled
+  and controlled process variables, continuous Inflows and Outflows (modeled and
+  controlled), rates, and algebraic names. This is the same check
+  `get_process_ordering` raises on. A reactor component and a controlled process
+  variable both called `glucose` fail with
+  `'glucose' appears in both name_modeled_RMCs and name_controlled_PVs`.
 - Every dynamic state (reactor component or uncontrolled process variable) has
   an entry in `derivatives`; `"0"` counts. Every `derivatives` key *is* a
   dynamic state — no extras.
@@ -254,7 +261,6 @@ The aggregate check for `process.reaction_ode`. No-op when it is `None`.
 - Every free symbol resolves to a state, a controlled process variable, an
   `algebraic` name, or a `rates` name.
 - The `algebraic` dependency graph is acyclic.
-- Rate names collide with nothing; algebraic names collide with nothing.
 - Every `rates` bounds tuple has `lower <= upper`.
 - **Unit consistency in sums.** Any `Add` node that combines two or more state
   symbols requires those states to share a unit. `biomass - product` is fine at

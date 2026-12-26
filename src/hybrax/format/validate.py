@@ -17,6 +17,8 @@ from .dataclasses import (
     StaticVariable,
     TimeSeries,
     _check_outflow_retention,
+    _ordering_name_collisions,
+    _ordering_name_groups,
 )
 from .time_series.spline_ops import (
     break_tolerances,
@@ -83,11 +85,24 @@ def validate_reaction_ode(process: BioProcess) -> tuple[bool, str]:
       controlled process variable (input), an algebraic name, or a declared
       rate name.
     - Algebraic-variable dependencies are acyclic.
-    - Rate names do not collide with state, algebraic, or controlled-PV names.
     - All bounds tuples are sane (``lo <= hi`` when both set).
+
+    Name uniqueness is checked even when ``reaction_ode is None``: no name may
+    appear in two :class:`ProcessOrdering` groups (reactor components, modeled
+    and controlled process variables, continuous Inflows/Outflows, rates,
+    algebraic names). This is the check that
+    :func:`hybrax.format.mechanistic.get_process_ordering` raises on.
     """
+    errors = [
+        f"name collision: {collision}"
+        for collision in _ordering_name_collisions(_ordering_name_groups(process))
+    ]
     bo = process.reaction_ode
     if bo is None:
+        if errors:
+            return _check_result(
+                "FAIL", "reaction_ode", _join_details(errors, bulleted=True)
+            )
         return _check_result(
             "SKIP",
             "reaction_ode",
@@ -107,37 +122,6 @@ def validate_reaction_ode(process: BioProcess) -> tuple[bool, str]:
     }
     algebraic_names = set(bo.algebraic.keys())
     rate_names = set(bo.rates.keys())
-
-    errors: list[str] = []
-
-    # Name-collision checks
-    overlap_rate_state = rate_names & state_names
-    if overlap_rate_state:
-        errors.append(
-            f"rate names collide with state names: {sorted(overlap_rate_state)}"
-        )
-    overlap_rate_algebraic = rate_names & algebraic_names
-    if overlap_rate_algebraic:
-        errors.append(
-            f"rate names collide with algebraic names: {sorted(overlap_rate_algebraic)}"
-        )
-    overlap_rate_ctrl = rate_names & controlled_pv_names
-    if overlap_rate_ctrl:
-        errors.append(
-            f"rate names collide with controlled PV names: {sorted(overlap_rate_ctrl)}"
-        )
-    overlap_algebraic_state = algebraic_names & state_names
-    if overlap_algebraic_state:
-        errors.append(
-            "algebraic names collide with state names: "
-            f"{sorted(overlap_algebraic_state)}"
-        )
-    overlap_algebraic_ctrl = algebraic_names & controlled_pv_names
-    if overlap_algebraic_ctrl:
-        errors.append(
-            "algebraic names collide with controlled PV names: "
-            f"{sorted(overlap_algebraic_ctrl)}"
-        )
 
     # Coverage of derivatives
     deriv_keys = set(bo.derivatives.keys())
@@ -1090,7 +1074,7 @@ def validate_process(process: BioProcess) -> tuple[bool, list[tuple[bool, str]]]
     - Measurement/sampling timestamp alignment.
     - Bounds tuple sanity.
     - Measured data falls within its own declared ``Bounds``.
-    - Reaction ODE structure.
+    - Reaction ODE structure, and no name in two ``ProcessOrdering`` groups.
 
     Args:
         process: BioProcess object to validate.

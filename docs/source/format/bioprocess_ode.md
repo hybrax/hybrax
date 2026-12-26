@@ -176,8 +176,9 @@ Related helpers, for when you are building your own integrator:
 
 ## Gotchas
 
-- **Names must be unique across groups.** Using the same name for a state and a rate
-  raises when the ordering is built.
+- **Names must be unique across groups.** Using the same name for a state and a rate,
+  or for a reactor component and a process variable, raises when the ordering is
+  built, and `validate_reaction_ode` reports it earlier.
 - **Cyclic `algebraic` entries** are rejected.
 - **The rate vector is flat and positional.** One `jnp.ndarray` aligned with
   `name_modeled_rates`: not a dict, not a `(q, r)` tuple.

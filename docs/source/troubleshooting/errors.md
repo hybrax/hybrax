@@ -79,6 +79,7 @@ layout; a cycle in `algebraic` cannot be evaluated.
 | feed medium / feed units | A feed has no feed medium, or a feed component's unit differs from the reactor's | Add the feed medium; use the reactor's unit string |
 | measurement / sampling alignment | A measurement is timestamped just *after* its own sample draw | Usually rounding in the export; move it to the sample time |
 | missing derivative | A dynamic state has no `derivatives` entry | Add one; write `"0"` if it has no reaction dynamics |
+| name collision | One name in two groups, e.g. a reactor component and a process variable both called `glucose` | Rename one of them |
 | additive unit mismatch | `biomass - product` with different units | Make units consistent: they are strings, never converted |
 
 `validate_process` **does** raise `TypeError` if handed something that is not a

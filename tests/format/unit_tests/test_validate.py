@@ -2235,34 +2235,6 @@ class TestValidateReactionOde:
         assert ok is False
         assert "cycle" in msg.lower()
 
-    def test_rate_name_collides_with_state_is_rejected(self):
-        p = _make_intra_process()
-        p.reaction_ode = ReactionOde(
-            algebraic={},
-            rates={"biomass": (None, None)},
-            derivatives={"biomass": "biomass", "product": "0", "glucose": "0"},
-        )
-        ok, msg = validate_reaction_ode(p)
-        assert ok is False
-        assert "collide" in msg.lower()
-        assert "biomass" in msg
-
-    def test_rate_name_collides_with_controlled_pv_is_rejected(self):
-        p = _make_intra_process()
-        p.process_variables = {
-            "feed_rate": ProcessVariable(
-                "feed_rate", "L/h", is_controlled=True, values=StaticVariable(0.1)
-            )
-        }
-        p.reaction_ode = ReactionOde(
-            algebraic={},
-            rates={"feed_rate": (None, None)},
-            derivatives={"biomass": "0", "product": "0", "glucose": "0"},
-        )
-        ok, msg = validate_reaction_ode(p)
-        assert ok is False
-        assert "feed_rate" in msg
-
     def test_invalid_rate_bounds_lo_greater_than_hi_is_rejected(self):
         p = _make_intra_process()
         p.reaction_ode = ReactionOde(
@@ -2399,6 +2371,133 @@ class TestValidateReactionOde:
         assert ok is False
         assert "viability" in msg
         assert "biomass" in msg
+
+
+def _named_inflow(name: str, is_continuous: bool) -> Inflow:
+    return Inflow(
+        name=name,
+        unit="L",
+        is_controlled=True,
+        is_continuous=is_continuous,
+        feed_medium=_make_feed_medium(["glucose"]),
+        values=_ts([1.0, 2.0], [0.1, 0.2]),
+    )
+
+
+class TestReactionOdeNameCollisions:
+    def test_rate_named_like_reactor_component_is_rejected(self):
+        p = _make_intra_process()
+        p.reaction_ode = ReactionOde(
+            algebraic={},
+            rates={"biomass": (None, None)},
+            derivatives={"biomass": "biomass", "product": "0", "glucose": "0"},
+        )
+        ok, msg = validate_reaction_ode(p)
+        assert ok is False
+        assert (
+            "'biomass' appears in both name_modeled_RMCs and name_modeled_rates" in msg
+        )
+
+    def test_rate_named_like_controlled_pv_is_rejected(self):
+        p = _make_intra_process()
+        p.process_variables = {
+            "feed_rate": ProcessVariable(
+                "feed_rate", "L/h", is_controlled=True, values=StaticVariable(0.1)
+            )
+        }
+        p.reaction_ode = ReactionOde(
+            algebraic={},
+            rates={"feed_rate": (None, None)},
+            derivatives={"biomass": "0", "product": "0", "glucose": "0"},
+        )
+        ok, msg = validate_reaction_ode(p)
+        assert ok is False
+        assert (
+            "'feed_rate' appears in both name_controlled_PVs and name_modeled_rates"
+            in msg
+        )
+
+    def test_algebraic_named_like_reactor_component_is_rejected(self):
+        p = _make_intra_process()
+        p.reaction_ode = ReactionOde(
+            algebraic={"glucose": "biomass"},
+            rates={},
+            derivatives={"biomass": "0", "product": "0", "glucose": "0"},
+        )
+        ok, msg = validate_reaction_ode(p)
+        assert ok is False
+        assert (
+            "'glucose' appears in both name_modeled_RMCs and name_modeled_algebraic"
+            in msg
+        )
+
+    @pytest.mark.parametrize(
+        ("is_controlled", "pv_group"),
+        [(False, "name_modeled_PVs"), (True, "name_controlled_PVs")],
+    )
+    def test_process_variable_named_like_reactor_component_is_rejected(
+        self, is_controlled, pv_group
+    ):
+        p = _make_intra_process()
+        p.process_variables = {
+            "glucose": ProcessVariable(
+                "glucose",
+                "g/L",
+                is_controlled=is_controlled,
+                values=_ts([0.0, 10.0], [10.0, 5.0]),
+            )
+        }
+        ok, msg = validate_reaction_ode(p)
+        assert ok is False
+        assert f"'glucose' appears in both name_modeled_RMCs and {pv_group}" in msg
+
+    @pytest.mark.parametrize("is_continuous", [True, False])
+    def test_only_continuous_inflow_named_like_reactor_component_is_rejected(
+        self, is_continuous
+    ):
+        # Discrete flows (boluses) have no ProcessOrdering slot, so a bolus may
+        # share its reactor component's name.
+        p = _make_intra_process()
+        p.volume.volume_changes = {"glucose": _named_inflow("glucose", is_continuous)}
+        ok, msg = validate_reaction_ode(p)
+        assert ok is not is_continuous, msg
+        if is_continuous:
+            assert (
+                "'glucose' appears in both name_modeled_RMCs and "
+                "name_controlled_Inflows" in msg
+            )
+
+    def test_checked_without_reaction_ode(self):
+        p = _make_intra_process()
+        p.process_variables = {
+            "glucose": ProcessVariable(
+                "glucose", "g/L", is_controlled=True, values=StaticVariable(10.0)
+            )
+        }
+        p.reaction_ode = None
+        ok, msg = validate_reaction_ode(p)
+        assert ok is False
+        assert (
+            "'glucose' appears in both name_modeled_RMCs and name_controlled_PVs" in msg
+        )
+
+    def test_collision_fails_process_and_publication_validation(self):
+        p = _make_intra_process()
+        p.process_variables = {
+            "glucose": ProcessVariable(
+                "glucose", "g/L", is_controlled=True, values=StaticVariable(10.0)
+            )
+        }
+        process_ok, results = validate_process(p)
+        assert process_ok is False
+        assert _find(results, "appears in both")[0] is False
+
+        collection = BioProcessCollection(
+            case_id="cs1", organism="E. coli", citation="", processes={"run1": p}
+        )
+        publication_ok, report = validate_for_publication(collection)
+        assert publication_ok is False
+        assert _find(report["run1"], "appears in both")[0] is False
 
 
 class TestValidateBounds:

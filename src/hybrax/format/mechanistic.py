@@ -33,6 +33,8 @@ from .dataclasses import (
     StaticVariable,
     TimeSeries,
     _check_outflow_retention,
+    _ordering_name_collisions,
+    _ordering_name_groups,
 )
 from .splines import (
     _MIN_REACTOR_VOLUME,
@@ -296,16 +298,9 @@ def get_process_ordering(process: BioProcess) -> ProcessOrdering:
     - All names across every group must be unique (no shared names between
       states, rates, algebraic, controlled PVs, Inflows, Outflows).
     """
-    # ---- Reactor components (RMCs), alphabetical
-    name_modeled_RMCs = tuple(sorted(process.reactor_medium.components.keys()))
-
-    # ---- Process variables: partition into controlled vs modeled, alphabetical
-    name_modeled_PVs = tuple(
-        sorted(n for n, pv in process.process_variables.items() if not pv.is_controlled)
-    )
-    name_controlled_PVs = tuple(
-        sorted(n for n, pv in process.process_variables.items() if pv.is_controlled)
-    )
+    groups = _ordering_name_groups(process)
+    name_modeled_RMCs = groups["name_modeled_RMCs"]
+    name_modeled_PVs = groups["name_modeled_PVs"]
 
     # Static PVs must be is_controlled=True; modeled PVs must carry a TimeSeries.
     for pv_name in name_modeled_PVs:
@@ -318,39 +313,9 @@ def get_process_ordering(process: BioProcess) -> ProcessOrdering:
                 "in name_controlled_PVs, not name_modeled_PVs."
             )
 
-    # ---- Volume changes: Inflow/Outflow × controlled/modeled, alphabetical
-    name_modeled_Inflows = tuple(
-        sorted(
-            n
-            for n, vc in process.volume.volume_changes.items()
-            if (isinstance(vc, Inflow) and vc.is_continuous and not vc.is_controlled)
-        )
-    )
-    name_controlled_Inflows = tuple(
-        sorted(
-            n
-            for n, vc in process.volume.volume_changes.items()
-            if isinstance(vc, Inflow) and vc.is_continuous and vc.is_controlled
-        )
-    )
-    name_modeled_Outflows = tuple(
-        sorted(
-            n
-            for n, vc in process.volume.volume_changes.items()
-            if (isinstance(vc, Outflow) and vc.is_continuous and not vc.is_controlled)
-        )
-    )
-    name_controlled_Outflows = tuple(
-        sorted(
-            n
-            for n, vc in process.volume.volume_changes.items()
-            if isinstance(vc, Outflow) and vc.is_continuous and vc.is_controlled
-        )
-    )
-
     # Inflow feed-medium validation (across modeled and controlled)
     rmc_set = set(name_modeled_RMCs)
-    for vc_name in name_modeled_Inflows + name_controlled_Inflows:
+    for vc_name in groups["name_modeled_Inflows"] + groups["name_controlled_Inflows"]:
         vc = process.volume.volume_changes[vc_name]
         if vc.feed_medium is None:
             raise ValueError(f"Inflow {vc_name!r} has no feed_medium defined.")
@@ -375,63 +340,31 @@ def get_process_ordering(process: BioProcess) -> ProcessOrdering:
     if retention_errors:
         raise ValueError("\n".join(retention_errors))
 
-    # ---- Reaction ODE: rates (insertion order) and algebraic (topo-sorted)
+    # ---- Name collisions, checked before parsing so ambiguous symbols fail here
+    collisions = _ordering_name_collisions(groups)
+    if collisions:
+        raise ValueError(
+            "Name collisions across ProcessOrdering groups:\n  - "
+            + "\n  - ".join(collisions)
+        )
+
+    # ---- Reaction ODE: algebraic names topo-sorted by their dependencies
     bo = process.reaction_ode
-    if bo is None:
-        name_modeled_rates: tuple[str, ...] = ()
-        name_modeled_algebraic: tuple[str, ...] = ()
-    else:
-        name_modeled_rates = tuple(bo.rates.keys())
+    if bo is not None:
         # Need parsed algebraic expressions for topo-sort. Build a minimal
         # allowed-symbol set that lets sympify recognise every name. The
         # full validation is done by validate_reaction_ode.
         allowed = (
             set(name_modeled_RMCs)
             | set(name_modeled_PVs)
-            | set(name_controlled_PVs)
+            | set(groups["name_controlled_PVs"])
             | set(bo.algebraic.keys())
-            | set(name_modeled_rates)
+            | set(bo.rates.keys())
         )
         algebraic_exprs, _ = _parse_reaction_ode_expressions(bo, allowed)
-        name_modeled_algebraic = tuple(_topo_sort_algebraic(algebraic_exprs))
+        groups["name_modeled_algebraic"] = tuple(_topo_sort_algebraic(algebraic_exprs))
 
-    # ---- Cross-group name-collision check
-    groups = {
-        "name_modeled_RMCs": name_modeled_RMCs,
-        "name_modeled_PVs": name_modeled_PVs,
-        "name_controlled_PVs": name_controlled_PVs,
-        "name_modeled_Inflows": name_modeled_Inflows,
-        "name_controlled_Inflows": name_controlled_Inflows,
-        "name_modeled_Outflows": name_modeled_Outflows,
-        "name_controlled_Outflows": name_controlled_Outflows,
-        "name_modeled_rates": name_modeled_rates,
-        "name_modeled_algebraic": name_modeled_algebraic,
-    }
-    seen: dict[str, str] = {}
-    duplicates: list[str] = []
-    for group_name, names in groups.items():
-        for n in names:
-            if n in seen:
-                duplicates.append(f"{n!r} appears in both {seen[n]} and {group_name}")
-            else:
-                seen[n] = group_name
-    if duplicates:
-        raise ValueError(
-            "Name collisions across ProcessOrdering groups:\n  - "
-            + "\n  - ".join(duplicates)
-        )
-
-    return ProcessOrdering(
-        name_modeled_rates=name_modeled_rates,
-        name_modeled_algebraic=name_modeled_algebraic,
-        name_modeled_RMCs=name_modeled_RMCs,
-        name_modeled_PVs=name_modeled_PVs,
-        name_modeled_Inflows=name_modeled_Inflows,
-        name_modeled_Outflows=name_modeled_Outflows,
-        name_controlled_PVs=name_controlled_PVs,
-        name_controlled_Inflows=name_controlled_Inflows,
-        name_controlled_Outflows=name_controlled_Outflows,
-    )
+    return ProcessOrdering(**groups)
 
 
 # ---------------------------------------------------------------------------

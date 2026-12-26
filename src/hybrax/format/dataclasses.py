@@ -348,6 +348,71 @@ def _check_outflow_retention(
     return errors
 
 
+def _ordering_name_groups(process: "BioProcess") -> dict[str, tuple[str, ...]]:
+    """Partition a process's names into the :class:`ProcessOrdering` groups.
+
+    Keys are ``ProcessOrdering`` field names. Rate and algebraic names keep
+    their ``ReactionOde`` declaration order; all other groups are alphabetical.
+    :func:`mechanistic.get_process_ordering` builds its ordering from these
+    groups (after topo-sorting the algebraic names), and both it and
+    :func:`validate.validate_reaction_ode` pass them to
+    :func:`_ordering_name_collisions`, so the two cannot disagree about which
+    names clash.
+    """
+
+    def _pvs(controlled: bool) -> tuple[str, ...]:
+        return tuple(
+            sorted(
+                n
+                for n, pv in process.process_variables.items()
+                if pv.is_controlled == controlled
+            )
+        )
+
+    def _flows(kind: type, controlled: bool) -> tuple[str, ...]:
+        return tuple(
+            sorted(
+                n
+                for n, vc in process.volume.volume_changes.items()
+                if isinstance(vc, kind)
+                and vc.is_continuous
+                and vc.is_controlled == controlled
+            )
+        )
+
+    bo = process.reaction_ode
+    return {
+        "name_modeled_RMCs": tuple(sorted(process.reactor_medium.components)),
+        "name_modeled_PVs": _pvs(controlled=False),
+        "name_controlled_PVs": _pvs(controlled=True),
+        "name_modeled_Inflows": _flows(Inflow, controlled=False),
+        "name_controlled_Inflows": _flows(Inflow, controlled=True),
+        "name_modeled_Outflows": _flows(Outflow, controlled=False),
+        "name_controlled_Outflows": _flows(Outflow, controlled=True),
+        "name_modeled_rates": () if bo is None else tuple(bo.rates),
+        "name_modeled_algebraic": () if bo is None else tuple(bo.algebraic),
+    }
+
+
+def _ordering_name_collisions(groups: dict[str, tuple[str, ...]]) -> list[str]:
+    """Describe every name that appears in more than one ordering group.
+
+    Returns one ``"'x' appears in both <group> and <group>"`` line per clash
+    (empty = no clash). Every ``ProcessOrdering`` name must be unique across
+    groups: the RHS resolves ODE symbols by name, so a reactor component and a
+    process variable called ``"biomass"`` would be ambiguous.
+    """
+    seen: dict[str, str] = {}
+    collisions: list[str] = []
+    for group, names in groups.items():
+        for name in names:
+            if name in seen:
+                collisions.append(f"{name!r} appears in both {seen[name]} and {group}")
+            else:
+                seen[name] = group
+    return collisions
+
+
 @dataclass
 class Volume:
     """Container for all volume-related information in a process.
