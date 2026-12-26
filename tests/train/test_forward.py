@@ -1351,6 +1351,7 @@ def test_export_predictions_csv_header_only_for_empty_selection(
 def test_dense_exports_validate_control_support_before_solving(monkeypatch):
     class _Store:
         process_order = ("p0", "p1")
+        augmentation_parents = (None, None)
 
         @staticmethod
         def validate_control_support(process_names):
@@ -1363,7 +1364,7 @@ def test_dense_exports_validate_control_support_before_solving(monkeypatch):
     monkeypatch.setattr(harness_module, "_BATCHED_LOSS_FN_JIT", fail_solve)
     with pytest.raises(ValueError, match="support sentinel"):
         harness_module.compute_dense_exports(
-            object(),
+            _stateless_wrapper(),
             _Store(),
             ("p1",),
             solver_max_steps=10,
@@ -1379,6 +1380,7 @@ def test_dense_exports_batch_and_exclude_padded_tail(monkeypatch, process_count)
 
     class _Store:
         process_order = process_names
+        augmentation_parents = (None,) * process_count
         Cin_controlled_Inflows = jnp.zeros((process_count, 0, 1))
         Cin_modeled_Inflows = jnp.zeros((process_count, 0, 1))
         retention_controlled_Outflows = jnp.zeros((process_count, 0, 1))
@@ -1436,7 +1438,7 @@ def test_dense_exports_batch_and_exclude_padded_tail(monkeypatch, process_count)
     )
 
     totals, per_target, dense = harness_module.compute_dense_exports(
-        object(),
+        _stateless_wrapper(),
         _Store(),
         process_names,
         solver_max_steps=10,
@@ -1468,7 +1470,7 @@ def test_dense_exports_reject_duplicate_process_names():
 
     with pytest.raises(ValueError, match="duplicate process names.*p1"):
         harness_module.compute_dense_exports(
-            object(),
+            _stateless_wrapper(),
             _Store(),
             ("p1", "p1"),
             solver_max_steps=10,

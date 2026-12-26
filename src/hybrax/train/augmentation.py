@@ -65,8 +65,15 @@ def _times_match(left, right):
     return np.isclose(left, right, atol=_TIME_ATOL, rtol=0.0)
 
 
-def _starts_after(child_start: float, parent_start: float) -> bool:
-    """Whether a child's window really starts later than its parent's run."""
+def starts_after(child_start: float, parent_start: float) -> bool:
+    """Whether a child really starts later than its parent's run.
+
+    The single definition of a mid-run child, shared by this module's INFO
+    notice and the training/evaluation guard in ``harness.py``: a start within
+    ``_TIME_ATOL`` of the parent's is the parent's start, not a window into the
+    run. Measurement timestamps a few ULP off a process's ``time_axis.start``
+    are ordinary, and a child cut at one of them has no history to miss.
+    """
     return child_start > parent_start and not _times_match(child_start, parent_start)
 
 
@@ -504,8 +511,8 @@ def _log_inherited_constants(
         "inherit its constants unchanged: %s. A constant whose value depends on "
         "where the child starts (e.g. the generations a culture had completed "
         "by then) has to be recomputed per child: define "
-        "transform_augmented_child(child, parent, config) in custom.py and set "
-        "it there.",
+        "transform_augmented_child(*, child, parent, config) in custom.py and "
+        "set it there.",
         len(mid_run_children),
         ", ".join(constant_names),
     )
@@ -793,7 +800,7 @@ def augment_process_collection(
                     child_name=child_name,
                     run_config=run_config,
                 )
-            elif window is not None and _starts_after(window[0], t0):
+            elif window is not None and starts_after(window[0], t0):
                 mid_run_children.append(child)
 
             children[child_name] = child

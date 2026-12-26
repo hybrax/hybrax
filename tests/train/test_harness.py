@@ -85,23 +85,27 @@ from hybrax.train.training_data import (
 )
 
 
-def _runtime_artifact(
-    store,
-    collection,
-    parent_names,
-    augmentation_parents=None,
-) -> RuntimeArtifact:
-    """A loaded artifact standing in for one produced by `write_runtime_artifact`."""
+def _runtime_artifact(store, collection, parent_names) -> RuntimeArtifact:
+    """A loaded artifact standing in for one produced by `write_runtime_artifact`.
+
+    Provenance comes from the store, as the real loader builds it.
+    """
     return RuntimeArtifact(
         "sha256:" + "0" * 64,
         store,
         EstimatedScales(**_DEFAULT_LINEAR_SCALES),
         RuntimeArtifactFold(0, ("holdout",), tuple(store.process_order), "fold-0"),
         select_parent_collection(collection, parent_names),
-        augmentation_parents
-        if augmentation_parents is not None
-        else (None,) * len(store.process_order),
+        store.augmentation_parents,
     )
+
+
+def _collection_with_augmented_third() -> BioProcessCollection:
+    """Three processes where ``p3`` is an augmented child of ``p1``."""
+    collection = _make_multi_process_collection(3)
+    child = collection.processes.pop("p3")
+    collection.processes["p3"] = AugmentedBioProcess(**vars(child), parent_process="p1")
+    return collection
 
 
 def _biomass_loss() -> DefaultLossModule:
@@ -372,9 +376,17 @@ def test_mid_run_support_follows_the_resolved_initializer(module_cls, rejected):
         (1.0, ("p1", "p2", "p1__aug_000"), None, True),
         (1.0, ("p1", "p2"), None, False),
         (0.0, ("p1", "p2", "p1__aug_000"), None, False),
+        # Timestamp roundoff is not a window: same tolerance as augmentation's.
+        (1e-12, ("p1", "p2", "p1__aug_000"), None, False),
         (1.0, ("p2",), ("p1__aug_000",), True),
     ],
-    ids=["selected-child", "unselected-child", "same-start-child", "holdout-child"],
+    ids=[
+        "selected-child",
+        "unselected-child",
+        "same-start-child",
+        "roundoff-start-child",
+        "holdout-child",
+    ],
 )
 def test_train_collection_guards_every_solved_mid_run_child(
     child_start, selected, holdout, rejected
@@ -401,6 +413,61 @@ def test_train_collection_guards_every_solved_mid_run_child(
             run()
     else:
         run()
+
+
+def test_compute_dense_exports_rejects_unmarked_stateful_mid_run_children():
+    """The guard sits where the batched solves are, so a direct call is covered."""
+    store = _biomass_store(_collection_with_child(1.0))
+    wrapper = _build_template_wrapper(
+        store,
+        reaction_module=_StatefulHarnessModule(),
+        selected_processes=("p1",),
+        loss_module=_biomass_loss(),
+    )
+
+    with pytest.raises(ValueError, match=r"evaluate augmented children.*aug_000"):
+        compute_dense_exports(
+            wrapper,
+            store,
+            ("p1__aug_000",),
+            solver_max_steps=1000,
+            solver_rtol=1e-5,
+            solver_atol=1e-7,
+            solver_use_jump_ts=False,
+        )
+
+
+def test_mid_run_guard_names_a_child_whose_parent_is_absent():
+    """Without the parent there is no start to compare against; say so."""
+    collection = _collection_with_child(1.0)
+    del collection.processes["p1"]
+    store = _biomass_store(collection)
+
+    with pytest.raises(ValueError, match=r"p1__aug_000.*parent 'p1'"):
+        harness_module._reject_stateful_mid_run_children(
+            _StatefulHarnessModule(),
+            store,
+            ("p1__aug_000",),
+            action="evaluate",
+        )
+
+
+def test_prepare_training_rejects_a_mid_run_holdout_child():
+    """Setup fails before the optimizer, so a dry run cannot report a trainable
+    config that train_collection would reject."""
+    collection = _collection_with_child(1.0)
+
+    with pytest.raises(ValueError, match=r"supports_mid_run_latent.*aug_000"):
+        harness_module.prepare_training(
+            collection,
+            config=TrainHarnessConfig(
+                target_variable_order=("biomass",),
+                target_source="reactor_components",
+                holdout_processes=("p1__aug_000",),
+                allow_stateful_models=True,
+            ),
+            custom_module=_StatefulCustomModule,
+        )
 
 
 @pytest.mark.parametrize("predicted", [True, False], ids=["exported", "loss-only"])
@@ -1787,6 +1854,7 @@ def test_train_from_collection_warns_and_logs_when_targets_default(monkeypatch, 
         name_measured_PVs: tuple[str, ...] = ()
         name_measured = ("biomass",)
         process_order = ("p1", "p2")
+        augmentation_parents = (None, None)
 
     def fake_from_collection(collection, *, target_variable_order, target_source):
         del collection, target_variable_order, target_source
@@ -1803,9 +1871,7 @@ def test_train_from_collection_warns_and_logs_when_targets_default(monkeypatch, 
     )
     monkeypatch.setattr(
         "hybrax.train.harness.ProducerCollectionData.from_collection",
-        lambda store, _collection: ProducerCollectionData(
-            store, (None,) * len(store.process_order), (), (), (), ()
-        ),
+        lambda store, _collection: ProducerCollectionData(store, (), (), (), ()),
     )
     monkeypatch.setattr(
         "hybrax.train.harness.ProducerCollectionData.select_training_parents",
@@ -1863,6 +1929,7 @@ def test_train_from_collection_uses_custom_config_targets_without_warning(
         name_measured_PVs: tuple[str, ...] = ()
         name_measured = ("cfg_biomass",)
         process_order = ("p1", "p2")
+        augmentation_parents = (None, None)
 
     def fake_from_collection(collection, *, target_variable_order, target_source):
         del collection, target_source
@@ -1883,9 +1950,7 @@ def test_train_from_collection_uses_custom_config_targets_without_warning(
     )
     monkeypatch.setattr(
         "hybrax.train.harness.ProducerCollectionData.from_collection",
-        lambda store, _collection: ProducerCollectionData(
-            store, (None,) * len(store.process_order), (), (), (), ()
-        ),
+        lambda store, _collection: ProducerCollectionData(store, (), (), (), ()),
     )
     monkeypatch.setattr(
         "hybrax.train.harness.ProducerCollectionData.select_training_parents",
@@ -1938,6 +2003,7 @@ def _patch_train_from_collection_deps(monkeypatch, custom_module, captured):
         name_measured_PVs: tuple[str, ...] = ()
         name_measured = ("biomass",)
         process_order = ("p1", "p2")
+        augmentation_parents = (None, None)
 
     def fake_from_collection(collection, *, target_variable_order, target_source):
         del collection, target_variable_order, target_source
@@ -1957,9 +2023,7 @@ def _patch_train_from_collection_deps(monkeypatch, custom_module, captured):
     )
     monkeypatch.setattr(
         "hybrax.train.harness.ProducerCollectionData.from_collection",
-        lambda store, _collection: ProducerCollectionData(
-            store, (None,) * len(store.process_order), (), (), (), ()
-        ),
+        lambda store, _collection: ProducerCollectionData(store, (), (), (), ()),
     )
 
     def select_training_parents(runtime_data, collection, process_names):
@@ -2171,15 +2235,13 @@ def test_prepare_training_from_runtime_artifact_never_constructs_or_scales(
 
 
 def test_prepare_training_preserves_all_original_prediction_parents():
-    collection = _make_multi_process_collection(3)
+    collection = _collection_with_augmented_third()
     store = TrainingDataStore.from_collection(
         collection,
         target_variable_order=["biomass"],
         target_source="reactor_components",
     )
-    artifact = _runtime_artifact(
-        store, collection, ("p1",), augmentation_parents=(None, None, "p1")
-    )
+    artifact = _runtime_artifact(store, collection, ("p1",))
 
     prepared = prepare_training_from_runtime_artifact(
         artifact,
@@ -2198,15 +2260,13 @@ def test_prepare_training_preserves_all_original_prediction_parents():
 
 
 def test_constructor_hooks_receive_selected_processes_and_represented_parents():
-    collection = _make_multi_process_collection(3)
+    collection = _collection_with_augmented_third()
     store = TrainingDataStore.from_collection(
         collection,
         target_variable_order=["biomass"],
         target_source="reactor_components",
     )
-    artifact = _runtime_artifact(
-        store, collection, ("p1", "p2"), augmentation_parents=(None, None, "p1")
-    )
+    artifact = _runtime_artifact(store, collection, ("p1", "p2"))
     seen = []
 
     class CustomModule:

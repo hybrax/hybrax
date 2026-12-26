@@ -59,19 +59,12 @@ class _PhysicalSlices(NamedTuple):
 
 
 class _ReactionEvaluation(NamedTuple):
-    """RAW state slices, controls and rates from one reaction-module call.
+    """One reaction-module call: its inputs' RAW slices and its RAW rates.
 
-    Returned by ``HybridOdeWrapper._evaluate_reaction``; the leading fields are
-    the :class:`_PhysicalSlices` the module was called on.
+    Returned by ``HybridOdeWrapper._evaluate_reaction``.
     """
 
-    RAW_phys: jax.Array
-    RAW_RMCs: jax.Array
-    RAW_PVs: jax.Array
-    RAW_V: jax.Array
-    RAW_controlled_Inflows_rates: jax.Array
-    RAW_controlled_Outflows_rates: jax.Array
-    RAW_controlled_PVs: jax.Array
+    slices: _PhysicalSlices
     RAW_modeled_ReactionOde_rates: jax.Array
     RAW_modeled_Inflows_rates: jax.Array
     RAW_modeled_Outflows_rates: jax.Array
@@ -387,13 +380,15 @@ class HybridOdeWrapper(eqx.Module):
 
         # RhsOde state c = [RMCs | PVs | V]; PVs pass through unclipped (they need
         # not be non-negative). RhsOde owns continuous feed transport and dilution.
-        RAW_RMC_rhs = jnp.maximum(ev.RAW_RMCs, 0.0)
-        RAW_RMCs_PVs_V = jnp.concatenate([RAW_RMC_rhs, ev.RAW_PVs, ev.RAW_V[None]])
+        RAW_RMC_rhs = jnp.maximum(ev.slices.RAW_RMCs, 0.0)
+        RAW_RMCs_PVs_V = jnp.concatenate(
+            [RAW_RMC_rhs, ev.slices.RAW_PVs, ev.slices.RAW_V[None]]
+        )
         RAW_u = jnp.concatenate(
             [
-                ev.RAW_controlled_Inflows_rates,
-                ev.RAW_controlled_Outflows_rates,
-                ev.RAW_controlled_PVs,
+                ev.slices.RAW_controlled_Inflows_rates,
+                ev.slices.RAW_controlled_Outflows_rates,
+                ev.slices.RAW_controlled_PVs,
             ]
         )
         RAW_d_dt = self.rhs_ode(
@@ -463,9 +458,9 @@ class HybridOdeWrapper(eqx.Module):
                     f"{missing}"
                 )
         return SaveOutputs(
-            SCL_states=module.scale_state(ev.RAW_phys),
-            RAW_V_export=ev.RAW_V,
-            RAW_V=ev.RAW_V,
+            SCL_states=module.scale_state(ev.slices.RAW_phys),
+            RAW_V_export=ev.slices.RAW_V,
+            RAW_V=ev.slices.RAW_V,
             RAW_modeled_ReactionOde_rates=ev.RAW_modeled_ReactionOde_rates,
             RAW_modeled_Inflows_rates=ev.RAW_modeled_Inflows_rates,
             RAW_modeled_Outflows_rates=ev.RAW_modeled_Outflows_rates,
@@ -492,7 +487,7 @@ class HybridOdeWrapper(eqx.Module):
             module, with_static_indexing(module)(t_arr, inputs)
         )
         return _ReactionEvaluation(
-            **slices._asdict(),
+            slices=slices,
             RAW_modeled_ReactionOde_rates=module.unscale_modeled_ReactionOde_rates(
                 jnp.asarray(outputs.SCL_modeled_ReactionOde_rates, dtype=dtype)
             ),

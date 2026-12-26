@@ -51,6 +51,7 @@ from hybrax.format.inspect import print_rhs_ode
 from hybrax.format.mechanistic import RhsOde
 from hybrax.format.serialization import load_process_collection
 
+from .augmentation import starts_after
 from .checkpointing import CheckpointWriter
 from .constants import (
     DEFAULT_FLOW_INTEGRAL_RELATIVE_TOLERANCE,
@@ -201,6 +202,11 @@ def _iter_batched_loss_outputs(
     if duplicates:
         raise ValueError(f"duplicate process names: {duplicates}")
     store.validate_control_support(process_names)
+    # Every batched evaluation passes here — dense exports, loss-only
+    # processes, holdout and prediction alike — so one check covers them all.
+    _reject_stateful_mid_run_children(
+        trained_wrapper.reaction_module, store, process_names, action="evaluate"
+    )
 
     host_store = _host_view(store)
     # Small sets (e.g. a single holdout) skip padding to the full batch size.
@@ -374,9 +380,6 @@ def model_predict(
         trained_wrapper.rhs_ode,
         f"collection process {selected[0]!r}",
         store.rhs_ode,
-    )
-    _reject_stateful_mid_run_children(
-        trained_wrapper.reaction_module, store, selected, action="predict"
     )
     _per_sample_total, _per_sample_per_target, dense_exports = compute_dense_exports(
         trained_wrapper,
@@ -708,7 +711,6 @@ def _require_stateful_opt_in(reaction_module, allow_stateful_models: bool) -> No
 
 def _reject_empty_window_children(
     store: TrainingDataStore,
-    augmentation_parents: tuple[str | None, ...],
     selected_processes: tuple[str, ...],
 ) -> None:
     """Reject selected augmented children that have no post-start target row.
@@ -718,7 +720,7 @@ def _reject_empty_window_children(
     ``DefaultLossModule`` excludes row 0, so such children contribute zero
     loss.
     """
-    parent_of = dict(zip(store.process_order, augmentation_parents, strict=True))
+    parent_of = dict(zip(store.process_order, store.augmentation_parents, strict=True))
     children = [name for name in selected_processes if parent_of[name] is not None]
     if not children:
         return
@@ -752,8 +754,10 @@ def _reject_stateful_mid_run_children(
     and an unmarked override loses the support.
 
     Compare each process's ``time_axis.start`` from
-    ``controls_store.linear_grid[:, 0]`` so 1-ULP measurement roundoff at the
-    parent's start cannot trigger a false rejection on full-run children.
+    ``controls_store.linear_grid[:, 0]`` through
+    :func:`~hybrax.train.augmentation.starts_after`, the same predicate
+    augmentation uses, so measurement roundoff at the parent's start cannot
+    trigger a false rejection on full-run children.
     """
     if reaction_module.n_latent == 0 or supports_mid_run_latent_start(reaction_module):
         return
@@ -765,11 +769,18 @@ def _reject_stateful_mid_run_children(
             strict=True,
         )
     )
-    mid_run = [
-        name
-        for name in process_names
-        if parent_of[name] is not None and starts[name] > starts[parent_of[name]]
-    ]
+    mid_run = []
+    for name in process_names:
+        parent = parent_of[name]
+        if parent is None:
+            continue
+        if parent not in starts:
+            raise ValueError(
+                f"augmented child {name!r} references parent {parent!r}, which is "
+                "not in this data, so it cannot be checked for a mid-run start"
+            )
+        if starts_after(starts[name], starts[parent]):
+            mid_run.append(name)
     if mid_run:
         raise ValueError(
             f"Stateful reaction modules (n_latent > 0) cannot {action} augmented "
@@ -1388,10 +1399,6 @@ def evaluate_trained_wrapper(
         raise ValueError("solver_rtol must be positive")
     if config.solver_atol <= 0.0:
         raise ValueError("solver_atol must be positive")
-    # Every evaluated process is solved, including the loss-only ones.
-    _reject_stateful_mid_run_children(
-        trained_wrapper.reaction_module, store, eval_processes, action="evaluate"
-    )
 
     prediction_processes = (
         eval_processes
@@ -2183,7 +2190,6 @@ def _prepare_training_from_selected_parents(
     *,
     store: TrainingDataStore,
     scales: EstimatedScales,
-    augmentation_parents: tuple[str | None, ...],
     training_parent_collection: BioProcessCollection,
     config: TrainHarnessConfig,
     custom_module: Any,
@@ -2192,6 +2198,7 @@ def _prepare_training_from_selected_parents(
     """Build every hook-visible object from one selected training-parent set."""
     _log_train_hooks(custom_module)
     process_order = tuple(store.process_order)
+    augmentation_parents = store.augmentation_parents
     selected_processes = _ensure_process_names(store, config.process_names)
     parent_process_names = original_parent_processes(
         process_order, augmentation_parents
@@ -2226,10 +2233,14 @@ def _prepare_training_from_selected_parents(
         build_loss=True,
     )
     assert loss_module is not None
-    _reject_empty_window_children(store, augmentation_parents, selected_processes)
-    # Fail here as well as in train_collection, before the optimizer is built.
+    _reject_empty_window_children(store, selected_processes)
+    # Fail here as well as in train_collection, before the optimizer is built,
+    # and before a dry run reports a config that could not have trained.
     _reject_stateful_mid_run_children(
-        reaction_module, store, selected_processes, action="train on"
+        reaction_module,
+        store,
+        selected_processes + tuple(train_cfg.holdout_processes or ()),
+        action="train on",
     )
     _, _, total_updates = derive_update_budget(
         train_cfg, selected_process_count=len(selected_processes)
@@ -2263,7 +2274,6 @@ def prepare_training_from_runtime_artifact(
     return _prepare_training_from_selected_parents(
         store=artifact.training_data,
         scales=artifact.scales,
-        augmentation_parents=artifact.augmentation_parents,
         training_parent_collection=artifact.training_parent_collection,
         config=config,
         custom_module=custom_module,
@@ -2346,7 +2356,6 @@ def prepare_training(
             runtime_data=scale_data,
             custom_cfg=custom_cfg,
         ),
-        augmentation_parents=producer_data.augmentation_parents,
         training_parent_collection=scale_data.training_parent_collection,
         config=train_cfg,
         custom_module=custom_module,

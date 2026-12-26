@@ -139,11 +139,12 @@ evaluation and prediction.
 
 ### `TypeError` from a hook return value
 
-**Why.** `transform_process_collection`, `transform_augmented_process_collection`,
-`estimate_all_scales`, `build_reaction_module`, `build_loss_module` and `build_solver`
-are type-checked.
+**Why.** `transform_process_collection`, `transform_augmented_child`,
+`transform_augmented_process_collection`, `estimate_all_scales`,
+`build_reaction_module`, `build_loss_module` and `build_solver` are type-checked.
 
-**Fix.** Return a `BioProcessCollection` from both collection hooks, and
+**Fix.** Return a `BioProcessCollection` from both collection hooks, the child from
+`transform_augmented_child`, and
 `EstimatedScales`, a `RateModule`, a `UserLossModule` and a `diffrax.AbstractSolver`
 instance from the others. See the
 [Customization](../train/hooks_cheatsheet.md) page for all hooks.

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from copy import deepcopy
 from pathlib import Path
 from textwrap import dedent
 
@@ -9,6 +10,7 @@ import numpy as np
 import pytest
 
 from hybrax.format.dataclasses import (
+    AugmentedBioProcess,
     BioProcess,
     BioProcessCollection,
     BioProcessMetadata,
@@ -795,6 +797,33 @@ def test_selected_rows_keep_modeled_outflow_cumulative_state_zero():
     # Modeled cumulative states are integration states and always start at zero,
     # even when the source cumulative trace has a nonzero selected-row offset.
     np.testing.assert_array_equal(np.asarray(store.y0_measured[:, -1]), [0.0, 0.0])
+
+
+def test_augmentation_parents_follow_the_process_order_through_a_selection():
+    """Provenance the mid-run latent guard reads stays aligned with the rows."""
+    collection = _make_combined_collection()
+    child = deepcopy(collection.processes["p1"])
+    child.metadata.name = "p1__aug_000"
+    collection.processes["p1__aug_000"] = AugmentedBioProcess(
+        **vars(child), parent_process="p1"
+    )
+
+    store = TrainingDataStore.from_collection(collection, target_source="combined")
+
+    assert store.process_order == ["p1", "p2", "p1__aug_000"]
+    assert store.augmentation_parents == (None, None, "p1")
+
+    selected = store.select_processes(
+        ("p1__aug_000", "p2"),
+        BioProcessCollection(
+            processes={
+                "p1__aug_000": collection.processes["p1__aug_000"],
+                "p2": collection.processes["p2"],
+            }
+        ),
+    )
+
+    assert selected.augmentation_parents == ("p1", None)
 
 
 def test_combined_target_error_uses_key_without_process_metadata():

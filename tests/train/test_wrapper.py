@@ -38,6 +38,7 @@ from hybrax.train.model_api import (
     supports_mid_run_latent,
     trainable_field,
 )
+from hybrax.train.physical_solve import solve_physical_states
 from hybrax.train.wrapper import (
     HybridOdeWrapper,
     validate_rhs_ode_compatibility,
@@ -765,6 +766,7 @@ class _StartStateLatentModule(RateModule):
                 inputs.raw("g0"),
                 self.unscale_modeled_V(inputs.SCL_modeled_V),
                 jnp.asarray(t0, dtype=jnp.float64),
+                inputs.raw("temperature"),
             ]
         )
 
@@ -774,16 +776,21 @@ class _StartStateLatentModule(RateModule):
             SCL_modeled_ReactionOde_rates=jnp.zeros(1),
             SCL_modeled_Inflows_rates=jnp.zeros(0),
             SCL_modeled_Outflows_rates=jnp.zeros(0),
-            SCL_latent_derivative=jnp.zeros(3),
+            SCL_latent_derivative=jnp.zeros(4),
         )
 
 
 def test_initial_latent_sees_the_pre_event_state_at_the_solve_t0():
     """A sample at t0 is applied *after* initialization, and g0 arrives RAW."""
-    from hybrax.train.physical_solve import solve_physical_states
-
     process = _make_single_species_process(feed_rate=0.0)
     process.process_variables["g0"] = ProcessVariable.constant("g0", 2.5, "-")
+    # Ramps 30 -> 34 over [0, 2], so the controls must be read at t0, not at 0.
+    process.process_variables["temperature"] = ProcessVariable(
+        "temperature",
+        "degC",
+        True,
+        TimeSeries(times=jnp.asarray([0.0, 2.0]), values=jnp.asarray([30.0, 34.0])),
+    )
     process.volume.volume_changes["sample_0"] = Outflow(
         name="sample_0",
         unit="L",
@@ -798,8 +805,10 @@ def test_initial_latent_sees_the_pre_event_state_at_the_solve_t0():
     scales.update(
         # Affine, so a module reading the scaled value instead of the raw one
         # would see 1.0 rather than 2.5.
-        SCALE_controlled_PVs=AffineScaler(jnp.asarray([2.0]), jnp.asarray([0.5])),
-        SCALE_latent=jnp.ones(3),
+        SCALE_controlled_PVs=AffineScaler(
+            jnp.asarray([2.0, 1.0]), jnp.asarray([0.5, 0.0])
+        ),
+        SCALE_latent=jnp.ones(4),
     )
     wrapper = HybridOdeWrapper.from_process(
         process=process,
@@ -817,11 +826,12 @@ def test_initial_latent_sees_the_pre_event_state_at_the_solve_t0():
         atol=1e-10,
     )
 
-    # [g0 RAW, V before the t0 sample, solver t0]; the reported V is post-sample.
-    np.testing.assert_allclose(states[0, -3:], [2.5, 1.0, 0.5])
+    # [g0 RAW, V before the t0 sample, solver t0, temperature at t0]; the
+    # reported V is post-sample.
+    np.testing.assert_allclose(states[0, -4:], [2.5, 1.0, 0.5, 31.0])
     np.testing.assert_allclose(states[0, 1], 0.75)
     # The latent state is constant here, so every row keeps the start values.
-    np.testing.assert_allclose(states[-1, -3:], [2.5, 1.0, 0.5])
+    np.testing.assert_allclose(states[-1, -4:], [2.5, 1.0, 0.5, 31.0])
 
 
 class _LearnedLatentModule(RateModule):
@@ -875,8 +885,6 @@ def _batch_process_with_constant(g0: float) -> BioProcess:
 
 def test_gradient_flows_through_a_learned_latent_initialization():
     """d/dw of X(2) matches the closed form of dX/dt = (w * g0) * X."""
-    from hybrax.train.physical_solve import solve_physical_states
-
     g0, w0, t_end, X0 = 0.5, 0.3, 2.0, 1.0
     process = _batch_process_with_constant(g0)
     controls = ControlsStore.from_collection(

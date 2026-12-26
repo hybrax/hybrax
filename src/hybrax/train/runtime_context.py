@@ -174,7 +174,6 @@ class ProducerCollectionData:
     """
 
     training_data: TrainingDataStore
-    augmentation_parents: tuple[str | None, ...]
     process_time_bounds: tuple[tuple[float, float], ...]
     modeled_volume_change_traces: tuple[tuple[RawTrace, ...], ...]
     raw_state_traces: tuple[tuple[RawTrace, ...], ...]
@@ -184,6 +183,11 @@ class ProducerCollectionData:
     def process_order(self) -> tuple[str, ...]:
         """Every process (parents and augmented children), in canonical order."""
         return tuple(self.training_data.process_order)
+
+    @property
+    def augmentation_parents(self) -> tuple[str | None, ...]:
+        """Each process's parent (``None`` for an original); see the store."""
+        return self.training_data.augmentation_parents
 
     @property
     def parent_process_order(self) -> tuple[str, ...]:
@@ -261,7 +265,6 @@ class ProducerCollectionData:
 
         return cls(
             training_data=training_data,
-            augmentation_parents=parents,
             process_time_bounds=tuple(time_bounds),
             modeled_volume_change_traces=tuple(modeled_traces),
             raw_state_traces=tuple(state_traces),

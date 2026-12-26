@@ -2041,27 +2041,21 @@ def _collection_with_constant(collection: BioProcessCollection) -> BioProcessCol
 
 
 @pytest.mark.parametrize(
-    ("config", "collection", "expected_children"),
+    "config",
     [
-        (_window_config(n_children_per_process=3, window_fraction=1.0), None, 3),
-        (_window_config(n_children_per_process=3, window_fraction=0.5), None, 3),
-        (
-            _window_config(
-                n_children_per_process=3,
-                window_fraction=0.5,
-                points="measurements",
-                n_time_points=None,
-            ),
-            None,
-            3,
+        _window_config(n_children_per_process=3, window_fraction=1.0),
+        _window_config(n_children_per_process=3, window_fraction=0.5),
+        _window_config(
+            n_children_per_process=3,
+            window_fraction=0.5,
+            points="measurements",
+            n_time_points=None,
         ),
     ],
     ids=["full-length-spline", "window-spline", "measurements"],
 )
-def test_transform_augmented_child_runs_for_every_finished_child(
-    config, collection, expected_children
-):
-    collection = _collection_with_constant(collection or _window_collection())
+def test_transform_augmented_child_runs_for_every_finished_child(config):
+    collection = _collection_with_constant(_window_collection())
     parent = collection.processes["p1"]
     seen = []
 
@@ -2084,7 +2078,7 @@ def test_transform_augmented_child_runs_for_every_finished_child(
     augment_process_collection(collection, config, None, hook)
 
     children = _children(collection)
-    assert len(children) == expected_children
+    assert len(children) == 3
     assert [entry[0] for entry in seen] == [child.metadata.name for child in children]
     for (_, parent_name, start, biomass), child in zip(seen, children, strict=True):
         assert parent_name == "p1"
