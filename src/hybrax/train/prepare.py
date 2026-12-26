@@ -131,8 +131,9 @@ def _rename_processes(
     """Apply ``prepare.process_rename_map`` to ``collection`` in place.
 
     Renames are simultaneous, so ``{"a": "b", "b": "a"}`` swaps two processes.
-    A renamed process with metadata gets the new name there too. Names missing
-    from the map are kept.
+    A renamed process with metadata gets the new name there too, and augmented
+    children already in the collection follow their renamed parent. Names
+    missing from the map are kept.
 
     Raises:
         ValueError: If two processes end up with the same name.
@@ -144,6 +145,10 @@ def _rename_processes(
             new_name = rename_map[process_name]
             if process.metadata is not None:
                 process.metadata.name = new_name
+        if isinstance(process, AugmentedBioProcess):
+            process.parent_process = rename_map.get(
+                process.parent_process, process.parent_process
+            )
         if new_name in renamed_processes:
             raise ValueError(f"duplicate renamed process key: {new_name}")
         renamed_processes[new_name] = process

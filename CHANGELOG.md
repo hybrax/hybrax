@@ -196,6 +196,10 @@ public API; such entries are marked **Breaking**.
 
 ### Fixed
 
+- `prepare.process_rename_map` also renames the `parent_process` of augmented children
+  already in the raw input. Renaming such a parent used to fail augmented-parent
+  validation, and swapping two parents silently attached their children to the wrong
+  parent.
 - `rebase_to_breaks` takes each target piece from the source piece under its midpoint,
   not its start, so a spline cut a few ULP before a break no longer extrapolates the
   piece before it.

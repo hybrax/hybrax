@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+from copy import deepcopy
 from pathlib import Path
 from textwrap import dedent
 
@@ -11,6 +12,7 @@ import pytest
 
 from hybrax.format import json_io
 from hybrax.format.dataclasses import (
+    AugmentedBioProcess,
     BioProcess,
     BioProcessCollection,
     BioProcessMetadata,
@@ -792,6 +794,30 @@ def test_prepare_artifact_hook_chaining_default_does_not_rename_twice(tmp_path):
     assert prepared.processes["p2"].metadata.name == "p2"
     assert prepared.processes["p1"].volume.initial_volume == 2.0
     assert prepared.processes["p1"].metadata.name == "p1"
+
+
+def test_prepare_artifact_rename_map_updates_existing_child_parent_refs(tmp_path):
+    # A swap shows children follow their parent object, not its old name.
+    collection = _make_two_process_collection()
+    collection.processes["p2"].volume.initial_volume = 2.0
+    for parent_name in ["p1", "p2"]:
+        child = deepcopy(collection.processes[parent_name])
+        child.metadata.name = f"{parent_name}_child"
+        collection.processes[f"{parent_name}_child"] = AugmentedBioProcess(
+            **vars(child), parent_process=parent_name
+        )
+
+    prepared = _prepare_from_collection(
+        collection,
+        tmp_path,
+        tmp_path / "prepared-rename-existing-children",
+        prepare_config={"process_rename_map": {"p1": "p2", "p2": "p1"}},
+    )
+
+    for child_name in ["p1_child", "p2_child"]:
+        child = prepared.processes[child_name]
+        parent = prepared.processes[child.parent_process]
+        assert parent.volume.initial_volume == child.volume.initial_volume
 
 
 def test_prepare_artifact_partial_process_rename_preserves_unmapped_metadata_name(
