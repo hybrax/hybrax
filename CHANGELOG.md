@@ -60,8 +60,7 @@ public API; such entries are marked **Breaking**.
 - Augmentation window children: `prepare.augmentation.window_fraction` (a fraction, a
   `{min, max}` range or a per-child list) makes children cover part of their parent's
   run, and `prepare.augmentation.points: "measurements"` keeps the parent's measurement
-  times instead of resampling the spline. Defaults leave children unchanged. Training a
-  stateful reaction module on children that start mid-run raises.
+  times instead of resampling the spline. Defaults leave children unchanged.
 - A `transform_augmented_process_collection(collection, config)` hook in `custom.py`
   runs during `hybrax prepare` after augmentation and before validation, also when
   `prepare.augmentation` is unset. It can edit parents and augmented children, for
@@ -76,6 +75,10 @@ public API; such entries are marked **Breaking**.
 
 ### Changed
 
+- **Breaking:** Direct calls to `TrainingDataStore(...)` now require
+  `augmentation_parents`, a tuple in `process_order` with each augmented child's
+  parent key and `None` for each original process. `TrainingDataStore.from_collection`
+  fills it automatically.
 - **Breaking:** `RateModule.initial_latent` takes the solve's start time and the usual
   reaction inputs — `initial_latent(self, t0, inputs) -> RAW latent of shape
   (n_latent,)` — instead of the initial physical state vector. It is called once per
