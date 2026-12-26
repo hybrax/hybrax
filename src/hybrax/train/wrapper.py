@@ -291,6 +291,14 @@ class HybridOdeWrapper(eqx.Module):
             loss_module=loss_module,
         )
 
+    @property
+    def _input_names(self) -> tuple[tuple[str, ...], ...]:
+        return (
+            self.modeled_RMC_names,
+            self.modeled_PV_names,
+            self.rhs_ode.name_controlled_PVs,
+        )
+
     # ------ Physical-state RHS (continuous part of the diffrax_callbacks solve) ------
     #
     # Integrates the *physical* state
@@ -360,6 +368,8 @@ class HybridOdeWrapper(eqx.Module):
         RAW_modeled_Inflows_Cin = self.rhs_ode.Cin_modeled_Inflows
 
         inputs = ReactionInputs(
+            _names=self._input_names,
+            _raw=(RAW_RMCs, RAW_PVs, RAW_controlled_PVs),
             SCL_modeled_RMCs=module.scale_modeled_RMCs(RAW_RMCs),
             SCL_modeled_PVs=module.scale_modeled_PVs(RAW_PVs),
             SCL_modeled_V=module.scale_modeled_V(RAW_V),
@@ -480,6 +490,8 @@ class HybridOdeWrapper(eqx.Module):
         RAW_controlled_Outflows_rates = control_rates[n_in:n_flow]
         RAW_controlled_PVs = control_values[n_flow:]
         inputs = ReactionInputs(
+            _names=self._input_names,
+            _raw=(RAW_RMCs, RAW_PVs, RAW_controlled_PVs),
             SCL_modeled_RMCs=module.scale_modeled_RMCs(RAW_RMCs),
             SCL_modeled_PVs=module.scale_modeled_PVs(RAW_PVs),
             SCL_modeled_V=module.scale_modeled_V(RAW_V),

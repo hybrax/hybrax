@@ -128,6 +128,16 @@ The input fields are:
 - `SCL_latent` (`n_latent`): integrated latent state; empty for stateless
   modules.
 
+Named lookup helpers:
+
+- `inputs.raw(name)` returns the physical scalar before scaling or clipping for
+  any modeled RMC, modeled PV, or controlled PV (including `StaticVariable`).
+- `inputs.scaled(name)` returns the matching scalar from `SCL_modeled_RMCs`,
+  `SCL_modeled_PVs`, or `SCL_controlled_PVs`.
+- Names are resolved in Python at trace time using the cross-group uniqueness
+  invariant of `get_process_ordering`. Unknown names and flow names raise
+  `KeyError` (flows are selected explicitly via their cumulative or rate array).
+
 ### `ReactionOutputs`
 
 The output fields are:

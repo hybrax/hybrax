@@ -474,6 +474,11 @@ class ReactionInputs(eqx.Module):
     depletion. Modeled and controlled cumulative-volume and flow-rate axes are
     split into Inflows and Outflows. Inflow-composition matrices are scaled;
     Outflow-retention matrices remain raw dimensionless fractions.
+
+    Use ``inputs.raw("biomass")`` or ``inputs.scaled("temperature")`` for a
+    modeled RMC or a modeled or controlled PV (including static values).
+    Names are resolved in Python at trace time. For flows, select the
+    cumulative or rate array explicitly.
     """
 
     SCL_modeled_RMCs: jax.Array
@@ -497,6 +502,26 @@ class ReactionInputs(eqx.Module):
     SCL_latent: jax.Array = eqx.field(
         default_factory=lambda: jnp.zeros(0, dtype=jnp.float64)
     )
+    _names: tuple[tuple[str, ...], ...] = eqx.field(static=True, default=())
+    _raw: tuple[jax.Array, ...] = ()
+
+    def _lookup(self, name: str, axes: tuple[jax.Array, ...]) -> jax.Array:
+        # get_process_ordering guarantees uniqueness across all three axes.
+        for names, values in zip(self._names, axes):
+            if name in names:
+                return values[names.index(name)]
+        available = [n for names in self._names for n in names]
+        raise KeyError(f"Unknown RMC or PV {name!r}. Available names: {available}")
+
+    def raw(self, name: str) -> jax.Array:
+        """Return the physical value before scaling or clipping."""
+        return self._lookup(name, self._raw)
+
+    def scaled(self, name: str) -> jax.Array:
+        """Return the same scalar as indexing the corresponding SCL array."""
+        return self._lookup(
+            name, (self.SCL_modeled_RMCs, self.SCL_modeled_PVs, self.SCL_controlled_PVs)
+        )
 
 
 class ReactionOutputs(eqx.Module):
@@ -831,11 +856,10 @@ class RateModule(eqx.Module):
         )
 
     def __call__(self, t: jax.Array, inputs: ReactionInputs) -> ReactionOutputs:
-        """Override. Inputs in SCL space; return rates in SCL space.
+        """Override. Return rates in SCL space.
 
-        Use the ``.unscale_*`` helpers when you need RAW physical values for
-        chemistry / FBA / kinetic-law evaluation. Use ``.scale_*`` on the way
-        back out.
+        Use ``inputs.raw(name)`` for individual RMCs or PVs and ``.unscale_*``
+        for whole axes. Use ``.scale_*`` on the way back out.
         """
         raise NotImplementedError
 

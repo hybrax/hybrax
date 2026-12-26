@@ -238,13 +238,12 @@ allocations into biomass and product formation rates. It returns
 Hybrax solves the ODE in scaled units: each quantity is divided by a
 characteristic magnitude so that values in the solve are roughly 1 (see
 [Scaling](../train/scaling.md)). Names starting with `SCL_` hold scaled values.
-The module therefore receives scaled inputs and converts them back to physical
-units with its `unscale_*` helpers:
+When the module needs physical units, it reads individual variables directly
+with `inputs.raw(name)` and unscales the latent axis with `unscale_latent`:
 
-- `unscale_modeled_RMCs` for the reactor medium components (RMCs): biomass,
-  glycerol, and product.
-- `unscale_controlled_PVs` for the controlled process variables (PVs): here
-  only temperature.
+- `inputs.raw("biomass")`, `inputs.raw("glycerol")`, and
+  `inputs.raw("product")` for the reactor medium components (RMCs).
+- `inputs.raw("temperature")` for the controlled process variable (PV).
 - `unscale_latent` for the generation count.
 
 It computes the rates in physical units and converts them back to scaled units
@@ -425,10 +424,8 @@ training setup, after `estimate_all_scales`. The hook receives keyword
 arguments: the training collection, the run config, the target and process
 names, a random seed, and the scales as `SCALE_*` keywords. A mechanistic model
 needs no random initialization, so this hook discards the arguments it does not
-use. It looks up the positions of biomass, glycerol, product, and temperature
-in the state and control vectors, converts the starting values in
-`NEUTRAL_INITIAL` to raw parameters, and passes the scales on to the module.
-The module holds the scales for the rest of the run.
+use. It converts the starting values in `NEUTRAL_INITIAL` to raw parameters and
+passes the scales on to the module, which holds them for the rest of the run.
 
 ```{literalinclude} ../../../examples/gallery_optfed/custom.py
 :language: python
@@ -436,8 +433,7 @@ The module holds the scales for the rest of the run.
 ```
 
 `raw_parameters` is declared with `trainable_field()`, so the optimizer updates
-it. Array fields without this tag stay frozen. The index fields are static
-integers rather than arrays, so they are not trained either.
+it. Array fields without this tag stay frozen.
 
 The complete implementation, including the other hooks, is shown below.
 

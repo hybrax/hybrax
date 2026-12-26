@@ -1507,6 +1507,85 @@ def test_wrapper_supports_modeled_pv():
     assert jnp.allclose(ratio, 0.5 * t_eval, atol=1e-3)
 
 
+class NamedInputsModule(RateModule):
+    """Expose the same named values through both wrapper paths."""
+
+    def __call__(self, t, inputs):
+        names = ("biomass", "ratio", "temperature", "g0")
+        values = jnp.array(
+            [inputs.raw(name) for name in names]
+            + [inputs.scaled(name) for name in names]
+        )
+        return ReactionOutputs(
+            SCL_modeled_ReactionOde_rates=jnp.zeros(2),
+            SCL_modeled_Inflows_rates=jnp.zeros(0),
+            SCL_modeled_Outflows_rates=jnp.zeros(0),
+            SCL_latent_derivative=values,
+            auxiliary={"values": values, "features": self.input_features(t, inputs)},
+        )
+
+
+def test_named_inputs_raw_and_scaled_under_jit():
+    process = _make_modeled_pv_process()
+    process.process_variables["temperature"] = ProcessVariable(
+        "temperature", "K", True, TimeSeries(times=[0.0, 2.0], values=[300.0, 304.0])
+    )
+    process.process_variables["g0"] = ProcessVariable(
+        "g0", "-", True, StaticVariable(12.0)
+    )
+    controls = ControlsStore.from_collection(
+        BioProcessCollection(processes={"p1": process})
+    ).get_controls("p1")
+    scales = _derive_unit_scale_kwargs(process, controls)
+    scales.update(
+        SCALE_modeled_RMCs=jnp.array([2.0]),
+        SCALE_modeled_PVs=jnp.array([4.0]),
+        SCALE_controlled_PVs=AffineScaler(
+            jnp.array([3.0, 2.0]), jnp.array([6.0, 300.0])
+        ),
+        SCALE_latent=jnp.ones(8),
+    )
+    wrapper = HybridOdeWrapper.from_process(
+        process=process, controls=controls, reaction_module=NamedInputsModule(**scales)
+    )
+    times = jnp.array([0.0, 1.0])
+    states = jnp.array([[-2.0, 8.0, 1.0] + [0.0] * 8, [6.0, 4.0, 1.0] + [0.0] * 8])
+    expected = [
+        [-2, 8, 300, 12, -1, 2, 0, 2],
+        [6, 4, 302, 12, 3, 1, 1, 2],
+    ]
+    rhs = jax.jit(jax.vmap(wrapper.physical_rhs))(times, states)
+    saved = jax.jit(jax.vmap(wrapper.physical_save_outputs))(times, states)
+    np.testing.assert_allclose(rhs[:, -8:], expected)
+    np.testing.assert_allclose(saved.auxiliary["values"], expected)
+    np.testing.assert_allclose(
+        saved.auxiliary["features"], [[-1, 2, 1, 2, 0], [3, 1, 1, 2, 1]]
+    )
+
+    def total(state):
+        return wrapper.physical_rhs(0.0, state)[-8:].sum()
+
+    np.testing.assert_allclose(jax.jit(jax.grad(total))(states[0])[:3], [1.5, 1.25, 0])
+
+
+@pytest.mark.parametrize("lookup,name", [("raw", "missing"), ("scaled", "feed_A")])
+def test_named_inputs_reject_unknown_names_and_flows(lookup, name):
+    class InvalidLookup(ConstantReactionModule):
+        def __call__(self, t, inputs):
+            getattr(inputs, lookup)(name)
+            return super().__call__(t, inputs)
+
+    process = _make_single_species_process()
+    controls = ControlsStore.from_collection(
+        BioProcessCollection(processes={"p1": process})
+    ).get_controls("p1")
+    wrapper = _build_wrapper(
+        process, controls, InvalidLookup(jnp.zeros(1), jnp.zeros(0))
+    )
+    with pytest.raises(KeyError, match=f"Unknown RMC or PV '{name}'.*biomass"):
+        wrapper.physical_rhs(0.0, jnp.ones(2))
+
+
 class ControlInputsEchoModule(ConstantReactionModule):
     """Expose reaction time and control inputs as latent derivatives and saves."""
 

@@ -64,7 +64,7 @@ trainer and loss module all read them off it.
 
 ## What you get in `ReactionInputs`
 
-Everything is in SCL space. Stop guessing at shapes, ask:
+Every field is in SCL space. Stop guessing at shapes, ask:
 
 ```python
 hxt.print_reaction_schema(wrapper)
@@ -88,6 +88,19 @@ prints the same table before any training. There is a worked example in
 
 `t` is passed separately. Most models ignore it: an explicit time dependence is a model
 that knows what hour it is, which is rarely what you mean.
+
+For individual modeled RMCs, modeled PVs, or controlled PVs (including static
+values), look them up by biological name instead of storing integer indices:
+
+```python
+S = inputs.raw("glucose")             # physical value, before scaling or clipping
+T_scl = inputs.scaled("temperature")  # same scalar as indexing SCL_controlled_PVs
+```
+
+Names are resolved in Python at trace time, so they lower to the same compiled
+code as integer indexing. Unknown names raise `KeyError`. Flows are not looked
+up by name because a flow can mean either a cumulative volume or a flow rate;
+index the `SCL_*_cumulative` or `SCL_*_rates` arrays explicitly.
 
 ## What you must return
 
@@ -129,14 +142,14 @@ units. A network trained to emit SCL rates returns them directly; if you *also* 
 `scale_*` helper on that output, your rates are off by the scale factor: with no error,
 just a model that will not fit.
 
-When you *do* need physical units (a Monod term with a real `K_s` in g/L, say) unscale
-the inputs, compute in RAW, then scale the result back:
+When you *do* need physical units (a Monod term with a real `K_s` in g/L, say),
+read named scalars with `inputs.raw(name)` (or unscale a whole axis with
+`self.unscale_*`), compute in RAW, then scale the result back:
 
 ```python
 def __call__(self, t, inputs):
     del t
-    RAW = self.unscale_modeled_RMCs(inputs.SCL_modeled_RMCs)
-    S = RAW[1]                                   # glucose, g/L
+    S = inputs.raw("glucose")                    # glucose, g/L
     mu = self.mu_max * S / (self.K_s + S)        # honest physical units
     RAW_rates = jnp.array([mu, -mu / self.Y_xs, self.alpha * mu])
     return ReactionOutputs(

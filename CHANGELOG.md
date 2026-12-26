@@ -48,6 +48,13 @@ public API; such entries are marked **Breaking**.
   runs during `hybrax prepare` after augmentation and before validation, also when
   `prepare.augmentation` is unset. It can edit parents and augmented children, for
   example to attach a control that depends on where a window child starts.
+- Named input lookups on `ReactionInputs`: `inputs.raw(name)` returns the unclipped
+  physical scalar before scaling and `inputs.scaled(name)` returns the scaled scalar
+  for any modeled RMC, modeled PV, or controlled PV (including `StaticVariable`),
+  resolved at trace time without storing integer indices. Unknown names and flows
+  raise `KeyError`. `inputs.raw(name)` reads the raw value directly instead of
+  round-tripping through `scale` and `unscale`, which can shift adaptive ODE solves
+  at solver-tolerance level compared with manually unscaling `SCL_*`.
 
 ### Changed
 

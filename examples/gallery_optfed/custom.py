@@ -1,12 +1,10 @@
 """Reduced OptFed kinetics for direct concentration-trajectory fitting."""
 
 import diffrax
-import equinox as eqx
 import jax
 import jax.numpy as jnp
 import numpy as np
 
-from hybrax.format.mechanistic import build_rhs_ode
 from hybrax.train import EstimatedScales, RateModule, ReactionOutputs, trainable_field
 
 R = 8.314  # J/(mol K)
@@ -99,10 +97,6 @@ class OptFedReactionModule(RateModule):
     """Eleven bounded kinetic parameters and one latent generation state."""
 
     raw_parameters: dict = trainable_field()
-    i_biomass: int = eqx.field(static=True)
-    i_glycerol: int = eqx.field(static=True)
-    i_product: int = eqx.field(static=True)
-    i_temperature: int = eqx.field(static=True)
 
     def __init__(self, **kwargs):
         super().__init__(SCALE_latent=jnp.ones(1), **kwargs)
@@ -112,16 +106,14 @@ class OptFedReactionModule(RateModule):
         return _map_bounds(_from_raw, self.raw_parameters)
 
     def __call__(self, _t, inputs):
-        states = self.unscale_modeled_RMCs(inputs.SCL_modeled_RMCs)
-        biomass = jnp.maximum(states[self.i_biomass], 1e-8)
-        glycerol = jnp.maximum(states[self.i_glycerol], 0.0)
-        product = jnp.maximum(states[self.i_product], 0.0)
+        biomass = jnp.maximum(inputs.raw("biomass"), 1e-8)
+        glycerol = jnp.maximum(inputs.raw("glycerol"), 0.0)
+        product = jnp.maximum(inputs.raw("product"), 0.0)
         active_biomass = jnp.maximum(biomass - product, 0.0)
         product_biomass = product / biomass
         generations = jnp.maximum(self.unscale_latent(inputs.SCL_latent)[0], 0.0)
 
-        controls = self.unscale_controlled_PVs(inputs.SCL_controlled_PVs)
-        temperature = controls[self.i_temperature]
+        temperature = inputs.raw("temperature")
         p = self.parameters
 
         uptake = p["uptake_max"]
@@ -168,17 +160,9 @@ def build_reaction_module(
     **scale_kwargs,
 ):
     """Build the eleven-parameter model from neutral physical values."""
-    del config, target_names, process_names, seed
-    process = next(iter(training_parent_collection.processes.values()))
-    rhs = build_rhs_ode(process)
-    states = rhs.name_modeled_RMCs
-    controls = rhs.name_controlled_PVs
+    del training_parent_collection, config, target_names, process_names, seed
     return OptFedReactionModule(
         raw_parameters=_map_bounds(_to_raw, NEUTRAL_INITIAL),
-        i_biomass=states.index("biomass"),
-        i_glycerol=states.index("glycerol"),
-        i_product=states.index("product"),
-        i_temperature=controls.index("temperature"),
         **scale_kwargs,
     )
 
