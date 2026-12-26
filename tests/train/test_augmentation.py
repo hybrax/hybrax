@@ -2090,6 +2090,59 @@ def test_transform_augmented_child_runs_for_every_finished_child(config):
     assert parent.constants["g0"].values.value == 0.0
 
 
+def test_transform_augmented_child_result_replaces_the_child():
+    """A hook returning a new object, not the one it was given, is honoured."""
+    collection = _collection_with_constant(_window_collection())
+    returned = {}
+
+    def hook(*, child, parent, config):
+        del parent, config
+        replacement = replace(child, metadata=deepcopy(child.metadata))
+        returned[child.metadata.name] = replacement
+        return replacement
+
+    augment_process_collection(
+        collection,
+        _window_config(n_children_per_process=2, window_fraction=0.5),
+        None,
+        hook,
+    )
+
+    children = _children(collection)
+    assert len(children) == 2
+    for child in children:
+        assert child is returned[child.metadata.name]
+        assert child.parent_process == "p1"
+
+
+def test_transform_augmented_child_sees_augment_state_values_results():
+    """The per-child hook runs after the per-state hook, on its values."""
+    collection = _collection_with_constant(_window_collection())
+    seen = {}
+
+    def augment_state_values(*, augmented_values, state_name, child_name, **_kwargs):
+        del state_name
+        return np.full_like(augmented_values, 7.0 + len(child_name))
+
+    def hook(*, child, parent, config):
+        del parent, config
+        seen[child.metadata.name] = np.asarray(
+            _state_series(child, "biomass").values
+        ).copy()
+        return child
+
+    augment_process_collection(
+        collection,
+        _window_config(n_children_per_process=2, window_fraction=0.5),
+        augment_state_values,
+        hook,
+    )
+
+    for child in _children(collection):
+        expected = 7.0 + len(child.metadata.name)
+        np.testing.assert_array_equal(seen[child.metadata.name], expected)
+
+
 def test_transform_augmented_child_runs_before_the_collection_hook(tmp_path):
     custom_py = _write_custom_module(
         tmp_path,
@@ -2176,14 +2229,26 @@ def test_invalid_child_hook_result_fails_prepare(tmp_path, hook_lines, error, me
 
 
 @pytest.mark.parametrize(
-    ("window_fraction", "with_hook", "expect_log"),
-    [(0.5, False, True), (0.5, True, False), (1.0, False, False)],
-    ids=["mid-run-no-hook", "mid-run-with-hook", "full-run-no-hook"],
+    ("window_fraction", "with_hook", "with_constant", "expect_log"),
+    [
+        (0.5, False, True, True),
+        (0.5, True, True, False),
+        (1.0, False, True, False),
+        (0.5, False, False, False),
+    ],
+    ids=[
+        "mid-run-no-hook",
+        "mid-run-with-hook",
+        "full-run-no-hook",
+        "mid-run-no-constants",
+    ],
 )
 def test_mid_run_children_without_a_hook_log_their_inherited_constants(
-    caplog, window_fraction, with_hook, expect_log
+    caplog, window_fraction, with_hook, with_constant, expect_log
 ):
-    collection = _collection_with_constant(_window_collection())
+    collection = _window_collection()
+    if with_constant:
+        collection = _collection_with_constant(collection)
     config = _window_config(n_children_per_process=4, window_fraction=window_fraction)
     hook = (lambda *, child, parent, config: child) if with_hook else None
 

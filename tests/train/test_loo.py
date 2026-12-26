@@ -1322,7 +1322,6 @@ def test_run_seed_reaches_fold_config_and_provenance(monkeypatch, tmp_path):
             training_data=object(),
             scales=object(),
             training_parent_collection=object(),
-            augmentation_parents=(None, None, None),
         ),
     )
     captured = {}

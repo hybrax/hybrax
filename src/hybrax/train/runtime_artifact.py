@@ -119,9 +119,9 @@ class RuntimeArtifact:
     """One fold's loaded runtime inputs.
 
     ``training_parent_collection`` is already filtered to the parents represented
-    by ``fold.train``; ``augmentation_parents`` is the canonical full mapping,
-    read off ``training_data``, so consumers can re-derive that selection
-    instead of trusting the filtered collection's own keys.
+    by ``fold.train``. ``training_data.augmentation_parents`` is the canonical
+    full mapping, so consumers can re-derive that selection instead of trusting
+    the filtered collection's own keys.
     """
 
     identity: str
@@ -129,11 +129,6 @@ class RuntimeArtifact:
     scales: EstimatedScales
     fold: RuntimeArtifactFold
     training_parent_collection: BioProcessCollection
-
-    @property
-    def augmentation_parents(self) -> tuple[str | None, ...]:
-        """Each process's parent (``None`` for an original); see the store."""
-        return self.training_data.augmentation_parents
 
 
 @dataclass(frozen=True)

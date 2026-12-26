@@ -511,7 +511,7 @@ class HybridOdeWrapper(eqx.Module):
         :meth:`initial_physical_state_from_raw` (which passes an empty
         ``SCL_latent``: there is no latent state yet). The module sees the
         unclipped RMCs. ``y_phys`` may be the physical block alone; only its
-        leading physical entries are read.
+        leading physical entries are read, and only those reach the controls.
         """
         module = self.reaction_module
         n_RMCs = len(self.modeled_RMC_names)
@@ -531,7 +531,7 @@ class HybridOdeWrapper(eqx.Module):
             cumulative_start + n_Inflows : n_phys
         ]
 
-        control_values, control_rates = self.controls.evaluate(control_t, y_phys)
+        control_values, control_rates = self.controls.evaluate(control_t, RAW_phys)
         n_in = self.n_controlled_Inflows
         n_flow = n_in + self.n_controlled_Outflows
         RAW_controlled_Inflows_cumulative = control_values[:n_in]

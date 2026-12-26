@@ -942,6 +942,30 @@ def test_stateless_solve_skips_latent_initialization():
     assert jnp.array_equal(wrapper.initial_physical_state_from_raw(0.0, y0), y0)
 
 
+class _ScalarLatentModule(LatentEchoReactionModule):
+    """Returns a scalar where the solve needs a ``(n_latent,)`` vector."""
+
+    def initial_latent(self, t0, inputs):
+        del t0, inputs
+        return jnp.asarray(1.5)
+
+
+def test_initial_latent_return_shape_is_checked():
+    """A scalar return is the common mistake; name it instead of failing in JAX."""
+    process = _make_single_species_process()
+    controls = ControlsStore.from_collection(
+        BioProcessCollection(processes={"p1": process}, metadata={})
+    ).get_controls("p1")
+    module = _ScalarLatentModule(
+        initial_h0=jnp.asarray([7.0, 8.0]),
+        SCALE_latent=jnp.asarray([2.0, 4.0]),
+    )
+    wrapper = _build_wrapper(process, controls, module)
+
+    with pytest.raises(ValueError, match=r"initial_latent returned shape \(\).*\(2,\)"):
+        wrapper.initial_physical_state_from_raw(0.0, jnp.asarray([1.0, 2.0]))
+
+
 def test_wrapper_rhs_appends_latent_derivative_without_physical_transport():
     process = _make_single_species_process(feed_rate=0.2)
     controls = ControlsStore.from_collection(

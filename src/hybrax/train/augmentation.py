@@ -74,7 +74,9 @@ def starts_after(child_start: float, parent_start: float) -> bool:
     run. Measurement timestamps a few ULP off a process's ``time_axis.start``
     are ordinary, and a child cut at one of them has no history to miss.
     """
-    return child_start > parent_start and not _times_match(child_start, parent_start)
+    return bool(child_start > parent_start) and not _times_match(
+        child_start, parent_start
+    )
 
 
 def _rng(seed: int, *identity: object) -> np.random.Generator:
