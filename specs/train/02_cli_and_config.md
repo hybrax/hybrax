@@ -247,7 +247,7 @@ module is imported with `load_custom_module`. A custom typed config object is
 produced by an optional `get_custom_config(raw_custom, config)` and reaches every
 hook as `config.custom`.
 
-There are **7 `get_hook` hooks**. The optional `get_custom_config` setup adapter
+There are **10 `get_hook` hooks**. The optional `get_custom_config` setup adapter
 is invoked separately before them. Stage = when a hook fires (`prepare` vs
 `train`).
 
@@ -255,11 +255,14 @@ is invoked separately before them. Stage = when a hook fires (`prepare` vs
 |---|---|---|
 | [`transform_process_collection`](#transform_process_collection) | prepare | `default_transform_process_collection` |
 | [`augment_state_values`](#augment_state_values) | prepare | none |
+| [`transform_augmented_child`](#transform_augmented_child) | prepare | none |
+| `transform_augmented_process_collection` | prepare | none |
 | [`estimate_all_scales`](#estimate_all_scales) | train | none (no scaling) |
 | [`build_reaction_module`](#build_reaction_module) | train | `default_build_reaction_module` |
 | [`build_loss_module`](#build_loss_module) | train | `default_build_loss_module` |
 | [`build_learning_rate`](#build_learning_rate) | train | none |
 | [`build_optimizer`](#build_optimizer) | train | none |
+| `build_solver` | train, prediction | `diffrax.Tsit5()` |
 
 ### `transform_process_collection`
 
@@ -307,6 +310,28 @@ def augment_state_values(*, base_values, augmented_values, **_):
         return base_values
     return augmented_values
 ```
+
+### `transform_augmented_child`
+
+```python
+def transform_augmented_child(*, child, parent, config):
+    return child
+```
+
+Optionally adjust one generated augmented child. The hook runs once per child —
+full-run, window and `points: "measurements"` children alike — after every state
+value of that child is set, including any `augment_state_values` result, and
+before the child enters the collection. `parent` is the process the child came
+from, for reading only: it is not copied per child, so a change to it reaches
+every later child of that parent. The hook must return an `AugmentedBioProcess`
+whose `parent_process` and `metadata.name` are the ones augmentation gave the
+child; anything else raises. The hook runs only when defined in `custom.py`.
+
+Its purpose is a value that depends on where the child starts, which
+`crop_process` otherwise copies unchanged from the parent — a constant such as
+the generations completed before the window. When children really start after
+their parent and no such hook is defined, augmentation logs one `INFO` line per
+prepare run naming the constants they inherit.
 
 ### `estimate_all_scales`
 

@@ -47,7 +47,7 @@ Read in this order:
 
 ## `custom.py` hooks at a glance
 
-The seven `get_hook` hooks you can define in `custom.py`. A missing hook falls
+The ten `get_hook` hooks you can define in `custom.py`. A missing hook falls
 back to its default. The optional `get_custom_config(raw_custom, config)` setup
 adapter is invoked separately before the hooks. Full per-hook write-ups
 (signature, behavior, defaults) are in
@@ -57,11 +57,14 @@ adapter is invoked separately before the hooks. Full per-hook write-ups
 |---|---|---|---|
 | [`transform_process_collection`](02_cli_and_config.md#transform_process_collection) | prepare | `(collection, config) -> collection` | no-op |
 | [`augment_state_values`](02_cli_and_config.md#augment_state_values) | prepare | `(*, parent_name, child_name, state_name, times, base_values, augmented_values, config) -> ndarray` | none |
+| [`transform_augmented_child`](02_cli_and_config.md#transform_augmented_child) | prepare | `(*, child, parent, config) -> child` | none |
+| `transform_augmented_process_collection` | prepare | `(collection, config) -> collection` | none |
 | [`estimate_all_scales`](02_cli_and_config.md#estimate_all_scales) | train | `(runtime_data, target_names, config) -> EstimatedScales` | none (ones) |
 | [`build_reaction_module`](02_cli_and_config.md#build_reaction_module) | train | `(*, target_names, process_names, config, seed, training_parent_collection, **scale_kwargs) -> RateModule` | `DefaultReactionModule` |
 | [`build_loss_module`](02_cli_and_config.md#build_loss_module) | train | `(*, target_names, process_names, config, seed, training_parent_collection) -> UserLossModule` | `DefaultLossModule` |
 | [`build_learning_rate`](02_cli_and_config.md#build_learning_rate) | train | `(custom_cfg, train_cfg, total_updates) -> float \| optax.Schedule` | none |
 | [`build_optimizer`](02_cli_and_config.md#build_optimizer) | train | `(custom_cfg, train_cfg) -> optax.GradientTransformation` | none |
+| `build_solver` | train, prediction | `(custom_module, custom_cfg) -> diffrax.AbstractSolver` | `diffrax.Tsit5()` |
 
 `runtime_data` is a collection-free `RuntimeDataContext` containing the prepared
 training and control stores plus the numeric source traces needed by scale hooks.
