@@ -4,7 +4,7 @@ reaction module.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, NamedTuple
 
 import equinox as eqx
 import jax
@@ -39,6 +39,26 @@ class SaveOutputs(eqx.Module):
     RAW_modeled_Inflows_rates: jax.Array
     RAW_modeled_Outflows_rates: jax.Array
     auxiliary: dict[str, jax.Array] | None = None
+
+
+class _ReactionEvaluation(NamedTuple):
+    """RAW state slices, controls and rates from one reaction-module call.
+
+    Returned by ``HybridOdeWrapper._evaluate_reaction``. ``RAW_RMCs`` is
+    unclipped; ``physical_rhs`` applies the ``RhsOde`` safety clip itself.
+    """
+
+    RAW_phys: jax.Array
+    RAW_RMCs: jax.Array
+    RAW_PVs: jax.Array
+    RAW_V: jax.Array
+    RAW_controlled_Inflows_rates: jax.Array
+    RAW_controlled_Outflows_rates: jax.Array
+    RAW_controlled_PVs: jax.Array
+    RAW_modeled_ReactionOde_rates: jax.Array
+    RAW_modeled_Inflows_rates: jax.Array
+    RAW_modeled_Outflows_rates: jax.Array
+    outputs: ReactionOutputs
 
 
 def _normalize_auxiliary_outputs(
@@ -332,116 +352,35 @@ class HybridOdeWrapper(eqx.Module):
         values leak into the accepted state at t1 and its gradients. Clipping
         holds the controls (values and rates) at their t0/t1 values instead.
         """
-        module = self.reaction_module
-        n_RMCs = len(self.modeled_RMC_names)
-        n_PVs = len(self.modeled_PV_names)
-        n_Inflows = len(self.modeled_Inflow_names)
-        n_Outflows = len(self.modeled_Outflow_names)
-        n_phys = n_RMCs + n_PVs + 1 + n_Inflows + n_Outflows
         dtype = y_phys.dtype
         t_arr = jnp.asarray(t, dtype=dtype)
         control_t = t_arr if control_time is None else jnp.asarray(control_time, dtype)
-
-        RAW_phys = y_phys[:n_phys]
-        RAW_RMCs = RAW_phys[:n_RMCs]
-        RAW_PVs = RAW_phys[n_RMCs : n_RMCs + n_PVs]
-        RAW_V = RAW_phys[n_RMCs + n_PVs]
-        cumulative_start = n_RMCs + n_PVs + 1
-        RAW_modeled_Inflows_cumulative = RAW_phys[
-            cumulative_start : cumulative_start + n_Inflows
-        ]
-        RAW_modeled_Outflows_cumulative = RAW_phys[
-            cumulative_start + n_Inflows : n_phys
-        ]
-        RAW_latent = y_phys[n_phys:]
-        RAW_RMC_rhs = jnp.maximum(RAW_RMCs, 0.0)
-
-        control_values, control_rates = self.controls.evaluate(control_t, y_phys)
-        n_in = self.n_controlled_Inflows
-        n_flow = n_in + self.n_controlled_Outflows
-        RAW_controlled_Inflows_cumulative = control_values[:n_in]
-        RAW_controlled_Inflows_rates = control_rates[:n_in]
-        RAW_controlled_Outflows_cumulative = control_values[n_in:n_flow]
-        RAW_controlled_Outflows_rates = control_rates[n_in:n_flow]
-        RAW_controlled_PVs = control_values[n_flow:]
-        RAW_controlled_Inflows_Cin = self.rhs_ode.Cin_controlled_Inflows
-        RAW_modeled_Inflows_Cin = self.rhs_ode.Cin_modeled_Inflows
-
-        inputs = ReactionInputs(
-            _names=self._input_names,
-            _raw=(RAW_RMCs, RAW_PVs, RAW_controlled_PVs),
-            SCL_modeled_RMCs=module.scale_modeled_RMCs(RAW_RMCs),
-            SCL_modeled_PVs=module.scale_modeled_PVs(RAW_PVs),
-            SCL_modeled_V=module.scale_modeled_V(RAW_V),
-            SCL_modeled_Inflows_cumulative=module.scale_modeled_Inflows_cumulative(
-                RAW_modeled_Inflows_cumulative
-            ),
-            SCL_modeled_Outflows_cumulative=module.scale_modeled_Outflows_cumulative(
-                RAW_modeled_Outflows_cumulative
-            ),
-            SCL_controlled_Inflows_cumulative=module.scale_controlled_Inflows_cumulative(
-                RAW_controlled_Inflows_cumulative
-            ),
-            SCL_controlled_Inflows_rates=module.scale_controlled_Inflows_rates(
-                RAW_controlled_Inflows_rates
-            ),
-            SCL_controlled_Inflows_Cin=module.scale_controlled_Inflows_Cin(
-                RAW_controlled_Inflows_Cin
-            ),
-            SCL_controlled_Outflows_cumulative=(
-                module.scale_controlled_Outflows_cumulative(
-                    RAW_controlled_Outflows_cumulative
-                )
-            ),
-            SCL_controlled_Outflows_rates=module.scale_controlled_Outflows_rates(
-                RAW_controlled_Outflows_rates
-            ),
-            SCL_controlled_PVs=module.scale_controlled_PVs(RAW_controlled_PVs),
-            SCL_modeled_Inflows_Cin=module.scale_modeled_Inflows_Cin(
-                RAW_modeled_Inflows_Cin
-            ),
-            RAW_controlled_Outflows_retention=(
-                self.rhs_ode.retention_controlled_Outflows
-            ),
-            RAW_modeled_Outflows_retention=self.rhs_ode.retention_modeled_Outflows,
-            SCL_latent=module.scale_latent(RAW_latent),
-        )
-        outputs = _validate_reaction_output_shapes(
-            module, with_static_indexing(module)(t_arr, inputs)
-        )
-        RAW_bio_rates = module.unscale_modeled_ReactionOde_rates(
-            jnp.asarray(outputs.SCL_modeled_ReactionOde_rates, dtype=dtype)
-        )
-        RAW_modeled_Inflows_rates = module.unscale_modeled_Inflows_rates(
-            jnp.asarray(outputs.SCL_modeled_Inflows_rates, dtype=dtype)
-        )
-        RAW_modeled_Outflows_rates = module.unscale_modeled_Outflows_rates(
-            jnp.asarray(outputs.SCL_modeled_Outflows_rates, dtype=dtype)
-        )
+        ev = self._evaluate_reaction(t_arr, y_phys, control_t)
 
         # RhsOde state c = [RMCs | PVs | V]; PVs pass through unclipped (they need
         # not be non-negative). RhsOde owns continuous feed transport and dilution.
-        RAW_RMCs_PVs_V = jnp.concatenate([RAW_RMC_rhs, RAW_PVs, RAW_V[None]])
+        RAW_RMC_rhs = jnp.maximum(ev.RAW_RMCs, 0.0)
+        RAW_RMCs_PVs_V = jnp.concatenate([RAW_RMC_rhs, ev.RAW_PVs, ev.RAW_V[None]])
         RAW_u = jnp.concatenate(
             [
-                RAW_controlled_Inflows_rates,
-                RAW_controlled_Outflows_rates,
-                RAW_controlled_PVs,
+                ev.RAW_controlled_Inflows_rates,
+                ev.RAW_controlled_Outflows_rates,
+                ev.RAW_controlled_PVs,
             ]
         )
         RAW_d_dt = self.rhs_ode(
             RAW_RMCs_PVs_V,
-            RAW_bio_rates,
+            ev.RAW_modeled_ReactionOde_rates,
             RAW_u,
-            RAW_modeled_Inflows_rates,
-            RAW_modeled_Outflows_rates,
+            ev.RAW_modeled_Inflows_rates,
+            ev.RAW_modeled_Outflows_rates,
             self.controls.min_V,
         )
         RAW_d_phys_dt = jnp.concatenate(
-            [RAW_d_dt, RAW_modeled_Inflows_rates, RAW_modeled_Outflows_rates]
+            [RAW_d_dt, ev.RAW_modeled_Inflows_rates, ev.RAW_modeled_Outflows_rates]
         )
-        RAW_d_latent_dt = module.SCALE_latent.unscale_derivative(
-            jnp.asarray(outputs.SCL_latent_derivative, dtype=dtype)
+        RAW_d_latent_dt = self.reaction_module.SCALE_latent.unscale_derivative(
+            jnp.asarray(ev.outputs.SCL_latent_derivative, dtype=dtype)
         )
         return jnp.concatenate([RAW_d_phys_dt, RAW_d_latent_dt])
 
@@ -461,13 +400,49 @@ class HybridOdeWrapper(eqx.Module):
     ) -> SaveOutputs:
         """``SaveOutputs`` computed from the physical state (for loss/exports)."""
         module = self.reaction_module
+        t_arr = jnp.asarray(t, dtype=y_phys.dtype)
+        ev = self._evaluate_reaction(t_arr, y_phys, t_arr)
+        auxiliary = _normalize_auxiliary_outputs(getattr(ev.outputs, "auxiliary", None))
+        if module.n_latent > 0 and module.latent_observables:
+            missing = [
+                name
+                for name in module.latent_observables
+                if auxiliary is None or name not in auxiliary
+            ]
+            if missing:
+                raise ValueError(
+                    "Latent observables must be emitted via "
+                    "ReactionOutputs.auxiliary during the solve; missing: "
+                    f"{missing}"
+                )
+        return SaveOutputs(
+            SCL_states=module.scale_state(ev.RAW_phys),
+            RAW_V_export=ev.RAW_V,
+            RAW_V=ev.RAW_V,
+            RAW_modeled_ReactionOde_rates=ev.RAW_modeled_ReactionOde_rates,
+            RAW_modeled_Inflows_rates=ev.RAW_modeled_Inflows_rates,
+            RAW_modeled_Outflows_rates=ev.RAW_modeled_Outflows_rates,
+            auxiliary=auxiliary,
+        )
+
+    def _evaluate_reaction(
+        self, t_arr: jax.Array, y_phys: jax.Array, control_t: jax.Array
+    ) -> _ReactionEvaluation:
+        """Call the reaction module at one RAW state and unscale its rates.
+
+        Single place that slices ``y_phys``, evaluates the controls at
+        ``control_t``, assembles ``ReactionInputs`` and validates the module's
+        output shapes, so ``physical_rhs`` and ``physical_save_outputs`` cannot
+        drift apart. The module sees ``t_arr`` and the unclipped RMCs.
+        """
+        module = self.reaction_module
         n_RMCs = len(self.modeled_RMC_names)
         n_PVs = len(self.modeled_PV_names)
         n_Inflows = len(self.modeled_Inflow_names)
         n_Outflows = len(self.modeled_Outflow_names)
         n_phys = n_RMCs + n_PVs + 1 + n_Inflows + n_Outflows
         dtype = y_phys.dtype
-        t_arr = jnp.asarray(t, dtype=dtype)
+
         RAW_phys = y_phys[:n_phys]
         RAW_RMCs = RAW_phys[:n_RMCs]
         RAW_PVs = RAW_phys[n_RMCs : n_RMCs + n_PVs]
@@ -481,7 +456,7 @@ class HybridOdeWrapper(eqx.Module):
         ]
         RAW_latent = y_phys[n_phys:]
 
-        control_values, control_rates = self.controls.evaluate(t_arr, y_phys)
+        control_values, control_rates = self.controls.evaluate(control_t, y_phys)
         n_in = self.n_controlled_Inflows
         n_flow = n_in + self.n_controlled_Outflows
         RAW_controlled_Inflows_cumulative = control_values[:n_in]
@@ -489,6 +464,7 @@ class HybridOdeWrapper(eqx.Module):
         RAW_controlled_Outflows_cumulative = control_values[n_in:n_flow]
         RAW_controlled_Outflows_rates = control_rates[n_in:n_flow]
         RAW_controlled_PVs = control_values[n_flow:]
+
         inputs = ReactionInputs(
             _names=self._input_names,
             _raw=(RAW_RMCs, RAW_PVs, RAW_controlled_PVs),
@@ -528,46 +504,27 @@ class HybridOdeWrapper(eqx.Module):
             RAW_modeled_Outflows_retention=self.rhs_ode.retention_modeled_Outflows,
             SCL_latent=module.scale_latent(RAW_latent),
         )
-        outputs = _validate_reaction_output_shapes(module, module(t_arr, inputs))
-        RAW_bio_rates = module.unscale_modeled_ReactionOde_rates(
-            jnp.asarray(outputs.SCL_modeled_ReactionOde_rates, dtype=dtype)
+        outputs = _validate_reaction_output_shapes(
+            module, with_static_indexing(module)(t_arr, inputs)
         )
-        RAW_modeled_Inflows_rates = module.unscale_modeled_Inflows_rates(
-            jnp.asarray(outputs.SCL_modeled_Inflows_rates, dtype=dtype)
-        )
-        RAW_modeled_Outflows_rates = module.unscale_modeled_Outflows_rates(
-            jnp.asarray(outputs.SCL_modeled_Outflows_rates, dtype=dtype)
-        )
-        RAW_state = jnp.concatenate(
-            [
-                RAW_RMCs,
-                RAW_PVs,
-                RAW_V[None],
-                RAW_modeled_Inflows_cumulative,
-                RAW_modeled_Outflows_cumulative,
-            ]
-        )
-        auxiliary = _normalize_auxiliary_outputs(getattr(outputs, "auxiliary", None))
-        if module.n_latent > 0 and module.latent_observables:
-            missing = [
-                name
-                for name in module.latent_observables
-                if auxiliary is None or name not in auxiliary
-            ]
-            if missing:
-                raise ValueError(
-                    "Latent observables must be emitted via "
-                    "ReactionOutputs.auxiliary during the solve; missing: "
-                    f"{missing}"
-                )
-        return SaveOutputs(
-            SCL_states=module.scale_state(RAW_state),
-            RAW_V_export=RAW_V,
+        return _ReactionEvaluation(
+            RAW_phys=RAW_phys,
+            RAW_RMCs=RAW_RMCs,
+            RAW_PVs=RAW_PVs,
             RAW_V=RAW_V,
-            RAW_modeled_ReactionOde_rates=RAW_bio_rates,
-            RAW_modeled_Inflows_rates=RAW_modeled_Inflows_rates,
-            RAW_modeled_Outflows_rates=RAW_modeled_Outflows_rates,
-            auxiliary=auxiliary,
+            RAW_controlled_Inflows_rates=RAW_controlled_Inflows_rates,
+            RAW_controlled_Outflows_rates=RAW_controlled_Outflows_rates,
+            RAW_controlled_PVs=RAW_controlled_PVs,
+            RAW_modeled_ReactionOde_rates=module.unscale_modeled_ReactionOde_rates(
+                jnp.asarray(outputs.SCL_modeled_ReactionOde_rates, dtype=dtype)
+            ),
+            RAW_modeled_Inflows_rates=module.unscale_modeled_Inflows_rates(
+                jnp.asarray(outputs.SCL_modeled_Inflows_rates, dtype=dtype)
+            ),
+            RAW_modeled_Outflows_rates=module.unscale_modeled_Outflows_rates(
+                jnp.asarray(outputs.SCL_modeled_Outflows_rates, dtype=dtype)
+            ),
+            outputs=outputs,
         )
 
 
