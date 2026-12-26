@@ -67,6 +67,7 @@ from hybrax.train.model_api import (
     UserLossModule,
     frozen_field,
     partition_trainable,
+    supports_mid_run_latent,
     trainable_field,
 )
 from hybrax.train.physical_solve import solve_physical_states
@@ -301,6 +302,124 @@ def test_stateful_training_rejects_mid_run_children(start, custom_module, reject
     else:
         harness_module.prepare_training(
             collection, config=config, custom_module=custom_module
+        )
+
+
+class _MidRunStatefulModule(_StatefulHarnessModule):
+    """Stateful module whose initializer reconstructs the latent start state."""
+
+    @supports_mid_run_latent
+    def initial_latent(self, t0, inputs):
+        del inputs
+        return jnp.atleast_1d(jnp.asarray(t0, dtype=jnp.float64))
+
+
+class _InheritedMidRunModule(_MidRunStatefulModule):
+    """Inherits the marked initializer unchanged, so it keeps the support."""
+
+
+class _UnmarkedOverrideModule(_MidRunStatefulModule):
+    """Overrides the marked initializer without the marker, so it loses it."""
+
+    def initial_latent(self, t0, inputs):
+        del t0, inputs
+        return jnp.zeros(1)
+
+
+def _biomass_store(collection: BioProcessCollection) -> TrainingDataStore:
+    return TrainingDataStore.from_collection(
+        collection,
+        target_variable_order=["biomass"],
+        target_source="reactor_components",
+    )
+
+
+@pytest.mark.parametrize(
+    ("module_cls", "rejected"),
+    [
+        (_StatefulHarnessModule, True),
+        (_MidRunStatefulModule, False),
+        (_InheritedMidRunModule, False),
+        (_UnmarkedOverrideModule, True),
+    ],
+    ids=["default-zeros", "marked", "inherits-marked", "unmarked-override"],
+)
+def test_mid_run_support_follows_the_resolved_initializer(module_cls, rejected):
+    store = _biomass_store(_collection_with_child(1.0))
+    config = TrainHarnessConfig(epochs=1, batch_size=1, allow_stateful_models=True)
+
+    if rejected:
+        with pytest.raises(ValueError, match=r"supports_mid_run_latent.*aug_000"):
+            train_collection(
+                store,
+                reaction_module=module_cls(),
+                loss_module=_biomass_loss(),
+                config=config,
+            )
+    else:
+        result = train_collection(
+            store,
+            reaction_module=module_cls(),
+            loss_module=_biomass_loss(),
+            config=config,
+        )
+        assert len(result.mean_loss_by_step) == 3
+
+
+@pytest.mark.parametrize(
+    ("child_start", "selected", "holdout", "rejected"),
+    [
+        (1.0, ("p1", "p2", "p1__aug_000"), None, True),
+        (1.0, ("p1", "p2"), None, False),
+        (0.0, ("p1", "p2", "p1__aug_000"), None, False),
+        (1.0, ("p2",), ("p1__aug_000",), True),
+    ],
+    ids=["selected-child", "unselected-child", "same-start-child", "holdout-child"],
+)
+def test_train_collection_guards_every_solved_mid_run_child(
+    child_start, selected, holdout, rejected
+):
+    store = _biomass_store(_collection_with_child(child_start))
+    config = TrainHarnessConfig(
+        epochs=1,
+        batch_size=1,
+        process_names=selected,
+        holdout_processes=holdout,
+        allow_stateful_models=True,
+    )
+
+    def run():
+        return train_collection(
+            store,
+            reaction_module=_StatefulHarnessModule(),
+            loss_module=_biomass_loss(),
+            config=config,
+        )
+
+    if rejected:
+        with pytest.raises(ValueError, match=r"supports_mid_run_latent.*aug_000"):
+            run()
+    else:
+        run()
+
+
+@pytest.mark.parametrize("predicted", [True, False], ids=["exported", "loss-only"])
+def test_forward_evaluation_rejects_unmarked_stateful_mid_run_children(predicted):
+    store = _biomass_store(_collection_with_child(1.0))
+    wrapper = _build_template_wrapper(
+        store,
+        reaction_module=_StatefulHarnessModule(),
+        selected_processes=("p1",),
+        loss_module=_biomass_loss(),
+    )
+
+    with pytest.raises(ValueError, match=r"evaluate augmented children.*aug_000"):
+        harness_module.evaluate_trained_wrapper(
+            wrapper,
+            store,
+            config=harness_module.ForwardConfig(process_names=("p1", "p1__aug_000")),
+            target_names=("biomass",),
+            prediction_process_names=None if predicted else (),
         )
 
 

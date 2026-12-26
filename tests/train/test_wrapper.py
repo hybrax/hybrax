@@ -35,6 +35,8 @@ from hybrax.train.model_api import (
     ReactionInputs,
     ReactionOutputs,
     Scaler,
+    supports_mid_run_latent,
+    trainable_field,
 )
 from hybrax.train.wrapper import (
     HybridOdeWrapper,
@@ -190,8 +192,8 @@ class LatentEchoReactionModule(RateModule):
             auxiliary={"SCL_latent": inputs.SCL_latent},
         )
 
-    def initial_latent(self, RAW_phys_y0):
-        del RAW_phys_y0
+    def initial_latent(self, t0, inputs):
+        del t0, inputs
         return self.initial_h0
 
 
@@ -747,9 +749,189 @@ def test_wrapper_appends_initial_latent_to_physical_state():
     y0 = jnp.asarray([1.0, 2.0])
 
     assert jnp.array_equal(
-        wrapper.initial_physical_state_from_raw(y0),
+        wrapper.initial_physical_state_from_raw(0.0, y0),
         jnp.asarray([1.0, 2.0, 7.0, 8.0]),
     )
+
+
+class _StartStateLatentModule(RateModule):
+    """Records what ``initial_latent`` is given: a named constant, V and t0."""
+
+    @supports_mid_run_latent
+    def initial_latent(self, t0, inputs):
+        assert inputs.SCL_latent.shape == (0,)
+        return jnp.stack(
+            [
+                inputs.raw("g0"),
+                self.unscale_modeled_V(inputs.SCL_modeled_V),
+                jnp.asarray(t0, dtype=jnp.float64),
+            ]
+        )
+
+    def __call__(self, t, inputs):
+        del t
+        return ReactionOutputs(
+            SCL_modeled_ReactionOde_rates=jnp.zeros(1),
+            SCL_modeled_Inflows_rates=jnp.zeros(0),
+            SCL_modeled_Outflows_rates=jnp.zeros(0),
+            SCL_latent_derivative=jnp.zeros(3),
+        )
+
+
+def test_initial_latent_sees_the_pre_event_state_at_the_solve_t0():
+    """A sample at t0 is applied *after* initialization, and g0 arrives RAW."""
+    from hybrax.train.physical_solve import solve_physical_states
+
+    process = _make_single_species_process(feed_rate=0.0)
+    process.process_variables["g0"] = ProcessVariable.constant("g0", 2.5, "-")
+    process.volume.volume_changes["sample_0"] = Outflow(
+        name="sample_0",
+        unit="L",
+        is_controlled=False,
+        is_continuous=False,
+        values=TimeSeries(times=jnp.asarray([0.5]), values=jnp.asarray([-0.25])),
+    )
+    controls = ControlsStore.from_collection(
+        BioProcessCollection(processes={"p1": process}, metadata={})
+    ).get_controls("p1")
+    scales = _derive_unit_scale_kwargs(process, controls)
+    scales.update(
+        # Affine, so a module reading the scaled value instead of the raw one
+        # would see 1.0 rather than 2.5.
+        SCALE_controlled_PVs=AffineScaler(jnp.asarray([2.0]), jnp.asarray([0.5])),
+        SCALE_latent=jnp.ones(3),
+    )
+    wrapper = HybridOdeWrapper.from_process(
+        process=process,
+        controls=controls,
+        reaction_module=_StartStateLatentModule(**scales),
+    )
+
+    states, _, _ = solve_physical_states(
+        wrapper,
+        t_eval=jnp.asarray([0.5, 1.0, 2.0]),
+        n_measured=3,
+        RAW_y0=jnp.asarray([1.0, 1.0]),
+        max_steps=10_000,
+        rtol=1e-8,
+        atol=1e-10,
+    )
+
+    # [g0 RAW, V before the t0 sample, solver t0]; the reported V is post-sample.
+    np.testing.assert_allclose(states[0, -3:], [2.5, 1.0, 0.5])
+    np.testing.assert_allclose(states[0, 1], 0.75)
+    # The latent state is constant here, so every row keeps the start values.
+    np.testing.assert_allclose(states[-1, -3:], [2.5, 1.0, 0.5])
+
+
+class _LearnedLatentModule(RateModule):
+    """Encodes a named constant into the latent state with a trainable weight."""
+
+    w: jax.Array = trainable_field()
+
+    def __init__(self, w, **scale_kwargs):
+        super().__init__(**scale_kwargs)
+        self.w = w
+
+    @supports_mid_run_latent
+    def initial_latent(self, t0, inputs):
+        del t0
+        return jnp.atleast_1d(self.w[0] * inputs.raw("g0"))
+
+    def __call__(self, t, inputs):
+        del t
+        return ReactionOutputs(
+            # The growth rate is whatever the initialization encoded.
+            SCL_modeled_ReactionOde_rates=inputs.SCL_latent,
+            SCL_modeled_Inflows_rates=jnp.zeros(0),
+            SCL_modeled_Outflows_rates=jnp.zeros(0),
+            SCL_latent_derivative=jnp.zeros(1),
+        )
+
+
+def _batch_process_with_constant(g0: float) -> BioProcess:
+    """Batch run with no flows: dX/dt = q_biomass * X, plus a constant g0."""
+    return BioProcess(
+        metadata=BioProcessMetadata(name="p1", process_type="batch"),
+        time_axis=TimeAxis(unit="h", start=0.0, end=2.0, time_reference="start"),
+        volume=Volume(initial_volume=1.0, unit="L", volume_changes={}),
+        reactor_medium=ReactorMedium(
+            name="rm",
+            density=1.0,
+            density_unit="kg/L",
+            components={
+                "biomass": ReactorMediumComponent(
+                    name="biomass",
+                    unit="g/L",
+                    concentration=TimeSeries(
+                        times=jnp.asarray([0.0, 2.0]), values=jnp.asarray([1.0, 1.0])
+                    ),
+                )
+            },
+        ),
+        process_variables={"g0": ProcessVariable.constant("g0", g0, "-")},
+    )
+
+
+def test_gradient_flows_through_a_learned_latent_initialization():
+    """d/dw of X(2) matches the closed form of dX/dt = (w * g0) * X."""
+    from hybrax.train.physical_solve import solve_physical_states
+
+    g0, w0, t_end, X0 = 0.5, 0.3, 2.0, 1.0
+    process = _batch_process_with_constant(g0)
+    controls = ControlsStore.from_collection(
+        BioProcessCollection(processes={"p1": process}, metadata={})
+    ).get_controls("p1")
+    scales = _derive_unit_scale_kwargs(process, controls)
+    scales["SCALE_latent"] = jnp.ones(1)
+
+    def final_biomass(w):
+        wrapper = HybridOdeWrapper.from_process(
+            process=process,
+            controls=controls,
+            reaction_module=_LearnedLatentModule(w, **scales),
+        )
+        states, _, _ = solve_physical_states(
+            wrapper,
+            t_eval=jnp.asarray([0.0, t_end]),
+            n_measured=2,
+            RAW_y0=jnp.asarray([X0, 1.0]),
+            max_steps=10_000,
+            rtol=1e-10,
+            atol=1e-12,
+        )
+        return states[-1, 0]
+
+    w = jnp.asarray([w0])
+    value, grad = jax.value_and_grad(lambda w: final_biomass(w))(w)
+
+    np.testing.assert_allclose(value, X0 * np.exp(w0 * g0 * t_end), rtol=1e-6)
+    np.testing.assert_allclose(
+        grad, [X0 * g0 * t_end * np.exp(w0 * g0 * t_end)], rtol=1e-5
+    )
+
+
+class _StatelessRaisingInitModule(ConstantReactionModule):
+    """Stateless module whose initializer must never be called."""
+
+    def initial_latent(self, t0, inputs):
+        raise AssertionError("initial_latent must not run for a stateless module")
+
+
+def test_stateless_solve_skips_latent_initialization():
+    process = _make_single_species_process()
+    controls = ControlsStore.from_collection(
+        BioProcessCollection(processes={"p1": process}, metadata={})
+    ).get_controls("p1")
+    wrapper = _build_wrapper(
+        process,
+        controls,
+        _StatelessRaisingInitModule(jnp.zeros(1), jnp.zeros(0)),
+    )
+
+    y0 = jnp.asarray([1.0, 1.0])
+
+    assert jnp.array_equal(wrapper.initial_physical_state_from_raw(0.0, y0), y0)
 
 
 def test_wrapper_rhs_appends_latent_derivative_without_physical_transport():

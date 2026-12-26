@@ -68,6 +68,11 @@ def test_select_prediction_processes_preserves_evaluation_order(mode, expected):
     assert cli._select_prediction_processes(mode, evaluated, parents) == expected
 
 
+def _stateless_wrapper() -> SimpleNamespace:
+    """Stand-in trained wrapper; the mid-run latent guard reads n_latent."""
+    return SimpleNamespace(reaction_module=SimpleNamespace(n_latent=0))
+
+
 def test_select_prediction_processes_rejects_unknown_scope():
     with pytest.raises(ValueError, match="unknown prediction scope"):
         cli._select_prediction_processes("typo", ("p1",), ("p1",))
@@ -76,10 +81,11 @@ def test_select_prediction_processes_rejects_unknown_scope():
 def test_evaluate_trained_wrapper_preserves_requested_order_and_labels(monkeypatch):
     store = SimpleNamespace(
         process_order=("train", "holdout"),
+        augmentation_parents=(None, None),
         name_modeled_Inflows=("F",),
         name_modeled_Outflows=("S",),
     )
-    wrapper = object()
+    wrapper = _stateless_wrapper()
 
     def fake_dense(trained_wrapper, received_store, process_names, **kwargs):
         assert trained_wrapper is wrapper
@@ -151,7 +157,7 @@ def test_evaluate_trained_wrapper_skips_dense_solve_for_no_predictions(monkeypat
     )
 
     result = evaluate_trained_wrapper(
-        object(),
+        _stateless_wrapper(),
         store,
         config=ForwardConfig(process_names=("p1",)),
         target_names=("loss",),
@@ -167,6 +173,7 @@ def test_evaluate_trained_wrapper_loss_only_batches_exclude_padding(monkeypatch)
 
     class _Store:
         process_order = process_names
+        augmentation_parents = (None,) * 35
         name_modeled_Inflows = ()
         name_modeled_Outflows = ()
         Cin_controlled_Inflows = jnp.zeros((35, 0, 1))
@@ -205,7 +212,7 @@ def test_evaluate_trained_wrapper_loss_only_batches_exclude_padding(monkeypatch)
     )
 
     result = evaluate_trained_wrapper(
-        object(),
+        _stateless_wrapper(),
         _Store(),
         config=ForwardConfig(process_names=process_names, solver_use_jump_ts=False),
         target_names=("loss",),

@@ -270,6 +270,37 @@ Without it you get a clear `ValueError`. Hybrax exports
 recurrent cases; the LSTM integrates `[hidden | cell]`, so its latent width is
 twice `hidden_width`. See the [stateful gallery](../gallery/stateful.md).
 
+### Where the latent state starts
+
+`initial_latent(t0, inputs)` returns the RAW latent vector the solve starts from, zeros
+by default. It runs once per solve, on the physical state *before* any sample or bolus
+at `t0`, with the solve's own `t0` and with controls evaluated there; `inputs` is the
+same `ReactionInputs` the forward pass gets, except that `inputs.SCL_latent` is empty,
+since there is no latent state yet. Gradients flow through it, so an encoder there is
+trained like the rest of the module.
+
+```python
+import jax.numpy as jnp
+import hybrax.train as hxt
+
+class GenerationCount(hxt.DefaultGruReactionModule):
+    @hxt.supports_mid_run_latent
+    def initial_latent(self, t0, inputs):
+        del t0
+        # g0: generations completed before this solve started, a constant.
+        return jnp.concatenate([jnp.asarray([inputs.raw("g0")]), jnp.zeros(
+            self.n_latent - 1
+        )])
+```
+
+A solve that starts part-way through a run — an [augmentation window
+child](prepare.md#window-children) — has history the default zeros silently ignore. So
+training, holdout and forward evaluation reject a stateful module on such a process
+unless its `initial_latent` carries `@supports_mid_run_latent`, which declares that it
+reconstructs the start state. The marker is read off the resolved class method: a
+subclass inherits it with the implementation and loses it by overriding `initial_latent`
+without marking the override.
+
 ## Writing a fast `__call__`
 
 The solver evaluates `__call__` many thousands of times per update, and once more in

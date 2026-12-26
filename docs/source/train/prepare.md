@@ -306,8 +306,10 @@ Windows have a few requirements:
   `window_fraction` that can be below 1, because a randomly placed window start has no
   measurement. Use `"spline"`, `"augmented"` or `points: "measurements"`.
 - A stateful reaction module (`n_latent > 0`) cannot train on children that start
-  after their parent: their latent state would start from `initial_latent` without the
-  history before the window. Training raises if the training selection contains one.
+  after their parent unless its `initial_latent` is marked with
+  `@supports_mid_run_latent`: otherwise their latent state would start from the default
+  zeros, without the history before the window. Training, holdout evaluation and forward
+  evaluation raise when such a child is among the processes they solve.
 
 ## Gotchas
 

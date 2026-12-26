@@ -76,6 +76,7 @@ from .model_api import (
     _as_scaler,
     _scale_axis_shapes,
     partition_trainable,
+    supports_mid_run_latent_start,
 )
 from .physical_solve import within_fail_time
 from .postprocessing import (
@@ -373,6 +374,9 @@ def model_predict(
         trained_wrapper.rhs_ode,
         f"collection process {selected[0]!r}",
         store.rhs_ode,
+    )
+    _reject_stateful_mid_run_children(
+        trained_wrapper.reaction_module, store, selected, action="predict"
     )
     _per_sample_total, _per_sample_per_target, dense_exports = compute_dense_exports(
         trained_wrapper,
@@ -730,24 +734,30 @@ def _reject_empty_window_children(
         )
 
 
-def _reject_stateful_window_children(
+def _reject_stateful_mid_run_children(
     reaction_module,
     store: TrainingDataStore,
-    augmentation_parents: tuple[str | None, ...],
-    selected_processes: tuple[str, ...],
+    process_names: tuple[str, ...],
+    *,
+    action: str,
 ) -> None:
-    """Reject a stateful module when a selected child starts after its parent.
+    """Reject a stateful module on children that start after their parent.
 
-    An augmentation window child starts mid-run from
-    ``initial_latent(y0)`` (zeros by default), so a stateful (``n_latent >
-    0``) module cannot recover the history before the window. Compare each
-    process's ``time_axis.start`` from ``controls_store.linear_grid[:, 0]``
-    so 1-ULP measurement roundoff at the parent's start cannot trigger a false
-    rejection on full-run children.
+    An augmentation window child starts mid-run, where a latent state carries
+    no history unless the module's ``initial_latent`` reconstructs it — which
+    is what :func:`~hybrax.train.supports_mid_run_latent` declares. Without
+    that marker a stateful (``n_latent > 0``) module would silently start such
+    a child from the default zeros, so say so instead. The resolved class
+    method is checked, so an inherited marked implementation stays supported
+    and an unmarked override loses the support.
+
+    Compare each process's ``time_axis.start`` from
+    ``controls_store.linear_grid[:, 0]`` so 1-ULP measurement roundoff at the
+    parent's start cannot trigger a false rejection on full-run children.
     """
-    if reaction_module.n_latent == 0:
+    if reaction_module.n_latent == 0 or supports_mid_run_latent_start(reaction_module):
         return
-    parent_of = dict(zip(store.process_order, augmentation_parents, strict=True))
+    parent_of = dict(zip(store.process_order, store.augmentation_parents, strict=True))
     starts = dict(
         zip(
             store.process_order,
@@ -757,16 +767,18 @@ def _reject_stateful_window_children(
     )
     mid_run = [
         name
-        for name in selected_processes
+        for name in process_names
         if parent_of[name] is not None and starts[name] > starts[parent_of[name]]
     ]
     if mid_run:
         raise ValueError(
-            "Stateful reaction modules (n_latent > 0) cannot train on augmented "
+            f"Stateful reaction modules (n_latent > 0) cannot {action} augmented "
             "children that start after their parent (prepare.augmentation "
             "window_fraction < 1 or points='measurements'): their latent state "
-            f"would start without the earlier history. {len(mid_run)} mid-run "
-            f"children, e.g. {mid_run[:_MAX_LISTED_PROCESSES]}"
+            "would start without the earlier history. Override initial_latent(t0, "
+            "inputs) to reconstruct it and mark it with @supports_mid_run_latent "
+            f"to allow this. {len(mid_run)} mid-run children, e.g. "
+            f"{mid_run[:_MAX_LISTED_PROCESSES]}"
         )
 
 
@@ -1376,6 +1388,10 @@ def evaluate_trained_wrapper(
         raise ValueError("solver_rtol must be positive")
     if config.solver_atol <= 0.0:
         raise ValueError("solver_atol must be positive")
+    # Every evaluated process is solved, including the loss-only ones.
+    _reject_stateful_mid_run_children(
+        trained_wrapper.reaction_module, store, eval_processes, action="evaluate"
+    )
 
     prediction_processes = (
         eval_processes
@@ -1527,6 +1543,13 @@ def train_collection(
             raise ValueError(
                 "holdout_prediction_processes must be a subset of holdout_processes"
             )
+    # Holdout processes are solved too, so they are covered by the same guard.
+    _reject_stateful_mid_run_children(
+        reaction_module,
+        store,
+        selected_processes + tuple(cfg.holdout_processes or ()),
+        action="train on",
+    )
 
     policy = CheckpointConfig(
         every=cfg.checkpoint_every,
@@ -2204,8 +2227,9 @@ def _prepare_training_from_selected_parents(
     )
     assert loss_module is not None
     _reject_empty_window_children(store, augmentation_parents, selected_processes)
-    _reject_stateful_window_children(
-        reaction_module, store, augmentation_parents, selected_processes
+    # Fail here as well as in train_collection, before the optimizer is built.
+    _reject_stateful_mid_run_children(
+        reaction_module, store, selected_processes, action="train on"
     )
     _, _, total_updates = derive_update_budget(
         train_cfg, selected_process_count=len(selected_processes)

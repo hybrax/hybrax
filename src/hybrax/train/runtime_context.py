@@ -226,16 +226,15 @@ class ProducerCollectionData:
         volume_change_names = (
             training_data.name_modeled_Inflows + training_data.name_modeled_Outflows
         )
-        parents: list[str | None] = []
+        # One source of truth for provenance: the store already carries it.
+        parents = training_data.augmentation_parents
         time_bounds: list[tuple[float, float]] = []
         modeled_traces: list[tuple[RawTrace, ...]] = []
         state_traces: list[tuple[RawTrace, ...]] = []
         sample_traces: list[RawTrace] = []
 
-        for process_name in process_order:
+        for process_name, parent in zip(process_order, parents, strict=True):
             process = collection.processes[process_name]
-            parent = getattr(process, "parent_process", None)
-            parents.append(parent)
             if parent is not None:
                 continue
 
@@ -262,7 +261,7 @@ class ProducerCollectionData:
 
         return cls(
             training_data=training_data,
-            augmentation_parents=tuple(parents),
+            augmentation_parents=parents,
             process_time_bounds=tuple(time_bounds),
             modeled_volume_change_traces=tuple(modeled_traces),
             raw_state_traces=tuple(state_traces),

@@ -353,6 +353,10 @@ def test_round_trip_parent_collection_is_filtered(
         loaded.training_parent_collection.metadata["trusted-test-metadata"]
         == trusted_metadata
     )
+    # The rebuilt store keeps the provenance the mid-run latent guard reads.
+    assert (
+        loaded.training_data.augmentation_parents == producer_data.augmentation_parents
+    )
 
 
 def test_artifact_fold_parents_are_accepted_by_the_harness(

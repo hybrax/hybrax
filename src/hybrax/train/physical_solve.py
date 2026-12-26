@@ -273,7 +273,9 @@ def solve_physical_states(
     # `affect_fn` above, NOT here.
     jump_ts_arg = jump_ts if jump_ts is not None and jump_ts.shape[0] > 0 else None
 
-    y0 = wrapper.initial_physical_state_from_raw(RAW_y0)
+    # Pre-event: `apply_events` below applies anything scheduled at t0, so a
+    # stateful module's `initial_latent` sees the state the run starts from.
+    y0 = wrapper.initial_physical_state_from_raw(t0, RAW_y0)
     V_index = n_RMCs + n_PVs
     y0 = eqx.error_if(
         y0,

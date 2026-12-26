@@ -390,27 +390,48 @@ def test_rate_module_latent_helpers_are_linear():
     assert jnp.array_equal(module.unscale_latent(scl), raw)
 
 
+def _initialization_inputs(dtype=jnp.float64) -> ReactionInputs:
+    """Inputs as the wrapper builds them for ``initial_latent``: no latent yet."""
+    empty = jnp.zeros(0, dtype=dtype)
+    return ReactionInputs(
+        SCL_modeled_RMCs=jnp.asarray([1.0, 2.0], dtype=dtype),
+        SCL_modeled_V=jnp.asarray(1.0, dtype=dtype),
+        SCL_modeled_Inflows_cumulative=empty,
+        SCL_modeled_Outflows_cumulative=empty,
+        SCL_controlled_Inflows_cumulative=empty,
+        SCL_controlled_Inflows_rates=empty,
+        SCL_controlled_Inflows_Cin=jnp.zeros((0, 2), dtype=dtype),
+        SCL_controlled_Outflows_cumulative=empty,
+        SCL_controlled_Outflows_rates=empty,
+        RAW_controlled_Outflows_retention=jnp.zeros((0, 2), dtype=dtype),
+        SCL_modeled_Inflows_Cin=jnp.zeros((0, 2), dtype=dtype),
+        RAW_modeled_Outflows_retention=jnp.zeros((0, 2), dtype=dtype),
+        SCL_latent=empty,
+    )
+
+
 def test_rate_module_default_initial_latent_matches_width_and_dtype():
     module = _LatentScaleModule()
-    y0 = jnp.asarray([1.0, 2.0], dtype=jnp.float16)
+    inputs = _initialization_inputs(jnp.float16)
 
-    h0 = module.initial_latent(y0)
+    h0 = module.initial_latent(jnp.asarray(0.0), inputs)
 
     assert h0.shape == (2,)
-    assert h0.dtype == y0.dtype
-    assert jnp.array_equal(h0, jnp.zeros(2, dtype=y0.dtype))
+    assert h0.dtype == jnp.float16
+    assert jnp.array_equal(h0, jnp.zeros(2, dtype=jnp.float16))
 
 
 def test_rate_module_defaults_are_stateless():
     module = _UntaggedArrayModule()
-    y0 = jnp.asarray([1.0])
 
     assert module.n_latent == 0
     assert module.SCALE_latent.shape == (0,)
     assert jnp.array_equal(
         module.SCALE_integrated_state.scale, module.SCALE_state.scale
     )
-    assert module.initial_latent(y0).shape == (0,)
+    assert module.initial_latent(jnp.asarray(0.0), _initialization_inputs()).shape == (
+        0,
+    )
 
 
 def test_scale_latent_is_frozen_by_default():

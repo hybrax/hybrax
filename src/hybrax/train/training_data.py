@@ -459,6 +459,12 @@ class TrainingDataStore(eqx.Module):
 
     # Stable process order across all stacked arrays.
     process_order: list[str]
+    # Each process's ``parent_process`` (``None`` for a non-augmented one),
+    # aligned with ``process_order``. Static: it is provenance, never traced.
+    # Carried here so every consumer of a store — training, holdout and
+    # forward evaluation alike — can tell an augmented child from a parent
+    # without the collection it was built from.
+    augmentation_parents: tuple[str | None, ...] = eqx.field(static=True)
     # Measured-target names split by BioProcess group. Either or both may be
     # non-empty; ``name_measured`` returns the loss/target column labels.
     name_measured_RMCs: tuple[str, ...]
@@ -509,6 +515,12 @@ class TrainingDataStore(eqx.Module):
             raise ValueError(
                 "TrainingDataStore: at least one of name_measured_RMCs / "
                 "name_measured_PVs must be non-empty."
+            )
+        if len(self.augmentation_parents) != len(self.process_order):
+            raise ValueError(
+                "TrainingDataStore: augmentation_parents must align with "
+                f"process_order ({len(self.augmentation_parents)} vs "
+                f"{len(self.process_order)})"
             )
 
     @property
@@ -779,6 +791,10 @@ class TrainingDataStore(eqx.Module):
 
         return cls(
             process_order=process_order,
+            augmentation_parents=tuple(
+                getattr(collection.processes[name], "parent_process", None)
+                for name in process_order
+            ),
             name_measured_RMCs=name_measured_RMCs,
             name_measured_PVs=name_measured_PVs,
             name_modeled_Inflows=name_modeled_Inflows,
@@ -861,8 +877,14 @@ class TrainingDataStore(eqx.Module):
             for i, name in enumerate(process_names)
         }
 
+        parent_by_process = dict(
+            zip(self.process_order, self.augmentation_parents, strict=True)
+        )
         return TrainingDataStore(
             process_order=list(process_names),
+            augmentation_parents=tuple(
+                parent_by_process[name] for name in process_names
+            ),
             name_measured_RMCs=self.name_measured_RMCs,
             name_measured_PVs=self.name_measured_PVs,
             name_modeled_Inflows=self.name_modeled_Inflows,

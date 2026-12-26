@@ -9,6 +9,9 @@ public API; such entries are marked **Breaking**.
 
 ### Added
 
+- `hybrax.train.supports_mid_run_latent` marks an `initial_latent` override as able to
+  start a stateful solve part-way through a run, which is what training and evaluation
+  require for augmented children that start after their parent.
 - A `transform_augmented_child(*, child, parent, config)` hook in `custom.py` is called
   once per generated augmented child — full-run, window and `points: "measurements"`
   children alike — after every state value is set and before the child enters the
@@ -73,6 +76,25 @@ public API; such entries are marked **Breaking**.
 
 ### Changed
 
+- **Breaking:** `RateModule.initial_latent` takes the solve's start time and the usual
+  reaction inputs — `initial_latent(self, t0, inputs) -> RAW latent of shape
+  (n_latent,)` — instead of the initial physical state vector. It is called once per
+  solve of a stateful module, on the state before any event at `t0`, with controls
+  evaluated at `t0` and an empty `inputs.SCL_latent`, and gradients flow through it, so
+  a learned encoder can set the latent start. Migration: an override
+  `def initial_latent(self, RAW_phys_y0)` becomes
+  `def initial_latent(self, t0, inputs)`; a module that ignored its argument only needs
+  the new signature, and one that read the physical state reads it from `inputs`
+  instead (`inputs.raw(name)`, `inputs.SCL_modeled_RMCs`, …). Modules that never
+  overrode it are unaffected.
+- **Breaking:** a stateful reaction module is rejected on augmented children that start
+  after their parent — during training, holdout evaluation, forward evaluation and
+  `model_predict` — unless its `initial_latent` is marked with the new
+  `hybrax.train.supports_mid_run_latent` decorator, which declares that it reconstructs
+  the history the window child does not carry. The marker is read off the resolved class
+  method, so an inherited implementation keeps the support and an unmarked override
+  loses it. Training previously rejected such children outright; existing zero-initialized
+  models are not opted in automatically.
 - **Breaking:** `hybrax prepare` applies `prepare.process_rename_map` before the
   `transform_process_collection` hook, also when `custom.py` defines that hook. Before,
   a custom hook silently skipped the map. Such a hook now sees the renamed process

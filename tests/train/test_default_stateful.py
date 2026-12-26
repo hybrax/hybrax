@@ -496,7 +496,8 @@ def test_stateful_module_can_override_trainable_initial_latent():
 
     trainable, static = eqx.partition(module, eqx.is_array)
 
-    assert jnp.array_equal(module.initial_latent(jnp.ones(2)), module.h0)
+    h0 = module.initial_latent(0.0, _inputs(jnp.zeros(0)))
+    assert jnp.array_equal(h0, module.h0)
     assert trainable.h0 is not None
     assert static.h0 is None
 

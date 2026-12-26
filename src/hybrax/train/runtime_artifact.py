@@ -1613,6 +1613,7 @@ def load_runtime_artifact(path: str | Path, *, fold_id: int) -> RuntimeArtifact:
     store_metadata = {name: tuple(value) for name, value in base["store"].items()}
     store = TrainingDataStore(
         **store_metadata,
+        augmentation_parents=augmentation_parents,
         controls_store=controls,
         rhs_ode=_reconstruct_rhs_ode(
             training_parent_collection,

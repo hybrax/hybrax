@@ -41,11 +41,28 @@ class SaveOutputs(eqx.Module):
     auxiliary: dict[str, jax.Array] | None = None
 
 
+class _PhysicalSlices(NamedTuple):
+    """RAW state slices and control values behind one ``ReactionInputs``.
+
+    Returned by ``HybridOdeWrapper._reaction_inputs`` alongside the inputs
+    themselves. ``RAW_RMCs`` is unclipped; ``physical_rhs`` applies the
+    ``RhsOde`` safety clip itself.
+    """
+
+    RAW_phys: jax.Array
+    RAW_RMCs: jax.Array
+    RAW_PVs: jax.Array
+    RAW_V: jax.Array
+    RAW_controlled_Inflows_rates: jax.Array
+    RAW_controlled_Outflows_rates: jax.Array
+    RAW_controlled_PVs: jax.Array
+
+
 class _ReactionEvaluation(NamedTuple):
     """RAW state slices, controls and rates from one reaction-module call.
 
-    Returned by ``HybridOdeWrapper._evaluate_reaction``. ``RAW_RMCs`` is
-    unclipped; ``physical_rhs`` applies the ``RhsOde`` safety clip itself.
+    Returned by ``HybridOdeWrapper._evaluate_reaction``; the leading fields are
+    the :class:`_PhysicalSlices` the module was called on.
     """
 
     RAW_phys: jax.Array
@@ -312,6 +329,17 @@ class HybridOdeWrapper(eqx.Module):
         )
 
     @property
+    def _n_phys(self) -> int:
+        """Width of the physical state block ``[RMCs | PVs | V | modeled cum]``."""
+        return (
+            len(self.modeled_RMC_names)
+            + len(self.modeled_PV_names)
+            + 1
+            + len(self.modeled_Inflow_names)
+            + len(self.modeled_Outflow_names)
+        )
+
+    @property
     def _input_names(self) -> tuple[tuple[str, ...], ...]:
         return (
             self.modeled_RMC_names,
@@ -384,16 +412,35 @@ class HybridOdeWrapper(eqx.Module):
         )
         return jnp.concatenate([RAW_d_phys_dt, RAW_d_latent_dt])
 
-    def initial_physical_state_from_raw(self, RAW_state: jax.Array) -> jax.Array:
-        """Append the module's RAW latent initial state to the physical state."""
-        n_RMCs = len(self.modeled_RMC_names)
-        n_PVs = len(self.modeled_PV_names)
-        n_Inflows = len(self.modeled_Inflow_names)
-        n_Outflows = len(self.modeled_Outflow_names)
-        RAW_phys = RAW_state[: n_RMCs + n_PVs + 1 + n_Inflows + n_Outflows]
-        return jnp.concatenate(
-            [RAW_phys, self.reaction_module.initial_latent(RAW_phys)]
+    def initial_physical_state_from_raw(
+        self, t0: float | jax.Array, RAW_state: jax.Array
+    ) -> jax.Array:
+        """Append the module's RAW initial latent state to the physical state.
+
+        ``RAW_state`` is the physical initial state *before* any event at
+        ``t0``; ``solve_physical_states`` applies a sample or bolus scheduled
+        there afterwards. The module's ``initial_latent`` sees the solve's own
+        ``t0``, controls evaluated at it, and an empty ``SCL_latent``.
+
+        A stateless module (``n_latent == 0``) returns the physical block
+        unchanged, without building any inputs.
+        """
+        module = self.reaction_module
+        RAW_phys = RAW_state[: self._n_phys]
+        if module.n_latent == 0:
+            return RAW_phys
+        dtype = RAW_phys.dtype
+        t_arr = jnp.asarray(t0, dtype=dtype)
+        inputs, _ = self._reaction_inputs(
+            RAW_phys, t_arr, SCL_latent=jnp.zeros(0, dtype=dtype)
         )
+        RAW_latent = jnp.asarray(module.initial_latent(t_arr, inputs), dtype=dtype)
+        if RAW_latent.shape != (module.n_latent,):
+            raise ValueError(
+                f"initial_latent returned shape {tuple(RAW_latent.shape)}, "
+                f"expected {(module.n_latent,)}"
+            )
+        return jnp.concatenate([RAW_phys, RAW_latent])
 
     def physical_save_outputs(
         self, t: float | jax.Array, y_phys: jax.Array
@@ -430,18 +477,52 @@ class HybridOdeWrapper(eqx.Module):
     ) -> _ReactionEvaluation:
         """Call the reaction module at one RAW state and unscale its rates.
 
+        Builds the inputs with :meth:`_reaction_inputs`, calls the module with
+        ``t_arr``, validates its output shapes and unscales its rates, so
+        ``physical_rhs`` and ``physical_save_outputs`` cannot drift apart.
+        """
+        module = self.reaction_module
+        dtype = y_phys.dtype
+        inputs, slices = self._reaction_inputs(
+            y_phys,
+            control_t,
+            SCL_latent=module.scale_latent(y_phys[self._n_phys :]),
+        )
+        outputs = _validate_reaction_output_shapes(
+            module, with_static_indexing(module)(t_arr, inputs)
+        )
+        return _ReactionEvaluation(
+            **slices._asdict(),
+            RAW_modeled_ReactionOde_rates=module.unscale_modeled_ReactionOde_rates(
+                jnp.asarray(outputs.SCL_modeled_ReactionOde_rates, dtype=dtype)
+            ),
+            RAW_modeled_Inflows_rates=module.unscale_modeled_Inflows_rates(
+                jnp.asarray(outputs.SCL_modeled_Inflows_rates, dtype=dtype)
+            ),
+            RAW_modeled_Outflows_rates=module.unscale_modeled_Outflows_rates(
+                jnp.asarray(outputs.SCL_modeled_Outflows_rates, dtype=dtype)
+            ),
+            outputs=outputs,
+        )
+
+    def _reaction_inputs(
+        self, y_phys: jax.Array, control_t: jax.Array, *, SCL_latent: jax.Array
+    ) -> tuple[ReactionInputs, _PhysicalSlices]:
+        """Assemble the ``ReactionInputs`` for one RAW state.
+
         Single place that slices ``y_phys``, evaluates the controls at
-        ``control_t``, assembles ``ReactionInputs`` and validates the module's
-        output shapes, so ``physical_rhs`` and ``physical_save_outputs`` cannot
-        drift apart. The module sees ``t_arr`` and the unclipped RMCs.
+        ``control_t`` and scales every axis, shared by ``_evaluate_reaction``
+        and the latent initialization in
+        :meth:`initial_physical_state_from_raw` (which passes an empty
+        ``SCL_latent``: there is no latent state yet). The module sees the
+        unclipped RMCs. ``y_phys`` may be the physical block alone; only its
+        leading physical entries are read.
         """
         module = self.reaction_module
         n_RMCs = len(self.modeled_RMC_names)
         n_PVs = len(self.modeled_PV_names)
         n_Inflows = len(self.modeled_Inflow_names)
-        n_Outflows = len(self.modeled_Outflow_names)
-        n_phys = n_RMCs + n_PVs + 1 + n_Inflows + n_Outflows
-        dtype = y_phys.dtype
+        n_phys = self._n_phys
 
         RAW_phys = y_phys[:n_phys]
         RAW_RMCs = RAW_phys[:n_RMCs]
@@ -454,7 +535,6 @@ class HybridOdeWrapper(eqx.Module):
         RAW_modeled_Outflows_cumulative = RAW_phys[
             cumulative_start + n_Inflows : n_phys
         ]
-        RAW_latent = y_phys[n_phys:]
 
         control_values, control_rates = self.controls.evaluate(control_t, y_phys)
         n_in = self.n_controlled_Inflows
@@ -502,12 +582,9 @@ class HybridOdeWrapper(eqx.Module):
                 self.rhs_ode.retention_controlled_Outflows
             ),
             RAW_modeled_Outflows_retention=self.rhs_ode.retention_modeled_Outflows,
-            SCL_latent=module.scale_latent(RAW_latent),
+            SCL_latent=SCL_latent,
         )
-        outputs = _validate_reaction_output_shapes(
-            module, with_static_indexing(module)(t_arr, inputs)
-        )
-        return _ReactionEvaluation(
+        return inputs, _PhysicalSlices(
             RAW_phys=RAW_phys,
             RAW_RMCs=RAW_RMCs,
             RAW_PVs=RAW_PVs,
@@ -515,16 +592,6 @@ class HybridOdeWrapper(eqx.Module):
             RAW_controlled_Inflows_rates=RAW_controlled_Inflows_rates,
             RAW_controlled_Outflows_rates=RAW_controlled_Outflows_rates,
             RAW_controlled_PVs=RAW_controlled_PVs,
-            RAW_modeled_ReactionOde_rates=module.unscale_modeled_ReactionOde_rates(
-                jnp.asarray(outputs.SCL_modeled_ReactionOde_rates, dtype=dtype)
-            ),
-            RAW_modeled_Inflows_rates=module.unscale_modeled_Inflows_rates(
-                jnp.asarray(outputs.SCL_modeled_Inflows_rates, dtype=dtype)
-            ),
-            RAW_modeled_Outflows_rates=module.unscale_modeled_Outflows_rates(
-                jnp.asarray(outputs.SCL_modeled_Outflows_rates, dtype=dtype)
-            ),
-            outputs=outputs,
         )
 
 

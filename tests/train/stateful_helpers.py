@@ -78,8 +78,8 @@ class ZeroLatentDerivativeModule(RateModule):
             SCL_latent_derivative=jnp.zeros_like(inputs.SCL_latent),
         )
 
-    def initial_latent(self, RAW_phys_y0):
-        del RAW_phys_y0
+    def initial_latent(self, t0, inputs):
+        del t0, inputs
         return self.h0
 
 
@@ -99,8 +99,8 @@ class TrainableH0Module(RateModule):
             SCL_latent_derivative=inputs.SCL_latent,
         )
 
-    def initial_latent(self, RAW_phys_y0):
-        del RAW_phys_y0
+    def initial_latent(self, t0, inputs):
+        del t0, inputs
         return self.h0
 
 
@@ -113,8 +113,8 @@ class TrainableH0DefaultStateful(DefaultStatefulReactionModule):
         super().__init__(key=key, n_latent=h0.shape[0], **scale_kwargs)
         self.h0 = h0
 
-    def initial_latent(self, RAW_phys_y0):
-        del RAW_phys_y0
+    def initial_latent(self, t0, inputs):
+        del t0, inputs
         return self.h0
 
 

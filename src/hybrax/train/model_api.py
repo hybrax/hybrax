@@ -10,6 +10,8 @@ This module provides:
   ``RateModule`` — the reaction-model contract: subclass
   ``RateModule``, implement ``__call__``, and the ``scale_*``/``unscale_*``
   delegates handle every RAW/SCL conversion the ODE RHS needs.
+- ``supports_mid_run_latent`` — marks an ``initial_latent`` override that can
+  start a stateful solve part-way through a run.
 - ``LossInputs`` / ``LossOutputs`` / ``UserLossModule`` — the loss contract:
   subclass ``UserLossModule`` and implement ``__call__`` to turn one sample's
   predictions and measurements into named loss terms.
@@ -51,6 +53,37 @@ def frozen_field(**kwargs: Any) -> Any:
     metadata = dict(kwargs.pop("metadata", {}) or {})
     metadata[TRAINABLE_METADATA_KEY] = False
     return eqx.field(metadata=metadata, **kwargs)
+
+
+MID_RUN_LATENT_ATTRIBUTE = "_hybrax_supports_mid_run_latent"
+
+
+def supports_mid_run_latent(initial_latent):
+    """Mark a :meth:`RateModule.initial_latent` override as mid-run capable.
+
+    A solve that starts part-way through a run — an augmented child cut from a
+    window of its parent — has no latent history to carry over. The default
+    zero initializer would silently pretend there was none, so training and
+    forward evaluation reject a stateful module on such a process unless its
+    initializer carries this marker::
+
+        class MyModule(RateModule):
+            @supports_mid_run_latent
+            def initial_latent(self, t0, inputs):
+                return jnp.asarray([inputs.raw("g0")])
+
+    Put it on an ``initial_latent`` that reads the start time or a value
+    describing what happened before it. The resolved class method is what
+    counts, so a subclass inherits the marker with the implementation and
+    loses it by overriding ``initial_latent`` without marking the override.
+    """
+    setattr(initial_latent, MID_RUN_LATENT_ATTRIBUTE, True)
+    return initial_latent
+
+
+def supports_mid_run_latent_start(module) -> bool:
+    """Whether ``module``'s resolved ``initial_latent`` carries the marker."""
+    return bool(getattr(type(module).initial_latent, MID_RUN_LATENT_ATTRIBUTE, False))
 
 
 def _resolve_effective_tag(module: eqx.Module, path: tuple) -> bool | None:
@@ -872,9 +905,29 @@ class RateModule(eqx.Module):
         """Optional post-hoc observation map; default identity on physical state."""
         return states
 
-    def initial_latent(self, RAW_phys_y0: jax.Array) -> jax.Array:
-        """Initial RAW latent state appended to the physical initial state."""
-        return jnp.zeros(self.n_latent, dtype=jnp.asarray(RAW_phys_y0).dtype)
+    def initial_latent(self, t0: jax.Array, inputs: ReactionInputs) -> jax.Array:
+        """Initial RAW latent state, of shape ``(n_latent,)``. Default zeros.
+
+        Called once per solve of a stateful module, on the physical initial
+        state before any event at ``t0`` (a sample or bolus scheduled there is
+        applied afterwards) and with the solve's actual ``t0``. ``inputs`` is
+        the same :class:`ReactionInputs` ``__call__`` receives — named lookups,
+        controls evaluated at ``t0``, unclipped states — except that
+        ``inputs.SCL_latent`` is empty: there is no latent state yet.
+
+        The return value is RAW, not SCL: the wrapper scales it with the rest
+        of the state. An encoder here is differentiated through like any other
+        part of the module, so its parameters train.
+
+        An override that can start a solve part-way through a run — it reads
+        the start time or a value describing the history before it, rather
+        than assuming the run starts at the beginning — should be marked with
+        :func:`supports_mid_run_latent`. Training and evaluation reject an
+        unmarked stateful module on augmented children that start after their
+        parent, whose history it would otherwise silently ignore.
+        """
+        del t0
+        return jnp.zeros(self.n_latent, dtype=inputs.SCL_modeled_V.dtype)
 
     # ------------------------------------------------------------------
     # Value scale/unscale helpers (all except ``*_rates``) operate on VALUES.

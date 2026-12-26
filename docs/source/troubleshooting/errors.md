@@ -124,6 +124,19 @@ thought.
 **Fix.** `{"train": {"allow_stateful_models": true}}`. The opt-in exists because a latent
 state changes what the model *is*, not just its size.
 
+### `Stateful reaction modules (n_latent > 0) cannot train on augmented children that start after their parent`
+
+**Why.** An augmentation window child starts part-way through its parent's run, where a
+latent state has no history to carry over. The default `initial_latent` would start it
+from zeros, as if the run began there.
+
+**Fix.** Either keep such children out of the selection (`window_fraction: 1.0`, or a
+`data.processes` without them), or give the module an `initial_latent(t0, inputs)` that
+reconstructs the start state — from a [constant](../format/data_model.md#constants) such
+as `g0`, or from an encoder over `t0` and the inputs — and mark it with
+`@supports_mid_run_latent` from `hybrax.train`. The same check runs for forward
+evaluation and prediction.
+
 ### `TypeError` from a hook return value
 
 **Why.** `transform_process_collection`, `transform_augmented_process_collection`,

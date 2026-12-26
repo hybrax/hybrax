@@ -90,7 +90,7 @@ stateless one:
 
 | Member | Default | Override when |
 |---|---|---|
-| `initial_latent(RAW_phys_y0)` | zeros of length `n_latent` | the latent state should be seeded from the initial physical state |
+| `initial_latent(t0, inputs)` | zeros of length `n_latent` | the latent state should be seeded from the solve's start, e.g. from a named constant or an encoder |
 | `latent_observables` | `()` | some observable needs live latent state *during* the solve |
 | `observe(states)` | identity | the physical state needs a post-hoc observation map |
 
@@ -126,7 +126,7 @@ The input fields are:
 - `RAW_modeled_Outflows_retention` (`n_modeled_Outflows × n_RMC`): raw
   retention, where 0 means removed and 1 means retained.
 - `SCL_latent` (`n_latent`): integrated latent state; empty for stateless
-  modules.
+  modules, and empty inside `initial_latent`, which runs before there is one.
 
 Named lookup helpers:
 
@@ -171,6 +171,17 @@ Import `DefaultGruReactionModule` or `DefaultLstmReactionModule` from
 `hybrax.train`. `DefaultStatefulReactionModule` remains a documented alias for
 `DefaultGruReactionModule`. Using any module with `n_latent > 0` also requires
 `train.allow_stateful_models: true` in the config; otherwise training fails fast.
+
+`initial_latent(t0, inputs)` returns the RAW latent state the solve starts from.
+It is called once per solve, on the physical state before any event at `t0` and
+with the solve's own `t0`; controls are evaluated at `t0` as usual and
+`inputs.SCL_latent` is empty. Gradients flow through it, so an encoder there
+trains. Training and forward evaluation reject a stateful module on augmented
+children that start after their parent unless its `initial_latent` is marked
+with `@supports_mid_run_latent` (`hybrax.train`), which declares that it
+reconstructs the missing history. The resolved class method carries the marker,
+so an inherited implementation keeps the support and an unmarked override loses
+it.
 
 `DefaultGruReactionModule` is a latent ODE with a standard GRU:
 `dh/dt = GRUCell(x, h) - h`. Its cell input `x` contains the scaled physical

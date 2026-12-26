@@ -25,6 +25,7 @@ _EXPORTS = {
     "RateModule": "model_api",
     "UserLossModule": "model_api",
     "partition_trainable": "model_api",
+    "supports_mid_run_latent": "model_api",
     "trainable_field": "model_api",
     "frozen_field": "model_api",
     "format_trainable_structure": "inspect",

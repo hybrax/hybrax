@@ -29,8 +29,8 @@ class _LatentAuxModule(RateModule):
             auxiliary={"mu": mu},
         )
 
-    def initial_latent(self, RAW_phys_y0):
-        del RAW_phys_y0
+    def initial_latent(self, t0, inputs):
+        del t0, inputs
         return self.h0
 
 
