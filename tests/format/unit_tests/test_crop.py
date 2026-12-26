@@ -363,6 +363,8 @@ def test_crop_keeps_forcing_on_window():
     np.testing.assert_array_equal(temperature.segment_start_piece_idx, [0, 1])
     np.testing.assert_array_equal(temperature.jump_times, [7.5])
     assert child.process_variables["stirrer"].values == StaticVariable(400.0)
+    # Constants are copied whole: a window of the run keeps the run's values.
+    assert child.constants == {"stirrer": _process().process_variables["stirrer"]}
 
 
 def test_crop_rebases_cumulative_flows_to_exact_zero():

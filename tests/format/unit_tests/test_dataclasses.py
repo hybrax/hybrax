@@ -624,6 +624,54 @@ def test_bioprocess_with_process_variables():
     assert "temperature" in process.process_variables
 
 
+def test_process_variable_constant_is_a_controlled_static_variable():
+    g0 = ProcessVariable.constant("g0", 2.5, "-")
+
+    assert g0 == ProcessVariable(
+        name="g0", unit="-", is_controlled=True, values=StaticVariable(2.5)
+    )
+
+
+def test_constants_list_only_controlled_static_process_variables():
+    process = _make_minimal_process()
+    process.process_variables = {
+        "temperature": ProcessVariable(
+            name="temperature",
+            unit="degC",
+            is_controlled=True,
+            values=TimeSeries(
+                times=jnp.array([0.0, 1.0]), values=jnp.array([37.0, 37.0])
+            ),
+        ),
+        "g0": ProcessVariable.constant("g0", 2.5, "-"),
+        "stirrer": ProcessVariable.constant("stirrer", 400.0, "rpm"),
+        # A static *modeled* variable is not a constant (and is rejected when
+        # the process ordering is built).
+        "ph": ProcessVariable(
+            name="ph", unit="-", is_controlled=False, values=StaticVariable(7.0)
+        ),
+    }
+
+    assert list(process.constants) == ["g0", "stirrer"]
+    # The view holds the process's own objects, so a value edit goes through...
+    process.constants["g0"].values.value = 3.5
+    assert process.process_variables["g0"].values.value == 3.5
+    # ... while adding an entry to the view does not change the process.
+    process.constants["extra"] = ProcessVariable.constant("extra", 1.0, "-")
+    assert "extra" not in process.process_variables
+
+
+def test_constants_survive_a_serialization_roundtrip(tmp_path):
+    process = _make_minimal_process()
+    process.process_variables = {"g0": ProcessVariable.constant("g0", 2.5, "-")}
+    out = tmp_path / "data.json"
+    save_process_collection(BioProcessCollection(processes={"p1": process}), out)
+
+    loaded = load_process_collection(out).processes["p1"]
+
+    assert loaded.constants["g0"] == ProcessVariable.constant("g0", 2.5, "-")
+
+
 def test_collection_case_study_fields():
     process = BioProcess(
         metadata=BioProcessMetadata(name="p1", process_type="batch"),

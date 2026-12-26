@@ -9,6 +9,14 @@ public API; such entries are marked **Breaking**.
 
 ### Added
 
+- `hxf.ProcessVariable.constant(name, value, unit)` builds a constant: a controlled
+  process variable holding a single `StaticVariable` value for the whole run, such as an
+  inoculum property or a value derived from the run's history before its start.
+  `process.constants` lists a process's constants. Constants are ordinary controlled
+  process variables — same storage, validation, scaling, serialization and model inputs
+  — so a reaction module reads one with `inputs.raw(name)` and the built-in ANN modules
+  include it in their default `input_features`. `hxf.crop_process` copies constants
+  unchanged.
 - Seed sweeps: a list `train.seed` (for example `[0, 1, 2]`) makes `hybrax train`
   and `hybrax loo` run the config once per seed, each run into
   `<output.dir>/seed_<s>/`, `parallel.runs` at once. A train sweep runs one ordinary

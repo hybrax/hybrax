@@ -182,6 +182,9 @@ window = hxf.crop_process(process, start=48.0, end=96.0)
   they cannot change anything inside the window.
 - `pseudobatch_concentration` and `pseudobatch_transform` are dropped: they depend on
   the feeds since the original start. Rebuild them on the copy if you need them.
+- [Constants](data_model.md#constants) and other static process variables are copied
+  unchanged. One whose value depends on where the window starts — generations completed
+  so far, say — has to be recomputed on the copy.
 
 `hybrax.train` augmentation uses it to build
 [window children](../train/prepare.md#window-children).

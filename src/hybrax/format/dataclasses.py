@@ -165,6 +165,29 @@ class ProcessVariable:
     values: TimeSeries | StaticVariable
     bounds: Bounds = _NO_BOUNDS  # (lo, hi); None on either side = unbounded
 
+    @classmethod
+    def constant(cls, name: str, value: float, unit: str) -> "ProcessVariable":
+        """A process variable with one value for the whole run.
+
+        Shorthand for a controlled variable whose values are a
+        :class:`StaticVariable`: a known quantity that does not change during
+        the process, such as an inoculum property, a setpoint held throughout,
+        or a value derived from the run's history before its start. Use ``"-"``
+        as the unit for a dimensionless quantity.
+
+        Constants are ordinary controlled process variables — same storage,
+        validation, scaling and serialization — so a reaction module reads one
+        with ``inputs.raw(name)`` / ``inputs.scaled(name)`` and the default
+        ``input_features`` already includes it. :attr:`BioProcess.constants`
+        lists the ones a process carries.
+        """
+        return cls(
+            name=name,
+            unit=unit,
+            is_controlled=True,
+            values=StaticVariable(value),
+        )
+
 
 @dataclass
 class FeedMediumComponent:
@@ -642,6 +665,23 @@ class BioProcess:
         ]
         if retention_errors:
             raise ValueError("\n".join(retention_errors))
+
+    @property
+    def constants(self) -> dict[str, ProcessVariable]:
+        """The process's constants, in ``process_variables`` order.
+
+        A constant is a controlled process variable whose values are a
+        :class:`StaticVariable` — see :meth:`ProcessVariable.constant`. This is
+        a filtered view built on each access: the variables in it are the
+        process's own objects, so changing one changes the process, but adding
+        or removing an entry does not. Add a constant by putting it in
+        ``process_variables``.
+        """
+        return {
+            name: variable
+            for name, variable in self.process_variables.items()
+            if variable.is_controlled and isinstance(variable.values, StaticVariable)
+        }
 
 
 @dataclass(kw_only=True)

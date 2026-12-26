@@ -210,6 +210,9 @@ features are scaled modeled RMCs, modeled PVs, volume, cumulative modeled
 inflows and outflows, cumulative controlled inflows and their rates, cumulative
 controlled outflows and their rates, and controlled PVs. Time and latent state are excluded.
 
+A [constant](../format/data_model.md#constants) is a controlled PV, so it is already in
+that default vector, once, for the whole run.
+
 Each constructor accepts optional keyword-only `input_size`. Omit it to infer
 the default feature count from the scale axes. To change features without
 rewriting the forward pass, override `input_features(t, inputs)` and set
@@ -235,7 +238,10 @@ module = TimeLstm(
 )
 ```
 
-The method must return a one-dimensional array. Constructors do not call it, so
+The method must return a one-dimensional array. To pick out one named RMC, modeled PV or
+controlled PV — a constant such as `g0`, say — use `jnp.atleast_1d(inputs.scaled("g0"))`
+instead of indexing an axis by position; every name you add or drop changes `input_size`
+by one. Constructors do not call it, so
 it can use attributes initialized after `super().__init__`. The FFNN consumes
 these features directly. GRU and LSTM cells consume them with their separate
 hidden state; their output heads consume the current hidden state concatenated

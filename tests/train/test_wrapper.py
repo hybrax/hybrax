@@ -1530,9 +1530,9 @@ def test_named_inputs_raw_and_scaled_under_jit():
     process.process_variables["temperature"] = ProcessVariable(
         "temperature", "K", True, TimeSeries(times=[0.0, 2.0], values=[300.0, 304.0])
     )
-    process.process_variables["g0"] = ProcessVariable(
-        "g0", "-", True, StaticVariable(12.0)
-    )
+    # A constant is an ordinary controlled PV: scaled, named and in the features.
+    process.process_variables["g0"] = ProcessVariable.constant("g0", 12.0, "-")
+    assert set(process.constants) == {"g0"}
     controls = ControlsStore.from_collection(
         BioProcessCollection(processes={"p1": process})
     ).get_controls("p1")
