@@ -152,17 +152,26 @@ window child would otherwise carry its parent's value:
 import numpy as np
 
 def transform_augmented_child(*, child, parent, config):
-    """Recompute generations completed before this child's start."""
+    """Carry the generations a batch culture completed before this child starts."""
     del config
     biomass = parent.reactor_medium.components["biomass"].concentration
     start = child.time_axis.start
-    g0 = np.log2(
-        float(biomass.evaluate(start, side="left"))
-        / float(biomass.evaluate(parent.time_axis.start))
+    grown = float(biomass.evaluate(start, side="left")) / float(
+        biomass.evaluate(parent.time_axis.start)
     )
-    child.process_variables["g0"].values.value = g0
+    # The parent's own value is where its run started, so add to it: a child of
+    # a parent induced after three generations starts at three plus its own.
+    child.constants["g0"].values.value = (
+        parent.constants["g0"].values.value + np.log2(grown)
+    )
     return child
 ```
+
+That doubling argument holds for a batch culture with no sampling and no feed. Once
+volume changes, biomass concentration no longer tracks growth — a feed dilutes it and a
+sample does not — so a fed-batch run needs the dilution-corrected amount instead, for
+example from `pseudobatch_concentration` or the accumulated dilution factor of
+`hybrax.format.splines.build_pseudobatch_transform`.
 
 Prepare logs one `INFO` line per run when children really start after their parent and no
 hook is defined, naming the constants they inherit unchanged. A constant that does not

@@ -223,7 +223,6 @@ def write_runtime_artifact(
         path,
         training_data=producer_data.training_data,
         parent_collection=parent_collection,
-        augmentation_parents=producer_data.augmentation_parents,
         folds=tuple(folds),
         rhs_names=rhs_names,
         **kwargs,
@@ -1369,7 +1368,6 @@ def _artifact_from_collection(
             collection,
             original_parent_processes(process_order, producer.augmentation_parents),
         ),
-        augmentation_parents=producer.augmentation_parents,
         folds=((RuntimeArtifactFold(0, holdout, train, "fold"), scales),),
         rhs_names=RhsNames.from_rhs_ode(store.rhs_ode),
     )

@@ -96,7 +96,6 @@ def _runtime_artifact(store, collection, parent_names) -> RuntimeArtifact:
         EstimatedScales(**_DEFAULT_LINEAR_SCALES),
         RuntimeArtifactFold(0, ("holdout",), tuple(store.process_order), "fold-0"),
         select_parent_collection(collection, parent_names),
-        store.augmentation_parents,
     )
 
 

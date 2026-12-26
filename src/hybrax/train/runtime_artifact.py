@@ -119,9 +119,9 @@ class RuntimeArtifact:
     """One fold's loaded runtime inputs.
 
     ``training_parent_collection`` is already filtered to the parents represented
-    by ``fold.train``; ``augmentation_parents`` is the canonical full mapping, kept
-    so consumers can re-derive that selection independently instead of trusting
-    the filtered collection's own keys.
+    by ``fold.train``; ``augmentation_parents`` is the canonical full mapping,
+    read off ``training_data``, so consumers can re-derive that selection
+    instead of trusting the filtered collection's own keys.
     """
 
     identity: str
@@ -129,7 +129,11 @@ class RuntimeArtifact:
     scales: EstimatedScales
     fold: RuntimeArtifactFold
     training_parent_collection: BioProcessCollection
-    augmentation_parents: tuple[str | None, ...]
+
+    @property
+    def augmentation_parents(self) -> tuple[str | None, ...]:
+        """Each process's parent (``None`` for an original); see the store."""
+        return self.training_data.augmentation_parents
 
 
 @dataclass(frozen=True)
@@ -396,7 +400,6 @@ def write_runtime_artifact(
     *,
     training_data: TrainingDataStore,
     parent_collection: BioProcessCollection,
-    augmentation_parents: tuple[str | None, ...],
     folds: tuple[tuple[RuntimeArtifactFold, EstimatedScales], ...],
     rhs_names: RhsNames,
     identity_inputs: dict[str, str] | None = None,
@@ -421,7 +424,9 @@ def write_runtime_artifact(
     ):
         raise TypeError("identity_inputs must contain string keys and values")
     process_order = tuple(training_data.process_order)
-    augmentation_parents = tuple(augmentation_parents)
+    # The store owns provenance; the manifest records exactly what it holds, so
+    # a fold cannot be written against a mapping the data disagrees with.
+    augmentation_parents = training_data.augmentation_parents
     _validate_shared_payload(training_data, rhs_names, augmentation_parents)
     expected_parent_names = original_parent_processes(
         process_order, augmentation_parents
@@ -1639,7 +1644,6 @@ def load_runtime_artifact(path: str | Path, *, fold_id: int) -> RuntimeArtifact:
         EstimatedScales(**scales),
         fold,
         training_parent_collection,
-        augmentation_parents,
     )
 
 

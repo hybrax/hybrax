@@ -669,7 +669,6 @@ def produce_runtime_artifact(
         output_dir / _RUNTIME_ARTIFACT_NAME,
         training_data=store,
         parent_collection=training_parent_collection,
-        augmentation_parents=producer_data.augmentation_parents,
         folds=tuple(records),
         rhs_names=RhsNames.from_rhs_ode(store.rhs_ode),
         identity_inputs={
