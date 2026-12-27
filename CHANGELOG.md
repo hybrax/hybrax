@@ -9,6 +9,8 @@ public API; such entries are marked **Breaking**.
 
 ### Added
 
+- Augmentation can add multiplicative noise, with a standard deviation relative to the
+  value, alone or combined with additive noise: `prepare.augmentation.noise_std`.
 - `hybrax.train.supports_mid_run_latent` marks an `initial_latent` override as able to
   start a stateful solve part-way through a run, which is what training and evaluation
   require for augmented children that start after their parent.
@@ -83,13 +85,22 @@ public API; such entries are marked **Breaking**.
   which generates the same children apart from the start values described in the next
   entry.
 - **Breaking:** `prepare.augmentation.add_noise_to_initial_state` replaces
-  `initial_value_source`. It is `true` (default), `false`, or a mapping with the keys of
-  `noise_std`, and decides whether a child's value at its start is noised like its other
-  points. When `false`, the value comes from the trajectory `points` selects: the
-  parent's spline, or its measurement with `points: "measurements"`. Migration:
-  `"augmented"` becomes `true` and `"spline"` becomes `false`. The old default
-  `"measured"` pinned the start to the parent's measurement; the start is now noised by
-  default, and a `transform_augmented_child` hook can restore the measurement.
+  `initial_value_source`. It is `true` (default), `false`, or a mapping that covers
+  every noised state by name or with `"*"`, and decides whether a child's value at its
+  start is noised like its other points. When `false`, the value comes from the
+  trajectory `points` selects: the parent's spline, or its measurement with
+  `points: "measurements"`. Migration: `"augmented"` becomes `true` and `"spline"` becomes
+  `false`. The old default `"measured"` pinned the start to the parent's measurement;
+  the start is now noised by default, and a `transform_augmented_child` hook can restore
+  the measurement.
+- **Breaking:** `prepare.augmentation.noise_std` has a `multiplicative` part (a fraction of
+  the value) and an `additive` part (in the state's units) instead of one additive level
+  per state. In each, `"*"` covers all modeled states not named, and a plain number is
+  short for `"*"`. Every modeled state must be covered; 0 means no noise. Migration:
+  `"noise_std": {"biomass": 0.05}` becomes
+  `"noise_std": {"additive": {"biomass": 0.05, "*": 0}}`, which adds the same noise. The
+  `augment_state_values` hook now also runs for states without noise, so a hook that
+  changes every state it receives has to check `state_name`.
 - **Breaking:** Direct calls to `TrainingDataStore(...)` now require
   `augmentation_parents`, a tuple in `process_order` with each augmented child's
   parent key and `None` for each original process. `TrainingDataStore.from_collection`

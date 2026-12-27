@@ -7,8 +7,8 @@ Two things a plain "just turn on augmentation" attempt misses:
    `data.json` has none yet; files can also contain saved splines.
    `transform_process_collection` fits one per modeled reactor-medium component
    before augmentation runs.
-2. Default augmentation adds independent Gaussian noise to resampled values of
-   states named in `noise_std`. For this hook demonstration, we impose a
+2. Default augmentation adds independent Gaussian noise to the resampled values
+   of every state. For this hook demonstration, we impose a
    nondecreasing `product` trajectory with `augment_state_values`. This is a
    chosen shape constraint: product concentration can decrease through dilution.
 """

@@ -35,8 +35,9 @@ from hybrax.format.dataclasses import (
 from hybrax.format.mechanistic import get_process_ordering
 
 from .run_config import (
-    ALL_OTHER_PARENTS,
+    ALL_OTHERS,
     AugmentationConfig,
+    NoiseStd,
     RunConfig,
     WindowFractionRange,
     WindowFractionSpec,
@@ -190,23 +191,34 @@ def _sample_times(series: TimeSeries, t0: float, t_end: float) -> np.ndarray:
     return np.clip(np.asarray(series.times, dtype=float), t0, t_end)
 
 
+def _reachable_starts(
+    rows: np.ndarray, eligible: np.ndarray, length: float
+) -> np.ndarray:
+    """Return the ``eligible`` starts up to the first whose window of ``length``
+    reaches the last row."""
+    tolerance = _WINDOW_TIME_RTOL * (rows[-1] - rows[0])
+    first_full = np.searchsorted(eligible, rows[-1] - length - tolerance, side="left")
+    return eligible[: first_full + 1]
+
+
 def _measurement_grid(
     parent_name: str,
     parent: BioProcess,
-    spline_names: tuple[str, ...],
+    state_names: tuple[str, ...],
     augmentation: AugmentationConfig,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Return ``(rows, eligible_starts)`` for ``points="measurements"``."""
+    """Return ``(rows, eligible_starts)`` for ``points="measurements"``.
+
+    Raises if a child can start where a state has neither a measurement nor a
+    spline to take its value from.
+    """
     t0 = float(parent.time_axis.start)
     t_end = float(parent.time_axis.end)
-    rows = np.unique(
-        np.concatenate(
-            [
-                _sample_times(_state_series(parent, name), t0, t_end)
-                for name in spline_names
-            ]
-        )
-    )
+    sample_times = {
+        name: _sample_times(_state_series(parent, name), t0, t_end)
+        for name in state_names
+    }
+    rows = np.unique(np.concatenate(list(sample_times.values())))
     if rows.size < 2:
         raise ValueError(
             f"{parent_name}: points='measurements' needs at least two measurement times"
@@ -214,8 +226,9 @@ def _measurement_grid(
     t_last = rows[-1]
     tolerance = _WINDOW_TIME_RTOL * (t_last - rows[0])
     noised_times = [
-        _sample_times(_state_series(parent, name), t0, t_end)
-        for name in augmentation.noise_std
+        times
+        for name, times in sample_times.items()
+        if augmentation.noise_std.is_noised(name)
     ]
     eligible = rows[
         (rows + tolerance < t_last)
@@ -224,8 +237,21 @@ def _measurement_grid(
     if eligible.size == 0:
         raise ValueError(
             f"{parent_name}: no measurement time before the last one has every "
-            f"state in noise_std measured, so no measurement window can start"
+            f"noised state measured, so no measurement window can start"
         )
+    shortest = min(
+        spec.min if isinstance(spec, WindowFractionRange) else spec
+        for spec in augmentation.child_window_fractions(parent_name)
+    )
+    starts = _reachable_starts(rows, eligible, shortest * (t_last - rows[0]))
+    for name, times in sample_times.items():
+        unmeasured = starts[~np.isin(starts, times)]
+        if unmeasured.size > 0 and _state_series(parent, name).breaks is None:
+            raise ValueError(
+                f"{parent_name}: modeled state {name!r} has no spline and no "
+                f"measurement at t={unmeasured[0]:.6g}, where a child can start; fit "
+                "a spline to it"
+            )
     return rows, eligible
 
 
@@ -243,16 +269,12 @@ def _measurement_window(
     window reaches the last row. The end is the last row in the window, or the
     next row after the start if the window holds none.
     """
-    t_last = rows[-1]
-    span = t_last - rows[0]
+    span = rows[-1] - rows[0]
     tolerance = _WINDOW_TIME_RTOL * span
     rng = _rng(augmentation.seed, parent_name, child_index, "window")
     length = _draw_window_fraction(window_fraction, rng) * span
-    last_start = min(
-        int(np.searchsorted(eligible, t_last - length - tolerance, side="left")),
-        eligible.size - 1,
-    )
-    t_s = float(eligible[rng.integers(last_start + 1)])
+    starts = _reachable_starts(rows, eligible, length)
+    t_s = float(starts[rng.integers(starts.size)])
     in_window = rows[(rows > t_s + tolerance) & (rows <= t_s + length + tolerance)]
     if in_window.size == 0:
         end = float(rows[np.searchsorted(rows, t_s + tolerance, side="right")])
@@ -300,6 +322,12 @@ def _state_series(process, state_name: str) -> TimeSeries | StaticVariable:
     if state_name in process.reactor_medium.components:
         return process.reactor_medium.components[state_name].concentration
     return process.process_variables[state_name].values
+
+
+def state_unit(process, state_name: str) -> str:
+    if state_name in process.reactor_medium.components:
+        return str(process.reactor_medium.components[state_name].unit)
+    return str(process.process_variables[state_name].unit)
 
 
 def _state_bounds(process, state_name: str) -> Bounds:
@@ -361,40 +389,110 @@ def _spline_dips_below_zero(series: TimeSeries, t0: float, t_end: float) -> bool
     return False
 
 
-def _validate_requested_states(
+def modeled_state_names(process) -> tuple[str, ...]:
+    """Return the process's modeled states, which are the ones noise can cover."""
+    ordering = get_process_ordering(process)
+    return tuple(ordering.name_modeled_RMCs + ordering.name_modeled_PVs)
+
+
+def noise_sigma(noise_std: NoiseStd, state_name: str, values: np.ndarray) -> np.ndarray:
+    """Return the standard deviation of a state's noise at each of its ``values``."""
+    multiplicative, additive = noise_std.levels(state_name)
+    return np.hypot(multiplicative * values, additive)
+
+
+def _validate_noise_settings(
     parent_name: str,
-    process,
+    parent: BioProcess,
+    modeled_names: tuple[str, ...],
+    augmentation: AugmentationConfig,
+) -> None:
+    """Check the names, coverage and units of the noise settings."""
+    noise_std = augmentation.noise_std
+    initial_noise = augmentation.add_noise_to_initial_state
+    if not isinstance(initial_noise, dict):
+        initial_noise = {ALL_OTHERS: initial_noise}
+    for setting, names in (
+        ("noise_std.multiplicative", noise_std.multiplicative),
+        ("noise_std.additive", noise_std.additive),
+        ("add_noise_to_initial_state", initial_noise),
+    ):
+        unknown = set(names) - {*modeled_names, ALL_OTHERS}
+        if unknown:
+            raise ValueError(
+                f"{parent_name}: {setting} names {sorted(unknown)}, which are not "
+                f"modeled states; the modeled states are {list(modeled_names)}"
+            )
+
+    covered = {*noise_std.multiplicative, *noise_std.additive}
+    uncovered = [name for name in modeled_names if name not in covered]
+    if uncovered and ALL_OTHERS not in covered:
+        raise ValueError(
+            f"{parent_name}: noise_std does not cover the modeled states {uncovered}; "
+            "name them or add '*' (0 for no noise)"
+        )
+    uncovered = [
+        name
+        for name in modeled_names
+        if noise_std.is_noised(name) and name not in initial_noise
+    ]
+    if uncovered and ALL_OTHERS not in initial_noise:
+        raise ValueError(
+            f"{parent_name}: add_noise_to_initial_state does not cover the noised "
+            f"states {uncovered}; name them or add '*'"
+        )
+
+    if noise_std.additive.get(ALL_OTHERS):
+        units = {
+            name: state_unit(parent, name)
+            for name in modeled_names
+            if name not in noise_std.additive
+        }
+        if len(set(units.values())) > 1:
+            raise ValueError(
+                f"{parent_name}: '*' in noise_std.additive covers states with "
+                f"different units: {units}; name them instead"
+            )
+
+
+def _augmented_state_names(
+    parent_name: str,
+    parent: BioProcess,
+    modeled_names: tuple[str, ...],
     augmentation: AugmentationConfig,
 ) -> tuple[str, ...]:
-    ordering = get_process_ordering(process)
-    modeled_names = ordering.name_modeled_RMCs + ordering.name_modeled_PVs
-    windows_active = augmentation.windows_active(parent_name)
-    spline_names: list[str] = []
-    for state_name in modeled_names:
-        series = _state_series(process, state_name)
-        has_spline = isinstance(series, TimeSeries) and series.breaks is not None
-        if has_spline:
-            spline_names.append(state_name)
-        elif windows_active and state_name not in augmentation.noise_std:
+    """Return the modeled states whose values augmentation sets on children.
+
+    These are the states with a trajectory for ``points``: a fitted spline or,
+    with ``points="measurements"``, any time series. The others are copied from
+    the parent, which cannot work if they are noised or if a child can start
+    where they have no value.
+    """
+    names = []
+    for name in modeled_names:
+        series = _state_series(parent, name)
+        is_noised = augmentation.noise_std.is_noised(name)
+        if isinstance(series, StaticVariable):
+            if is_noised:
+                raise ValueError(
+                    f"{parent_name}: modeled state {name!r} is constant and cannot "
+                    "be noised; set its noise_std to 0"
+                )
+        elif series.breaks is not None or augmentation.points == "measurements":
+            names.append(name)
+        elif is_noised:
             raise ValueError(
-                f"{parent_name}: modeled state {state_name!r} has no spline, "
-                "so augmentation windows cannot give it a value at their "
-                "start; fit a spline to it"
+                f"{parent_name}: modeled state {name!r} requires a spline to be "
+                "noised with points='spline'; fit one, set its noise_std to 0 or "
+                "use points='measurements'"
             )
-    spline_set = set(spline_names)
-    for state_name in augmentation.noise_std:
-        if state_name in ordering.name_controlled_PVs:
+        elif augmentation.windows_active(parent_name):
             raise ValueError(
-                f"{parent_name}: controlled process variable {state_name!r} "
-                "cannot be augmented"
+                f"{parent_name}: modeled state {name!r} has no spline, so "
+                "augmentation windows cannot give it a value at their start; fit a "
+                "spline to it"
             )
-        if state_name not in modeled_names:
-            raise ValueError(f"{parent_name}: {state_name!r} is not a modeled state")
-        if state_name not in spline_set:
-            raise ValueError(
-                f"{parent_name}: modeled state {state_name!r} requires a spline"
-            )
-    return tuple(spline_names)
+    return tuple(names)
 
 
 def _child_rows(
@@ -403,10 +501,10 @@ def _child_rows(
     child_index: int,
     window_fraction: WindowFractionSpec,
     parent: BioProcess,
-    spline_names: tuple[str, ...],
+    state_names: tuple[str, ...],
     measurement_grid: tuple[np.ndarray, np.ndarray] | None = None,
 ) -> tuple[tuple[float, float] | None, dict[str, tuple[np.ndarray, np.ndarray | None]]]:
-    """Return a child's window and, per spline state, its times and values.
+    """Return a child's window and, per augmented state, its times and values.
 
     The window is ``None`` for a full-run child resampled on the spline. The
     values are the parent's measurements with ``points="measurements"`` and
@@ -422,7 +520,7 @@ def _child_rows(
         )
         return window, {
             name: _window_rows(_state_series(parent, name), *window, t0, t_end)
-            for name in spline_names
+            for name in state_names
         }
     grid = _child_grid(
         augmentation,
@@ -436,7 +534,7 @@ def _child_rows(
     window = None
     if window_fraction != 1.0:
         window = (float(grid[0]), float(grid[-1]))
-    return window, {name: (grid, None) for name in spline_names}
+    return window, {name: (grid, None) for name in state_names}
 
 
 def _run_child_hook(
@@ -512,13 +610,12 @@ def augment_process_collection(
     ``points="spline"``, each child gets its own randomly jittered time grid,
     and every modeled state with a fitted spline is resampled from it onto
     that grid. With ``points="measurements"``, each child keeps the parent's
-    measurements in its window. Every modeled state named in
-    ``augmentation.noise_std`` gets Gaussian noise added; other modeled states
-    with fitted splines get none, and other states are copied from the parent
-    unchanged. A child with a window shorter than the parent's run is cut from
-    the parent with :func:`hybrax.format.crop_process` before its state values
-    are set. Resampled reactor-medium values are clipped to be non-negative
-    before the optional custom hook, whose results are not clipped again.
+    measurements in its window. These values get Gaussian noise with the levels
+    of ``augmentation.noise_std``; the remaining modeled states are copied from
+    the parent unchanged. A child with a window shorter than the parent's run is
+    cut from the parent with :func:`hybrax.format.crop_process` before its state
+    values are set. Reactor-medium values are clipped to be non-negative before
+    the optional custom hook, whose results are not clipped again.
     Mutates `collection.processes` in place with the new children and also
     returns ``collection``.
 
@@ -528,9 +625,10 @@ def augment_process_collection(
         run_config: Run configuration; only ``run_config.prepare.augmentation``
             is read.
         augment_state_values: Optional ``augment_state_values`` custom hook.
-            When given, called once per augmented state per child to override
-            the noised values before they are stored; must return an array of
-            the same shape with only finite values.
+            When given, called once per child for every state whose values
+            augmentation sets, also those without noise, to override the values
+            before they are stored; must return an array of the same shape with
+            only finite values.
         transform_augmented_child: Optional ``transform_augmented_child`` custom
             hook. When given, called once per generated child — full-run,
             window and measurement children alike — after every state value is
@@ -543,9 +641,11 @@ def augment_process_collection(
     Raises:
         ValueError: If ``augmentation.children`` names a process that is not a
             parent, a generated child name collides with an existing
-            process, a requested state cannot be augmented (controlled PV,
-            unmodeled, or spline-less), a modeled state has no spline while
-            windows are active, the degenerate case ``t0 == t_end``, the
+            process, the noise settings name a state that is not modeled, do
+            not cover every state or apply one additive level to different
+            units, a noised state is constant or lacks a spline it needs, a
+            modeled state has no value where a child can start, the
+            degenerate case ``t0 == t_end``, the
             requested grid spacing cannot be represented, no acceptable
             child grid is found within the attempt limit, no measurement
             window can start (``points="measurements"``), a custom
@@ -562,7 +662,7 @@ def augment_process_collection(
     parents = _parent_processes(collection)
     if isinstance(augmentation.children, dict):
         unknown = set(augmentation.children) - {name for name, _ in parents}
-        unknown.discard(ALL_OTHER_PARENTS)
+        unknown.discard(ALL_OTHERS)
         if unknown:
             raise ValueError(
                 "prepare.augmentation.children names processes that are not "
@@ -585,13 +685,17 @@ def augment_process_collection(
 
     validated_parents = []
     for parent_name, parent in parents:
-        spline_names = _validate_requested_states(parent_name, parent, augmentation)
+        modeled_names = modeled_state_names(parent)
+        _validate_noise_settings(parent_name, parent, modeled_names, augmentation)
+        state_names = _augmented_state_names(
+            parent_name, parent, modeled_names, augmentation
+        )
         t0 = float(parent.time_axis.start)
         t_end = float(parent.time_axis.end)
         if t0 == t_end:
             raise ValueError(f"{parent_name}: cannot augment a degenerate time range")
         measurement_grid = (
-            _measurement_grid(parent_name, parent, spline_names, augmentation)
+            _measurement_grid(parent_name, parent, state_names, augmentation)
             if augmentation.points == "measurements"
             else None
         )
@@ -599,7 +703,7 @@ def augment_process_collection(
             (
                 parent_name,
                 parent,
-                spline_names,
+                state_names,
                 t0,
                 t_end,
                 measurement_grid,
@@ -615,14 +719,14 @@ def augment_process_collection(
     for (
         parent_name,
         parent,
-        spline_names,
+        state_names,
         t0,
         t_end,
         measurement_grid,
     ) in validated_parents:
         # The earliest time a child of this parent can start.
         earliest_start = t0 if measurement_grid is None else measurement_grid[1][0]
-        for state_name in spline_names:
+        for state_name in state_names:
             series = _state_series(parent, state_name)
             if series.times is not None:
                 first_observation = float(np.asarray(series.times)[0])
@@ -633,6 +737,8 @@ def augment_process_collection(
                         f"initial value at t={earliest_start:.6g}",
                         stacklevel=2,
                     )
+            if series.breaks is None:
+                continue
             is_rmc = state_name in parent.reactor_medium.components
             mostly_nonnegative = series.values is not None and (
                 np.mean(np.asarray(series.values) >= 0.0) > _MOSTLY_NONNEGATIVE_FRACTION
@@ -657,7 +763,7 @@ def augment_process_collection(
                 child_index,
                 window_fraction,
                 parent,
-                spline_names,
+                state_names,
                 measurement_grid,
             )
             source_process = (
@@ -673,7 +779,7 @@ def augment_process_collection(
                 if hasattr(child.metadata, "_pre_transform_key"):
                     del child.metadata._pre_transform_key
 
-            for state_name in spline_names:
+            for state_name in state_names:
                 times, measured = rows[state_name]
                 is_rmc = state_name in child.reactor_medium.components
                 parent_series = _state_series(parent, state_name)
@@ -690,19 +796,16 @@ def augment_process_collection(
                         )
                 else:
                     base_values = measured
-                if state_name in augmentation.noise_std:
-                    noise_std = augmentation.noise_std[state_name]
-                    if noise_std == 0.0:
-                        values = base_values.copy()
-                    else:
-                        standard_normal = _rng(
-                            augmentation.seed,
-                            parent_name,
-                            child_index,
-                            state_name,
-                            "values",
-                        ).standard_normal(times.shape)
-                        values = base_values + noise_std * standard_normal
+                if augmentation.noise_std.is_noised(state_name):
+                    standard_normal = _rng(
+                        augmentation.seed,
+                        parent_name,
+                        child_index,
+                        state_name,
+                        "values",
+                    ).standard_normal(times.shape)
+                    sigma = noise_sigma(augmentation.noise_std, state_name, base_values)
+                    values = base_values + sigma * standard_normal
                     if not augmentation.adds_noise_to_initial_state(state_name):
                         values[0] = base_values[0]
                 else:
@@ -711,10 +814,7 @@ def augment_process_collection(
                     values = np.clip(values, 0.0, None)
                 if window is not None:
                     values = _clip_array_to_bounds(values, bounds)
-                if (
-                    state_name in augmentation.noise_std
-                    and augment_state_values is not None
-                ):
+                if augment_state_values is not None:
                     custom_values = np.asarray(
                         augment_state_values(
                             parent_name=parent_name,

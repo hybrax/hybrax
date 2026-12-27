@@ -56,26 +56,22 @@ files it produced.
 ## Configuration
 
 `prepare.augmentation` is most of it: how many synthetic children per parent, how many
-resampled timepoints each has, and an additive Gaussian noise standard deviation
-per state, expressed in that state's units. Here, `0.05` means 0.05 g/L.
+resampled timepoints each has, and the standard deviation of the Gaussian noise on their
+values. Here, every modeled state gets multiplicative noise of 5% of its value.
 
 ```json
 {
   "children": [{"n": 5}],
   "n_time_points": 11,
-  "noise_std": {"biomass": 0.05, "glucose": 0.05, "lactate": 0.05, "product": 0.05},
-  "add_noise_to_initial_state": false
+  "noise_std": {"multiplicative": 0.05}
 }
 ```
 
-Only states named in `noise_std` receive noise. Other modeled states with fitted
-splines are resampled without noise; states without splines are copied unchanged.
-By default, the values each child starts from are noised too. This run starts from only
-0.15 g/L biomass, so noise of 0.05 g/L would change the inoculum a lot: the five children
-would start with roughly a quarter to one and a half times the parent's biomass. To keep
-them comparable to the parent,
-[`add_noise_to_initial_state`](../train/prepare.md#initial-state) is `false` here. Noisy
-starts can still be useful in training, because measured start values are noisy too.
+Levels can also differ between states or be absolute, in a state's own units; see
+[noise](../train/prepare.md#noise). By default, the values each child starts from are
+[noised too](../train/prepare.md#initial-state), like measured start values. This run
+starts from only 0.15 g/L biomass, which is one reason to use multiplicative noise here:
+an absolute 0.05 g/L would change the inoculum by a third.
 `n_time_points` need not match the parent's own sampling.
 Children can also cover only a window of the parent's run, keep its real
 measurement times instead of resampling, or differ between parents; see
@@ -90,9 +86,9 @@ measurement times instead of resampling, or differ between parents; see
 :pyobject: transform_process_collection
 ```
 
-Every state named in `noise_std` needs a fitted spline. This example's raw
-`data.json` has none, so the hook fits them before augmentation. Files can also
-contain splines saved earlier. Without this hook, `prepare` fails fast with
+Children are resampled from splines here, so every noised state needs a fitted one. This
+example's raw `data.json` has none, so the hook fits them before augmentation. Files can
+also contain splines saved earlier. Without this hook, `prepare` fails fast with
 `"modeled state 'biomass' requires a spline"`. Set `custom_py` at the top level
 of the config to load the hook.
 
@@ -158,8 +154,7 @@ cfg = run_config.RunConfig(prepare=run_config.PrepareConfig(
     raw_input=str(WORK / "data.json"),
     augmentation=run_config.AugmentationConfig(
         children=[{"n": 5}], n_time_points=11,
-        noise_std={"biomass": 0.05, "glucose": 0.05, "lactate": 0.05, "product": 0.05},
-        add_noise_to_initial_state=False,
+        noise_std={"multiplicative": 0.05},
     ),
 ))
 with warnings.catch_warnings(record=True) as caught_warnings:
@@ -218,14 +213,13 @@ print(f"prepared augmentation diagnostic: ./{(WORK / 'prepared/augmented-data.pn
 
 ## Gotchas
 
-- **Every state named in `noise_std` needs a fitted spline.** This example's raw
-  `data.json` has none, so `transform_process_collection` fits them. Loading a file
-  with saved splines restores them.
+- **Every noised state needs a fitted spline**, unless `points` is `"measurements"`. This
+  example's raw `data.json` has none, so `transform_process_collection` fits them. Loading
+  a file with saved splines restores them.
 - **`custom_py` is a top-level config key.** Nesting it inside `prepare` raises
   a validation error for an extra field.
-- **Only states named in `noise_std` receive noise.** Other modeled states with
-  fitted splines are resampled without noise; states without splines are copied
-  unchanged. Resampled reactor-medium values are clipped before the hook.
+- **`noise_std` must cover every modeled state.** Set a state to 0 to resample it without
+  noise. Resampled reactor-medium values are clipped before the hook.
 - **`augment_state_values` runs after the default noise**: it receives `augmented_values`
   already populated, so it adjusts rather than replaces them outright.
 - **A spline can dip below zero between measurements**, especially near sharp features

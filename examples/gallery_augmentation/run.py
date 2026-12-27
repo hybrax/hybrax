@@ -66,14 +66,7 @@ cfg = run_config.RunConfig(
         augmentation=run_config.AugmentationConfig(
             children=[{"n": 5}],
             n_time_points=11,
-            noise_std={
-                "biomass": 0.05,
-                "glucose": 0.05,
-                "lactate": 0.05,
-                "product": 0.05,
-            },
-            # 0.05 g/L noise is large next to the 0.15 g/L inoculum.
-            add_noise_to_initial_state=False,
+            noise_std={"multiplicative": 0.05},
         ),
     )
 )

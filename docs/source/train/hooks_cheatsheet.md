@@ -63,7 +63,8 @@ def transform_process_collection(collection, config): ...
 
 def augment_state_values(*, parent_name, child_name, state_name,
                          times, base_values, augmented_values, config): ...
-    # -> ndarray of values for this synthetic child's state.
+    # -> ndarray of values for this synthetic child's state.  Called for every
+    #    state whose values augmentation sets, also for those without noise.
 
 def transform_augmented_child(*, child, parent, config): ...
     # -> the child, after changing it in place.  Called once per augmented

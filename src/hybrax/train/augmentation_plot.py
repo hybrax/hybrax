@@ -1,4 +1,4 @@
-"""Preview plot of augmented children against their parent's fitted spline."""
+"""Preview plot of augmented children against their parent's data and spline."""
 
 from __future__ import annotations
 
@@ -6,9 +6,19 @@ from pathlib import Path
 
 import numpy as np
 
-from hybrax.format.dataclasses import AugmentedBioProcess, BioProcessCollection
+from hybrax.format.dataclasses import (
+    AugmentedBioProcess,
+    BioProcessCollection,
+    TimeSeries,
+)
 
-from .augmentation import _parent_processes, _state_series
+from .augmentation import (
+    _parent_processes,
+    _state_series,
+    modeled_state_names,
+    noise_sigma,
+    state_unit,
+)
 from .run_config import AugmentationConfig
 
 AUGMENTATION_PLOT_FILENAME = "augmented-data.png"
@@ -19,22 +29,19 @@ _OUTPUT_DPI = 200
 _NORMAL_95_INTERVAL_Z = 1.96
 
 
-def _state_unit(process, state_name: str) -> str:
-    if state_name in process.reactor_medium.components:
-        return str(process.reactor_medium.components[state_name].unit)
-    return str(process.process_variables[state_name].unit)
-
-
 def render_augmentation_plot(
     collection: BioProcessCollection,
     augmentation: AugmentationConfig,
     output_path: Path,
 ) -> None:
-    """Plot parent spline fit quality, data, and augmented observations."""
+    """Plot the data and augmented observations of every modeled time series.
+
+    A state with a fitted spline also gets its curve and, if it is noised, the
+    95% interval of the noise around it.
+    """
     # Keep non-plotting CLI commands from paying matplotlib's import cost.
     from matplotlib.figure import Figure
 
-    state_names = tuple(augmentation.noise_std)
     children_by_parent: dict[str, list[AugmentedBioProcess]] = {}
     for process in collection.processes.values():
         if isinstance(process, AugmentedBioProcess):
@@ -47,6 +54,13 @@ def render_augmentation_plot(
         for name, process in _parent_processes(collection)
         if name in children_by_parent
     }
+    # Validation requires the same modeled states, stored alike, in every process.
+    first_parent = next(iter(parents.values()))
+    state_names = [
+        name
+        for name in modeled_state_names(first_parent)
+        if isinstance(_state_series(first_parent, name), TimeSeries)
+    ]
 
     figure = Figure(
         figsize=(
@@ -77,58 +91,60 @@ def render_augmentation_plot(
                     zorder=1,
                 )
 
-            smooth_times = np.linspace(
-                float(parent.time_axis.start),
-                float(parent.time_axis.end),
-                _SPLINE_GRID_POINTS,
-            )
-            spline_values = np.asarray(
-                parent_series.evaluate_many(smooth_times),
-                dtype=float,
-            )
-            noise_std = np.full_like(
-                spline_values,
-                augmentation.noise_std[state_name],
-            )
-            if not (
-                augmentation.windows_active(parent_name)
-                or augmentation.adds_noise_to_initial_state(state_name)
-            ):
-                noise_std[0] = 0.0
-            lower = spline_values - _NORMAL_95_INTERVAL_Z * noise_std
-            upper = spline_values + _NORMAL_95_INTERVAL_Z * noise_std
-            if state_name in parent.reactor_medium.components:
-                lower = np.clip(lower, 0.0, None)
-                upper = np.clip(upper, 0.0, None)
-            axis.fill_between(
-                smooth_times,
-                lower,
-                upper,
-                color="#A23B72",
-                alpha=0.2,
-                label="Spline fit 95% noise interval",
-                zorder=2,
-            )
-            axis.plot(
-                smooth_times,
-                spline_values,
-                color="#2E86AB",
-                linewidth=2,
-                label="Spline fit",
-                zorder=3,
-            )
-            axis.scatter(
-                parent_series.times,
-                parent_series.values,
-                s=20,
-                color="#F24236",
-                alpha=0.8,
-                label="Original data",
-                zorder=4,
-            )
+            if parent_series.breaks is not None:
+                smooth_times = np.linspace(
+                    float(parent.time_axis.start),
+                    float(parent.time_axis.end),
+                    _SPLINE_GRID_POINTS,
+                )
+                spline_values = np.asarray(
+                    parent_series.evaluate_many(smooth_times),
+                    dtype=float,
+                )
+                if augmentation.noise_std.is_noised(state_name):
+                    sigma = noise_sigma(
+                        augmentation.noise_std, state_name, spline_values
+                    )
+                    if not (
+                        augmentation.windows_active(parent_name)
+                        or augmentation.adds_noise_to_initial_state(state_name)
+                    ):
+                        sigma[0] = 0.0
+                    lower = spline_values - _NORMAL_95_INTERVAL_Z * sigma
+                    upper = spline_values + _NORMAL_95_INTERVAL_Z * sigma
+                    if state_name in parent.reactor_medium.components:
+                        lower = np.clip(lower, 0.0, None)
+                        upper = np.clip(upper, 0.0, None)
+                    axis.fill_between(
+                        smooth_times,
+                        lower,
+                        upper,
+                        color="#A23B72",
+                        alpha=0.2,
+                        label="Spline fit 95% noise interval",
+                        zorder=2,
+                    )
+                axis.plot(
+                    smooth_times,
+                    spline_values,
+                    color="#2E86AB",
+                    linewidth=2,
+                    label="Spline fit",
+                    zorder=3,
+                )
+            if parent_series.times is not None:
+                axis.scatter(
+                    parent_series.times,
+                    parent_series.values,
+                    s=20,
+                    color="#F24236",
+                    alpha=0.8,
+                    label="Original data",
+                    zorder=4,
+                )
             if row == 0:
                 axis.set_title(state_name)
-            unit_label = f"[{_state_unit(parent, state_name)}]"
+            unit_label = f"[{state_unit(parent, state_name)}]"
             axis.set_ylabel(
                 f"{parent_name}\n{unit_label}" if column == 0 else unit_label
             )
@@ -137,13 +153,17 @@ def render_augmentation_plot(
             axis.set_xlim(parent.time_axis.start, parent.time_axis.end)
             axis.grid(alpha=0.3)
 
-    handles, labels = axes[0, 0].get_legend_handles_labels()
+    # States differ in what they show, so collect the legend over all panels.
+    legend = {}
+    for axis in axes.flat:
+        for handle, label in zip(*axis.get_legend_handles_labels(), strict=True):
+            legend.setdefault(label, handle)
     figure.legend(
-        handles,
-        labels,
+        legend.values(),
+        legend.keys(),
         loc="upper center",
         bbox_to_anchor=(0.5, 0.99),
-        ncol=len(labels),
+        ncol=len(legend),
     )
     figure.suptitle("Spline fits and augmented observations", y=0.999)
     figure.tight_layout(rect=(0, 0, 1, 0.98))

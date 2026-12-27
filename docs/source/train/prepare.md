@@ -222,10 +222,10 @@ validation, the `parent_process` references and the controls. Every process need
 same process variables, so give parents the new control too, as above; this holds even
 with `require_consistent_controls` off. The augmentation preview plot shows the
 collection the hook returns, one row per parent with children, and is skipped if the
-hook removes every child; it needs the fitted splines of the parents' `noise_std`
-states. In `semantics_provenance`, changes the hook makes to a process's reactor or
-feed components are attributed to `transform_augmented_process_collection`; a process
-it adds, or renames, counts as created by it.
+hook removes every child. In `semantics_provenance`, changes the hook makes to a
+process's reactor or feed components are attributed to
+`transform_augmented_process_collection`; a process it adds, or renames, counts as
+created by it.
 
 ## Targets
 
@@ -263,7 +263,8 @@ noise) to enlarge a small dataset. Children are named `{parent}__aug_{NNN}` and 
 children in the same fold. Without that grouping, an augmented sibling in the training
 set leaks the held-out parent.
 
-The `augment_state_values` hook lets you control the generated values per state. This is
+The `augment_state_values` hook lets you control the generated values per state. It runs
+for every state whose values augmentation sets, also for those without noise. This is
 advanced; see [Gallery](../gallery/index.md).
 
 ### Children per parent
@@ -295,6 +296,43 @@ never cropped, and `odd_run` gets no children.
 - Names are the ones after `process_rename_map` and `transform_process_collection`. A
   name that matches no parent is an error.
 
+### Noise
+
+`noise_std` (required) sets the standard deviation of the Gaussian noise on each modeled
+state. It has two parts, and at least one is needed:
+
+```json
+"noise_std": {
+  "multiplicative": {"*": 0.05, "product": 0.02},
+  "additive": {"glycerol": 0.1}
+}
+```
+
+- **`multiplicative`** is a fraction of the value: `0.05` is 5% of it. Values of exactly 0
+  stay 0.
+- **`additive`** is absolute, in the state's own units.
+
+Each part maps state names to levels, and `"*"` stands for every modeled state the part
+does not name. A plain number is short for `"*"` alone, so
+`"noise_std": {"multiplicative": 0.05}` puts 5% noise on everything. A state in both
+parts gets both: the standard deviation is √((multiplicative · value)² + additive²), here
+2% for `product`, and 5% plus a floor of 0.1 for `glycerol`.
+
+- **Every modeled state must be covered** by a name or `"*"` in at least one part, so that
+  none is left without noise by accident. Use 0 for no noise:
+  `{"multiplicative": {"biomass": 0.05, "*": 0}}` noises biomass only.
+- **`"*"` in `additive` needs one unit.** Prepare raises if the states it covers have
+  different units, because one absolute number would mean something else for each. Only
+  `"*": 0` is always allowed.
+- **A percentage needs a true zero.** Do not use `multiplicative` for a state like pH or a
+  temperature in °C.
+- **A constant state** (a `StaticVariable`) cannot be noised. If `"*"` covers one, set it
+  to 0.
+- With `points: "spline"`, a noised state needs a fitted spline. With
+  `points: "measurements"`, the noise goes onto the measured values, so it does not.
+
+Reactor-medium values are clipped at 0 after the noise is added.
+
 ### Window children
 
 By default every child covers its parent's whole run. A group's `window_fraction` makes
@@ -306,7 +344,7 @@ mid-run from a real state. `points` chooses where the child's state values come 
   "seed": 0,
   "children": [{"n": 15, "window_fraction": {"min": 0.15, "max": 0.35}}],
   "points": "measurements",
-  "noise_std": {"biomass": 0.05, "glucose": 0.05}
+  "noise_std": {"multiplicative": 0.05}
 }
 ```
 
@@ -321,21 +359,24 @@ mid-run from a real state. `points` chooses where the child's state values come 
   lands just after a sampling event, the whole window is drawn again.
 - **`points: "measurements"`** keeps the parent's real measurement times and values
   in the window, plus noise; leave `n_time_points` unset. The window starts at a
-  measurement time at which every state in `noise_std` is measured, drawn uniformly
+  measurement time at which every noised state is measured, drawn uniformly
   from those up to the first one whose window reaches the last measurement, so no
-  child is a short stub at the end of the run. If no measurement falls in the window
-  after its start, the window reaches to the next one. A modeled state not measured at
-  the window start gets its spline value there.
+  child is a short stub at the end of the run. If one state is sampled rarely, this
+  leaves few starts; set its noise to 0 to lift the limit. If no measurement falls in
+  the window after its start, the window reaches to the next one. A modeled state not
+  measured at the window start gets its spline value there.
 
 A child shorter than its parent is cut from it with
 [`hxf.crop_process`](../format/volume_feeds_events.md#cropping-a-process-to-a-window):
 it keeps absolute time and the parent's feeds, events and controls on the window, and
 starts from the parent's volume at the window start.
 
-Windows and `points: "measurements"` have a few requirements:
+Windows have a few requirements:
 
-- Every modeled state of the parent needs a fitted spline, not only those in
-  `noise_std`: the child needs a value for each state at its start.
+- A child needs a value for every modeled state at its start. With `points: "spline"`,
+  every modeled state of a parent with window children therefore needs a fitted spline,
+  also those without noise. With `points: "measurements"`, a state needs one only if it is
+  not measured at every time where a child can start. Constant states need none.
 - A stateful reaction module (`n_latent > 0`) cannot train on children that start
   after their parent unless its `initial_latent` is marked with
   `@supports_mid_run_latent`: otherwise their latent state would start from the default
@@ -345,8 +386,7 @@ Windows and `points: "measurements"` have a few requirements:
 ### Initial state
 
 A child's solve starts from its state values at its first time point.
-`add_noise_to_initial_state` decides whether the states in `noise_std` are noised there
-too:
+`add_noise_to_initial_state` decides whether the noised states are noised there too:
 
 - **`true`** (default): the value is noised like every other point of the child, so
   training sees solves that start from imprecise values, as measured ones are.
@@ -354,13 +394,14 @@ too:
   the parent's spline value with `points: "spline"`, and the parent's measurement with
   `points: "measurements"`.
 
-Set it per state with a mapping that has the same keys as `noise_std`, for example
-`{"biomass": false, "glucose": true}`.
+Set it per state with a mapping, for example `{"*": true, "biomass": false}`. The mapping
+must cover every noised state, by name or with `"*"`.
 
-Noise at the start shifts the whole solve, and `noise_std` is absolute. Compare it with
-the start values, above all for biomass, which often starts low: noise of similar size
-changes the inoculum by a large factor, or clips it to zero so that nothing grows. Lower
-`noise_std` for such a state or set `false` for it.
+Noise at the start shifts the whole solve. Compare additive noise with the start values,
+above all for biomass, which often starts low: noise of similar size changes the inoculum
+by a large factor, or clips it to zero so that nothing grows. Multiplicative noise avoids
+that. Additive noise also pushes some starts that are truly 0, such as product, above 0;
+use multiplicative noise only for such a state, or set `false` for it.
 
 A smoothing spline need not pass through the measurement at the start of the run, and
 before a state's first measurement it is extrapolated, which prepare warns about. The

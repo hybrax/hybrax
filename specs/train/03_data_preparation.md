@@ -59,32 +59,36 @@ Set `prepare.augmentation` to generate deterministic synthetic children after `t
 Each child is named `{parent}__aug_{index:03d}`, numbered through its parent's groups in order, and keeps its parent's controls, volume, events, and other process structure.
 With `points: "spline"`, it receives an independently sampled measurement grid with the exact start and end times of the parent, or of the child's window when its `window_fraction` is below 1. The grid reserves `min_spacing_fraction` (default `0.1`) of the nominal grid interval as the minimum gap between adjacent points, then randomly allocates the remaining duration across the gaps. Preparation fails if the requested minimum is within four coarsest timestamp-resolution steps; stored gaps use a small relative rounding tolerance.
 
-With `points: "measurements"`, each modeled state instead keeps its own measurement times and values in the child's window, plus noise if it is configured in `noise_std`.
-A parent with window children, or with `points: "measurements"`, needs a spline for every modeled state.
+With `points: "measurements"`, each modeled state instead keeps its own measurement times and values in the child's window.
+
+`noise_std` has a `multiplicative` and an `additive` level per modeled state. Noise is one Gaussian draw per point with the standard deviation `sqrt((multiplicative * value)**2 + additive**2)`.
+Every modeled state must be covered in at least one of the two mappings, by name or with `"*"`. The states are known only once the data is loaded, so prepare checks names and coverage.
+A state whose levels are both 0 is not noised.
 
 With `points: "spline"`, modeled states follow three rules.
 
-1. States configured in `noise_std` are evaluated on the child grid and receive
-   additive Gaussian noise with that absolute standard deviation.
+1. Noised states are evaluated on the child grid and receive noise. They need a spline.
 2. Other spline-backed states are evaluated on the same grid without noise.
-3. Other states without splines keep their original observations and grid.
+3. Other states without splines keep their original observations and grid. A parent with window children cannot have any, except constants.
 
-A `noise_std` value of zero performs time resampling without adding target noise.
-Configured noise applies equally to identically-zero and nonzero parent traces.
+With `points: "measurements"`, noise is added to the measured values. A state needs a spline only if it is not measured at every time where a child can start.
+Constant states (`StaticVariable`) are copied and raise if they are noised.
+
+Multiplicative noise leaves zeros unchanged. Additive noise applies equally to identically-zero and nonzero parent traces.
 Use `augment_state_values` when domain knowledge requires preserving selected
 structural-zero traces.
-For configured states, `add_noise_to_initial_state` (default `true`) decides whether the child's initial value is noised like its other points.
+For noised states, `add_noise_to_initial_state` (default `true`) decides whether the child's initial value is noised like its other points.
 When it is `false`, the child starts from the parent's spline value at its start, or from the parent's measurement there with `points: "measurements"`.
-The setting may be one boolean for every listed state or an exact per-state mapping.
+The setting may be one boolean for every noised state or a mapping that covers each of them by name or with `"*"`.
 When `spline(t0)` extrapolates before a trace's first observation, augmentation emits a warning.
 A `transform_augmented_child` hook can set any other initial value.
 
 The second rule implicitly uses `spline(t0)` and emits the same extrapolation warning when its first observation is later.
-A state used as a training target should normally be listed, otherwise the children supervise repeated noise-free spline trajectories for that target.
+A state used as a training target should normally be noised, otherwise the children supervise repeated noise-free spline trajectories for that target.
 Mixed state grids remain valid because training constructs a union grid and a per-target measurement mask.
 
-Reactor-medium component values are clipped at zero after additive noise.
-Plots show the central 95% Gaussian interval (`spline ± 1.96 * noise_std`).
+Reactor-medium component values are clipped at zero after noise.
+The preview plot shows every modeled time series. A state with a spline also gets its curve and, if noised, the central 95% Gaussian interval (`spline ± 1.96 * standard deviation`).
 Reactor-medium band bounds are clipped at zero; process-variable bands remain
 signed. At the initial time, the band of a parent with only full-run
 spline children collapses to zero width if `add_noise_to_initial_state` is `false`.

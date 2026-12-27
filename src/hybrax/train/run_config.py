@@ -70,8 +70,9 @@ _COMMAND_SECTIONS = {
 _Command = Literal["prepare", "train", "loo"]
 AugmentationPoints = Literal["spline", "measurements"]
 PredictionScope = Literal["none", "parents", "all"]
-# Key in `prepare.augmentation.children` for every parent it does not name.
-ALL_OTHER_PARENTS = "*"
+# Key in the `prepare.augmentation` mappings for every parent (`children`) or modeled
+# state (noise settings) that the mapping does not name.
+ALL_OTHERS = "*"
 
 
 class ConfigBase(BaseModel):
@@ -359,6 +360,46 @@ class ChildGroup(ConfigBase):
 
 
 ChildGroups = tuple[ChildGroup, ...]
+NoiseLevel = Annotated[float, Field(ge=0.0, allow_inf_nan=False, strict=True)]
+
+
+class NoiseStd(ConfigBase):
+    """Standard deviation of the Gaussian noise on each modeled state.
+
+    ``multiplicative`` is relative to the value (``0.05`` is 5% of it),
+    ``additive`` is absolute, in the state's units. Each maps state names to
+    levels, where ``"*"`` stands for every modeled state the mapping does not
+    name; a plain number is short for ``{"*": number}``. A state's noise has
+    the standard deviation ``sqrt((multiplicative * value)**2 + additive**2)``,
+    with 0 for a level that does not cover it.
+    """
+
+    multiplicative: dict[str, NoiseLevel] = Field(default_factory=dict)
+    additive: dict[str, NoiseLevel] = Field(default_factory=dict)
+
+    @field_validator("multiplicative", "additive", mode="before")
+    @classmethod
+    def _expand_number(cls, value: Any) -> Any:
+        is_number = isinstance(value, int | float) and not isinstance(value, bool)
+        return {ALL_OTHERS: value} if is_number else value
+
+    @model_validator(mode="after")
+    def _validate_not_empty(self) -> NoiseStd:
+        if not self.multiplicative and not self.additive:
+            raise ValueError("noise_std needs a multiplicative or an additive entry")
+        return self
+
+    def levels(self, state_name: str) -> tuple[float, float]:
+        """Return the ``(multiplicative, additive)`` levels of a state."""
+        multiplicative, additive = (
+            levels.get(state_name, levels.get(ALL_OTHERS, 0.0))
+            for levels in (self.multiplicative, self.additive)
+        )
+        return multiplicative, additive
+
+    def is_noised(self, state_name: str) -> bool:
+        """Whether a state gets any noise; one with only 0 levels does not."""
+        return any(self.levels(state_name))
 
 
 class AugmentationConfig(ConfigBase):
@@ -396,25 +437,33 @@ class AugmentationConfig(ConfigBase):
     ``points="spline"``, the window start is drawn uniformly so that the
     window lies inside the parent's time axis. With
     ``points="measurements"``, it is drawn uniformly from the parent's
-    measurement times at which every state in ``noise_std`` is measured, up
+    measurement times at which every noised state is measured, up
     to the first one whose window reaches the last measurement. The window
     then keeps the parent's measurement times inside it, or reaches to the
     next one if it would otherwise contain no measurement after its start.
-    A parent with window children, or with ``points="measurements"``, needs a
-    fitted spline for every modeled state.
 
-    `noise_std` (required, non-empty) maps each modeled state name to the
-    standard deviation of the Gaussian noise added to its trajectory. Every
-    name must be a modeled (not controlled) state with a fitted spline. Only
-    named states receive noise; other modeled states with fitted splines are
-    resampled (or, with ``points="measurements"``, cut to the window) without
-    noise, and all remaining states are copied unchanged.
+    ``noise_std`` (required) sets the noise on each modeled state; see
+    :class:`NoiseStd`. It must cover every modeled state, by name or with
+    ``"*"``, in at least one of its two mappings, so that no state is left
+    without noise by accident. A state whose levels are 0 is not noised: it is
+    resampled or cut like the others, without noise.
+
+    A child needs a value for every modeled state at its start. With
+    ``points="spline"``, a noised state needs a fitted spline, and so does
+    every modeled state of a parent with window children. With
+    ``points="measurements"``, a state needs one only if it is not measured at
+    every time where a child can start. Constant states (a ``StaticVariable``)
+    are copied unchanged and cannot be noised.
+
     ``add_noise_to_initial_state`` (default ``True``) decides whether a noised
     state's value at the child's start is noised too, like every other point.
     ``False`` keeps the value ``points`` gives it there: the parent's spline
     value, or its measurement with ``points="measurements"``.
-    It is one bool for every state in ``noise_std``, or a per-state dict whose
-    keys must exactly match ``noise_std``'s.
+    It is one bool for every noised state, or a dict that covers each of them
+    by name or with ``"*"``.
+
+    The states are only known once the data is loaded, so prepare checks the
+    state names in these settings, not the config.
     """
 
     seed: int = 0
@@ -422,36 +471,8 @@ class AugmentationConfig(ConfigBase):
     points: AugmentationPoints = "spline"
     n_time_points: int | None = Field(None, ge=2)
     min_spacing_fraction: float = Field(0.1, gt=0.0, le=1.0, strict=True)
-    noise_std: dict[str, float] = Field(min_length=1)
+    noise_std: NoiseStd
     add_noise_to_initial_state: bool | dict[str, bool] = True
-
-    @field_validator("noise_std")
-    @classmethod
-    def _validate_noise_std(cls, value: dict[str, float]) -> dict[str, float]:
-        invalid = [
-            name
-            for name, noise_std in value.items()
-            if not math.isfinite(noise_std) or noise_std < 0.0
-        ]
-        if invalid:
-            raise ValueError(
-                "noise_std values must be finite and nonnegative: " + ", ".join(invalid)
-            )
-        return value
-
-    @model_validator(mode="after")
-    def _validate_add_noise_to_initial_state(self) -> AugmentationConfig:
-        if not isinstance(self.add_noise_to_initial_state, dict):
-            return self
-        configured = set(self.noise_std)
-        specified = set(self.add_noise_to_initial_state)
-        if configured != specified:
-            raise ValueError(
-                "add_noise_to_initial_state keys must match noise_std; "
-                f"missing={sorted(configured - specified)}, "
-                f"unexpected={sorted(specified - configured)}"
-            )
-        return self
 
     @model_validator(mode="after")
     def _validate_points(self) -> AugmentationConfig:
@@ -465,15 +486,17 @@ class AugmentationConfig(ConfigBase):
         return self
 
     def adds_noise_to_initial_state(self, state_name: str) -> bool:
-        """Whether ``state_name``'s value at a child's start is noised."""
+        """Whether a noised state's value at a child's start is noised too."""
         setting = self.add_noise_to_initial_state
-        return setting[state_name] if isinstance(setting, dict) else setting
+        if isinstance(setting, dict):
+            return setting[state_name if state_name in setting else ALL_OTHERS]
+        return setting
 
     def child_window_fractions(self, parent_name: str) -> list[WindowFractionSpec]:
         """Return the ``window_fraction`` of each child of ``parent_name``."""
         groups = self.children
         if isinstance(groups, dict):
-            groups = groups.get(parent_name, groups.get(ALL_OTHER_PARENTS, ()))
+            groups = groups.get(parent_name, groups.get(ALL_OTHERS, ()))
         return [group.window_fraction for group in groups for _ in range(group.n)]
 
     def windows_active(self, parent_name: str) -> bool:
