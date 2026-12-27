@@ -68,7 +68,6 @@ _COMMAND_SECTIONS = {
     "loo": _TRAIN_SECTIONS | {"loo"},
 }
 _Command = Literal["prepare", "train", "loo"]
-InitialValueSource = Literal["measured", "spline", "augmented"]
 AugmentationPoints = Literal["spline", "measurements"]
 PredictionScope = Literal["none", "parents", "all"]
 # Key in `prepare.augmentation.children` for every parent it does not name.
@@ -346,11 +345,6 @@ WindowFraction = Annotated[float, Field(gt=0.0, le=1.0, strict=True)]
 WindowFractionSpec = WindowFraction | WindowFractionRange
 
 
-def min_window_fraction(spec: WindowFractionSpec) -> float:
-    """Return the smallest fraction a ``window_fraction`` can produce."""
-    return spec.min if isinstance(spec, WindowFractionRange) else spec
-
-
 class ChildGroup(ConfigBase):
     """``n`` augmented children of one parent that share a window length.
 
@@ -415,15 +409,12 @@ class AugmentationConfig(ConfigBase):
     named states receive noise; other modeled states with fitted splines are
     resampled (or, with ``points="measurements"``, cut to the window) without
     noise, and all remaining states are copied unchanged.
-    ``initial_value_source`` (default ``"measured"``) decides how each
-    noised state's value at the child's start is set: `"measured"` pins it
-    to the parent's actual measurement there (raising if there is none),
-    `"spline"` pins it to the parent's fitted spline value there, and
-    `"augmented"` leaves it noised like every other point; it can be one
-    value applied to every state in `noise_std`, or a per-state dict whose
-    keys must exactly match `noise_std`'s. ``"measured"`` cannot be combined
-    with ``points="spline"`` and any ``window_fraction`` that can be below 1:
-    a randomly drawn window start has no measurement.
+    ``add_noise_to_initial_state`` (default ``True``) decides whether a noised
+    state's value at the child's start is noised too, like every other point.
+    ``False`` keeps the value ``points`` gives it there: the parent's spline
+    value, or its measurement with ``points="measurements"``.
+    It is one bool for every state in ``noise_std``, or a per-state dict whose
+    keys must exactly match ``noise_std``'s.
     """
 
     seed: int = 0
@@ -432,9 +423,7 @@ class AugmentationConfig(ConfigBase):
     n_time_points: int | None = Field(None, ge=2)
     min_spacing_fraction: float = Field(0.1, gt=0.0, le=1.0, strict=True)
     noise_std: dict[str, float] = Field(min_length=1)
-    initial_value_source: InitialValueSource | dict[str, InitialValueSource] = (
-        "measured"
-    )
+    add_noise_to_initial_state: bool | dict[str, bool] = True
 
     @field_validator("noise_std")
     @classmethod
@@ -451,21 +440,21 @@ class AugmentationConfig(ConfigBase):
         return value
 
     @model_validator(mode="after")
-    def _validate_initial_value_source(self) -> AugmentationConfig:
-        if not isinstance(self.initial_value_source, dict):
+    def _validate_add_noise_to_initial_state(self) -> AugmentationConfig:
+        if not isinstance(self.add_noise_to_initial_state, dict):
             return self
         configured = set(self.noise_std)
-        specified = set(self.initial_value_source)
+        specified = set(self.add_noise_to_initial_state)
         if configured != specified:
             raise ValueError(
-                "initial_value_source keys must match noise_std; "
+                "add_noise_to_initial_state keys must match noise_std; "
                 f"missing={sorted(configured - specified)}, "
                 f"unexpected={sorted(specified - configured)}"
             )
         return self
 
     @model_validator(mode="after")
-    def _validate_windows(self) -> AugmentationConfig:
+    def _validate_points(self) -> AugmentationConfig:
         if self.points == "spline" and self.n_time_points is None:
             raise ValueError("points='spline' requires n_time_points")
         if self.points == "measurements" and self.n_time_points is not None:
@@ -473,29 +462,12 @@ class AugmentationConfig(ConfigBase):
                 "points='measurements' keeps the parent's measurement times; "
                 "leave n_time_points unset"
             )
-        sources = (
-            self.initial_value_source.values()
-            if isinstance(self.initial_value_source, dict)
-            else (self.initial_value_source,)
-        )
-        group_lists = (
-            self.children.values()
-            if isinstance(self.children, dict)
-            else (self.children,)
-        )
-        can_draw_below_one = any(
-            min_window_fraction(group.window_fraction) < 1.0
-            for groups in group_lists
-            for group in groups
-        )
-        if self.points == "spline" and can_draw_below_one and "measured" in sources:
-            raise ValueError(
-                "initial_value_source='measured' needs a measurement at the "
-                "child's start, which a spline window starting at a random time "
-                "does not have; use 'spline' or 'augmented', or "
-                "points='measurements'"
-            )
         return self
+
+    def adds_noise_to_initial_state(self, state_name: str) -> bool:
+        """Whether ``state_name``'s value at a child's start is noised."""
+        setting = self.add_noise_to_initial_state
+        return setting[state_name] if isinstance(setting, dict) else setting
 
     def child_window_fractions(self, parent_name: str) -> list[WindowFractionSpec]:
         """Return the ``window_fraction`` of each child of ``parent_name``."""

@@ -47,6 +47,8 @@ from hybrax.train.run_config import (
 from hybrax.train.training_data import TrainingDataStore
 
 _ROWS = np.linspace(0.0, 4.0, 7)
+_BIOMASS_VALUES = [0.4, 0.7, 0.8, 1.4, 1.3, 2.0, 2.2]
+_RATIO_VALUES = [0.8, 0.9, 0.85, 1.1, 1.0, 1.2, 1.3]
 _G0_HOOK = (
     "from hybrax.format.dataclasses import (",
     "    AugmentedBioProcess, ProcessVariable, StaticVariable,",
@@ -97,7 +99,7 @@ def _late_spline(values: list[float]) -> TimeSeries:
 
 
 def _collection(*, zero_trace: bool = False) -> BioProcessCollection:
-    biomass_values = [0.0] * 7 if zero_trace else [0.4, 0.7, 0.8, 1.4, 1.3, 2.0, 2.2]
+    biomass_values = [0.0] * 7 if zero_trace else _BIOMASS_VALUES
     process = BioProcess(
         metadata=BioProcessMetadata(name="p1", process_type="batch"),
         time_axis=TimeAxis(unit="h", start=0.0, end=4.0, time_reference="start"),
@@ -127,7 +129,7 @@ def _collection(*, zero_trace: bool = False) -> BioProcessCollection:
                 name="ratio",
                 unit="-",
                 is_controlled=False,
-                values=_spline([0.8, 0.9, 0.85, 1.1, 1.0, 1.2, 1.3]),
+                values=_spline(_RATIO_VALUES),
             ),
             "temperature": ProcessVariable(
                 name="temperature",
@@ -146,7 +148,7 @@ def _config(
     n_children: int = 1,
     n_time_points: int = 6,
     min_spacing_fraction: float = 0.1,
-    initial_value_source: str | dict[str, str] = "measured",
+    add_noise_to_initial_state: bool | dict[str, bool] = True,
 ) -> RunConfig:
     augmentation = AugmentationConfig(
         seed=12,
@@ -154,7 +156,7 @@ def _config(
         n_time_points=n_time_points,
         min_spacing_fraction=min_spacing_fraction,
         noise_std=noise_std if noise_std is not None else {"biomass": 0.7},
-        initial_value_source=initial_value_source,
+        add_noise_to_initial_state=add_noise_to_initial_state,
     )
     return RunConfig(
         prepare=PrepareConfig(raw_input=Path("unused.json"), augmentation=augmentation)
@@ -278,6 +280,7 @@ def test_prepare_with_augmentation_writes_plot(tmp_path, monkeypatch):
         augmentation=_augmentation_dict(
             children=[{"n": 1}],
             noise_std={"biomass": 0.7, "ratio": 0.4},
+            add_noise_to_initial_state={"biomass": False, "ratio": True},
         ),
     )
 
@@ -291,15 +294,15 @@ def test_prepare_with_augmentation_writes_plot(tmp_path, monkeypatch):
     assert rendered_process_names == [("p1", "p1__aug_000")]
     assert set(requested_state_names) == {"biomass", "ratio"}
     assert rendered_ylabels == [("p1\n[g/L]", "[-]")]
+    biomass_start = float(_spline(_BIOMASS_VALUES).evaluate(0.0))
     np.testing.assert_allclose(
-        rendered_initial_band_bounds,
-        [(0.4, 0.4), (0.8, 0.8)],
+        rendered_initial_band_bounds[0], (biomass_start, biomass_start)
     )
     biomass_lower, biomass_upper = rendered_band_bounds[0]
     ratio_lower, ratio_upper = rendered_band_bounds[1]
     assert np.all(biomass_lower >= 0.0)
     assert np.all(biomass_upper >= 0.0)
-    np.testing.assert_allclose(ratio_upper[1:] - ratio_lower[1:], 1.568)
+    np.testing.assert_allclose(ratio_upper - ratio_lower, 1.568)
 
 
 def test_augmentation_plot_shares_y_axis_by_state_column(tmp_path, monkeypatch):
@@ -326,6 +329,33 @@ def test_augmentation_plot_shares_y_axis_by_state_column(tmp_path, monkeypatch):
     )
 
     assert shared == {"column": True, "row": False}
+
+
+@pytest.mark.parametrize("window_fraction", [1.0, 0.5])
+def test_plot_band_covers_the_run_start_only_with_window_children(
+    window_fraction, tmp_path, monkeypatch
+):
+    """The band has zero width at the parent's start only if every child starts
+    there without noise."""
+    collection = _window_collection()
+    config = _window_config(
+        children=[{"n": 1, "window_fraction": window_fraction}],
+        add_noise_to_initial_state=False,
+    )
+    augment_process_collection(collection, config)
+    band_widths = []
+
+    def track_fill_between(axis, x, lower, upper, **kwargs):
+        band_widths.append(upper - lower)
+
+    monkeypatch.setattr(Axes, "fill_between", track_fill_between)
+    augmentation_plot_module.render_augmentation_plot(
+        collection, config.prepare.augmentation, tmp_path / "plot.png"
+    )
+
+    (widths,) = band_widths
+    assert (widths[0] == 0.0) == (window_fraction == 1.0)
+    assert np.all(widths[1:] > 0.0)
 
 
 def test_prepare_plot_failure_does_not_write_json(tmp_path, monkeypatch):
@@ -416,13 +446,13 @@ def test_prepare_without_augmentation_removes_stale_plot(tmp_path):
             "children": [{"n": 1}],
             "n_time_points": 2,
             "noise_std": {"biomass": 0.1},
-            "initial_value_source": "other",
+            "add_noise_to_initial_state": "measured",
         },
         {
             "children": [{"n": 1}],
             "n_time_points": 2,
             "noise_std": {"biomass": 0.1, "ratio": 0.2},
-            "initial_value_source": {"biomass": "measured"},
+            "add_noise_to_initial_state": {"biomass": True},
         },
     ],
 )
@@ -440,7 +470,7 @@ def test_augmentation_defaults_allow_zero_noise():
         }
     )
 
-    assert config.initial_value_source == "measured"
+    assert config.add_noise_to_initial_state is True
     assert config.min_spacing_fraction == 0.1
     assert config.noise_std == {"biomass": 0.0}
 
@@ -453,114 +483,71 @@ def test_degenerate_parent_time_range_fails_fast():
         augment_process_collection(collection, _config())
 
 
-@pytest.mark.parametrize(
-    ("source", "expected"),
-    [
-        ("measured", "measured"),
-        ("spline", "spline"),
-        ("augmented", "augmented"),
-    ],
-)
-def test_initial_value_source_controls_augmented_t0(source, expected):
-    collection = _collection()
-    parent_series = _state_series(collection.processes["p1"], "biomass")
-    measured = float(parent_series.values[0])
-    spline = float(parent_series.evaluate(0.0))
+@pytest.mark.parametrize("points", ["spline", "measurements"])
+@pytest.mark.parametrize("window_fraction", [1.0, 0.5])
+def test_initial_state_noise_is_added_to_the_points_trajectory(points, window_fraction):
+    """``False`` leaves the start on the spline or the measurement, ``True`` noises
+    it like the other points, and a mapping sets it per state."""
+    noise_std = 0.01
+    collection = _window_collection()
+    parent = collection.processes["p1"]
+    # Smoothed, so that the spline does not pass through the measurements.
+    parent.process_variables["ratio"].values = _spline(_RATIO_VALUES)
+    parent.reactor_medium.components["biomass"].concentration = _spline(_BIOMASS_VALUES)
+    parent_series = {name: _state_series(parent, name) for name in ("biomass", "ratio")}
+    config = _window_config(
+        points=points,
+        n_time_points=5 if points == "spline" else None,
+        children=[{"n": 4, "window_fraction": window_fraction}],
+        noise_std={"biomass": noise_std, "ratio": noise_std},
+        add_noise_to_initial_state={"biomass": False, "ratio": True},
+    )
 
-    child = augment_process_collection(
-        collection,
-        _config(initial_value_source=source),
-    ).processes["p1__aug_000"]
+    augment_process_collection(collection, config)
 
-    actual = _state_series(child, "biomass").values[0]
-    if expected == "augmented":
-        assert actual != pytest.approx(spline)
-    else:
-        expected_value = {"measured": measured, "spline": spline}[expected]
-        assert actual == pytest.approx(expected_value)
+    for index, child in enumerate(_children(collection)):
+        for name, start_is_noised in (("biomass", False), ("ratio", True)):
+            series = _state_series(child, name)
+            if points == "spline":
+                base = np.asarray(parent_series[name].evaluate_many(series.times))
+            else:
+                base = np.asarray(parent_series[name].values)[
+                    np.isin(parent_series[name].times, series.times)
+                ]
+            noise = noise_std * augmentation_module._rng(
+                config.prepare.augmentation.seed, "p1", index, name, "values"
+            ).standard_normal(base.shape)
+            if not start_is_noised:
+                noise[0] = 0.0
+            np.testing.assert_allclose(series.values, base + noise, rtol=1e-12)
 
 
-def test_initial_value_source_mapping_controls_each_listed_state():
+@pytest.mark.parametrize("add_noise_to_initial_state", [False, True])
+def test_single_initial_state_noise_setting_applies_to_every_state(
+    add_noise_to_initial_state,
+):
     collection = _collection()
     parent = collection.processes["p1"]
-    biomass = _state_series(parent, "biomass")
-    ratio = _state_series(parent, "ratio")
 
     child = augment_process_collection(
         collection,
         _config(
-            noise_std={"biomass": 10.0, "ratio": 10.0},
-            initial_value_source={"biomass": "measured", "ratio": "spline"},
+            noise_std={"biomass": 0.01, "ratio": 0.01},
+            add_noise_to_initial_state=add_noise_to_initial_state,
         ),
     ).processes["p1__aug_000"]
 
-    assert _state_series(child, "biomass").values[0] == pytest.approx(biomass.values[0])
-    assert _state_series(child, "ratio").values[0] == pytest.approx(ratio.evaluate(0.0))
+    for name in ("biomass", "ratio"):
+        spline_start = float(_state_series(parent, name).evaluate(0.0))
+        start = _state_series(child, name).values[0]
+        assert (start != spline_start) == add_noise_to_initial_state
 
 
-def test_measured_initial_value_requires_observation_at_process_start():
+@pytest.mark.parametrize("add_noise_to_initial_state", [False, True])
+def test_late_listed_trace_warns_about_extrapolated_start(add_noise_to_initial_state):
     collection = _collection()
     collection.processes["p1"].process_variables["ratio"].values = _late_spline(
-        [0.8, 0.9, 0.85, 1.1, 1.0, 1.2, 1.3]
-    )
-
-    with pytest.raises(
-        ValueError,
-        match="initial_value_source='measured'.*ratio.*observation at process start",
-    ):
-        augment_process_collection(
-            collection,
-            _config(
-                noise_std={"ratio": 0.7},
-                initial_value_source="measured",
-            ),
-        )
-
-
-def test_measured_initial_value_failure_does_not_add_children():
-    collection = _collection()
-    second = deepcopy(collection.processes["p1"])
-    second.metadata.name = "p2"
-    second.process_variables["ratio"].values = _late_spline(
-        [0.8, 0.9, 0.85, 1.1, 1.0, 1.2, 1.3]
-    )
-    collection.processes["p2"] = second
-
-    with pytest.raises(ValueError, match="p2.*observation at process start"):
-        augment_process_collection(
-            collection,
-            _config(
-                noise_std={"ratio": 0.7},
-                initial_value_source="measured",
-            ),
-        )
-
-    assert list(collection.processes) == ["p1", "p2"]
-
-
-def test_measured_initial_value_match_has_no_relative_time_tolerance():
-    collection = _collection()
-    process = collection.processes["p1"]
-    t0 = 1_000_000.0
-    process.time_axis.start = t0
-    process.time_axis.end = t0 + 4.0
-    process.reactor_medium.components["biomass"].concentration = fit_timeseries_spline(
-        TimeSeries(
-            times=np.linspace(t0 + 1.0, t0 + 4.0, 7),
-            values=np.asarray([0.4, 0.7, 0.8, 1.4, 1.3, 2.0, 2.2]),
-        ),
-        smoothing_s=0.08,
-    )
-
-    with pytest.raises(ValueError, match="requires an observation at process start"):
-        augment_process_collection(collection, _config())
-
-
-@pytest.mark.parametrize("source", ["spline", "augmented"])
-def test_late_listed_trace_warns_when_initial_value_uses_spline(source):
-    collection = _collection()
-    collection.processes["p1"].process_variables["ratio"].values = _late_spline(
-        [0.8, 0.9, 0.85, 1.1, 1.0, 1.2, 1.3]
+        _RATIO_VALUES
     )
 
     with pytest.warns(
@@ -571,7 +558,7 @@ def test_late_listed_trace_warns_when_initial_value_uses_spline(source):
             collection,
             _config(
                 noise_std={"ratio": 0.7},
-                initial_value_source=source,
+                add_noise_to_initial_state=add_noise_to_initial_state,
                 n_children=3,
             ),
         )
@@ -581,17 +568,44 @@ def test_late_listed_trace_warns_when_initial_value_uses_spline(source):
     )
 
 
-def test_late_unlisted_spline_trace_warns_about_implicit_extrapolation():
-    collection = _collection()
+def test_measurement_children_do_not_warn_about_an_unused_extrapolated_start():
+    collection = _window_collection()
+    late = _late_spline(_RATIO_VALUES)
+    parent = collection.processes["p1"]
+    parent.process_variables["ratio"].values = late
+    # Not noised, and first measured where the children start.
+    parent.reactor_medium.components["product"].concentration = late
+    config = _window_config(
+        points="measurements",
+        n_time_points=None,
+        noise_std={"ratio": 0.1},
+        add_noise_to_initial_state=False,
+    )
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        augment_process_collection(collection, config)
+
+    for child in _children(collection):
+        assert child.time_axis.start == late.times[0]
+        assert _state_series(child, "ratio").values[0] == late.values[0]
+
+
+@pytest.mark.parametrize("points", ["spline", "measurements"])
+def test_late_unlisted_spline_trace_warns_about_implicit_extrapolation(points):
+    collection = _window_collection()
     collection.processes["p1"].process_variables["ratio"].values = _late_spline(
-        [0.8, 0.9, 0.85, 1.1, 1.0, 1.2, 1.3]
+        _RATIO_VALUES
+    )
+    config = _window_config(
+        points=points, n_time_points=5 if points == "spline" else None
     )
 
     with pytest.warns(
         UserWarning,
         match="spline for 'ratio' is extrapolated before its first observation",
     ) as caught:
-        augment_process_collection(collection, _config(n_children=3))
+        augment_process_collection(collection, config)
 
     assert (
         sum("spline for 'ratio' is extrapolated" in str(w.message) for w in caught) == 1
@@ -906,7 +920,7 @@ def test_listed_noise_includes_t0_and_unlisted_states_follow_three_way_rule():
     parent_product = deepcopy(_state_series(parent, "product"))
     child = augment_process_collection(
         collection,
-        _config(initial_value_source="augmented"),
+        _config(),
     ).processes["p1__aug_000"]
     child_grid = np.asarray(_state_series(child, "biomass").times)
 
@@ -979,33 +993,6 @@ def test_invalid_requested_state_fails_fast(state_name, message):
         )
 
 
-def test_absolute_noise_std_matches_formula():
-    collection = _collection()
-    parent_series = _state_series(collection.processes["p1"], "ratio")
-    noise_std = 0.4
-    child = augment_process_collection(
-        collection,
-        _config(
-            noise_std={"ratio": noise_std},
-            initial_value_source="augmented",
-        ),
-    ).processes["p1__aug_000"]
-    child_series = _state_series(child, "ratio")
-    base_values = np.asarray(parent_series.evaluate_many(child_series.times))
-    standard_normal = augmentation_module._rng(
-        12,
-        "p1",
-        0,
-        "ratio",
-        "values",
-    ).standard_normal(np.asarray(child_series.times).shape)
-
-    np.testing.assert_allclose(
-        child_series.values,
-        base_values + noise_std * standard_normal,
-    )
-
-
 def test_zero_noise_std_only_resamples_time():
     collection = _collection()
     parent_series = _state_series(collection.processes["p1"], "biomass")
@@ -1013,7 +1000,6 @@ def test_zero_noise_std_only_resamples_time():
         collection,
         _config(
             noise_std={"biomass": 0.0},
-            initial_value_source="spline",
         ),
     ).processes["p1__aug_000"]
     child_series = _state_series(child, "biomass")
@@ -1029,7 +1015,7 @@ def test_identically_zero_parent_trace_receives_noise():
         _collection(zero_trace=True),
         _config(
             noise_std={"biomass": 10.0},
-            initial_value_source="augmented",
+            add_noise_to_initial_state=True,
         ),
     ).processes["p1__aug_000"]
 
@@ -1049,7 +1035,7 @@ def test_spline_only_identically_zero_parent_trace_receives_noise():
         collection,
         _config(
             noise_std={"biomass": 10.0},
-            initial_value_source="augmented",
+            add_noise_to_initial_state=True,
         ),
     ).processes["p1__aug_000"]
 
@@ -1096,7 +1082,7 @@ def test_custom_hook_receives_unmodified_spline_base_values():
 
     child = augment_process_collection(
         collection,
-        _config(noise_std={"biomass": 0.0}),
+        _config(noise_std={"biomass": 0.01}, add_noise_to_initial_state=False),
         capture_values,
     ).processes["p1__aug_000"]
     child_times = _state_series(child, "biomass").times
@@ -1105,8 +1091,8 @@ def test_custom_hook_receives_unmodified_spline_base_values():
         captured["base"],
         parent_series.evaluate_many(child_times),
     )
-    assert captured["augmented"][0] == parent_series.values[0]
-    assert captured["base"][0] != pytest.approx(captured["augmented"][0])
+    assert captured["augmented"][0] == captured["base"][0]
+    assert np.all(captured["augmented"][1:] != captured["base"][1:])
 
 
 def test_custom_hook_shape_failure_does_not_add_children():
@@ -1143,7 +1129,7 @@ def test_additive_noise_preserves_signed_process_variables():
         collection,
         _config(
             noise_std={"ratio": 0.2},
-            initial_value_source="augmented",
+            add_noise_to_initial_state=True,
         ),
     ).processes["p1__aug_000"]
 
@@ -1404,7 +1390,6 @@ def _window_config(**updates) -> RunConfig:
         "children": [{"n": 12}],
         "n_time_points": 5,
         "noise_std": {"biomass": 0.05},
-        "initial_value_source": "spline",
     } | updates
     return RunConfig(
         prepare=PrepareConfig(
@@ -1426,20 +1411,26 @@ def _children(collection: BioProcessCollection) -> list[AugmentedBioProcess]:
     ]
 
 
-def test_default_config_children_are_unchanged_by_window_support():
-    """Golden values from the augmentation code before windows existed."""
+def test_full_run_children_match_golden_values():
+    """Golden values: a full-run child's grid and noise do not depend on windows."""
     collection = augment_process_collection(
-        _collection(), _config(n_children=2, n_time_points=4)
+        _collection(),
+        _config(n_children=2, n_time_points=4, add_noise_to_initial_state=False),
     )
     expected = {
         "p1__aug_000": (
             [0.0, 0.8796399761537561, 3.582259030852644, 4.0],
-            [0.4, 0.0, 1.6912750456077346, 2.5167613601634455],
+            [0.4075355686625388, 0.0, 1.6912750456077346, 2.5167613601634455],
             [0.8047619047619047, 0.888433213021847, 1.2183331500356347],
         ),
         "p1__aug_001": (
             [0.0, 0.6399851923642588, 2.829319084836695, 4.0],
-            [0.4, 0.22930480721156032, 1.1284264760479725, 2.054210413811627],
+            [
+                0.4075355686625388,
+                0.22930480721156032,
+                1.1284264760479725,
+                2.054210413811627,
+            ],
             [0.8047619047619047, 0.8665988678827143, 1.0959124153676614],
         ),
     }
@@ -1628,7 +1619,7 @@ def test_measured_start_value_is_unnoised_and_missing_start_uses_spline():
         n_time_points=None,
         children=[{"n": 12, "window_fraction": 0.5}],
         noise_std={"biomass": 0.5},
-        initial_value_source="measured",
+        add_noise_to_initial_state=False,
     )
     augment_process_collection(collection, config)
 
@@ -1651,7 +1642,6 @@ def test_window_children_pass_prepare_validation(tmp_path):
     for name, augmentation in {
         "spline": _augmentation_dict(
             children=[{"n": 2, "window_fraction": {"min": 0.2, "max": 0.8}}],
-            initial_value_source="spline",
         ),
         "measurements": _augmentation_dict(
             points="measurements",
@@ -1691,24 +1681,6 @@ def test_window_children_pass_prepare_validation(tmp_path):
         ({"points": "measurements"}, "leave n_time_points unset"),
         ({"n_time_points": None}, "requires n_time_points"),
         ({"points": "grid", "n_time_points": None}, "'spline' or 'measurements'"),
-        (
-            {"children": _windows(0.5), "initial_value_source": "measured"},
-            "initial_value_source='measured'",
-        ),
-        (
-            {
-                "children": _windows({"min": 0.5, "max": 1.0}),
-                "initial_value_source": {"biomass": "measured"},
-            },
-            "initial_value_source='measured'",
-        ),
-        (
-            {
-                "children": {"*": [{"n": 1}], "p1": [{"n": 1}, *_windows(0.5)]},
-                "initial_value_source": "measured",
-            },
-            "initial_value_source='measured'",
-        ),
     ],
 )
 def test_invalid_window_config_fails_fast(updates, message):
@@ -1716,7 +1688,6 @@ def test_invalid_window_config_fails_fast(updates, message):
         "children": [{"n": 2}],
         "n_time_points": 3,
         "noise_std": {"biomass": 0.1},
-        "initial_value_source": "spline",
     } | updates
     with pytest.raises(ValidationError, match=message):
         AugmentationConfig.model_validate(config)
@@ -1725,17 +1696,13 @@ def test_invalid_window_config_fails_fast(updates, message):
 @pytest.mark.parametrize(
     "updates",
     [
-        {"children": _windows(1.0), "initial_value_source": "measured"},
-        {
-            "children": {"*": [{"n": 2}], "p1": []},
-            "initial_value_source": "measured",
-        },
+        {"children": _windows(0.5)},
+        {"children": {"*": [{"n": 2}], "p1": []}},
         {"children": _windows(1.0), "min_spacing_fraction": 1.0},
         {
             "points": "measurements",
             "n_time_points": None,
             "children": [*_windows(0.5), *_windows({"min": 0.1, "max": 0.3})],
-            "initial_value_source": "measured",
         },
     ],
 )
@@ -1744,7 +1711,6 @@ def test_valid_window_config_is_accepted(updates):
         "children": [{"n": 2}],
         "n_time_points": 3,
         "noise_std": {"biomass": 0.1},
-        "initial_value_source": "spline",
     } | updates
     AugmentationConfig.model_validate(config)
 
@@ -1873,7 +1839,6 @@ def test_measurement_window_missing_start_clips_bounded_pv_spline():
         n_time_points=None,
         children=[{"n": 12, "window_fraction": 0.5}],
         noise_std={"biomass": 0.0},
-        initial_value_source="measured",
     )
 
     augment_process_collection(collection, config)
@@ -1916,7 +1881,6 @@ def test_measurement_windows_handle_float_roundoff_at_time_axis_end():
         n_time_points=None,
         children=[{"n": 12, "window_fraction": 1.0}],
         noise_std={"biomass": 0.0},
-        initial_value_source="measured",
     )
 
     augment_process_collection(collection, config)
@@ -1946,7 +1910,6 @@ def test_spline_windows_clip_bounded_pv_values():
         n_time_points=2,
         children=[{"n": 12, "window_fraction": 0.5}],
         noise_std={"biomass": 0.0},
-        initial_value_source="spline",
     )
 
     augment_process_collection(collection, config)
@@ -1959,8 +1922,8 @@ def test_spline_windows_clip_bounded_pv_values():
 
 
 def test_measurement_window_bolus_start_uses_pre_event_spline_value():
-    """Both a missing start and initial_value_source='spline' at a bolus jump
-    must use the parent's left-limit (pre-bolus) value."""
+    """A start without a measurement at a bolus jump must use the parent's
+    left-limit (pre-bolus) spline value."""
     collection = _window_collection()
     parent = collection.processes["p1"]
     bolus_t = 2.0
@@ -1987,7 +1950,6 @@ def test_measurement_window_bolus_start_uses_pre_event_spline_value():
         n_time_points=None,
         children=[{"n": 20, "window_fraction": 0.5}],
         noise_std={"biomass": 0.0},
-        initial_value_source="spline",
     )
 
     augment_process_collection(collection, config)
@@ -2008,7 +1970,7 @@ def test_window_children_clip_noisy_rmc_values_to_declared_upper_bound(points):
         points=points,
         children=[{"n": 12, "window_fraction": 0.5}],
         noise_std={"biomass": 0.2},
-        initial_value_source="augmented",
+        add_noise_to_initial_state=True,
         **extra,
     )
 
@@ -2043,7 +2005,7 @@ def test_spline_window_hook_receives_unclipped_base_values_and_noise_before_clip
         n_time_points=5,
         children=[{"n": 12, "window_fraction": 0.5}],
         noise_std={"biomass": 0.02},
-        initial_value_source="augmented",
+        add_noise_to_initial_state=True,
     )
 
     augment_process_collection(collection, config, augment_state_values=hook)
@@ -2083,7 +2045,6 @@ def test_prepare_measurements_window_plot_tolerates_float32_start_offset(tmp_pat
             "children": [{"n": 4, "window_fraction": 0.5}],
             "points": "measurements",
             "noise_std": {"biomass": 0.05},
-            "initial_value_source": "measured",
         },
     )
     assert len(_children(prepared)) == 4
@@ -2115,7 +2076,6 @@ def test_measurement_windows_handle_mixed_endpoint_roundoff_without_collision():
             n_time_points=None,
             children=[{"n": 12, "window_fraction": 0.2}],
             noise_std={noised_state: 0.01},
-            initial_value_source="measured",
         )
 
         augment_process_collection(collection, config)
@@ -2306,7 +2266,6 @@ def test_transform_augmented_child_runs_before_the_collection_hook(tmp_path):
             n_time_points=None,
             children=[{"n": 2, "window_fraction": 0.5}],
             noise_std={"biomass": 0.05},
-            initial_value_source="spline",
         ),
         custom_py=custom_py,
     )
@@ -2426,7 +2385,6 @@ def test_transform_augmented_hook_tags_measurement_window_children(tmp_path):
             "children": [{"n": 6, "window_fraction": 0.5}],
             "points": "measurements",
             "noise_std": {"biomass": 0.05},
-            "initial_value_source": "measured",
         },
         custom_py=_write_custom_module(tmp_path, "g0", *_G0_HOOK),
     )

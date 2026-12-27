@@ -489,7 +489,7 @@ The `prepare.augmentation` object has these fields.
 | `n_time_points` | required (>=2) with `points: "spline"`, else unset | Points on each child grid, including exact endpoints. |
 | `min_spacing_fraction` | `0.1` (0 < value <= 1) | Fraction of the nominal interval `(end - start) / (n_time_points - 1)` reserved for each child-grid gap; `1` gives an even grid. Requests within four timestamp-resolution steps fail; stored gaps use a small relative rounding tolerance. |
 | `noise_std` | required, nonempty mapping | Absolute additive-noise standard deviation per modeled state, in that state's physical units. Values must be finite and nonnegative; `0` performs time resampling without target noise. Mapping order controls plot column order. |
-| `initial_value_source` | `measured` | `measured`, `spline`, or `augmented`, applied to every `noise_std` state; alternatively, an exact per-state mapping with the same keys. |
+| `add_noise_to_initial_state` | `true` | Whether the value at the child's start is noised like its other points. `false` keeps the value `points` gives it there: the parent's spline value, or its measurement with `points: "measurements"`. One boolean for every `noise_std` state, or an exact per-state mapping with the same keys. |
 
 **`custom_py`** — path to `custom.py`. **`custom`** — free-form object passed to
 hooks as `config.custom` (typed via `get_custom_config` or a permissive default).

@@ -8,12 +8,7 @@ import numpy as np
 
 from hybrax.format.dataclasses import AugmentedBioProcess, BioProcessCollection
 
-from .augmentation import (
-    _initial_value_source,
-    _measured_initial_value,
-    _parent_processes,
-    _state_series,
-)
+from .augmentation import _parent_processes, _state_series
 from .run_config import AugmentationConfig
 
 AUGMENTATION_PLOT_FILENAME = "augmented-data.png"
@@ -95,20 +90,13 @@ def render_augmentation_plot(
                 spline_values,
                 augmentation.noise_std[state_name],
             )
-            band_center = spline_values.copy()
-            initial_value_source = _initial_value_source(augmentation, state_name)
-            if not augmentation.windows_active(parent_name):
-                if initial_value_source != "augmented":
-                    noise_std[0] = 0.0
-                if initial_value_source == "measured":
-                    band_center[0] = _measured_initial_value(
-                        parent_name,
-                        state_name,
-                        parent_series,
-                        float(parent.time_axis.start),
-                    )
-            lower = band_center - _NORMAL_95_INTERVAL_Z * noise_std
-            upper = band_center + _NORMAL_95_INTERVAL_Z * noise_std
+            if not (
+                augmentation.windows_active(parent_name)
+                or augmentation.adds_noise_to_initial_state(state_name)
+            ):
+                noise_std[0] = 0.0
+            lower = spline_values - _NORMAL_95_INTERVAL_Z * noise_std
+            upper = spline_values + _NORMAL_95_INTERVAL_Z * noise_std
             if state_name in parent.reactor_medium.components:
                 lower = np.clip(lower, 0.0, None)
                 upper = np.clip(upper, 0.0, None)

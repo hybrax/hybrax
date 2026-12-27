@@ -8,7 +8,7 @@ adds Gaussian noise, and stores the result as new
 collection. A child can cover only a window of its parent's run; it is then
 cut from the parent with :func:`hybrax.format.crop_process`. See
 ``AugmentationConfig`` for the full parameter semantics (seed, points,
-windows, grid spacing, noise, initial-value handling).
+windows, grid spacing, noise, initial-state handling).
 """
 
 from __future__ import annotations
@@ -37,11 +37,9 @@ from hybrax.format.mechanistic import get_process_ordering
 from .run_config import (
     ALL_OTHER_PARENTS,
     AugmentationConfig,
-    InitialValueSource,
     RunConfig,
     WindowFractionRange,
     WindowFractionSpec,
-    min_window_fraction,
 )
 
 logger = logging.getLogger(__name__)
@@ -63,10 +61,6 @@ _MAX_GRID_ATTEMPTS = 100
 _WINDOW_TIME_RTOL = 1e-9
 
 
-def _times_match(left, right):
-    return np.isclose(left, right, atol=_TIME_ATOL, rtol=0.0)
-
-
 def starts_after(child_start: float, parent_start: float) -> bool:
     """Whether a child really starts later than its parent's run.
 
@@ -76,9 +70,7 @@ def starts_after(child_start: float, parent_start: float) -> bool:
     run. Measurement timestamps a few ULP off a process's ``time_axis.start``
     are ordinary, and a child cut at one of them has no history to miss.
     """
-    return bool(child_start > parent_start) and not _times_match(
-        child_start, parent_start
-    )
+    return bool(child_start - parent_start > _TIME_ATOL)
 
 
 def _rng(seed: int, *identity: object) -> np.random.Generator:
@@ -116,7 +108,7 @@ def _child_grid(
     points cannot change between attempts and fails on the first near-miss.
     """
     windowed = window_fraction != 1.0
-    deterministic = min_window_fraction(window_fraction) == 1.0 and (
+    deterministic = not windowed and (
         augmentation.min_spacing_fraction == 1.0 or augmentation.n_time_points == 2
     )
     samples = np.asarray(sampling_times, dtype=float)
@@ -342,30 +334,6 @@ def _set_state_series(process, state_name: str, series: TimeSeries) -> None:
         process.process_variables[state_name].values = series
 
 
-def _initial_value_source(
-    augmentation: AugmentationConfig,
-    state_name: str,
-) -> InitialValueSource:
-    source = augmentation.initial_value_source
-    return source[state_name] if isinstance(source, dict) else source
-
-
-def _measured_initial_value(
-    parent_name: str,
-    state_name: str,
-    series: TimeSeries,
-    t0: float,
-) -> float:
-    times = np.asarray(series.times, dtype=float)
-    matches = np.flatnonzero(_times_match(times, t0))
-    if matches.size == 0:
-        raise ValueError(
-            f"{parent_name}: initial_value_source='measured' for {state_name!r} "
-            f"requires an observation at process start t={t0:.6g}"
-        )
-    return float(np.asarray(series.values, dtype=float)[matches[0]])
-
-
 def _spline_dips_below_zero(series: TimeSeries, t0: float, t_end: float) -> bool:
     breaks = np.asarray(series.breaks, dtype=float)
     coeffs = np.asarray(series.coeffs, dtype=float)
@@ -579,8 +547,7 @@ def augment_process_collection(
             unmodeled, or spline-less), a modeled state has no spline while
             windows are active, the degenerate case ``t0 == t_end``, the
             requested grid spacing cannot be represented, no acceptable
-            child grid is found within the attempt limit, a `measured` initial
-            value has no observation at the process start, no measurement
+            child grid is found within the attempt limit, no measurement
             window can start (``points="measurements"``), a custom
             ``augment_state_values`` hook returns a mismatched shape or
             non-finite values, or a custom ``transform_augmented_child`` hook
@@ -623,19 +590,6 @@ def augment_process_collection(
         t_end = float(parent.time_axis.end)
         if t0 == t_end:
             raise ValueError(f"{parent_name}: cannot augment a degenerate time range")
-        # A measurement window starts at a row where every noised state is
-        # measured, so only full-run spline children need the value at t0.
-        measured_initial_values = {
-            state_name: _measured_initial_value(
-                parent_name,
-                state_name,
-                _state_series(parent, state_name),
-                t0,
-            )
-            for state_name in augmentation.noise_std
-            if augmentation.points == "spline"
-            and _initial_value_source(augmentation, state_name) == "measured"
-        }
         measurement_grid = (
             _measurement_grid(parent_name, parent, spline_names, augmentation)
             if augmentation.points == "measurements"
@@ -648,7 +602,6 @@ def augment_process_collection(
                 spline_names,
                 t0,
                 t_end,
-                measured_initial_values,
                 measurement_grid,
             )
         )
@@ -665,26 +618,19 @@ def augment_process_collection(
         spline_names,
         t0,
         t_end,
-        measured_initial_values,
         measurement_grid,
     ) in validated_parents:
+        # The earliest time a child of this parent can start.
+        earliest_start = t0 if measurement_grid is None else measurement_grid[1][0]
         for state_name in spline_names:
             series = _state_series(parent, state_name)
-            source = (
-                _initial_value_source(augmentation, state_name)
-                if state_name in augmentation.noise_std
-                else "spline"
-            )
-            if source != "measured" and series.times is not None:
+            if series.times is not None:
                 first_observation = float(np.asarray(series.times)[0])
-                extrapolates_to_t0 = first_observation > t0 and not _times_match(
-                    first_observation, t0
-                )
-                if extrapolates_to_t0:
+                if starts_after(first_observation, earliest_start):
                     warnings.warn(
                         f"{parent_name}: spline for {state_name!r} is extrapolated "
                         f"before its first observation to construct the augmented "
-                        f"initial value at t={t0:.6g}",
+                        f"initial value at t={earliest_start:.6g}",
                         stacklevel=2,
                     )
             is_rmc = state_name in parent.reactor_medium.components
@@ -757,20 +703,8 @@ def augment_process_collection(
                             "values",
                         ).standard_normal(times.shape)
                         values = base_values + noise_std * standard_normal
-                    source = _initial_value_source(augmentation, state_name)
-                    if source == "measured":
-                        values[0] = (
-                            measured_initial_values[state_name]
-                            if measured is None
-                            else measured[0]
-                        )
-                    elif source == "spline":
-                        if measured is None:
-                            values[0] = base_values[0]
-                        else:
-                            values[0] = float(
-                                parent_series.evaluate(times[0], side="left")
-                            )
+                    if not augmentation.adds_noise_to_initial_state(state_name):
+                        values[0] = base_values[0]
                 else:
                     values = base_values
                 if is_rmc:

@@ -72,6 +72,8 @@ cfg = run_config.RunConfig(
                 "lactate": 0.05,
                 "product": 0.05,
             },
+            # 0.05 g/L noise is large next to the 0.15 g/L inoculum.
+            add_noise_to_initial_state=False,
         ),
     )
 )

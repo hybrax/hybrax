@@ -73,11 +73,11 @@ A `noise_std` value of zero performs time resampling without adding target noise
 Configured noise applies equally to identically-zero and nonzero parent traces.
 Use `augment_state_values` when domain knowledge requires preserving selected
 structural-zero traces.
-For configured states, `initial_value_source` selects the child's initial value.
-`measured` preserves the parent's real observation at the process start and fails when none exists.
-`spline` uses `spline(t0)`, while `augmented` also applies augmentation noise at `t0`.
-The setting may be one value for every listed state or an exact per-state mapping.
-When `spline` or `augmented` extrapolates before a trace's first observation, augmentation emits a warning.
+For configured states, `add_noise_to_initial_state` (default `true`) decides whether the child's initial value is noised like its other points.
+When it is `false`, the child starts from the parent's spline value at its start, or from the parent's measurement there with `points: "measurements"`.
+The setting may be one boolean for every listed state or an exact per-state mapping.
+When `spline(t0)` extrapolates before a trace's first observation, augmentation emits a warning.
+A `transform_augmented_child` hook can set any other initial value.
 
 The second rule implicitly uses `spline(t0)` and emits the same extrapolation warning when its first observation is later.
 A state used as a training target should normally be listed, otherwise the children supervise repeated noise-free spline trajectories for that target.
@@ -86,8 +86,8 @@ Mixed state grids remain valid because training constructs a union grid and a pe
 Reactor-medium component values are clipped at zero after additive noise.
 Plots show the central 95% Gaussian interval (`spline ± 1.96 * noise_std`).
 Reactor-medium band bounds are clipped at zero; process-variable bands remain
-signed. At the initial time, the band collapses to zero width when
-`initial_value_source` preserves the measured or spline value.
+signed. At the initial time, the band of a parent with only full-run
+spline children collapses to zero width if `add_noise_to_initial_state` is `false`.
 Augmentation warns when a reactor-medium component spline dips below zero over the
 process interval, or when this happens for a process variable whose observations
 are mostly nonnegative. Process-variable values are not clipped, so signed variables

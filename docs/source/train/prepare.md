@@ -306,8 +306,7 @@ mid-run from a real state. `points` chooses where the child's state values come 
   "seed": 0,
   "children": [{"n": 15, "window_fraction": {"min": 0.15, "max": 0.35}}],
   "points": "measurements",
-  "noise_std": {"biomass": 0.05, "glucose": 0.05},
-  "initial_value_source": "augmented"
+  "noise_std": {"biomass": 0.05, "glucose": 0.05}
 }
 ```
 
@@ -337,14 +336,56 @@ Windows and `points: "measurements"` have a few requirements:
 
 - Every modeled state of the parent needs a fitted spline, not only those in
   `noise_std`: the child needs a value for each state at its start.
-- `initial_value_source: "measured"` cannot be combined with `points: "spline"` and any
-  `window_fraction` that can be below 1, because a randomly placed window start has no
-  measurement. Use `"spline"`, `"augmented"` or `points: "measurements"`.
 - A stateful reaction module (`n_latent > 0`) cannot train on children that start
   after their parent unless its `initial_latent` is marked with
   `@supports_mid_run_latent`: otherwise their latent state would start from the default
   zeros, without the history before the window. Training, holdout evaluation and forward
   evaluation raise when such a child is among the processes they solve.
+
+### Initial state
+
+A child's solve starts from its state values at its first time point.
+`add_noise_to_initial_state` decides whether the states in `noise_std` are noised there
+too:
+
+- **`true`** (default): the value is noised like every other point of the child, so
+  training sees solves that start from imprecise values, as measured ones are.
+- **`false`**: the value comes from the trajectory `points` chose, without noise. That is
+  the parent's spline value with `points: "spline"`, and the parent's measurement with
+  `points: "measurements"`.
+
+Set it per state with a mapping that has the same keys as `noise_std`, for example
+`{"biomass": false, "glucose": true}`.
+
+Noise at the start shifts the whole solve, and `noise_std` is absolute. Compare it with
+the start values, above all for biomass, which often starts low: noise of similar size
+changes the inoculum by a large factor, or clips it to zero so that nothing grows. Lower
+`noise_std` for such a state or set `false` for it.
+
+A smoothing spline need not pass through the measurement at the start of the run, and
+before a state's first measurement it is extrapolated, which prepare warns about. The
+spline of a parent that `hxf.crop_process` cut at a bolus starts at the value after the
+bolus, although the solve still applies the bolus there. To start from another value,
+such as the raw measurement, set it in
+[`transform_augmented_child`](#hook-transform_augmented_child):
+
+```python
+from dataclasses import replace
+
+import numpy as np
+
+def transform_augmented_child(*, child, parent, config):
+    """Start children that begin with their parent from its first measurement."""
+    del config
+    if child.time_axis.start == parent.time_axis.start:
+        measured = parent.reactor_medium.components["biomass"].concentration
+        assert measured.times[0] == parent.time_axis.start
+        biomass = child.reactor_medium.components["biomass"]
+        values = np.array(biomass.concentration.values)
+        values[0] = measured.values[0]
+        biomass.concentration = replace(biomass.concentration, values=values)
+    return child
+```
 
 ## Gotchas
 

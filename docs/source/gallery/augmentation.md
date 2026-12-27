@@ -63,12 +63,19 @@ per state, expressed in that state's units. Here, `0.05` means 0.05 g/L.
 {
   "children": [{"n": 5}],
   "n_time_points": 11,
-  "noise_std": {"biomass": 0.05, "glucose": 0.05, "lactate": 0.05, "product": 0.05}
+  "noise_std": {"biomass": 0.05, "glucose": 0.05, "lactate": 0.05, "product": 0.05},
+  "add_noise_to_initial_state": false
 }
 ```
 
 Only states named in `noise_std` receive noise. Other modeled states with fitted
 splines are resampled without noise; states without splines are copied unchanged.
+By default, the values each child starts from are noised too. This run starts from only
+0.15 g/L biomass, so noise of 0.05 g/L would change the inoculum a lot: the five children
+would start with roughly a quarter to one and a half times the parent's biomass. To keep
+them comparable to the parent,
+[`add_noise_to_initial_state`](../train/prepare.md#initial-state) is `false` here. Noisy
+starts can still be useful in training, because measured start values are noisy too.
 `n_time_points` need not match the parent's own sampling.
 Children can also cover only a window of the parent's run, keep its real
 measurement times instead of resampling, or differ between parents; see
@@ -152,6 +159,7 @@ cfg = run_config.RunConfig(prepare=run_config.PrepareConfig(
     augmentation=run_config.AugmentationConfig(
         children=[{"n": 5}], n_time_points=11,
         noise_std={"biomass": 0.05, "glucose": 0.05, "lactate": 0.05, "product": 0.05},
+        add_noise_to_initial_state=False,
     ),
 ))
 with warnings.catch_warnings(record=True) as caught_warnings:

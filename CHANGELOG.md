@@ -60,7 +60,8 @@ public API; such entries are marked **Breaking**.
 - Augmentation window children: `window_fraction` (a fraction or a `{min, max}` range)
   in a `prepare.augmentation.children` group makes its children cover part of their
   parent's run, and `prepare.augmentation.points: "measurements"` keeps the parent's
-  measurement times instead of resampling the spline. Defaults leave children unchanged.
+  measurement times instead of resampling the spline. By default, children still cover
+  the whole run on the spline.
 - A `transform_augmented_process_collection(collection, config)` hook in `custom.py`
   runs during `hybrax prepare` after augmentation and before validation, also when
   `prepare.augmentation` is unset. It can edit parents and augmented children, for
@@ -79,7 +80,16 @@ public API; such entries are marked **Breaking**.
   a list of groups, each with `n` children and an optional `window_fraction`, for every
   parent, or a mapping from parent name to such a list, where `"*"` covers all other
   parents. Migration: `"n_children_per_process": 5` becomes `"children": [{"n": 5}]`,
-  which generates the same children.
+  which generates the same children apart from the start values described in the next
+  entry.
+- **Breaking:** `prepare.augmentation.add_noise_to_initial_state` replaces
+  `initial_value_source`. It is `true` (default), `false`, or a mapping with the keys of
+  `noise_std`, and decides whether a child's value at its start is noised like its other
+  points. When `false`, the value comes from the trajectory `points` selects: the
+  parent's spline, or its measurement with `points: "measurements"`. Migration:
+  `"augmented"` becomes `true` and `"spline"` becomes `false`. The old default
+  `"measured"` pinned the start to the parent's measurement; the start is now noised by
+  default, and a `transform_augmented_child` hook can restore the measurement.
 - **Breaking:** Direct calls to `TrainingDataStore(...)` now require
   `augmentation_parents`, a tuple in `process_order` with each augmented child's
   parent key and `None` for each original process. `TrainingDataStore.from_collection`
