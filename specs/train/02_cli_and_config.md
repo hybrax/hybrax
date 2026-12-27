@@ -44,7 +44,7 @@ Transform a raw hybrax.format process collection into a prepared artifact.
 | Flag | Required | Meaning |
 |---|---|---|
 | `--config` | yes | Path to a prepare run config JSON (needs a `prepare` section). |
-| `--output-dir` | yes | Output directory; prepare writes `prepared.json`, `prepare_config.json`, `prepare_diagnostics/`, and — when augmentation is configured — `augmented-data.png` into it. |
+| `--output-dir` | yes | Output directory; prepare writes `prepared.json`, `prepare_config.json`, `prepare_diagnostics/`, and — when augmentation produced children — `augmented-data.png` into it. |
 | `--overwrite` | no | Overwrite an existing `prepared.json` in `--output-dir` (rewrites only prepare's own files; leaves any train/forward artifacts in the dir untouched). |
 
 ### `hybrax train`
@@ -484,8 +484,9 @@ The `prepare.augmentation` object has these fields.
 | Field | Default | Meaning |
 |---|---|---|
 | `seed` | 0 | Deterministic child-grid and value seed. |
-| `n_children_per_process` | required (>0) | Number of children per non-augmented parent. |
-| `n_time_points` | required (>=2) | Points on each child grid, including exact endpoints. |
+| `children` | required, nonempty | Children of each non-augmented parent: a list of `{n, window_fraction}` groups for every parent, or a mapping from parent name to such a list, where `"*"` covers every parent not named. A named parent uses only its own list; an empty list or a missing `"*"` means no children. Names are those after `process_rename_map` and `transform_process_collection`; an unknown one raises. `n` is required (>0). `window_fraction` (default `1.0`) is a number in (0, 1] or a `{min, max}` range drawn uniformly per child. |
+| `points` | `spline` | `spline` resamples the parent's splines; `measurements` keeps the parent's measurement times and values in the child's window. |
+| `n_time_points` | required (>=2) with `points: "spline"`, else unset | Points on each child grid, including exact endpoints. |
 | `min_spacing_fraction` | `0.1` (0 < value <= 1) | Fraction of the nominal interval `(end - start) / (n_time_points - 1)` reserved for each child-grid gap; `1` gives an even grid. Requests within four timestamp-resolution steps fail; stored gaps use a small relative rounding tolerance. |
 | `noise_std` | required, nonempty mapping | Absolute additive-noise standard deviation per modeled state, in that state's physical units. Values must be finite and nonnegative; `0` performs time resampling without target noise. Mapping order controls plot column order. |
 | `initial_value_source` | `measured` | `measured`, `spline`, or `augmented`, applied to every `noise_std` state; alternatively, an exact per-state mapping with the same keys. |

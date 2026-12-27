@@ -55,10 +55,14 @@ prepare_artifact(loaded_config: LoadedRunConfig, output_dir, *, overwrite=False)
 ### Prepared augmentation
 
 Set `prepare.augmentation` to generate deterministic synthetic children after `transform_process_collection` and before final validation.
-Each child is named `{parent}__aug_{index:03d}` and keeps its parent's controls, volume, events, and other process structure.
-It receives an independently sampled measurement grid with the exact parent start and end times. The grid reserves `min_spacing_fraction` (default `0.1`) of the nominal grid interval as the minimum gap between adjacent points, then randomly allocates the remaining duration across the gaps. Preparation fails if the requested minimum is within four coarsest timestamp-resolution steps; stored gaps use a small relative rounding tolerance.
+`children` sets how many children each parent gets and which part of its run they cover.
+Each child is named `{parent}__aug_{index:03d}`, numbered through its parent's groups in order, and keeps its parent's controls, volume, events, and other process structure.
+With `points: "spline"`, it receives an independently sampled measurement grid with the exact start and end times of the parent, or of the child's window when its `window_fraction` is below 1. The grid reserves `min_spacing_fraction` (default `0.1`) of the nominal grid interval as the minimum gap between adjacent points, then randomly allocates the remaining duration across the gaps. Preparation fails if the requested minimum is within four coarsest timestamp-resolution steps; stored gaps use a small relative rounding tolerance.
 
-Modeled states follow three rules.
+With `points: "measurements"`, each modeled state instead keeps its own measurement times and values in the child's window, plus noise if it is configured in `noise_std`.
+A parent with window children, or with `points: "measurements"`, needs a spline for every modeled state.
+
+With `points: "spline"`, modeled states follow three rules.
 
 1. States configured in `noise_std` are evaluated on the child grid and receive
    additive Gaussian noise with that absolute standard deviation.

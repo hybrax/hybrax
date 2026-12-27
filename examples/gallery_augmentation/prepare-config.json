@@ -3,7 +3,7 @@
   "prepare": {
     "raw_input": "data.json",
     "augmentation": {
-      "n_children_per_process": 5,
+      "children": [{"n": 5}],
       "n_time_points": 11,
       "noise_std": {
         "biomass": 0.05,

@@ -57,10 +57,10 @@ public API; such entries are marked **Breaking**.
 - `hxf.crop_process(process, start, end)` restricts a process to a time window: it cuts
   every time series, restarts cumulative flows at 0, keeps the events in the window and
   sets the initial volume to the volume just before `start`.
-- Augmentation window children: `prepare.augmentation.window_fraction` (a fraction, a
-  `{min, max}` range or a per-child list) makes children cover part of their parent's
-  run, and `prepare.augmentation.points: "measurements"` keeps the parent's measurement
-  times instead of resampling the spline. Defaults leave children unchanged.
+- Augmentation window children: `window_fraction` (a fraction or a `{min, max}` range)
+  in a `prepare.augmentation.children` group makes its children cover part of their
+  parent's run, and `prepare.augmentation.points: "measurements"` keeps the parent's
+  measurement times instead of resampling the spline. Defaults leave children unchanged.
 - A `transform_augmented_process_collection(collection, config)` hook in `custom.py`
   runs during `hybrax prepare` after augmentation and before validation, also when
   `prepare.augmentation` is unset. It can edit parents and augmented children, for
@@ -75,6 +75,11 @@ public API; such entries are marked **Breaking**.
 
 ### Changed
 
+- **Breaking:** `prepare.augmentation.children` replaces `n_children_per_process`. It is
+  a list of groups, each with `n` children and an optional `window_fraction`, for every
+  parent, or a mapping from parent name to such a list, where `"*"` covers all other
+  parents. Migration: `"n_children_per_process": 5` becomes `"children": [{"n": 5}]`,
+  which generates the same children.
 - **Breaking:** Direct calls to `TrainingDataStore(...)` now require
   `augmentation_parents`, a tuple in `process_order` with each augmented child's
   parent key and `None` for each original process. `TrainingDataStore.from_collection`

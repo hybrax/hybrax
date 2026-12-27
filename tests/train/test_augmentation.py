@@ -150,7 +150,7 @@ def _config(
 ) -> RunConfig:
     augmentation = AugmentationConfig(
         seed=12,
-        n_children_per_process=n_children,
+        children=[{"n": n_children}],
         n_time_points=n_time_points,
         min_spacing_fraction=min_spacing_fraction,
         noise_std=noise_std if noise_std is not None else {"biomass": 0.7},
@@ -206,7 +206,7 @@ def _write_custom_module(tmp_path: Path, name: str, *lines: str) -> Path:
 def _augmentation_dict(**updates) -> dict:
     config = {
         "seed": 12,
-        "n_children_per_process": 2,
+        "children": [{"n": 2}],
         "n_time_points": 6,
         "noise_std": {"biomass": 0.7},
     }
@@ -226,7 +226,7 @@ def test_prepare_augmentation_does_not_claim_parent_rename(tmp_path):
     prepared = _prepare_collection(
         tmp_path,
         "prepared-rename-augmented",
-        augmentation=_augmentation_dict(n_children_per_process=1),
+        augmentation=_augmentation_dict(children=[{"n": 1}]),
         process_rename_map={"p1": "renamed_p1"},
     )
 
@@ -276,7 +276,7 @@ def test_prepare_with_augmentation_writes_plot(tmp_path, monkeypatch):
         tmp_path,
         "with-augmentation-plot",
         augmentation=_augmentation_dict(
-            n_children_per_process=1,
+            children=[{"n": 1}],
             noise_std={"biomass": 0.7, "ratio": 0.4},
         ),
     )
@@ -362,64 +362,64 @@ def test_prepare_without_augmentation_removes_stale_plot(tmp_path):
     "config",
     [
         {},
-        {"n_children_per_process": 1},
+        {"children": [{"n": 1}]},
         {
-            "n_children_per_process": 0,
+            "children": [{"n": 0}],
             "n_time_points": 2,
             "noise_std": {"biomass": 0.1},
         },
         {
-            "n_children_per_process": 1,
+            "children": [{"n": 1}],
             "n_time_points": 1,
             "noise_std": {"biomass": 0.1},
         },
         {
-            "n_children_per_process": 1,
+            "children": [{"n": 1}],
             "n_time_points": 2,
             "noise_std": {},
         },
         {
-            "n_children_per_process": 1,
+            "children": [{"n": 1}],
             "n_time_points": 2,
             "noise_std": {"biomass": 0.1},
             "noise_model": "add",
         },
         {
-            "n_children_per_process": 1,
+            "children": [{"n": 1}],
             "n_time_points": 2,
             "min_spacing_fraction": 0.0,
             "noise_std": {"biomass": 0.1},
         },
         {
-            "n_children_per_process": 1,
+            "children": [{"n": 1}],
             "n_time_points": 2,
             "min_spacing_fraction": True,
             "noise_std": {"biomass": 0.1},
         },
         {
-            "n_children_per_process": 1,
+            "children": [{"n": 1}],
             "n_time_points": 2,
             "min_spacing_fraction": 1.1,
             "noise_std": {"biomass": 0.1},
         },
         {
-            "n_children_per_process": 1,
+            "children": [{"n": 1}],
             "n_time_points": 2,
             "noise_std": {"biomass": -0.1},
         },
         {
-            "n_children_per_process": 1,
+            "children": [{"n": 1}],
             "n_time_points": 2,
             "noise_std": {"biomass": float("nan")},
         },
         {
-            "n_children_per_process": 1,
+            "children": [{"n": 1}],
             "n_time_points": 2,
             "noise_std": {"biomass": 0.1},
             "initial_value_source": "other",
         },
         {
-            "n_children_per_process": 1,
+            "children": [{"n": 1}],
             "n_time_points": 2,
             "noise_std": {"biomass": 0.1, "ratio": 0.2},
             "initial_value_source": {"biomass": "measured"},
@@ -434,7 +434,7 @@ def test_invalid_config_fails_fast(config):
 def test_augmentation_defaults_allow_zero_noise():
     config = AugmentationConfig.model_validate(
         {
-            "n_children_per_process": 1,
+            "children": [{"n": 1}],
             "n_time_points": 2,
             "noise_std": {"biomass": 0.0},
         }
@@ -663,13 +663,14 @@ def test_full_min_spacing_fraction_makes_child_grid_evenly_spaced(n_time_points,
 def test_child_grid_retries_sampling_event_near_misses():
     augmentation = _config(n_time_points=20).prepare.augmentation
     assert augmentation is not None
-    first = augmentation_module._child_grid(augmentation, "p1", 0, 0.0, 4.0)
+    first = augmentation_module._child_grid(augmentation, "p1", 0, 1.0, 0.0, 4.0)
     sampling_time = first[10] - 2e-4
 
     retried = augmentation_module._child_grid(
         augmentation,
         "p1",
         0,
+        1.0,
         0.0,
         4.0,
         (sampling_time,),
@@ -682,6 +683,7 @@ def test_child_grid_retries_sampling_event_near_misses():
             augmentation,
             "p1",
             0,
+            1.0,
             0.0,
             4.0,
             (sampling_time,),
@@ -697,6 +699,7 @@ def test_child_grid_retries_sampling_event_near_misses():
                 augmentation,
                 "p1",
                 0,
+                1.0,
                 0.0,
                 4.0,
                 (allowed_sampling_time,),
@@ -708,7 +711,7 @@ def test_child_grid_retries_sampling_event_near_misses():
 def test_child_grid_sampling_event_retries_are_bounded(monkeypatch):
     augmentation = _config(n_time_points=20).prepare.augmentation
     assert augmentation is not None
-    first = augmentation_module._child_grid(augmentation, "p1", 0, 0.0, 4.0)
+    first = augmentation_module._child_grid(augmentation, "p1", 0, 1.0, 0.0, 4.0)
     monkeypatch.setattr(augmentation_module, "_MAX_GRID_ATTEMPTS", 1)
 
     with pytest.raises(ValueError, match="away from sampling-event near-misses"):
@@ -716,6 +719,7 @@ def test_child_grid_sampling_event_retries_are_bounded(monkeypatch):
             augmentation,
             "p1",
             0,
+            1.0,
             0.0,
             4.0,
             (first[10] - 2e-4,),
@@ -726,7 +730,7 @@ def test_augmentation_passes_sampling_times_to_child_grid_retry():
     collection = _collection()
     augmentation = _config(n_time_points=20).prepare.augmentation
     assert augmentation is not None
-    first = augmentation_module._child_grid(augmentation, "p1", 0, 0.0, 4.0)
+    first = augmentation_module._child_grid(augmentation, "p1", 0, 1.0, 0.0, 4.0)
     sampling_time = first[10] - 2e-4
     collection.processes["p1"].volume.volume_changes["sample"] = Outflow(
         name="sample",
@@ -756,6 +760,7 @@ def test_even_grid_allows_relative_rounding_at_nonzero_origin():
         augmentation,
         parent_name="p1",
         child_index=0,
+        window_fraction=1.0,
         t0=24.0,
         t_end=192.0,
     )
@@ -795,6 +800,7 @@ def test_unrepresentable_minimum_child_grid_spacing_fails_fast(
             augmentation,
             parent_name="p1",
             child_index=0,
+            window_fraction=1.0,
             t0=t0,
             t_end=t_end,
         )
@@ -803,8 +809,9 @@ def test_unrepresentable_minimum_child_grid_spacing_fails_fast(
 def test_child_grid_failure_leaves_collection_unchanged(monkeypatch):
     collection = _collection()
 
-    def build_grid(augmentation, parent_name, child_index, t0, t_end, sampling_times):
-        del parent_name, sampling_times
+    def build_grid(augmentation, parent_name, child_index, window_fraction, *times):
+        del parent_name, window_fraction
+        t0, t_end, _ = times
         if child_index == 2:
             raise ValueError(
                 "cannot represent the requested minimum child-grid spacing"
@@ -1065,7 +1072,7 @@ def test_custom_hook_can_preserve_zero_trace_after_builtin_clipping(tmp_path):
         tmp_path,
         "preserved-zero-trace",
         collection=_collection(zero_trace=True),
-        augmentation=_augmentation_dict(n_children_per_process=1),
+        augmentation=_augmentation_dict(children=[{"n": 1}]),
         custom_py=custom_py,
     )
 
@@ -1234,7 +1241,7 @@ def test_prepare_records_augmented_provenance(tmp_path):
     prepared = _prepare_collection(
         tmp_path,
         "prepared-provenance",
-        augmentation=_augmentation_dict(n_children_per_process=1),
+        augmentation=_augmentation_dict(children=[{"n": 1}]),
     )
     metadata = prepared.metadata["hybrax.train"]
     child_provenance = metadata["semantics_provenance"]["processes"]["p1__aug_000"]
@@ -1394,7 +1401,7 @@ def _window_collection(
 def _window_config(**updates) -> RunConfig:
     fields = {
         "seed": 3,
-        "n_children_per_process": 12,
+        "children": [{"n": 12}],
         "n_time_points": 5,
         "noise_std": {"biomass": 0.05},
         "initial_value_source": "spline",
@@ -1405,6 +1412,10 @@ def _window_config(**updates) -> RunConfig:
             augmentation=AugmentationConfig.model_validate(fields),
         )
     )
+
+
+def _windows(window_fraction, n: int = 2) -> list[dict]:
+    return [{"n": n, "window_fraction": window_fraction}]
 
 
 def _children(collection: BioProcessCollection) -> list[AugmentedBioProcess]:
@@ -1447,7 +1458,7 @@ def test_default_config_children_are_unchanged_by_window_support():
     [0.4, {"min": 0.2, "max": 0.6}],
 )
 def test_spline_windows_span_the_drawn_fraction(window_fraction):
-    config = _window_config(window_fraction=window_fraction)
+    config = _window_config(children=[{"n": 12, "window_fraction": window_fraction}])
     collection = augment_process_collection(_window_collection(), config)
     again = augment_process_collection(_window_collection(), config)
 
@@ -1472,14 +1483,20 @@ def test_spline_windows_span_the_drawn_fraction(window_fraction):
     assert len(set(starts)) == len(starts)
 
 
-def test_mixed_window_list_keeps_full_run_children_unchanged():
-    window_fraction = [0.3, {"min": 0.5, "max": 0.7}, 1.0]
+def test_mixed_child_groups_keep_full_run_children_unchanged():
+    groups = [
+        {"n": 1, "window_fraction": 0.3},
+        {"n": 1, "window_fraction": {"min": 0.5, "max": 0.7}},
+        {"n": 1},
+    ]
     windowed = augment_process_collection(
         _window_collection(),
-        _window_config(n_children_per_process=3, window_fraction=window_fraction),
+        _window_config(
+            children=groups,
+        ),
     )
     full = augment_process_collection(
-        _window_collection(), _window_config(n_children_per_process=3)
+        _window_collection(), _window_config(children=[{"n": 3}])
     )
 
     spans = [
@@ -1496,7 +1513,8 @@ def test_mixed_window_list_keeps_full_run_children_unchanged():
 
 def test_spline_window_child_is_a_crop_of_its_parent():
     collection = augment_process_collection(
-        _window_collection(), _window_config(window_fraction=0.5)
+        _window_collection(),
+        _window_config(children=[{"n": 12, "window_fraction": 0.5}]),
     )
     parent = collection.processes["p1"]
 
@@ -1513,13 +1531,15 @@ def test_spline_window_child_is_a_crop_of_its_parent():
 
 
 def test_spline_window_shifts_past_sampling_near_misses_with_even_grid():
-    config = _window_config(window_fraction=0.5, min_spacing_fraction=1.0)
+    config = _window_config(
+        children=[{"n": 12, "window_fraction": 0.5}], min_spacing_fraction=1.0
+    )
     augmentation = config.prepare.augmentation
-    first = augmentation_module._child_grid(augmentation, "p1", 0, 0.0, 4.0)
+    first = augmentation_module._child_grid(augmentation, "p1", 0, 0.5, 0.0, 4.0)
     sampling_time = first[2] - 1e-5
 
     grid = augmentation_module._child_grid(
-        augmentation, "p1", 0, 0.0, 4.0, (sampling_time,)
+        augmentation, "p1", 0, 0.5, 0.0, 4.0, (sampling_time,)
     )
 
     assert grid[0] != first[0]
@@ -1531,7 +1551,7 @@ def test_spline_window_shifts_past_sampling_near_misses_with_even_grid():
 
 def test_deterministic_full_run_grid_fails_on_first_near_miss(monkeypatch):
     augmentation = _window_config(min_spacing_fraction=1.0).prepare.augmentation
-    grid = augmentation_module._child_grid(augmentation, "p1", 0, 0.0, 4.0)
+    grid = augmentation_module._child_grid(augmentation, "p1", 0, 1.0, 0.0, 4.0)
     attempts = []
     grid_on_window = augmentation_module._grid_on_window
 
@@ -1543,7 +1563,7 @@ def test_deterministic_full_run_grid_fails_on_first_near_miss(monkeypatch):
 
     with pytest.raises(ValueError, match="min_spacing_fraction < 1.0"):
         augmentation_module._child_grid(
-            augmentation, "p1", 0, 0.0, 4.0, (grid[1] - 1e-5,)
+            augmentation, "p1", 0, 1.0, 0.0, 4.0, (grid[1] - 1e-5,)
         )
     assert len(attempts) == 1
 
@@ -1552,8 +1572,7 @@ def test_measurement_windows_keep_parent_rows_up_to_first_full_reach():
     config = _window_config(
         points="measurements",
         n_time_points=None,
-        n_children_per_process=40,
-        window_fraction=0.5,
+        children=[{"n": 40, "window_fraction": 0.5}],
     )
     collection = augment_process_collection(_window_collection(), config)
 
@@ -1586,8 +1605,7 @@ def test_measurement_window_reaches_the_next_row_across_a_gap():
     config = _window_config(
         points="measurements",
         n_time_points=None,
-        n_children_per_process=30,
-        window_fraction=0.1,
+        children=[{"n": 30, "window_fraction": 0.1}],
     )
     collection = augment_process_collection(_window_collection(rows, rows), config)
 
@@ -1608,7 +1626,7 @@ def test_measured_start_value_is_unnoised_and_missing_start_uses_spline():
     config = _window_config(
         points="measurements",
         n_time_points=None,
-        window_fraction=0.5,
+        children=[{"n": 12, "window_fraction": 0.5}],
         noise_std={"biomass": 0.5},
         initial_value_source="measured",
     )
@@ -1632,13 +1650,13 @@ def test_measured_start_value_is_unnoised_and_missing_start_uses_spline():
 def test_window_children_pass_prepare_validation(tmp_path):
     for name, augmentation in {
         "spline": _augmentation_dict(
-            window_fraction={"min": 0.2, "max": 0.8},
+            children=[{"n": 2, "window_fraction": {"min": 0.2, "max": 0.8}}],
             initial_value_source="spline",
         ),
         "measurements": _augmentation_dict(
             points="measurements",
             n_time_points=None,
-            window_fraction=0.5,
+            children=[{"n": 2, "window_fraction": 0.5}],
         ),
     }.items():
         collection = _prepare_collection(
@@ -1653,26 +1671,41 @@ def test_window_children_pass_prepare_validation(tmp_path):
 @pytest.mark.parametrize(
     ("updates", "message"),
     [
-        ({"window_fraction": 0.0}, "greater than 0"),
-        ({"window_fraction": 1.5}, "less than or equal to 1"),
-        ({"window_fraction": True}, "valid number"),
-        ({"window_fraction": {"min": 0.0, "max": 0.5}}, "greater than 0"),
-        ({"window_fraction": {"min": 0.6, "max": 0.5}}, "must not exceed max"),
-        ({"window_fraction": {"min": 0.2, "max": 1.2}}, "less than or equal to 1"),
-        ({"window_fraction": {"min": 0.2, "max": 0.5, "mode": "x"}}, "Extra inputs"),
-        ({"window_fraction": [0.5]}, "expected one per child"),
-        ({"window_fraction": [0.5, 2.0]}, "less than or equal to 1"),
+        ({"children": _windows(0.0)}, "greater than 0"),
+        ({"children": _windows(1.5)}, "less than or equal to 1"),
+        ({"children": _windows(True)}, "valid number"),
+        ({"children": _windows({"min": 0.0, "max": 0.5})}, "greater than 0"),
+        ({"children": _windows({"min": 0.6, "max": 0.5})}, "must not exceed max"),
+        (
+            {"children": _windows({"min": 0.2, "max": 1.2})},
+            "less than or equal to 1",
+        ),
+        (
+            {"children": _windows({"min": 0.2, "max": 0.5, "mode": "x"})},
+            "Extra inputs",
+        ),
+        ({"children": []}, "at least 1 item"),
+        ({"children": {}}, "at least 1 item"),
+        ({"children": {"p1": [{"n": 0}]}}, "greater than 0"),
+        ({"children": {"p1": [{"window_fraction": 0.5}]}}, "Field required"),
         ({"points": "measurements"}, "leave n_time_points unset"),
         ({"n_time_points": None}, "requires n_time_points"),
         ({"points": "grid", "n_time_points": None}, "'spline' or 'measurements'"),
         (
-            {"window_fraction": 0.5, "initial_value_source": "measured"},
+            {"children": _windows(0.5), "initial_value_source": "measured"},
             "initial_value_source='measured'",
         ),
         (
             {
-                "window_fraction": {"min": 0.5, "max": 1.0},
+                "children": _windows({"min": 0.5, "max": 1.0}),
                 "initial_value_source": {"biomass": "measured"},
+            },
+            "initial_value_source='measured'",
+        ),
+        (
+            {
+                "children": {"*": [{"n": 1}], "p1": [{"n": 1}, *_windows(0.5)]},
+                "initial_value_source": "measured",
             },
             "initial_value_source='measured'",
         ),
@@ -1680,7 +1713,7 @@ def test_window_children_pass_prepare_validation(tmp_path):
 )
 def test_invalid_window_config_fails_fast(updates, message):
     config = {
-        "n_children_per_process": 2,
+        "children": [{"n": 2}],
         "n_time_points": 3,
         "noise_std": {"biomass": 0.1},
         "initial_value_source": "spline",
@@ -1692,20 +1725,23 @@ def test_invalid_window_config_fails_fast(updates, message):
 @pytest.mark.parametrize(
     "updates",
     [
-        {"window_fraction": 1.0, "initial_value_source": "measured"},
-        {"window_fraction": [1.0, 1.0], "initial_value_source": "measured"},
-        {"window_fraction": 1.0, "min_spacing_fraction": 1.0},
+        {"children": _windows(1.0), "initial_value_source": "measured"},
+        {
+            "children": {"*": [{"n": 2}], "p1": []},
+            "initial_value_source": "measured",
+        },
+        {"children": _windows(1.0), "min_spacing_fraction": 1.0},
         {
             "points": "measurements",
             "n_time_points": None,
-            "window_fraction": [0.5, {"min": 0.1, "max": 0.3}],
+            "children": [*_windows(0.5), *_windows({"min": 0.1, "max": 0.3})],
             "initial_value_source": "measured",
         },
     ],
 )
 def test_valid_window_config_is_accepted(updates):
     config = {
-        "n_children_per_process": 2,
+        "children": [{"n": 2}],
         "n_time_points": 3,
         "noise_std": {"biomass": 0.1},
         "initial_value_source": "spline",
@@ -1713,8 +1749,95 @@ def test_valid_window_config_is_accepted(updates):
     AugmentationConfig.model_validate(config)
 
 
+def _two_parent_collection() -> BioProcessCollection:
+    """Parents ``p1`` and ``p2``, on [0, 4], with splines for every state."""
+    collection = _window_collection()
+    collection.processes["p2"] = _window_collection().processes["p1"]
+    collection.processes["p2"].metadata.name = "p2"
+    return collection
+
+
+def _spans_by_parent(collection: BioProcessCollection) -> dict[str, list[float]]:
+    spans: dict[str, list[float]] = {}
+    for child in _children(collection):
+        span = float(child.time_axis.end - child.time_axis.start)
+        spans.setdefault(child.parent_process, []).append(round(span, 9))
+    return spans
+
+
+@pytest.mark.parametrize(
+    ("children", "expected"),
+    [
+        (
+            [{"n": 2, "window_fraction": 0.25}, {"n": 1}],
+            {"p1": [1.0, 1.0, 4.0], "p2": [1.0, 1.0, 4.0]},
+        ),
+        (
+            {"*": [{"n": 2, "window_fraction": 0.25}, {"n": 1}]},
+            {"p1": [1.0, 1.0, 4.0], "p2": [1.0, 1.0, 4.0]},
+        ),
+        (
+            {"*": [{"n": 2, "window_fraction": 0.25}], "p2": [{"n": 1}]},
+            {"p1": [1.0, 1.0], "p2": [4.0]},
+        ),
+        ({"*": [{"n": 1}], "p1": []}, {"p2": [4.0]}),
+        ({"p1": [{"n": 1, "window_fraction": 0.5}]}, {"p1": [2.0]}),
+    ],
+    ids=["list", "star", "named-replaces-star", "empty-list", "no-star"],
+)
+def test_children_config_selects_each_parents_groups(children, expected):
+    collection = augment_process_collection(
+        _two_parent_collection(), _window_config(children=children)
+    )
+
+    assert _spans_by_parent(collection) == expected
+
+
+def test_children_for_an_unknown_parent_fail():
+    config = _window_config(children={"*": [{"n": 1}], "p3": [{"n": 1}]})
+
+    with pytest.raises(ValueError, match=r"not parents in the collection: \['p3'\]"):
+        augment_process_collection(_two_parent_collection(), config)
+
+
+def test_children_config_uses_renamed_parent_names(tmp_path):
+    prepared = _prepare_collection(
+        tmp_path,
+        "renamed-children",
+        augmentation=_augmentation_dict(children={"renamed_p1": [{"n": 1}]}),
+        process_rename_map={"p1": "renamed_p1"},
+    )
+
+    assert list(prepared.processes) == ["renamed_p1", "renamed_p1__aug_000"]
+
+
+def test_spline_requirements_follow_each_parents_own_children():
+    """A parent without window children may lack a spline for an unnoised state,
+    and one without any children may lack splines altogether."""
+    windows = [{"n": 1, "window_fraction": 0.5}]
+
+    def collection(without_spline: str) -> BioProcessCollection:
+        result = _two_parent_collection()
+        components = result.processes["p2"].reactor_medium.components
+        components[without_spline].concentration = TimeSeries(times=_ROWS, values=_ROWS)
+        return result
+
+    full_run = _window_config(children={"*": windows, "p2": [{"n": 1}]})
+    augmented = augment_process_collection(collection("product"), full_run)
+    assert _spans_by_parent(augmented) == {"p1": [2.0], "p2": [4.0]}
+
+    no_children = _window_config(children={"*": windows, "p2": []})
+    augmented = augment_process_collection(collection("biomass"), no_children)
+    assert _spans_by_parent(augmented) == {"p1": [2.0]}
+
+    with pytest.raises(ValueError, match="p2: modeled state 'product' has no spline"):
+        augment_process_collection(
+            collection("product"), _window_config(children=windows)
+        )
+
+
 def test_windows_require_a_spline_for_every_modeled_state():
-    config = _window_config(window_fraction=0.5)
+    config = _window_config(children=[{"n": 12, "window_fraction": 0.5}])
 
     with pytest.raises(ValueError, match="p1: modeled state 'product' has no spline"):
         augment_process_collection(_collection(), config)
@@ -1725,7 +1848,7 @@ def test_windows_reject_static_modeled_reactor_component():
     collection.processes["p1"].reactor_medium.components[
         "product"
     ].concentration = StaticVariable(0.0)
-    config = _window_config(window_fraction=0.5)
+    config = _window_config(children=[{"n": 12, "window_fraction": 0.5}])
 
     with pytest.raises(ValueError, match="p1: modeled state 'product' has no spline"):
         augment_process_collection(collection, config)
@@ -1748,7 +1871,7 @@ def test_measurement_window_missing_start_clips_bounded_pv_spline():
     config = _window_config(
         points="measurements",
         n_time_points=None,
-        window_fraction=0.5,
+        children=[{"n": 12, "window_fraction": 0.5}],
         noise_std={"biomass": 0.0},
         initial_value_source="measured",
     )
@@ -1764,11 +1887,12 @@ def test_measurement_window_missing_start_clips_bounded_pv_spline():
 
 def test_full_range_window_on_nonzero_start_preserves_endpoints():
     augmentation = _window_config(
-        window_fraction={"min": 1.0, "max": 1.0},
-        n_children_per_process=4,
+        children=[{"n": 4, "window_fraction": {"min": 1.0, "max": 1.0}}],
     ).prepare.augmentation
     for t0 in (0.1, 0.3):
-        grid = augmentation_module._child_grid(augmentation, "p1", 0, t0, 4.0)
+        grid = augmentation_module._child_grid(
+            augmentation, "p1", 0, augmentation.children[0].window_fraction, t0, 4.0
+        )
         assert grid[0] == t0
         assert grid[-1] == 4.0
 
@@ -1790,7 +1914,7 @@ def test_measurement_windows_handle_float_roundoff_at_time_axis_end():
     config = _window_config(
         points="measurements",
         n_time_points=None,
-        window_fraction=1.0,
+        children=[{"n": 12, "window_fraction": 1.0}],
         noise_std={"biomass": 0.0},
         initial_value_source="measured",
     )
@@ -1820,7 +1944,7 @@ def test_spline_windows_clip_bounded_pv_values():
     config = _window_config(
         points="spline",
         n_time_points=2,
-        window_fraction=0.5,
+        children=[{"n": 12, "window_fraction": 0.5}],
         noise_std={"biomass": 0.0},
         initial_value_source="spline",
     )
@@ -1861,8 +1985,7 @@ def test_measurement_window_bolus_start_uses_pre_event_spline_value():
     config = _window_config(
         points="measurements",
         n_time_points=None,
-        n_children_per_process=20,
-        window_fraction=0.5,
+        children=[{"n": 20, "window_fraction": 0.5}],
         noise_std={"biomass": 0.0},
         initial_value_source="spline",
     )
@@ -1883,7 +2006,7 @@ def test_window_children_clip_noisy_rmc_values_to_declared_upper_bound(points):
     extra = {"n_time_points": 5} if points == "spline" else {"n_time_points": None}
     config = _window_config(
         points=points,
-        window_fraction=0.5,
+        children=[{"n": 12, "window_fraction": 0.5}],
         noise_std={"biomass": 0.2},
         initial_value_source="augmented",
         **extra,
@@ -1918,7 +2041,7 @@ def test_spline_window_hook_receives_unclipped_base_values_and_noise_before_clip
     config = _window_config(
         points="spline",
         n_time_points=5,
-        window_fraction=0.5,
+        children=[{"n": 12, "window_fraction": 0.5}],
         noise_std={"biomass": 0.02},
         initial_value_source="augmented",
     )
@@ -1957,9 +2080,8 @@ def test_prepare_measurements_window_plot_tolerates_float32_start_offset(tmp_pat
         collection=collection,
         augmentation={
             "seed": 0,
-            "n_children_per_process": 4,
+            "children": [{"n": 4, "window_fraction": 0.5}],
             "points": "measurements",
-            "window_fraction": 0.5,
             "noise_std": {"biomass": 0.05},
             "initial_value_source": "measured",
         },
@@ -1991,8 +2113,7 @@ def test_measurement_windows_handle_mixed_endpoint_roundoff_without_collision():
         config = _window_config(
             points="measurements",
             n_time_points=None,
-            n_children_per_process=12,
-            window_fraction=0.2,
+            children=[{"n": 12, "window_fraction": 0.2}],
             noise_std={noised_state: 0.01},
             initial_value_source="measured",
         )
@@ -2043,11 +2164,14 @@ def _collection_with_constant(collection: BioProcessCollection) -> BioProcessCol
 @pytest.mark.parametrize(
     "config",
     [
-        _window_config(n_children_per_process=3, window_fraction=1.0),
-        _window_config(n_children_per_process=3, window_fraction=0.5),
         _window_config(
-            n_children_per_process=3,
-            window_fraction=0.5,
+            children=[{"n": 3, "window_fraction": 1.0}],
+        ),
+        _window_config(
+            children=[{"n": 3, "window_fraction": 0.5}],
+        ),
+        _window_config(
+            children=[{"n": 3, "window_fraction": 0.5}],
             points="measurements",
             n_time_points=None,
         ),
@@ -2103,7 +2227,9 @@ def test_transform_augmented_child_result_replaces_the_child():
 
     augment_process_collection(
         collection,
-        _window_config(n_children_per_process=2, window_fraction=0.5),
+        _window_config(
+            children=[{"n": 2, "window_fraction": 0.5}],
+        ),
         None,
         hook,
     )
@@ -2133,7 +2259,9 @@ def test_transform_augmented_child_sees_augment_state_values_results():
 
     augment_process_collection(
         collection,
-        _window_config(n_children_per_process=2, window_fraction=0.5),
+        _window_config(
+            children=[{"n": 2, "window_fraction": 0.5}],
+        ),
         augment_state_values,
         hook,
     )
@@ -2176,7 +2304,7 @@ def test_transform_augmented_child_runs_before_the_collection_hook(tmp_path):
         augmentation=_augmentation_dict(
             points="measurements",
             n_time_points=None,
-            window_fraction=0.5,
+            children=[{"n": 2, "window_fraction": 0.5}],
             noise_std={"biomass": 0.05},
             initial_value_source="spline",
         ),
@@ -2230,7 +2358,7 @@ def test_invalid_child_hook_result_fails_prepare(tmp_path, hook_lines, error, me
         _prepare_collection(
             tmp_path,
             "invalid-child-hook",
-            augmentation=_augmentation_dict(n_children_per_process=1),
+            augmentation=_augmentation_dict(children=[{"n": 1}]),
             custom_py=_write_custom_module(tmp_path, "invalid-child", *hook_lines),
         )
 
@@ -2258,7 +2386,9 @@ def test_mid_run_children_without_a_hook_log_their_inherited_constants(
     collection = _window_collection()
     if with_constant:
         collection = _collection_with_constant(collection)
-    config = _window_config(n_children_per_process=4, window_fraction=window_fraction)
+    config = _window_config(
+        children=[{"n": 4, "window_fraction": window_fraction}],
+    )
     hook = (lambda *, child, parent, config: child) if with_hook else None
 
     with caplog.at_level("INFO", logger=augmentation_module.__name__):
@@ -2293,9 +2423,8 @@ def test_transform_augmented_hook_tags_measurement_window_children(tmp_path):
         collection=_window_collection(),
         augmentation={
             "seed": 0,
-            "n_children_per_process": 6,
+            "children": [{"n": 6, "window_fraction": 0.5}],
             "points": "measurements",
-            "window_fraction": 0.5,
             "noise_std": {"biomass": 0.05},
             "initial_value_source": "measured",
         },
@@ -2443,7 +2572,7 @@ def test_invalid_collection_hook_result_fails_prepare(
         _prepare_collection(
             tmp_path,
             "invalid-hook",
-            augmentation=_augmentation_dict(n_children_per_process=1),
+            augmentation=_augmentation_dict(children=[{"n": 1}]),
             custom_py=_write_custom_module(tmp_path, "invalid", *hook_lines),
         )
 

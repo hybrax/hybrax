@@ -266,28 +266,56 @@ set leaks the held-out parent.
 The `augment_state_values` hook lets you control the generated values per state. This is
 advanced; see [Gallery](../gallery/index.md).
 
+### Children per parent
+
+`children` (required) says which children each parent gets, as a list of groups. A group
+has `n` children, and an optional [`window_fraction`](#window-children) that they share.
+A plain list applies to every parent:
+
+```json
+"children": [{"n": 5}]
+```
+
+To treat parents differently, map parent names to their own lists. `"*"` stands for all
+other parents:
+
+```json
+"children": {
+  "*": [{"n": 10, "window_fraction": 0.2}, {"n": 5}],
+  "short_run": [{"n": 15}],
+  "odd_run": []
+}
+```
+
+Here most parents get ten short windows and five full-length children, `short_run` is
+never cropped, and `odd_run` gets no children.
+
+- A named parent uses only its own list; nothing is added from `"*"`.
+- Without `"*"`, parents that are not named get no children.
+- Names are the ones after `process_rename_map` and `transform_process_collection`. A
+  name that matches no parent is an error.
+
 ### Window children
 
-By default every child covers its parent's whole run. `window_fraction` makes children
-cover a window of it instead, so training also sees solves that start mid-run from a
-real state. `points` chooses where the child's state values come from:
+By default every child covers its parent's whole run. A group's `window_fraction` makes
+its children cover a window of the run instead, so training also sees solves that start
+mid-run from a real state. `points` chooses where the child's state values come from:
 
 ```json
 {
   "seed": 0,
-  "n_children_per_process": 15,
+  "children": [{"n": 15, "window_fraction": {"min": 0.15, "max": 0.35}}],
   "points": "measurements",
-  "window_fraction": {"min": 0.15, "max": 0.35},
   "noise_std": {"biomass": 0.05, "glucose": 0.05},
   "initial_value_source": "augmented"
 }
 ```
 
 - **`window_fraction`** (default `1.0`) is the window length as a fraction of the
-  parent's duration. It is a number in `(0, 1]`, a `{"min": ..., "max": ...}` range
-  that each child draws its own fraction from uniformly, or a list with one number or
-  range per child (its length must equal `n_children_per_process`), for example ten
-  short and five long windows.
+  parent's duration. It is a number in `(0, 1]`, or a `{"min": ..., "max": ...}` range
+  that each child draws its own fraction from uniformly. A range practically never
+  draws a full-length child, even with `"max": 1.0`; add a group without
+  `window_fraction` for those.
 - **`points: "spline"`** (default) resamples the parent's splines onto
   `n_time_points` jittered points, as without windows. The window start is drawn
   uniformly so that the window fits inside the parent's time axis. If a grid point
@@ -303,15 +331,13 @@ real state. `points` chooses where the child's state values come from:
 A child shorter than its parent is cut from it with
 [`hxf.crop_process`](../format/volume_feeds_events.md#cropping-a-process-to-a-window):
 it keeps absolute time and the parent's feeds, events and controls on the window, and
-starts from the parent's volume at the window start. Without windows (the default
-`window_fraction` of `1.0` with `points: "spline"`), children are exactly what they
-were before windows existed.
+starts from the parent's volume at the window start.
 
-Windows have a few requirements:
+Windows and `points: "measurements"` have a few requirements:
 
-- Every modeled state needs a fitted spline, not only those in `noise_std`: the child
-  needs a value for each state at its start.
-- `initial_value_source: "measured"` cannot be combined with `points: "spline"` and a
+- Every modeled state of the parent needs a fitted spline, not only those in
+  `noise_std`: the child needs a value for each state at its start.
+- `initial_value_source: "measured"` cannot be combined with `points: "spline"` and any
   `window_fraction` that can be below 1, because a randomly placed window start has no
   measurement. Use `"spline"`, `"augmented"` or `points: "measurements"`.
 - A stateful reaction module (`n_latent > 0`) cannot train on children that start

@@ -35,10 +35,12 @@ from hybrax.format.dataclasses import (
 from hybrax.format.mechanistic import get_process_ordering
 
 from .run_config import (
+    ALL_OTHER_PARENTS,
     AugmentationConfig,
     InitialValueSource,
     RunConfig,
     WindowFractionRange,
+    WindowFractionSpec,
     min_window_fraction,
 )
 
@@ -89,11 +91,8 @@ def _child_name(parent_name: str, child_index: int) -> str:
     return f"{parent_name}__aug_{child_index:03d}"
 
 
-def _window_fraction(
-    augmentation: AugmentationConfig, child_index: int, rng: np.random.Generator
-) -> float:
+def _draw_window_fraction(spec: WindowFractionSpec, rng: np.random.Generator) -> float:
     """Return a child's window fraction, drawn from ``rng`` for a range."""
-    spec = augmentation.child_window_fraction(child_index)
     if isinstance(spec, WindowFractionRange):
         return rng.uniform(spec.min, spec.max)
     return spec
@@ -103,21 +102,21 @@ def _child_grid(
     augmentation: AugmentationConfig,
     parent_name: str,
     child_index: int,
+    window_fraction: WindowFractionSpec,
     t0: float,
     t_end: float,
     sampling_times: tuple[float, ...] = (),
 ) -> np.ndarray:
     """Draw a child's spline-resampling grid (``points="spline"``).
 
-    Without a window (the child's ``window_fraction`` is the fixed 1.0) the
+    Without a window (``window_fraction`` is the fixed 1.0) the
     grid spans ``[t0, t_end]``. Otherwise each attempt draws the window
     (fraction and start) and then the grid on it, so a sampling-event
     near-miss moves the whole window. A full-run grid with no random interior
     points cannot change between attempts and fails on the first near-miss.
     """
-    spec = augmentation.child_window_fraction(child_index)
-    windowed = spec != 1.0
-    deterministic = min_window_fraction(spec) == 1.0 and (
+    windowed = window_fraction != 1.0
+    deterministic = min_window_fraction(window_fraction) == 1.0 and (
         augmentation.min_spacing_fraction == 1.0 or augmentation.n_time_points == 2
     )
     samples = np.asarray(sampling_times, dtype=float)
@@ -126,7 +125,7 @@ def _child_grid(
         start, end = t0, t_end
         if windowed:
             rng = _rng(augmentation.seed, parent_name, child_index, "window", *retry)
-            frac = _window_fraction(augmentation, child_index, rng)
+            frac = _draw_window_fraction(window_fraction, rng)
             if frac < 1.0:
                 length = frac * (t_end - t0)
                 start = rng.uniform(t0, max(t0, t_end - length))
@@ -242,6 +241,7 @@ def _measurement_window(
     augmentation: AugmentationConfig,
     parent_name: str,
     child_index: int,
+    window_fraction: WindowFractionSpec,
     rows: np.ndarray,
     eligible: np.ndarray,
 ) -> tuple[float, float]:
@@ -255,7 +255,7 @@ def _measurement_window(
     span = t_last - rows[0]
     tolerance = _WINDOW_TIME_RTOL * span
     rng = _rng(augmentation.seed, parent_name, child_index, "window")
-    length = _window_fraction(augmentation, child_index, rng) * span
+    length = _draw_window_fraction(window_fraction, rng) * span
     last_start = min(
         int(np.searchsorted(eligible, t_last - length - tolerance, side="left")),
         eligible.size - 1,
@@ -400,13 +400,14 @@ def _validate_requested_states(
 ) -> tuple[str, ...]:
     ordering = get_process_ordering(process)
     modeled_names = ordering.name_modeled_RMCs + ordering.name_modeled_PVs
+    windows_active = augmentation.windows_active(parent_name)
     spline_names: list[str] = []
     for state_name in modeled_names:
         series = _state_series(process, state_name)
         has_spline = isinstance(series, TimeSeries) and series.breaks is not None
         if has_spline:
             spline_names.append(state_name)
-        elif augmentation.windows_active and state_name not in augmentation.noise_std:
+        elif windows_active and state_name not in augmentation.noise_std:
             raise ValueError(
                 f"{parent_name}: modeled state {state_name!r} has no spline, "
                 "so augmentation windows cannot give it a value at their "
@@ -432,6 +433,7 @@ def _child_rows(
     augmentation: AugmentationConfig,
     parent_name: str,
     child_index: int,
+    window_fraction: WindowFractionSpec,
     parent: BioProcess,
     spline_names: tuple[str, ...],
     measurement_grid: tuple[np.ndarray, np.ndarray] | None = None,
@@ -448,17 +450,23 @@ def _child_rows(
         assert measurement_grid is not None
         rows, eligible = measurement_grid
         window = _measurement_window(
-            augmentation, parent_name, child_index, rows, eligible
+            augmentation, parent_name, child_index, window_fraction, rows, eligible
         )
         return window, {
             name: _window_rows(_state_series(parent, name), *window, t0, t_end)
             for name in spline_names
         }
     grid = _child_grid(
-        augmentation, parent_name, child_index, t0, t_end, _sampling_times(parent)
+        augmentation,
+        parent_name,
+        child_index,
+        window_fraction,
+        t0,
+        t_end,
+        _sampling_times(parent),
     )
     window = None
-    if augmentation.child_window_fraction(child_index) != 1.0:
+    if window_fraction != 1.0:
         window = (float(grid[0]), float(grid[-1]))
     return window, {name: (grid, None) for name in spline_names}
 
@@ -531,8 +539,8 @@ def augment_process_collection(
     ``collection``.
 
     No-op (returns ``collection`` unchanged) when ``run_config.prepare.augmentation``
-    is unset. Otherwise, for each real (non-augmented) process, generates
-    ``augmentation.n_children_per_process`` synthetic children. With
+    is unset. Otherwise, for each real (non-augmented) process, generates the
+    synthetic children ``augmentation.children`` sets for it. With
     ``points="spline"``, each child gets its own randomly jittered time grid,
     and every modeled state with a fitted spline is resampled from it onto
     that grid. With ``points="measurements"``, each child keeps the parent's
@@ -565,7 +573,8 @@ def augment_process_collection(
         ``collection``, with the generated children added.
 
     Raises:
-        ValueError: If a generated child name collides with an existing
+        ValueError: If ``augmentation.children`` names a process that is not a
+            parent, a generated child name collides with an existing
             process, a requested state cannot be augmented (controlled PV,
             unmodeled, or spline-less), a modeled state has no spline while
             windows are active, the degenerate case ``t0 == t_end``, the
@@ -584,11 +593,24 @@ def augment_process_collection(
         return collection
     augmentation = prepare.augmentation
     parents = _parent_processes(collection)
+    if isinstance(augmentation.children, dict):
+        unknown = set(augmentation.children) - {name for name, _ in parents}
+        unknown.discard(ALL_OTHER_PARENTS)
+        if unknown:
+            raise ValueError(
+                "prepare.augmentation.children names processes that are not "
+                f"parents in the collection: {sorted(unknown)}"
+            )
+    window_fractions = {
+        name: augmentation.child_window_fractions(name) for name, _ in parents
+    }
+    # A parent without children needs no splines or measurements for them.
+    parents = [(name, parent) for name, parent in parents if window_fractions[name]]
 
     child_names = [
         _child_name(parent_name, child_index)
         for parent_name, _ in parents
-        for child_index in range(augmentation.n_children_per_process)
+        for child_index in range(len(window_fractions[parent_name]))
     ]
     collisions = [name for name in child_names if name in collection.processes]
     if collisions:
@@ -681,12 +703,13 @@ def augment_process_collection(
                     stacklevel=2,
                 )
 
-        for child_index in range(augmentation.n_children_per_process):
+        for child_index, window_fraction in enumerate(window_fractions[parent_name]):
             child_name = _child_name(parent_name, child_index)
             window, rows = _child_rows(
                 augmentation,
                 parent_name,
                 child_index,
+                window_fraction,
                 parent,
                 spline_names,
                 measurement_grid,

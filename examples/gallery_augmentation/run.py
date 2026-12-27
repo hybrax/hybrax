@@ -64,7 +64,7 @@ cfg = run_config.RunConfig(
     prepare=run_config.PrepareConfig(
         raw_input=str(HERE / "data.json"),
         augmentation=run_config.AugmentationConfig(
-            n_children_per_process=5,
+            children=[{"n": 5}],
             n_time_points=11,
             noise_std={
                 "biomass": 0.05,

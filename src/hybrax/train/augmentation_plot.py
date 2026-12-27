@@ -44,8 +44,9 @@ def render_augmentation_plot(
     for process in collection.processes.values():
         if isinstance(process, AugmentedBioProcess):
             children_by_parent.setdefault(process.parent_process, []).append(process)
-    # A process added by `transform_augmented_process_collection` has no children and
-    # was never checked by augmentation, so it gets no row.
+    # A process without children (none configured, or added by
+    # `transform_augmented_process_collection`) was never checked by augmentation, so
+    # it gets no row.
     parents = {
         name: process
         for name, process in _parent_processes(collection)
@@ -96,7 +97,7 @@ def render_augmentation_plot(
             )
             band_center = spline_values.copy()
             initial_value_source = _initial_value_source(augmentation, state_name)
-            if not augmentation.windows_active:
+            if not augmentation.windows_active(parent_name):
                 if initial_value_source != "augmented":
                     noise_std[0] = 0.0
                 if initial_value_source == "measured":

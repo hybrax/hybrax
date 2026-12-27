@@ -784,7 +784,7 @@ def _reject_stateful_mid_run_children(
     if mid_run:
         raise ValueError(
             f"Stateful reaction modules (n_latent > 0) cannot {action} augmented "
-            "children that start after their parent (prepare.augmentation "
+            "children that start after their parent (prepare.augmentation with "
             "window_fraction < 1 or points='measurements'): their latent state "
             "would start without the earlier history. Override initial_latent(t0, "
             "inputs) to reconstruct it and mark it with @supports_mid_run_latent "

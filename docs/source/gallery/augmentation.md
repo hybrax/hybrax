@@ -61,7 +61,7 @@ per state, expressed in that state's units. Here, `0.05` means 0.05 g/L.
 
 ```json
 {
-  "n_children_per_process": 5,
+  "children": [{"n": 5}],
   "n_time_points": 11,
   "noise_std": {"biomass": 0.05, "glucose": 0.05, "lactate": 0.05, "product": 0.05}
 }
@@ -70,8 +70,9 @@ per state, expressed in that state's units. Here, `0.05` means 0.05 g/L.
 Only states named in `noise_std` receive noise. Other modeled states with fitted
 splines are resampled without noise; states without splines are copied unchanged.
 `n_time_points` need not match the parent's own sampling.
-Children can also cover only a window of the parent's run, or keep its real
-measurement times instead of resampling; see
+Children can also cover only a window of the parent's run, keep its real
+measurement times instead of resampling, or differ between parents; see
+[children per parent](../train/prepare.md#children-per-parent) and
 [window children](../train/prepare.md#window-children).
 
 ## Splines First
@@ -149,7 +150,7 @@ raw = custom.transform_process_collection(raw, None)
 cfg = run_config.RunConfig(prepare=run_config.PrepareConfig(
     raw_input=str(WORK / "data.json"),
     augmentation=run_config.AugmentationConfig(
-        n_children_per_process=5, n_time_points=11,
+        children=[{"n": 5}], n_time_points=11,
         noise_std={"biomass": 0.05, "glucose": 0.05, "lactate": 0.05, "product": 0.05},
     ),
 ))

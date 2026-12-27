@@ -130,12 +130,12 @@ state changes what the model *is*, not just its size.
 latent state has no history to carry over. The default `initial_latent` would start it
 from zeros, as if the run began there.
 
-**Fix.** Either keep such children out of the selection (`window_fraction: 1.0`, or a
-`data.processes` without them), or give the module an `initial_latent(t0, inputs)` that
-reconstructs the start state — from a [constant](../format/data_model.md#constants) such
-as `g0`, or from an encoder over `t0` and the inputs — and mark it with
-`@supports_mid_run_latent` from `hybrax.train`. The same check runs for forward
-evaluation and prediction.
+**Fix.** Either keep such children out of the selection (`points: "spline"` and
+`children` groups without `window_fraction`, or a `data.processes` without them), or give
+the module an `initial_latent(t0, inputs)` that reconstructs the start state — from a
+[constant](../format/data_model.md#constants) such as `g0`, or from an encoder over `t0`
+and the inputs — and mark it with `@supports_mid_run_latent` from `hybrax.train`. The
+same check runs for forward evaluation and prediction.
 
 ### `TypeError` from a hook return value
 

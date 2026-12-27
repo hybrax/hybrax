@@ -71,6 +71,8 @@ _Command = Literal["prepare", "train", "loo"]
 InitialValueSource = Literal["measured", "spline", "augmented"]
 AugmentationPoints = Literal["spline", "measurements"]
 PredictionScope = Literal["none", "parents", "all"]
+# Key in `prepare.augmentation.children` for every parent it does not name.
+ALL_OTHER_PARENTS = "*"
 
 
 class ConfigBase(BaseModel):
@@ -324,8 +326,8 @@ class LoggingConfig(ConfigBase):
 class WindowFractionRange(ConfigBase):
     """A range of augmentation window fractions, drawn uniformly per child.
 
-    Used in ``AugmentationConfig.window_fraction``: each child gets its own
-    fraction ``f ~ Uniform[min, max]``, with ``0 < min <= max <= 1``.
+    Used in ``ChildGroup.window_fraction``: each child gets its own fraction
+    ``f ~ Uniform[min, max]``, with ``0 < min <= max <= 1``.
     """
 
     min: float = Field(gt=0.0, le=1.0, strict=True)
@@ -345,16 +347,43 @@ WindowFractionSpec = WindowFraction | WindowFractionRange
 
 
 def min_window_fraction(spec: WindowFractionSpec) -> float:
-    """Return the smallest fraction a ``window_fraction`` entry can produce."""
+    """Return the smallest fraction a ``window_fraction`` can produce."""
     return spec.min if isinstance(spec, WindowFractionRange) else spec
+
+
+class ChildGroup(ConfigBase):
+    """``n`` augmented children of one parent that share a window length.
+
+    ``window_fraction`` (default ``1.0``, the whole run) is the part of the
+    parent's run each child covers, as a fraction of its duration: a float in
+    ``(0, 1]``, or a ``{min, max}`` range that each child draws its own
+    fraction from. See :class:`AugmentationConfig` for how windows are placed.
+    """
+
+    n: int = Field(gt=0)
+    window_fraction: WindowFractionSpec = 1.0
+
+
+ChildGroups = tuple[ChildGroup, ...]
 
 
 class AugmentationConfig(ConfigBase):
     """Synthetic sibling-process generation for ``prepare.augmentation``.
 
-    Generates ``n_children_per_process`` synthetic children per real
-    (parent) process. ``seed`` seeds the augmentation RNG independently of
-    ``train.seed``.
+    ``children`` says which synthetic children to generate from each real
+    (parent) process, as a list of :class:`ChildGroup`. A plain list applies
+    to every parent. A dict gives parents their own lists by name, and its
+    ``"*"`` entry applies to every parent it does not name::
+
+        {"*": [{"n": 10, "window_fraction": 0.2}, {"n": 5}],
+         "short_run": [{"n": 15}]}
+
+    A named parent uses only its own list. An empty list, or a missing
+    ``"*"``, leaves the parents concerned without children. Names are those
+    after ``prepare.process_rename_map`` and ``transform_process_collection``;
+    one that matches no parent is an error. Children are numbered through
+    their parent's groups in order. ``seed`` seeds the augmentation RNG
+    independently of ``train.seed``.
 
     ``points`` (default ``"spline"``) chooses where a child's state values
     come from. ``"spline"`` resamples the parent's fitted splines onto
@@ -366,12 +395,10 @@ class AugmentationConfig(ConfigBase):
     ``"measurements"`` keeps the parent's real measurement times instead and
     must leave ``n_time_points`` unset.
 
-    ``window_fraction`` (default ``1.0``) makes children cover only part of
-    their parent's run, as a fraction of its duration. It is a float in
-    ``(0, 1]``, a ``{min, max}`` range drawn uniformly per child, or a list
-    with one float or range per child. A child shorter than its parent is cut
-    from it with :func:`hybrax.format.crop_process`, so it keeps absolute
-    time and starts from the parent's state at the window start. With
+    A group's ``window_fraction`` below ``1.0`` makes its children cover only
+    a window of their parent's run. Such a child is cut from the parent with
+    :func:`hybrax.format.crop_process`, so it keeps absolute time and starts
+    from the parent's state at the window start. With
     ``points="spline"``, the window start is drawn uniformly so that the
     window lies inside the parent's time axis. With
     ``points="measurements"``, it is drawn uniformly from the parent's
@@ -379,7 +406,8 @@ class AugmentationConfig(ConfigBase):
     to the first one whose window reaches the last measurement. The window
     then keeps the parent's measurement times inside it, or reaches to the
     next one if it would otherwise contain no measurement after its start.
-    With windows, every modeled state needs a fitted spline.
+    A parent with window children, or with ``points="measurements"``, needs a
+    fitted spline for every modeled state.
 
     `noise_std` (required, non-empty) maps each modeled state name to the
     standard deviation of the Gaussian noise added to its trajectory. Every
@@ -394,16 +422,15 @@ class AugmentationConfig(ConfigBase):
     `"augmented"` leaves it noised like every other point; it can be one
     value applied to every state in `noise_std`, or a per-state dict whose
     keys must exactly match `noise_std`'s. ``"measured"`` cannot be combined
-    with ``points="spline"`` and a ``window_fraction`` that can be below 1:
+    with ``points="spline"`` and any ``window_fraction`` that can be below 1:
     a randomly drawn window start has no measurement.
     """
 
     seed: int = 0
-    n_children_per_process: int = Field(gt=0)
+    children: ChildGroups | dict[str, ChildGroups] = Field(min_length=1)
     points: AugmentationPoints = "spline"
     n_time_points: int | None = Field(None, ge=2)
     min_spacing_fraction: float = Field(0.1, gt=0.0, le=1.0, strict=True)
-    window_fraction: WindowFractionSpec | list[WindowFractionSpec] = 1.0
     noise_std: dict[str, float] = Field(min_length=1)
     initial_value_source: InitialValueSource | dict[str, InitialValueSource] = (
         "measured"
@@ -446,25 +473,21 @@ class AugmentationConfig(ConfigBase):
                 "points='measurements' keeps the parent's measurement times; "
                 "leave n_time_points unset"
             )
-        if (
-            isinstance(self.window_fraction, list)
-            and len(self.window_fraction) != self.n_children_per_process
-        ):
-            raise ValueError(
-                f"window_fraction lists {len(self.window_fraction)} entries; "
-                f"expected one per child ({self.n_children_per_process})"
-            )
         sources = (
             self.initial_value_source.values()
             if isinstance(self.initial_value_source, dict)
             else (self.initial_value_source,)
         )
-        specs = (
-            self.window_fraction
-            if isinstance(self.window_fraction, list)
-            else (self.window_fraction,)
+        group_lists = (
+            self.children.values()
+            if isinstance(self.children, dict)
+            else (self.children,)
         )
-        can_draw_below_one = any(min_window_fraction(spec) < 1.0 for spec in specs)
+        can_draw_below_one = any(
+            min_window_fraction(group.window_fraction) < 1.0
+            for groups in group_lists
+            for group in groups
+        )
         if self.points == "spline" and can_draw_below_one and "measured" in sources:
             raise ValueError(
                 "initial_value_source='measured' needs a measurement at the "
@@ -474,26 +497,23 @@ class AugmentationConfig(ConfigBase):
             )
         return self
 
-    def child_window_fraction(self, child_index: int) -> WindowFractionSpec:
-        """Return one child's ``window_fraction`` entry without copying."""
-        if isinstance(self.window_fraction, list):
-            return self.window_fraction[child_index]
-        return self.window_fraction
+    def child_window_fractions(self, parent_name: str) -> list[WindowFractionSpec]:
+        """Return the ``window_fraction`` of each child of ``parent_name``."""
+        groups = self.children
+        if isinstance(groups, dict):
+            groups = groups.get(parent_name, groups.get(ALL_OTHER_PARENTS, ()))
+        return [group.window_fraction for group in groups for _ in range(group.n)]
 
-    @property
-    def windows_active(self) -> bool:
-        """Whether any child can differ from a full-run spline resample.
+    def windows_active(self, parent_name: str) -> bool:
+        """Whether any child of ``parent_name`` can differ from a full-run
+        spline resample.
 
-        True for ``points="measurements"`` or any ``window_fraction`` entry
-        other than the fixed default ``1.0``. Without windows, augmentation
-        output is the same as before windows existed.
+        True for ``points="measurements"`` or any ``window_fraction`` other
+        than the fixed default ``1.0``.
         """
-        specs = (
-            self.window_fraction
-            if isinstance(self.window_fraction, list)
-            else (self.window_fraction,)
+        return self.points == "measurements" or any(
+            spec != 1.0 for spec in self.child_window_fractions(parent_name)
         )
-        return self.points == "measurements" or any(spec != 1.0 for spec in specs)
 
 
 class PrepareConfig(ConfigBase):
