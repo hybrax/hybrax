@@ -219,6 +219,36 @@ def test_bounds_loss_is_raw_affine_safe_masked_and_named():
         assert float(losses[name]) == pytest.approx(value)
 
 
+def test_from_collection_uses_all_declared_bounds_and_forwards_arguments():
+    class Subclass(BoundsViolationLossModule):
+        pass
+
+    collection = _collection(
+        rmc_bounds=(0.0, 10.0), rate_bounds=(NO_BOUNDS, (None, 3.0))
+    )
+
+    module = Subclass.from_collection(
+        collection,
+        target_names=("biomass",),
+        weight=0.5,
+        dense_grid_n=7,
+        penalty=jnp.abs,
+        bound_penalty=jnp.abs,
+    )
+
+    assert type(module) is Subclass
+    assert module.bound_records == (
+        ("lwr_bnd/biomass", "state", 0, 1.0, 0.0),
+        ("upr_bnd/biomass", "state", 0, -1.0, 10.0),
+        ("upr_bnd/rate/r_oxygen", "rate", 1, -1.0, 3.0),
+    )
+    assert module.target_names == ("biomass",)
+    assert module.weight == 0.5
+    assert module.dense_grid_n == 7
+    assert module.penalty is jnp.abs
+    assert module.bound_penalty is jnp.abs
+
+
 def test_volume_bound_uses_unclamped_integrated_volume():
     module = BoundsViolationLossModule(
         target_names=("biomass", "oxygen", "V"),
@@ -281,23 +311,166 @@ def test_bound_name_collision_with_reconstruction_target_is_rejected():
         )
 
 
-def test_default_loss_excludes_initial_row_per_target():
+@pytest.mark.parametrize(
+    ("kwargs", "expected"),
+    [
+        ({}, {"biomass": 5.0, "oxygen": 16.0, "V": 17.0}),
+        ({"penalty": jnp.abs}, {"biomass": 2.0, "oxygen": 4.0, "V": 4.0}),
+    ],
+)
+def test_default_loss_is_masked_per_target_mean_without_initial_row(kwargs, expected):
     inputs = _inputs(
-        raw_states=jnp.zeros((3, 3)),
-        raw_rates=jnp.zeros((3, 2)),
-        mask_any=[1.0, 1.0, 1.0],
-        scl_pred=[[100.0, 100.0, 100.0], [1.0, 2.0, 3.0], [3.0, 4.0, 5.0]],
+        raw_states=jnp.zeros((4, 3)),
+        raw_rates=jnp.zeros((4, 2)),
+        mask_any=[1.0, 1.0, 1.0, 0.0],
+        scl_pred=[[100.0] * 3, [1.0, 2.0, 3.0], [-3.0, -4.0, -5.0], [100.0] * 3],
     )
-    # Oxygen is measured only at t0 and the last row: its mean is over one cell.
+    # Oxygen is measured only at t0 and in row 2: its mean is over one cell.
     inputs = eqx.tree_at(
         lambda x: x.mask_measured, inputs, inputs.mask_measured.at[1, 1].set(False)
     )
+    module = DefaultLossModule(target_names=("biomass", "oxygen", "V"), **kwargs)
 
-    losses = DefaultLossModule(target_names=("biomass", "oxygen", "V"))(inputs)
+    losses = module(inputs).named_losses
 
-    assert {k: float(v) for k, v in losses.named_losses.items()} == pytest.approx(
-        {"biomass": 5.0, "oxygen": 16.0, "V": 17.0}
+    assert {k: float(v) for k, v in losses.items()} == pytest.approx(expected)
+
+
+@pytest.mark.parametrize(
+    ("penalties", "expected"),
+    [
+        ({"penalty": jnp.abs}, {"biomass": 3.0, "lwr_bnd/biomass": 20.0 / 3.0}),
+        ({"bound_penalty": jnp.abs}, {"biomass": 9.0, "lwr_bnd/biomass": 2.0}),
+    ],
+)
+def test_fit_and_bound_penalties_are_independent(penalties, expected):
+    module = BoundsViolationLossModule(
+        target_names=("biomass",),
+        bound_records=_bound_records(_collection(rmc_bounds=(0.0, None))),
+        weight=1.0,
+        dense_grid_n=2,
+        **penalties,
     )
+    # Violations 4 (measured) and 8 (dense), halved by the biomass scale.
+    inputs = _inputs(
+        raw_states=[[0.0, 0.0, 1.0], [-4.0, 0.0, 1.0]],
+        raw_rates=jnp.zeros((2, 2)),
+        mask_any=[1.0, 1.0],
+        scl_pred=[[0.0, 0.0, 0.0], [-3.0, 0.0, 0.0]],
+        t_measured=[0.0, 0.5],
+        dense_t=[0.0, 1.0],
+        dense_raw_states=[[0.0, 0.0, 1.0], [-8.0, 0.0, 1.0]],
+        dense_raw_rates=jnp.zeros((2, 2)),
+        dense_valid_time=[1.0, 1.0],
+    )
+
+    losses = module(inputs).named_losses
+
+    assert {k: float(v) for k, v in losses.items()} == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("argument", ["penalty", "bound_penalty"])
+@pytest.mark.parametrize(
+    ("function", "message"),
+    [
+        (lambda x: jnp.mean(jnp.square(x)), "must be elementwise: it maps shape"),
+        (lambda x: jnp.square(x) + 1.0, "must be 0 at 0"),
+        (lambda x: -jnp.square(x), "must be finite and nonnegative"),
+        # NaN beyond |x| = 1/3, with a finite gradient there.
+        (lambda x: -jnp.log1p(-((3 * x) ** 2)), "must be finite and nonnegative"),
+        (lambda x: jnp.sqrt(jnp.abs(x)), "must have a finite gradient at 0"),
+        (lambda x: jnp.cumsum(jnp.square(x), axis=0), "elementwise: it mixes cells"),
+    ],
+)
+def test_invalid_penalty_is_rejected(argument, function, message):
+    with pytest.raises(ValueError, match=f"^{argument} .*{message}"):
+        BoundsViolationLossModule(
+            target_names=("biomass",),
+            bound_records=(),
+            weight=1.0,
+            **{argument: function},
+        )
+
+
+def test_bound_penalty_only_has_to_support_nonnegative_violations():
+    module = BoundsViolationLossModule(
+        target_names=("biomass",),
+        bound_records=_bound_records(_collection(rmc_bounds=(0.0, None))),
+        weight=1.0,
+        bound_penalty=lambda x: x**1.5,
+    )
+    inputs = _inputs(
+        raw_states=[[-8.0, 0.0, 1.0]], raw_rates=jnp.zeros((1, 2)), mask_any=[1.0]
+    )
+
+    loss = module(inputs).named_losses["lwr_bnd/biomass"]
+
+    assert float(loss) == pytest.approx(8.0)
+    with pytest.raises(ValueError, match="^penalty must be finite and nonnegative"):
+        DefaultLossModule(target_names=("biomass",), penalty=lambda x: x**1.5)
+
+
+def test_penalty_with_nan_gradient_at_negative_residuals_is_rejected():
+    # where() returns finite values, but its unused x**1.5 branch leaks a NaN gradient.
+    with pytest.raises(ValueError, match="^penalty must have finite gradients"):
+        DefaultLossModule(
+            target_names=("biomass",),
+            penalty=lambda x: jnp.where(x > 0, x**1.5, x**2),
+        )
+
+
+def test_masked_cells_do_not_poison_gradients():
+    """log(cosh(x)) overflows for large x, here only in masked cells."""
+
+    def log_cosh(x):
+        return jnp.log(jnp.cosh(x))
+
+    module = BoundsViolationLossModule(
+        target_names=("biomass",),
+        bound_records=_bound_records(_collection(rmc_bounds=(0.0, None))),
+        weight=1.0,
+        dense_grid_n=2,
+        penalty=log_cosh,
+        bound_penalty=log_cosh,
+    )
+
+    def total(biomass):
+        states = jnp.column_stack((biomass, jnp.zeros(3), jnp.ones(3)))
+        inputs = _inputs(
+            raw_states=states,
+            raw_rates=jnp.zeros((3, 2)),
+            mask_any=[1.0, 1.0, 0.0],
+            scl_pred=states,
+            t_measured=[0.0, 1.0, 1.0],
+            dense_t=[0.0, 0.5],
+            dense_raw_states=states[1:],
+            dense_raw_rates=jnp.zeros((2, 2)),
+            dense_valid_time=[1.0, 0.0],
+        )
+        return sum(module(inputs).named_losses.values())
+
+    gradient = jax.grad(total)(jnp.asarray([0.0, -1.0, -1e6]))
+
+    assert jnp.all(jnp.isfinite(gradient))
+    assert gradient[1] != 0.0
+    assert gradient[2] == 0.0
+
+
+def test_penalty_can_weight_targets():
+    weights = jnp.asarray([1.0, 2.0, 3.0])
+    module = DefaultLossModule(
+        target_names=("biomass", "oxygen", "V"), penalty=lambda x: weights * x**2
+    )
+    inputs = _inputs(
+        raw_states=jnp.zeros((2, 3)),
+        raw_rates=jnp.zeros((2, 2)),
+        mask_any=[1.0, 1.0],
+        scl_pred=[[0.0, 0.0, 0.0], [1.0, 1.0, 1.0]],
+    )
+
+    losses = module(inputs).named_losses
+
+    assert [float(v) for v in losses.values()] == pytest.approx([1.0, 2.0, 3.0])
 
 
 def test_residual_reduction_override_receives_mask_without_initial_row():

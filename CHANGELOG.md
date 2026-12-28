@@ -9,6 +9,13 @@ public API; such entries are marked **Breaking**.
 
 ### Added
 
+- `DefaultLossModule` takes a `penalty`, an elementwise function applied to the scaled
+  residuals before the per-target mean: `jnp.square` (default, MSE), `jnp.abs` (MAE) or
+  for example a Huber loss. `BoundsViolationLossModule` takes it too, plus a separate
+  `bound_penalty` for the bound violations.
+- `BoundsViolationLossModule.from_collection(collection, ...)` builds the loss with every
+  bound declared in the collection, without a separate call to
+  `bound_records_from_collection`.
 - Augmentation can add multiplicative noise, with a standard deviation relative to the
   value, alone or combined with additive noise: `prepare.augmentation.noise_std`.
 - `hybrax.train.supports_mid_run_latent` marks an `initial_latent` override as able to

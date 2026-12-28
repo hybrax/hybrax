@@ -365,7 +365,8 @@ past the failure time is dropped **before** `LossInputs` is built:
 
 Every predicted trajectory here — measurement and dense — is guaranteed finite:
 post-failure rows carry a finite fallback, never `inf`/`nan`. So the
-`penalty * mask` idiom is safe (no `0 * inf`). **Gate dense penalties by
+`penalty * mask` idiom is safe (no `0 * inf`) as long as the penalty itself stays
+finite; if it can overflow, mask its input instead. **Gate dense penalties by
 `dense_valid_time`** the way measurement terms use `mask_measured`; the dense
 grid has no other failure mask.
 
@@ -420,38 +421,50 @@ error.
 
 ### Choosing the loss type (MAE / MSE / Huber)
 
-`DefaultLossModule.residual_reduction(residual, mask)` is the per-target
-reduction (default: masked mean-squared error). Override it to switch:
+`DefaultLossModule` applies an elementwise `penalty` to the scaled residuals and
+averages it per target over the measured cells. The default is `jnp.square` (MSE):
 
 ```python
-class MAELossModule(DefaultLossModule):
-    def residual_reduction(self, residual, mask):
-        masked = jnp.where(mask, jnp.abs(residual), 0.0)
-        n_active = jnp.maximum(jnp.sum(mask, axis=0), 1)
-        return jnp.sum(masked, axis=0) / n_active
+DefaultLossModule(target_names=target_names, penalty=jnp.abs)  # MAE
+DefaultLossModule(  # Huber
+    target_names=target_names,
+    penalty=functools.partial(optax.huber_loss, delta=0.5),
+)
 ```
+
+`penalty` receives the `(n_meas, n_target)` residuals, so it can also weight targets.
+It must be elementwise, 0 at 0, never negative, and have finite values and gradients. The
+constructor checks this on a sample input and raises `ValueError` otherwise.
+
+Override `residual_reduction(residual, mask)` for a loss that is not a per-target mean
+of cell penalties, such as RMSE. It returns one value per target.
 
 ### Adding bounds penalties
 
-`BoundsViolationLossModule` retains the default measurement MSE and adds one
-squared-hinge term for each finite hybrax.format bound on a modeled reactor-medium
-component, modeled process variable, reactor volume, or `ReactionOde` rate:
+`BoundsViolationLossModule` retains the default measurement loss, including its
+`penalty` argument, and adds one term for each finite hybrax.format bound on a modeled
+reactor-medium component, modeled process variable, reactor volume, or `ReactionOde`
+rate. The separate `bound_penalty` (default `jnp.square`) shapes these terms:
 
 ```python
-from hybrax.train import BoundsViolationLossModule, bound_records_from_collection
+from hybrax.train import BoundsViolationLossModule
 
 
 def build_loss_module(
     *, target_names, process_names, config, seed, training_parent_collection
 ):
     del process_names, seed
-    return BoundsViolationLossModule(
+    return BoundsViolationLossModule.from_collection(
+        training_parent_collection,
         target_names=target_names,
-        bound_records=bound_records_from_collection(training_parent_collection),
         weight=config.custom.bounds_weight,
         dense_grid_n=64,  # optional; omit for measurement-time bounds only
     )
 ```
+
+`from_collection` penalizes every declared bound. To penalize only some, filter the
+records from `bound_records_from_collection` and pass them to the constructor as
+`bound_records`.
 
 `bound_records_from_collection` requires every training parent to declare an
 equivalent `ReactionOde` and to agree on each bound, and raises otherwise. It sees

@@ -5,7 +5,9 @@ measurement loss.
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from numbers import Integral
+from typing import Self
 
 import equinox as eqx
 import jax
@@ -13,7 +15,7 @@ import jax.numpy as jnp
 
 from hybrax.format.dataclasses import BioProcessCollection
 
-from .defaults import DefaultLossModule
+from .defaults import PENALTY_PROBE_ROWS, DefaultLossModule, check_penalty
 from .model_api import LossInputs, LossOutputs
 from .runtime_context import rhs_ode_from_training_parents
 
@@ -23,19 +25,34 @@ BoundRecord = tuple[str, str, int, float, float]
 
 
 class BoundsViolationLossModule(DefaultLossModule):
-    """Default measurement MSE plus hybrax.format state and rate bound penalties.
+    """Default measurement loss plus hybrax.format state and rate bound penalties.
 
     Violations are measured in RAW physical space and normalized by the matching
     offset-free derivative scale. By default they are evaluated on real
     measurement-grid rows; ``dense_grid_n`` opts into the deduplicated union of
     measurement and dense-grid rows. Each finite bound side becomes one named
     loss term.
+
+    ``penalty`` shapes the measurement terms and ``bound_penalty`` the bound terms.
+    Both default to ``jnp.square``. MAE plus squared violations of every declared
+    bound::
+
+        BoundsViolationLossModule.from_collection(
+            training_parent_collection,
+            target_names=target_names,
+            weight=1.0,
+            penalty=jnp.abs,
+        )
+
+    To penalize only some bounds, filter the records from
+    :func:`bound_records_from_collection` and pass them to the constructor.
     """
 
     bound_records: tuple[tuple[str, str, int, float, float], ...] = eqx.field(
         static=True
     )
     weight: float = eqx.field(static=True)
+    bound_penalty: Callable[[jax.Array], jax.Array] = eqx.field(static=True)
     _dense_grid_n: int | None = eqx.field(static=True)
 
     def __init__(
@@ -45,8 +62,10 @@ class BoundsViolationLossModule(DefaultLossModule):
         bound_records: tuple[BoundRecord, ...],
         weight,
         dense_grid_n=None,
+        penalty=jnp.square,
+        bound_penalty=jnp.square,
     ):
-        """Build the bounds loss on top of the default measurement MSE.
+        """Build the bounds loss on top of the default measurement loss.
 
         Args:
             target_names: Measurement target names, forwarded to
@@ -58,14 +77,23 @@ class BoundsViolationLossModule(DefaultLossModule):
                 term.
             dense_grid_n: Forwarded as :attr:`dense_grid_n`; see
                 :attr:`UserLossModule.dense_grid_n`.
+            penalty: Elementwise penalty on the measurement residuals, forwarded
+                to :class:`DefaultLossModule`.
+            bound_penalty: Elementwise penalty on the normalized violations of
+                one bound, a nonnegative ``(n_rows,)`` array that is 0 where the
+                bound holds. Same requirements as ``penalty``.
 
         Raises:
             ValueError: If ``weight`` is not finite and nonnegative,
-                ``dense_grid_n`` is not ``None``/an integer ``>= 2``, or a
+                ``dense_grid_n`` is not ``None``/an integer ``>= 2``, a
                 bound record's name collides with a target name or another
-                bound record.
+                bound record, or a penalty is invalid (see
+                :class:`DefaultLossModule`).
         """
-        super().__init__(target_names=target_names)
+        super().__init__(target_names=target_names, penalty=penalty)
+        # Violations are never negative.
+        probe = jax.random.uniform(jax.random.key(0), (PENALTY_PROBE_ROWS,))
+        check_penalty("bound_penalty", bound_penalty, probe)
         weight = float(weight)
         if not math.isfinite(weight) or weight < 0:
             raise ValueError("weight must be finite and nonnegative")
@@ -77,6 +105,7 @@ class BoundsViolationLossModule(DefaultLossModule):
             dense_grid_n = int(dense_grid_n)
         self.bound_records = tuple(bound_records)
         self.weight = weight
+        self.bound_penalty = bound_penalty
         self._dense_grid_n = dense_grid_n
         own_loss_names = self.target_names + tuple(
             record[0] for record in self.bound_records
@@ -85,6 +114,17 @@ class BoundsViolationLossModule(DefaultLossModule):
             raise ValueError(
                 f"Bounds loss names must be unique; got {own_loss_names!r}"
             )
+
+    @classmethod
+    def from_collection(cls, collection: BioProcessCollection, **kwargs) -> Self:
+        """Build the loss with every bound declared in ``collection``.
+
+        Args:
+            collection: The ``training_parent_collection`` that the
+                ``build_loss_module`` hook receives.
+            **kwargs: Constructor arguments other than ``bound_records``.
+        """
+        return cls(bound_records=bound_records_from_collection(collection), **kwargs)
 
     @property
     def dense_grid_n(self) -> int | None:
@@ -99,7 +139,7 @@ class BoundsViolationLossModule(DefaultLossModule):
         return self.target_names + tuple(record[0] for record in self.bound_records)
 
     def __call__(self, inputs: LossInputs) -> LossOutputs:
-        """Default measurement MSE plus one squared-hinge term per bound record."""
+        """Default measurement loss plus one hinge term per bound record."""
         named_losses = dict(super().__call__(inputs).named_losses)
         measurement_mask = inputs.mask_measured_any
         if self.dense_grid_n is None:
@@ -136,13 +176,15 @@ class BoundsViolationLossModule(DefaultLossModule):
             normalized = scaler.scale_derivative(
                 jax.nn.relu(sign * (threshold - values))
             )
-            squared_sum = jnp.sum(jnp.square(normalized) * measurement_mask)
+            penalty_sum = jnp.sum(self.bound_penalty(normalized * measurement_mask))
             if dense_mask is not None:
                 dense_normalized = scaler.scale_derivative(
                     jax.nn.relu(sign * (threshold - dense_values))
                 )
-                squared_sum += jnp.sum(jnp.square(dense_normalized) * dense_mask)
-            named_losses[label] = self.weight * squared_sum / n_active
+                penalty_sum += jnp.sum(
+                    self.bound_penalty(dense_normalized * dense_mask)
+                )
+            named_losses[label] = self.weight * penalty_sum / n_active
 
         return LossOutputs(named_losses=named_losses)
 

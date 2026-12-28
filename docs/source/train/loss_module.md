@@ -47,35 +47,111 @@ With a mean, a `grad_clip_norm` you tuned once keeps behaving the same as you ad
 If you want weighted-sum behaviour, scale the individual terms inside `__call__` and
 retune the clip.
 
-## Changing the reduction only
+## MSE, MAE or Huber
 
-The cheapest useful customisation. `DefaultLossModule` factors its per-target reduction
-into an overridable method, so MAE or Huber is a subclass:
+`DefaultLossModule` applies an elementwise `penalty` to every measured residual and
+averages per target. The default is `jnp.square` (MSE). For another loss, pass another
+function from your `build_loss_module` hook:
 
 ```python
 import jax.numpy as jnp
-from hybrax.train.defaults import DefaultLossModule
-
-class MAELossModule(DefaultLossModule):
-    def residual_reduction(self, residual, mask):
-        absolute = jnp.where(mask, jnp.abs(residual), 0.0)
-        n_active = jnp.maximum(jnp.sum(mask, axis=0), 1)
-        return jnp.sum(absolute, axis=0) / n_active
+from hybrax.train import DefaultLossModule
 
 def build_loss_module(*, target_names, **kwargs):
-    return MAELossModule(target_names=list(target_names))
+    return DefaultLossModule(target_names=target_names, penalty=jnp.abs)
 ```
 
-`residual` and `mask` are `(n_meas, n_target)`; you return `(n_target,)`. Note the
-per-column normalisation: each target is divided by *its own* active-cell count, so a
-sparsely measured species is not diluted by padding rows.
+Common choices (Huber needs `import functools` and `import optax`):
 
-The `mask` you receive already excludes row 0. That row is the solve's initial time:
-its measurements seed the initial state and the solve reports that state back there, so
-its residual is constant and carries no gradient. Counting it would only dilute the
-mean. `DefaultLossModule.__call__` drops it before calling `residual_reduction`, so a
-subclass that overrides only the reduction, or calls `super().__call__`, gets this for
-free.
+| Loss | `penalty` |
+|---|---|
+| MSE | `jnp.square` (default) |
+| MAE | `jnp.abs` |
+| Huber | `functools.partial(optax.huber_loss, delta=0.5)`: quadratic up to a residual of 0.5 in scaled units, linear beyond |
+
+MAE and Huber let single large residuals, such as outliers, pull less on the fit than MSE
+does.
+
+`penalty` receives the whole `(n_meas, n_target)` residual array in SCL space, so it can
+also weight targets, in the order of `target_names`:
+
+```python
+weights = jnp.array([1.0, 1.0, 5.0])  # one per target
+DefaultLossModule(
+    target_names=target_names, penalty=lambda r: weights * jnp.square(r)
+)
+```
+
+The function must be elementwise (each output cell depends only on its own input cell),
+return 0 at 0, never be negative and have finite values and gradients.
+`DefaultLossModule` tests this on a small sample input when it is built and raises a
+`ValueError` if it fails. `jnp.sqrt(jnp.abs(r))`, for example, is rejected because its
+gradient at 0 is infinite.
+
+Two things stay the same for every penalty:
+
+- Each target is divided by *its own* active-cell count, so a sparsely measured species
+  is not diluted by padding rows.
+- Row 0 is left out. That row is the solve's initial time: its measurements seed the
+  initial state and the solve reports that state back there, so its residual is constant
+  and carries no gradient. Counting it would only dilute the mean.
+
+### Losses that are not a mean of penalties
+
+Override `residual_reduction` when the loss is not a per-target mean of cell penalties.
+RMSE, for example, takes a root after the mean:
+
+```python
+class RMSELossModule(DefaultLossModule):
+    def residual_reduction(self, residual, mask):
+        mse = super().residual_reduction(residual, mask)
+        return jnp.sqrt(mse + 1e-12)  # keeps the gradient finite at 0
+```
+
+`residual` and `mask` are `(n_meas, n_target)`; you return `(n_target,)`. The `mask` you
+receive already excludes row 0.
+
+## Penalizing bound violations
+
+`BoundsViolationLossModule` adds one term for every finite bound that
+[the data](../format/data_model.md) declares on a modeled component, a modeled process
+variable, the volume or a reaction rate. It takes the same `penalty` for the fit and a
+separate `bound_penalty` for the violations, which also defaults to `jnp.square`:
+
+```python
+import jax.numpy as jnp
+from hybrax.train import BoundsViolationLossModule
+
+def build_loss_module(*, target_names, training_parent_collection, **kwargs):
+    return BoundsViolationLossModule.from_collection(
+        training_parent_collection,
+        target_names=target_names,
+        weight=1.0,
+        penalty=jnp.abs,  # MAE on the measurements
+        # bound_penalty=jnp.abs for absolute instead of squared violations
+    )
+```
+
+A squared violation has almost no gradient close to the bound, so small violations
+remain. An absolute one pushes with constant strength until the bound holds. Retune
+`weight` when you change `bound_penalty`.
+
+By default, violations are only evaluated at measurement times. Set `dense_grid_n` to
+also evaluate them [between measurements](#the-dense-grid).
+
+To penalize only some bounds, filter the records and pass them to the constructor. The
+first entry of each record is its loss name, `lwr_bnd/<name>` or `upr_bnd/<name>`:
+
+```python
+from hybrax.train import BoundsViolationLossModule, bound_records_from_collection
+
+records = bound_records_from_collection(training_parent_collection)
+BoundsViolationLossModule(
+    target_names=target_names,
+    bound_records=[r for r in records if r[0].startswith("lwr_bnd/")],
+    weight=1.0,
+)
+```
 
 ## What you get in `LossInputs`
 
@@ -112,23 +188,25 @@ squared = jnp.where(fit_mask, jnp.square(residual), 0.0)
 per_target = jnp.sum(squared, axis=0) / jnp.maximum(jnp.sum(fit_mask, axis=0), 1)
 ```
 
-This is what `DefaultLossModule` computes.
+This is what `DefaultLossModule` computes by default.
 
 For a penalty that applies to the whole trajectory rather than to specific measurements,
 multiply by `mask_measured_any`.
 
-:::{admonition} `penalty * mask` is safe
+:::{admonition} `penalty * mask` is safe for finite penalties
 :class: note
 If a solve bailed partway (a stiff segment hitting the step cap) every point past the
 failure is masked out *before* `LossInputs` is built, and the trajectory values carry a
 finite fallback rather than `inf`/`nan`. So the `penalty * mask` idiom cannot produce
-`0 * inf`. Dense penalties are the exception: gate those by `dense_valid_time`.
+`0 * inf` as long as the penalty itself stays finite. If it can overflow, like
+`log(cosh(x))`, mask its input instead: `penalty(x * mask)`. Dense penalties need a
+different mask: gate those by `dense_valid_time`.
 :::
 
 ## Adding a physical penalty
 
-A bounds hinge on a `DefaultLossModule` subclass, using the `bounds` you declared once
-in the data:
+For a penalty of your own, extend `DefaultLossModule`. This one is a minimal hinge on
+negative concentrations:
 
 ```python
 def __call__(self, inputs):

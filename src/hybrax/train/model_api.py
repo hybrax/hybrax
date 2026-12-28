@@ -1162,7 +1162,8 @@ class LossInputs(eqx.Module):
     rows, and ``dense_valid_time`` (below) marks the valid dense rows. All predicted
     trajectories here (measurement AND dense) are guaranteed finite: post-failure
     rows carry a finite fallback, never ``inf``/``nan``. So the ``penalty * mask``
-    idiom is safe (no ``0 * inf``); just remember to gate DENSE penalties by
+    idiom is safe (no ``0 * inf``) as long as the penalty itself stays finite; if it
+    can overflow, mask its input instead. Remember to gate DENSE penalties by
     ``dense_valid_time`` (the dense grid has no other failure mask).
     """
 

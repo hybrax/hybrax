@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import operator
+from collections.abc import Callable
 from typing import Protocol, SupportsIndex, cast
 
 import equinox as eqx
@@ -26,6 +27,9 @@ from .model_api import (
 )
 from .run_config import RunConfig
 from .runtime_context import rhs_ode_from_training_parents
+
+# Rows of the sample input on which ``check_penalty`` evaluates a penalty.
+PENALTY_PROBE_ROWS = 4
 
 
 def default_transform_process_collection(collection, config: RunConfig):
@@ -536,19 +540,76 @@ def default_build_reaction_module(
     )
 
 
+def check_penalty(name: str, penalty: Callable, probe: jax.Array) -> None:
+    """Raise ``ValueError`` unless ``penalty`` can serve as an elementwise loss.
+
+    Evaluates ``penalty`` and its Jacobian at 0 and at ``probe``, an array with the
+    layout and sign range of the real inputs. The loss modules set masked cells to 0
+    before they apply the penalty, so the value and gradient at 0 must not disturb
+    the loss.
+    """
+    zeros = jnp.zeros_like(probe)
+    at_zero = penalty(zeros)
+    if jnp.shape(at_zero) != probe.shape:
+        raise ValueError(
+            f"{name} must be elementwise: it maps shape {probe.shape} to "
+            f"{jnp.shape(at_zero)}"
+        )
+    if jnp.any(at_zero != 0):
+        raise ValueError(f"{name} must be 0 at 0")
+    at_probe = penalty(probe)
+    if not jnp.all(jnp.isfinite(at_probe) & (at_probe >= 0)):
+        raise ValueError(f"{name} must be finite and nonnegative")
+    jacobian = jax.jacrev(penalty)
+    if not jnp.all(jnp.isfinite(jacobian(zeros))):
+        raise ValueError(f"{name} must have a finite gradient at 0")
+    probe_jacobian = jacobian(probe).reshape(probe.size, probe.size)
+    if not jnp.all(jnp.isfinite(probe_jacobian)):
+        raise ValueError(f"{name} must have finite gradients")
+    # Each output cell may depend only on its own input cell.
+    if jnp.any(probe_jacobian[~jnp.eye(probe.size, dtype=bool)] != 0):
+        raise ValueError(f"{name} must be elementwise: it mixes cells")
+
+
 class DefaultLossModule(UserLossModule):
     """Per-target SCL-space measurement loss — the default when no loss hook.
 
-    Emits one named term per measured target (named after the target). Override
-    ``residual_reduction`` to swap the per-target reduction (MSE → MAE / Huber).
-    The initial-time row ``t0`` is excluded from every term (see ``__call__``).
+    Emits one named term per measured target (named after the target): ``penalty``
+    of every measured residual, averaged per target. The default is MSE; pass
+    another elementwise function for other losses::
+
+        DefaultLossModule(target_names=target_names, penalty=jnp.abs)  # MAE
+        DefaultLossModule(  # Huber
+            target_names=target_names,
+            penalty=functools.partial(optax.huber_loss, delta=0.5),
+        )
+
+    Override ``residual_reduction`` for a loss that is not a per-target mean of
+    cell penalties, such as RMSE. The initial-time row ``t0`` is excluded from
+    every term (see ``__call__``).
     """
 
     target_names: tuple[str, ...] = eqx.field(static=True)
+    penalty: Callable[[jax.Array], jax.Array] = eqx.field(static=True)
 
-    def __init__(self, *, target_names):
-        """Store the measured target names each become one loss term for."""
+    def __init__(self, *, target_names, penalty=jnp.square):
+        """Store the target names and the penalty.
+
+        Args:
+            target_names: Measured target names; each becomes one loss term.
+            penalty: Elementwise JAX function applied to the
+                ``(n_meas, n_target)`` SCL residuals. It must be 0 at 0, never
+                negative, and have finite values and gradients.
+
+        Raises:
+            ValueError: If ``penalty`` breaks one of these rules on a sample input.
+        """
         self.target_names = tuple(target_names)
+        probe_shape = (PENALTY_PROBE_ROWS, len(self.target_names))
+        check_penalty(
+            "penalty", penalty, jax.random.normal(jax.random.key(0), probe_shape)
+        )
+        self.penalty = penalty
 
     @property
     def loss_names(self) -> tuple[str, ...]:
@@ -556,16 +617,17 @@ class DefaultLossModule(UserLossModule):
         return self.target_names
 
     def residual_reduction(self, residual, mask):
-        """Per-column reduction of the masked residual; default mean-squared.
+        """Per-column mean of ``penalty`` over the active cells.
 
         ``residual`` / ``mask`` are ``(n_meas, n_target)``; returns
         ``(n_target,)``. Each column is normalised by its own active-cell count
         so sparsely-measured targets are not diluted by padding rows.
         """
-        sq = jnp.square(residual)
-        masked = jnp.where(mask, sq, 0.0)
+        # Mask before the penalty: where() after it would still pass on a NaN
+        # gradient from an unmeasured cell. The penalty of a masked cell is 0.
+        penalties = self.penalty(jnp.where(mask, residual, 0.0))
         n_active = jnp.maximum(jnp.sum(mask, axis=0), 1)
-        return jnp.sum(masked, axis=0) / n_active
+        return jnp.sum(penalties, axis=0) / n_active
 
     def __call__(self, inputs: LossInputs) -> LossOutputs:
         """Per-target masked SCL residual, reduced via :meth:`residual_reduction`.
