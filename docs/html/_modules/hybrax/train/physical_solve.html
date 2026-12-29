@@ -295,6 +295,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../../../autoapi/hybrax/format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -334,6 +335,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/preflight/index.html">hybrax.train.preflight</a></li>
@@ -664,7 +666,9 @@ overview of what Hybrax can do, see the
     <span class="c1"># `affect_fn` above, NOT here.</span>
     <span class="n">jump_ts_arg</span> <span class="o">=</span> <span class="n">jump_ts</span> <span class="k">if</span> <span class="n">jump_ts</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">jump_ts</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="kc">None</span>
 
-    <span class="n">y0</span> <span class="o">=</span> <span class="n">wrapper</span><span class="o">.</span><span class="n">initial_physical_state_from_raw</span><span class="p">(</span><span class="n">RAW_y0</span><span class="p">)</span>
+    <span class="c1"># Pre-event: `apply_events` below applies anything scheduled at t0, so a</span>
+    <span class="c1"># stateful module's `initial_latent` sees the state the run starts from.</span>
+    <span class="n">y0</span> <span class="o">=</span> <span class="n">wrapper</span><span class="o">.</span><span class="n">initial_physical_state_from_raw</span><span class="p">(</span><span class="n">t0</span><span class="p">,</span> <span class="n">RAW_y0</span><span class="p">)</span>
     <span class="n">V_index</span> <span class="o">=</span> <span class="n">n_RMCs</span> <span class="o">+</span> <span class="n">n_PVs</span>
     <span class="n">y0</span> <span class="o">=</span> <span class="n">eqx</span><span class="o">.</span><span class="n">error_if</span><span class="p">(</span>
         <span class="n">y0</span><span class="p">,</span>

@@ -295,6 +295,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../../../autoapi/hybrax/format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -334,6 +335,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/preflight/index.html">hybrax.train.preflight</a></li>
@@ -561,12 +563,38 @@ overview of what Hybrax can do, see the
 <span class="w">    </span><span class="sd">"""One process variable: a controlled input, or a modeled state."""</span>
 
     <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>  <span class="c1"># original name from paper</span>
-    <span class="n">unit</span><span class="p">:</span> <span class="nb">str</span>  <span class="c1"># e.g. "g/L", "g/L/h", "°C"</span>
+    <span class="n">unit</span><span class="p">:</span> <span class="nb">str</span>  <span class="c1"># e.g. "g/L", "g/L/h", "°C", "-" (dimensionless)</span>
     <span class="n">is_controlled</span><span class="p">:</span> <span class="p">(</span>
         <span class="nb">bool</span>  <span class="c1"># True if this variable is a control input, False if it's a state variable</span>
     <span class="p">)</span>
     <span class="n">values</span><span class="p">:</span> <span class="n">TimeSeries</span> <span class="o">|</span> <span class="n">StaticVariable</span>
-    <span class="n">bounds</span><span class="p">:</span> <span class="n">Bounds</span> <span class="o">=</span> <span class="n">_NO_BOUNDS</span>  <span class="c1"># (lo, hi); None on either side = unbounded</span></div>
+    <span class="n">bounds</span><span class="p">:</span> <span class="n">Bounds</span> <span class="o">=</span> <span class="n">_NO_BOUNDS</span>  <span class="c1"># (lo, hi); None on either side = unbounded</span>
+
+<div class="viewcode-block" id="ProcessVariable.constant">
+<a class="viewcode-back" href="../../../autoapi/hybrax/format/dataclasses/index.html#hybrax.format.dataclasses.ProcessVariable.constant">[docs]</a>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">constant</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">unit</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"ProcessVariable"</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""A process variable with one value for the whole run.</span>
+
+<span class="sd">        Shorthand for a controlled variable whose values are a</span>
+<span class="sd">        :class:`StaticVariable`: a known quantity that does not change during</span>
+<span class="sd">        the process, such as an inoculum property, a setpoint held throughout,</span>
+<span class="sd">        or a value derived from the run's history before its start. Use ``"-"``</span>
+<span class="sd">        as the unit for a dimensionless quantity.</span>
+
+<span class="sd">        Constants are ordinary controlled process variables — same storage,</span>
+<span class="sd">        validation, scaling and serialization — so a reaction module reads one</span>
+<span class="sd">        with ``inputs.raw(name)`` / ``inputs.scaled(name)`` and the default</span>
+<span class="sd">        ``input_features`` already includes it. :attr:`BioProcess.constants`</span>
+<span class="sd">        lists the ones a process carries.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span>
+            <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
+            <span class="n">unit</span><span class="o">=</span><span class="n">unit</span><span class="p">,</span>
+            <span class="n">is_controlled</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+            <span class="n">values</span><span class="o">=</span><span class="n">StaticVariable</span><span class="p">(</span><span class="n">value</span><span class="p">),</span>
+        <span class="p">)</span></div>
+</div>
 
 
 
@@ -774,6 +802,71 @@ overview of what Hybrax can do, see the
             <span class="sa">f</span><span class="s2">"Outflow </span><span class="si">{</span><span class="n">vc_name</span><span class="si">!r}</span><span class="s2"> retention value(s) out of [0, 1]: </span><span class="si">{</span><span class="n">out_of_range</span><span class="si">}</span><span class="s2">."</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="n">errors</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_ordering_name_groups</span><span class="p">(</span><span class="n">process</span><span class="p">:</span> <span class="s2">"BioProcess"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Partition a process's names into the :class:`ProcessOrdering` groups.</span>
+
+<span class="sd">    Keys are ``ProcessOrdering`` field names. Rate and algebraic names keep</span>
+<span class="sd">    their ``ReactionOde`` declaration order; all other groups are alphabetical.</span>
+<span class="sd">    :func:`mechanistic.get_process_ordering` builds its ordering from these</span>
+<span class="sd">    groups (after topo-sorting the algebraic names), and both it and</span>
+<span class="sd">    :func:`validate.validate_reaction_ode` pass them to</span>
+<span class="sd">    :func:`_ordering_name_collisions`, so the two cannot disagree about which</span>
+<span class="sd">    names clash.</span>
+<span class="sd">    """</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_pvs</span><span class="p">(</span><span class="n">controlled</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+        <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span>
+            <span class="nb">sorted</span><span class="p">(</span>
+                <span class="n">n</span>
+                <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">pv</span> <span class="ow">in</span> <span class="n">process</span><span class="o">.</span><span class="n">process_variables</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+                <span class="k">if</span> <span class="n">pv</span><span class="o">.</span><span class="n">is_controlled</span> <span class="o">==</span> <span class="n">controlled</span>
+            <span class="p">)</span>
+        <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_flows</span><span class="p">(</span><span class="n">kind</span><span class="p">:</span> <span class="nb">type</span><span class="p">,</span> <span class="n">controlled</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+        <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span>
+            <span class="nb">sorted</span><span class="p">(</span>
+                <span class="n">n</span>
+                <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">vc</span> <span class="ow">in</span> <span class="n">process</span><span class="o">.</span><span class="n">volume</span><span class="o">.</span><span class="n">volume_changes</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">vc</span><span class="p">,</span> <span class="n">kind</span><span class="p">)</span>
+                <span class="ow">and</span> <span class="n">vc</span><span class="o">.</span><span class="n">is_continuous</span>
+                <span class="ow">and</span> <span class="n">vc</span><span class="o">.</span><span class="n">is_controlled</span> <span class="o">==</span> <span class="n">controlled</span>
+            <span class="p">)</span>
+        <span class="p">)</span>
+
+    <span class="n">bo</span> <span class="o">=</span> <span class="n">process</span><span class="o">.</span><span class="n">reaction_ode</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"name_modeled_RMCs"</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">process</span><span class="o">.</span><span class="n">reactor_medium</span><span class="o">.</span><span class="n">components</span><span class="p">)),</span>
+        <span class="s2">"name_modeled_PVs"</span><span class="p">:</span> <span class="n">_pvs</span><span class="p">(</span><span class="n">controlled</span><span class="o">=</span><span class="kc">False</span><span class="p">),</span>
+        <span class="s2">"name_controlled_PVs"</span><span class="p">:</span> <span class="n">_pvs</span><span class="p">(</span><span class="n">controlled</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
+        <span class="s2">"name_modeled_Inflows"</span><span class="p">:</span> <span class="n">_flows</span><span class="p">(</span><span class="n">Inflow</span><span class="p">,</span> <span class="n">controlled</span><span class="o">=</span><span class="kc">False</span><span class="p">),</span>
+        <span class="s2">"name_controlled_Inflows"</span><span class="p">:</span> <span class="n">_flows</span><span class="p">(</span><span class="n">Inflow</span><span class="p">,</span> <span class="n">controlled</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
+        <span class="s2">"name_modeled_Outflows"</span><span class="p">:</span> <span class="n">_flows</span><span class="p">(</span><span class="n">Outflow</span><span class="p">,</span> <span class="n">controlled</span><span class="o">=</span><span class="kc">False</span><span class="p">),</span>
+        <span class="s2">"name_controlled_Outflows"</span><span class="p">:</span> <span class="n">_flows</span><span class="p">(</span><span class="n">Outflow</span><span class="p">,</span> <span class="n">controlled</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
+        <span class="s2">"name_modeled_rates"</span><span class="p">:</span> <span class="p">()</span> <span class="k">if</span> <span class="n">bo</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">bo</span><span class="o">.</span><span class="n">rates</span><span class="p">),</span>
+        <span class="s2">"name_modeled_algebraic"</span><span class="p">:</span> <span class="p">()</span> <span class="k">if</span> <span class="n">bo</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">bo</span><span class="o">.</span><span class="n">algebraic</span><span class="p">),</span>
+    <span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_ordering_name_collisions</span><span class="p">(</span><span class="n">groups</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Describe every name that appears in more than one ordering group.</span>
+
+<span class="sd">    Returns one ``"'x' appears in both &lt;group&gt; and &lt;group&gt;"`` line per clash</span>
+<span class="sd">    (empty = no clash). Every ``ProcessOrdering`` name must be unique across</span>
+<span class="sd">    groups: the RHS resolves ODE symbols by name, so a reactor component and a</span>
+<span class="sd">    process variable called ``"biomass"`` would be ambiguous.</span>
+<span class="sd">    """</span>
+    <span class="n">seen</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">collisions</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">group</span><span class="p">,</span> <span class="n">names</span> <span class="ow">in</span> <span class="n">groups</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
+                <span class="n">collisions</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> appears in both </span><span class="si">{</span><span class="n">seen</span><span class="p">[</span><span class="n">name</span><span class="p">]</span><span class="si">}</span><span class="s2"> and </span><span class="si">{</span><span class="n">group</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">seen</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">group</span>
+    <span class="k">return</span> <span class="n">collisions</span>
 
 
 <div class="viewcode-block" id="Volume">
@@ -1015,7 +1108,27 @@ overview of what Hybrax can do, see the
             <span class="k">for</span> <span class="n">error</span> <span class="ow">in</span> <span class="n">_check_outflow_retention</span><span class="p">(</span><span class="n">vc_name</span><span class="p">,</span> <span class="n">vc</span><span class="p">,</span> <span class="n">rmc_names</span><span class="p">)</span>
         <span class="p">]</span>
         <span class="k">if</span> <span class="n">retention_errors</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">retention_errors</span><span class="p">))</span></div>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">retention_errors</span><span class="p">))</span>
+
+<div class="viewcode-block" id="BioProcess.constants">
+<a class="viewcode-back" href="../../../autoapi/hybrax/format/dataclasses/index.html#hybrax.format.dataclasses.BioProcess.constants">[docs]</a>
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">constants</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">ProcessVariable</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""The process's constants, in ``process_variables`` order.</span>
+
+<span class="sd">        A constant is a controlled process variable whose values are a</span>
+<span class="sd">        :class:`StaticVariable` — see :meth:`ProcessVariable.constant`. This is</span>
+<span class="sd">        a filtered view built on each access: the variables in it are the</span>
+<span class="sd">        process's own objects, so changing one changes the process, but adding</span>
+<span class="sd">        or removing an entry does not. Add a constant by putting it in</span>
+<span class="sd">        ``process_variables``.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="n">name</span><span class="p">:</span> <span class="n">variable</span>
+            <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">variable</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">process_variables</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">variable</span><span class="o">.</span><span class="n">is_controlled</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">variable</span><span class="o">.</span><span class="n">values</span><span class="p">,</span> <span class="n">StaticVariable</span><span class="p">)</span>
+        <span class="p">}</span></div>
+</div>
 
 
 

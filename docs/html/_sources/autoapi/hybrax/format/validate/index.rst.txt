@@ -260,7 +260,7 @@ Module Contents
    - Measurement/sampling timestamp alignment.
    - Bounds tuple sanity.
    - Measured data falls within its own declared ``Bounds``.
-   - Reaction ODE structure.
+   - Reaction ODE structure, and no name in two ``ProcessOrdering`` groups.
 
    :param process: BioProcess object to validate.
 
@@ -285,8 +285,13 @@ Module Contents
      controlled process variable (input), an algebraic name, or a declared
      rate name.
    - Algebraic-variable dependencies are acyclic.
-   - Rate names do not collide with state, algebraic, or controlled-PV names.
    - All bounds tuples are sane (``lo <= hi`` when both set).
+
+   Name uniqueness is checked even when ``reaction_ode is None``: no name may
+   appear in two :class:`ProcessOrdering` groups (reactor components, modeled
+   and controlled process variables, continuous Inflows/Outflows, rates,
+   algebraic names). This is the check that
+   :func:`hybrax.format.mechanistic.get_process_ordering` raises on.
 
 
 .. py:function:: validate_reaction_ode_equivalence(container)

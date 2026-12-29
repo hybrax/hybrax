@@ -296,6 +296,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../autoapi/hybrax/format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -335,6 +336,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/preflight/index.html">hybrax.train.preflight</a></li>
@@ -535,6 +537,44 @@ process ordering is built: a state with no time axis cannot be integrated. Eithe
 it controlled, or give it real dynamics.</p>
 </div>
 </section>
+<section id="constants">
+<h3>Constants<a class="headerlink" href="#constants" title="Link to this heading">¶</a></h3>
+<p>A quantity that is known and does not change during a run is a <em>constant</em>: a controlled
+process variable holding a <code class="docutils literal notranslate"><span class="pre">StaticVariable</span></code>. <code class="docutils literal notranslate"><span class="pre">ProcessVariable.constant</span></code> is the shorthand,
+and <code class="docutils literal notranslate"><span class="pre">process.constants</span></code> lists the ones a process carries:</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">g0</span> <span class="o">=</span> <span class="n">hxf</span><span class="o">.</span><span class="n">ProcessVariable</span><span class="o">.</span><span class="n">constant</span><span class="p">(</span><span class="s2">"g0"</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="s2">"-"</span><span class="p">)</span>   <span class="c1"># dimensionless</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">g0</span><span class="o">.</span><span class="n">is_controlled</span><span class="p">,</span> <span class="n">g0</span><span class="o">.</span><span class="n">values</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>True StaticVariable(value=0.0)
+</pre></div>
+</div>
+</div>
+</div>
+<p>Typical constants are an inoculum property, a setpoint held throughout the run, or a
+value derived from the run’s history before its start, such as the generations a culture
+had already completed. Use <code class="docutils literal notranslate"><span class="pre">&quot;-&quot;</span></code> as the unit for a dimensionless quantity.</p>
+<p>A constant is an ordinary controlled process variable: it is stored, validated,
+serialized and scaled like any other, it appears in a process ordering’s
+<code class="docutils literal notranslate"><span class="pre">name_controlled_PVs</span></code>, and a <code class="docutils literal notranslate"><span class="pre">hybrax.train</span></code> reaction module reads it with
+<code class="docutils literal notranslate"><span class="pre">inputs.raw(&quot;g0&quot;)</span></code> or <code class="docutils literal notranslate"><span class="pre">inputs.scaled(&quot;g0&quot;)</span></code>. The default <code class="docutils literal notranslate"><span class="pre">input_features</span></code> of the built-in
+ANN modules already includes every controlled PV; see
+<a class="reference internal" href="../train/reaction_module.html#customize-built-in-ann-inputs"><span class="std std-ref">The Reaction Module</span></a> for
+selecting a subset and for the <code class="docutils literal notranslate"><span class="pre">input_size</span></code> that goes with it.</p>
+<p><code class="docutils literal notranslate"><span class="pre">process.constants</span></code> is a filtered view built on each access. The variables in it are the
+process’s own objects, so changing one changes the process, but adding an entry to the
+returned dict does not — put it in <code class="docutils literal notranslate"><span class="pre">process_variables</span></code> instead.</p>
+<p><a class="reference internal" href="volume_feeds_events.html#cropping-a-process-to-a-window"><span class="std std-ref">Cropping a process</span></a> copies every
+constant unchanged, so a window of a run keeps the whole run’s values. A constant whose
+value depends on where the window starts has to be recomputed; in <code class="docutils literal notranslate"><span class="pre">hybrax.train</span></code>
+augmentation that is what the
+<a class="reference internal" href="../train/prepare.html#hook-transform-augmented-child"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">transform_augmented_child</span></code></span></a> hook is
+for.</p>
+</section>
 </section>
 <section id="bounds">
 <h2>Bounds<a class="headerlink" href="#bounds" title="Link to this heading">¶</a></h2>
@@ -707,6 +747,7 @@ directly. See <a class="reference internal" href="../gallery/augmentation.html">
 <li><a class="reference internal" href="#the-physical-role">The Physical Role</a></li>
 <li><a class="reference internal" href="#static-or-time-dependent">Static or Time-Dependent</a></li>
 <li><a class="reference internal" href="#controlled-or-modeled">Controlled or Modeled</a></li>
+<li><a class="reference internal" href="#constants">Constants</a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#bounds">Bounds</a></li>

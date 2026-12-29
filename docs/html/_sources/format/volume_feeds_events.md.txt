@@ -157,6 +157,38 @@ dilution and sampling. If something moves that shouldn't (or a `pseudobatch_conc
 trace jumps at a pure sampling event) the volume accounting is wrong, and you have found
 it before fitting anything.
 
+## Cropping a process to a window
+
+`hxf.crop_process(process, start, end)` returns a copy of a process restricted to the
+time window `[start, end]`. Solving the copy from the original's pre-event state at
+`start` reproduces the original on the window (when controls are spline-backed and
+dynamics do not depend on cumulative-flow offsets, since cumulative flows restart at
+`0`), so the volume bookkeeping has to be cut consistently:
+
+```python
+window = hxf.crop_process(process, start=48.0, end=96.0)
+```
+
+- The copy keeps absolute time: its `time_axis` runs from `start` to `end`.
+- Every time series is cut to the window. A spline keeps its pieces inside the window,
+  and a series with samples gets a sample at each end if it has none there. Jump and
+  kink times at the window ends are dropped, since they are no longer interior.
+- Continuous volume changes (feeds, outflows) are cumulative, so they restart at
+  exactly `0` at `start`.
+- `volume.initial_volume` becomes the volume just *before* any event at `start`: the
+  original initial volume plus everything fed, added and removed before `start`.
+- Samples and boluses at `start` stay in the copy and apply there, as they would
+  in the original. Samples at `end` stay too; boluses at `end` are dropped, since
+  they cannot change anything inside the window.
+- `pseudobatch_concentration` and `pseudobatch_transform` are dropped: they depend on
+  the feeds since the original start. Rebuild them on the copy if you need them.
+- [Constants](data_model.md#constants) and other static process variables are copied
+  unchanged. One whose value depends on where the window starts — generations completed
+  so far, say — has to be recomputed on the copy.
+
+`hybrax.train` augmentation uses it to build
+[window children](../train/prepare.md#window-children).
+
 ## Gotchas
 
 - **Continuous feed values must be cumulative and non-decreasing.** A trace that dips

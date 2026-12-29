@@ -295,6 +295,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../../../autoapi/hybrax/format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -334,6 +335,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/preflight/index.html">hybrax.train.preflight</a></li>
@@ -389,9 +391,11 @@ overview of what Hybrax can do, see the
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">replace</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">diffrax</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">equinox</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">eqx</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">jax</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">jax.numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jnp</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">.constants</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
@@ -399,10 +403,41 @@ overview of what Hybrax can do, see the
     <span class="n">DEFAULT_FLOW_INTEGRAL_VOLUME_FRACTION</span><span class="p">,</span>
     <span class="n">INITIAL_STEP_FRACTION</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.controls_store</span><span class="w"> </span><span class="kn">import</span> <span class="n">BatchControls</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.controls_store</span><span class="w"> </span><span class="kn">import</span> <span class="n">BATCH_ROW_FIELDS</span><span class="p">,</span> <span class="n">BatchControls</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.model_api</span><span class="w"> </span><span class="kn">import</span> <span class="n">Scaler</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.trainer</span><span class="w"> </span><span class="kn">import</span> <span class="n">clamp_padded_time_rows</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.training_data</span><span class="w"> </span><span class="kn">import</span> <span class="n">TrainingDataStore</span>
+
+
+<span class="nd">@eqx</span><span class="o">.</span><span class="n">filter_jit</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_gather_preflight_inputs</span><span class="p">(</span>
+    <span class="n">controls</span><span class="p">:</span> <span class="n">BatchControls</span><span class="p">,</span>
+    <span class="n">index</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span><span class="p">,</span>
+    <span class="n">measured_times</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span><span class="p">,</span>
+    <span class="n">measured_lengths</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span><span class="p">,</span>
+    <span class="n">initial_states</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span><span class="p">,</span>
+    <span class="n">volume_index</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">jump_times</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">):</span>
+    <span class="n">row_controls</span> <span class="o">=</span> <span class="n">replace</span><span class="p">(</span>
+        <span class="n">controls</span><span class="p">,</span>
+        <span class="o">**</span><span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">controls</span><span class="p">,</span> <span class="n">name</span><span class="p">)[</span><span class="n">index</span><span class="p">][</span><span class="kc">None</span><span class="p">]</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">BATCH_ROW_FIELDS</span><span class="p">},</span>
+    <span class="p">)</span>
+    <span class="n">last_index</span> <span class="o">=</span> <span class="n">measured_lengths</span><span class="p">[</span><span class="n">index</span><span class="p">]</span> <span class="o">-</span> <span class="mi">1</span>
+    <span class="n">times</span> <span class="o">=</span> <span class="n">clamp_padded_time_rows</span><span class="p">(</span>
+        <span class="n">measured_times</span><span class="p">[</span><span class="n">index</span><span class="p">][</span><span class="kc">None</span><span class="p">],</span> <span class="n">measured_lengths</span><span class="p">[</span><span class="n">index</span><span class="p">][</span><span class="kc">None</span><span class="p">]</span>
+    <span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="c1"># Padded slots hold +inf, which the controller never steps to.</span>
+    <span class="n">jump_ts</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">jump_times</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">jump_times</span><span class="p">[</span><span class="n">index</span><span class="p">]</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="n">row_controls</span><span class="p">,</span>
+        <span class="n">times</span><span class="p">,</span>
+        <span class="n">last_index</span><span class="p">,</span>
+        <span class="n">initial_states</span><span class="p">[</span><span class="n">index</span><span class="p">,</span> <span class="n">volume_index</span><span class="p">],</span>
+        <span class="n">jump_ts</span><span class="p">,</span>
+        <span class="n">times</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
+        <span class="n">times</span><span class="p">[</span><span class="n">last_index</span><span class="p">],</span>
+    <span class="p">)</span>
 
 
 <span class="c1"># It would be intuitive to also run this check during prepare, but prepared data</span>
@@ -525,31 +560,32 @@ overview of what Hybrax can do, see the
     <span class="n">rhs</span> <span class="o">=</span> <span class="n">store</span><span class="o">.</span><span class="n">rhs_ode</span>
     <span class="n">volume_index</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">rhs</span><span class="o">.</span><span class="n">name_modeled_RMCs</span><span class="p">)</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">rhs</span><span class="o">.</span><span class="n">name_modeled_PVs</span><span class="p">)</span>
     <span class="n">process_indices</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">i</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">store</span><span class="o">.</span><span class="n">process_order</span><span class="p">)}</span>
+    <span class="n">all_controls</span> <span class="o">=</span> <span class="n">controls_store</span><span class="o">.</span><span class="n">_gather_batch_rows</span><span class="p">(</span><span class="nb">slice</span><span class="p">(</span><span class="kc">None</span><span class="p">))</span>
+    <span class="n">include_jumps</span> <span class="o">=</span> <span class="n">use_jump_ts</span> <span class="ow">and</span> <span class="n">controls_store</span><span class="o">.</span><span class="n">jump_ts</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mi">0</span>
     <span class="k">for</span> <span class="n">process_name</span> <span class="ow">in</span> <span class="n">process_names</span><span class="p">:</span>
         <span class="n">index</span> <span class="o">=</span> <span class="n">process_indices</span><span class="p">[</span><span class="n">process_name</span><span class="p">]</span>
-        <span class="n">last_index</span> <span class="o">=</span> <span class="n">store</span><span class="o">.</span><span class="n">n_measured</span><span class="p">[</span><span class="n">index</span><span class="p">]</span> <span class="o">-</span> <span class="mi">1</span>
-        <span class="n">t0</span><span class="p">,</span> <span class="n">t1</span> <span class="o">=</span> <span class="n">store</span><span class="o">.</span><span class="n">t_measured</span><span class="p">[</span><span class="n">index</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">store</span><span class="o">.</span><span class="n">t_measured</span><span class="p">[</span><span class="n">index</span><span class="p">,</span> <span class="n">last_index</span><span class="p">]</span>
-        <span class="k">if</span> <span class="nb">bool</span><span class="p">(</span><span class="n">t0</span> <span class="o">==</span> <span class="n">t1</span><span class="p">):</span>
-            <span class="k">continue</span>
-        <span class="n">times</span> <span class="o">=</span> <span class="n">clamp_padded_time_rows</span><span class="p">(</span>
-            <span class="n">store</span><span class="o">.</span><span class="n">t_measured</span><span class="p">[</span><span class="n">index</span> <span class="p">:</span> <span class="n">index</span> <span class="o">+</span> <span class="mi">1</span><span class="p">],</span>
-            <span class="n">store</span><span class="o">.</span><span class="n">n_measured</span><span class="p">[</span><span class="n">index</span> <span class="p">:</span> <span class="n">index</span> <span class="o">+</span> <span class="mi">1</span><span class="p">],</span>
-        <span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
         <span class="c1"># A one-row batch avoids recompiling for per-process static names/metadata.</span>
-        <span class="n">controls</span><span class="p">:</span> <span class="n">BatchControls</span> <span class="o">=</span> <span class="n">controls_store</span><span class="o">.</span><span class="n">gather_batch</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">([</span><span class="n">index</span><span class="p">]))</span>
-        <span class="c1"># Padded slots hold +inf, which the controller never steps to.</span>
-        <span class="n">jump_ts</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="n">controls_store</span><span class="o">.</span><span class="n">jump_ts</span><span class="p">[</span><span class="n">index</span><span class="p">]</span>
-            <span class="k">if</span> <span class="n">use_jump_ts</span> <span class="ow">and</span> <span class="n">controls_store</span><span class="o">.</span><span class="n">jump_ts</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
-            <span class="k">else</span> <span class="kc">None</span>
+        <span class="n">controls</span><span class="p">,</span> <span class="n">times</span><span class="p">,</span> <span class="n">last_index</span><span class="p">,</span> <span class="n">initial_volume</span><span class="p">,</span> <span class="n">jump_ts</span><span class="p">,</span> <span class="n">t0</span><span class="p">,</span> <span class="n">t1</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">_gather_preflight_inputs</span><span class="p">(</span>
+                <span class="n">all_controls</span><span class="p">,</span>
+                <span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">index</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">int32</span><span class="p">),</span>
+                <span class="n">store</span><span class="o">.</span><span class="n">t_measured</span><span class="p">,</span>
+                <span class="n">store</span><span class="o">.</span><span class="n">n_measured</span><span class="p">,</span>
+                <span class="n">store</span><span class="o">.</span><span class="n">y0_measured</span><span class="p">,</span>
+                <span class="n">volume_index</span><span class="p">,</span>
+                <span class="n">controls_store</span><span class="o">.</span><span class="n">jump_ts</span> <span class="k">if</span> <span class="n">include_jumps</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="p">)</span>
         <span class="p">)</span>
+        <span class="n">t0</span><span class="p">,</span> <span class="n">t1</span> <span class="o">=</span> <span class="n">jax</span><span class="o">.</span><span class="n">device_get</span><span class="p">((</span><span class="n">t0</span><span class="p">,</span> <span class="n">t1</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">t0</span> <span class="o">==</span> <span class="n">t1</span><span class="p">:</span>
+            <span class="k">continue</span>
         <span class="n">n_stops</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">controls_store</span><span class="o">.</span><span class="n">jump_ts_lengths</span><span class="p">[</span><span class="n">index</span><span class="p">])</span> <span class="k">if</span> <span class="n">use_jump_ts</span> <span class="k">else</span> <span class="mi">0</span>
         <span class="n">integrals</span><span class="p">,</span> <span class="n">increments</span><span class="p">,</span> <span class="n">volume_scale</span><span class="p">,</span> <span class="n">result</span> <span class="o">=</span> <span class="n">_integrate_controls</span><span class="p">(</span>
             <span class="n">controls</span><span class="p">,</span>
             <span class="nb">len</span><span class="p">(</span><span class="n">flow_names</span><span class="p">),</span>
             <span class="n">times</span><span class="p">,</span>
             <span class="n">last_index</span><span class="p">,</span>
-            <span class="n">store</span><span class="o">.</span><span class="n">y0_measured</span><span class="p">[</span><span class="n">index</span><span class="p">,</span> <span class="n">volume_index</span><span class="p">],</span>
+            <span class="n">initial_volume</span><span class="p">,</span>
             <span class="n">jump_ts</span><span class="p">,</span>
             <span class="n">volume_scaler</span><span class="o">=</span><span class="n">volume_scaler</span><span class="p">,</span>
             <span class="n">controlled_pv_scaler</span><span class="o">=</span><span class="n">controlled_pv_scaler</span><span class="p">,</span>

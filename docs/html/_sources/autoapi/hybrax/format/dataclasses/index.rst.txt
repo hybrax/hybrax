@@ -86,6 +86,20 @@ Module Contents
    solver stop times; see `OtherDiscreteEvent` for what belongs there.
 
 
+   .. py:property:: constants
+      :type: dict[str, ProcessVariable]
+
+
+      The process's constants, in ``process_variables`` order.
+
+      A constant is a controlled process variable whose values are a
+      :class:`StaticVariable` — see :meth:`ProcessVariable.constant`. This is
+      a filtered view built on each access: the variables in it are the
+      process's own objects, so changing one changes the process, but adding
+      or removing an entry does not. Add a constant by putting it in
+      ``process_variables``.
+
+
    .. py:attribute:: metadata
       :type:  BioProcessMetadata | None
 
@@ -366,6 +380,26 @@ Module Contents
 .. py:class:: ProcessVariable
 
    One process variable: a controlled input, or a modeled state.
+
+
+   .. py:method:: constant(name, value, unit)
+      :classmethod:
+
+
+      A process variable with one value for the whole run.
+
+      Shorthand for a controlled variable whose values are a
+      :class:`StaticVariable`: a known quantity that does not change during
+      the process, such as an inoculum property, a setpoint held throughout,
+      or a value derived from the run's history before its start. Use ``"-"``
+      as the unit for a dimensionless quantity.
+
+      Constants are ordinary controlled process variables — same storage,
+      validation, scaling and serialization — so a reaction module reads one
+      with ``inputs.raw(name)`` / ``inputs.scaled(name)`` and the default
+      ``input_features`` already includes it. :attr:`BioProcess.constants`
+      lists the ones a process carries.
+
 
 
    .. py:attribute:: bounds

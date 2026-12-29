@@ -296,6 +296,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../autoapi/hybrax/format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -335,6 +336,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/preflight/index.html">hybrax.train.preflight</a></li>
@@ -408,8 +410,8 @@ uses the Python API below. The CLI also supports <code class="docutils literal n
 train config (see <a class="reference internal" href="../train/loo.html#holdout-without-cross-validation"><span class="std std-ref">Cross-Validation</span></a>):</p>
 <div class="cell tag_remove-input docutils container">
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>final train mean_loss   = 0.0349
-final holdout (run_3)   = 0.0514  (label: holdout)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>final train mean_loss   = 0.0374
+final holdout (run_3)   = 0.0550  (label: holdout)
 </pre></div>
 </div>
 </div>
@@ -442,7 +444,7 @@ the exact training set, otherwise every other process is used. With no
 per process.</p>
 <div class="cell tag_remove-input docutils container">
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>INFO __main__: LOO complete: 3 fold(s); aggregate={'seed': 0, 'n_folds': 3, 'holdout_total_mean': 0.04758933333333334, 'holdout_total_std': 0.005953034280376128, 'holdout_total_median': 0.0505609, 'holdout_biomass_mean': 0.025818400000000002, 'holdout_biomass_std': 0.005421634033204382, 'holdout_biomass_median': 0.0277674, 'holdout_glucose_mean': 0.1158057, 'holdout_glucose_std': 0.020021476957757137, 'holdout_glucose_median': 0.124296, 'holdout_product_mean': 0.001143665, 'holdout_product_std': 0.0008977141957911772, 'holdout_product_median': 0.00150091} (1 parallel x 1 worker(s) each)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>INFO __main__: LOO complete: 3 fold(s); aggregate={'seed': 0, 'n_folds': 3, 'holdout_total_mean': 0.051151466666666666, 'holdout_total_std': 0.00668054360238247, 'holdout_total_median': 0.054142, 'holdout_biomass_mean': 0.0279147, 'holdout_biomass_std': 0.0062131996620099035, 'holdout_biomass_median': 0.0296445, 'holdout_glucose_mean': 0.12433793333333333, 'holdout_glucose_std': 0.021889773329418764, 'holdout_glucose_median': 0.134286, 'holdout_product_mean': 0.0012020476666666667, 'holdout_product_std': 0.0009859911328183096, 'holdout_product_median': 0.00160909} (1 parallel x 1 worker(s) each)
 </pre></div>
 </div>
 </div>
@@ -453,16 +455,16 @@ per process.</p>
 <div class="cell tag_remove-input docutils container">
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>fold       held out    holdout loss  train loss
-run_1      run_1             0.0515      0.0381
-run_2      run_2             0.0407      0.0401
-run_3      run_3             0.0506      0.0335
+run_1      run_1             0.0558      0.0407
+run_2      run_2             0.0435      0.0430
+run_3      run_3             0.0541      0.0359
 </pre></div>
 </div>
 </div>
 </div>
 <div class="cell tag_remove-input docutils container">
 <div class="cell_output docutils container">
-<img alt="../_images/58435e23402ff352d9095cee53ec3b2d363cc187eafc807b97b1dcbcde145bf6.png" src="../_images/58435e23402ff352d9095cee53ec3b2d363cc187eafc807b97b1dcbcde145bf6.png" />
+<img alt="../_images/179afaeebe617dd37cd6bae006704e4904c420407b6a91f4a838f65dfbe1327c.png" src="../_images/179afaeebe617dd37cd6bae006704e4904c420407b6a91f4a838f65dfbe1327c.png" />
 </div>
 </div>
 <p>Read the <strong>spread across folds</strong> as well as the mean: one fold noticeably worse than

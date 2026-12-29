@@ -151,9 +151,16 @@ Module Contents
    Express spline coeffs on a refined breakpoint grid.
 
    Each target piece starts at a target break ``u``; it takes the source piece
-   containing ``u`` (clamped to the first/last piece outside the source range)
-   and shifts that piece's origin to ``u``, as :func:`rebase_piece` does for one
-   piece. All pieces are rebased at once.
+   containing the target piece's midpoint (clamped to the first/last piece
+   outside the source range) and shifts that piece's origin to ``u``, as
+   :func:`rebase_piece` does for one piece. All pieces are rebased at once.
+
+   Matching on the midpoint rather than on ``u`` picks the source piece that
+   covers most of the target piece. The two agree on a refinement of the
+   source breaks. They differ when a target piece starts a little before a
+   source break it does not keep, for example a crop starting a few ULP before
+   a jump: the target piece then continues the piece after the break instead
+   of extrapolating the one before it.
 
 
 .. py:function:: validate_side(side, *, name = 'side')

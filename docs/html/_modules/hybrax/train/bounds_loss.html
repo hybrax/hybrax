@@ -295,6 +295,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../../../autoapi/hybrax/format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -334,6 +335,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/preflight/index.html">hybrax.train.preflight</a></li>
@@ -391,7 +393,9 @@ overview of what Hybrax can do, see the
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">numbers</span><span class="w"> </span><span class="kn">import</span> <span class="n">Integral</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Self</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">equinox</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">eqx</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">jax</span>
@@ -399,7 +403,7 @@ overview of what Hybrax can do, see the
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">BioProcessCollection</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">.defaults</span><span class="w"> </span><span class="kn">import</span> <span class="n">DefaultLossModule</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.defaults</span><span class="w"> </span><span class="kn">import</span> <span class="n">PENALTY_PROBE_ROWS</span><span class="p">,</span> <span class="n">DefaultLossModule</span><span class="p">,</span> <span class="n">check_penalty</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.model_api</span><span class="w"> </span><span class="kn">import</span> <span class="n">LossInputs</span><span class="p">,</span> <span class="n">LossOutputs</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.runtime_context</span><span class="w"> </span><span class="kn">import</span> <span class="n">rhs_ode_from_training_parents</span>
 
@@ -411,19 +415,34 @@ overview of what Hybrax can do, see the
 <div class="viewcode-block" id="BoundsViolationLossModule">
 <a class="viewcode-back" href="../../../autoapi/hybrax/train/bounds_loss/index.html#hybrax.train.bounds_loss.BoundsViolationLossModule">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">BoundsViolationLossModule</span><span class="p">(</span><span class="n">DefaultLossModule</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Default measurement MSE plus hybrax.format state and rate bound penalties.</span>
+<span class="w">    </span><span class="sd">"""Default measurement loss plus hybrax.format state and rate bound penalties.</span>
 
 <span class="sd">    Violations are measured in RAW physical space and normalized by the matching</span>
 <span class="sd">    offset-free derivative scale. By default they are evaluated on real</span>
 <span class="sd">    measurement-grid rows; ``dense_grid_n`` opts into the deduplicated union of</span>
 <span class="sd">    measurement and dense-grid rows. Each finite bound side becomes one named</span>
 <span class="sd">    loss term.</span>
+
+<span class="sd">    ``penalty`` shapes the measurement terms and ``bound_penalty`` the bound terms.</span>
+<span class="sd">    Both default to ``jnp.square``. MAE plus squared violations of every declared</span>
+<span class="sd">    bound::</span>
+
+<span class="sd">        BoundsViolationLossModule.from_collection(</span>
+<span class="sd">            training_parent_collection,</span>
+<span class="sd">            target_names=target_names,</span>
+<span class="sd">            weight=1.0,</span>
+<span class="sd">            penalty=jnp.abs,</span>
+<span class="sd">        )</span>
+
+<span class="sd">    To penalize only some bounds, filter the records from</span>
+<span class="sd">    :func:`bound_records_from_collection` and pass them to the constructor.</span>
 <span class="sd">    """</span>
 
     <span class="n">bound_records</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="n">eqx</span><span class="o">.</span><span class="n">field</span><span class="p">(</span>
         <span class="n">static</span><span class="o">=</span><span class="kc">True</span>
     <span class="p">)</span>
     <span class="n">weight</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">eqx</span><span class="o">.</span><span class="n">field</span><span class="p">(</span><span class="n">static</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">bound_penalty</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">jax</span><span class="o">.</span><span class="n">Array</span><span class="p">],</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span><span class="p">]</span> <span class="o">=</span> <span class="n">eqx</span><span class="o">.</span><span class="n">field</span><span class="p">(</span><span class="n">static</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="n">_dense_grid_n</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">eqx</span><span class="o">.</span><span class="n">field</span><span class="p">(</span><span class="n">static</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
@@ -433,8 +452,10 @@ overview of what Hybrax can do, see the
         <span class="n">bound_records</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">BoundRecord</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span>
         <span class="n">weight</span><span class="p">,</span>
         <span class="n">dense_grid_n</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">penalty</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">square</span><span class="p">,</span>
+        <span class="n">bound_penalty</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">square</span><span class="p">,</span>
     <span class="p">):</span>
-<span class="w">        </span><span class="sd">"""Build the bounds loss on top of the default measurement MSE.</span>
+<span class="w">        </span><span class="sd">"""Build the bounds loss on top of the default measurement loss.</span>
 
 <span class="sd">        Args:</span>
 <span class="sd">            target_names: Measurement target names, forwarded to</span>
@@ -446,14 +467,23 @@ overview of what Hybrax can do, see the
 <span class="sd">                term.</span>
 <span class="sd">            dense_grid_n: Forwarded as :attr:`dense_grid_n`; see</span>
 <span class="sd">                :attr:`UserLossModule.dense_grid_n`.</span>
+<span class="sd">            penalty: Elementwise penalty on the measurement residuals, forwarded</span>
+<span class="sd">                to :class:`DefaultLossModule`.</span>
+<span class="sd">            bound_penalty: Elementwise penalty on the normalized violations of</span>
+<span class="sd">                one bound, a nonnegative ``(n_rows,)`` array that is 0 where the</span>
+<span class="sd">                bound holds. Same requirements as ``penalty``.</span>
 
 <span class="sd">        Raises:</span>
 <span class="sd">            ValueError: If ``weight`` is not finite and nonnegative,</span>
-<span class="sd">                ``dense_grid_n`` is not ``None``/an integer ``&gt;= 2``, or a</span>
+<span class="sd">                ``dense_grid_n`` is not ``None``/an integer ``&gt;= 2``, a</span>
 <span class="sd">                bound record's name collides with a target name or another</span>
-<span class="sd">                bound record.</span>
+<span class="sd">                bound record, or a penalty is invalid (see</span>
+<span class="sd">                :class:`DefaultLossModule`).</span>
 <span class="sd">        """</span>
-        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">target_names</span><span class="o">=</span><span class="n">target_names</span><span class="p">)</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">target_names</span><span class="o">=</span><span class="n">target_names</span><span class="p">,</span> <span class="n">penalty</span><span class="o">=</span><span class="n">penalty</span><span class="p">)</span>
+        <span class="c1"># Violations are never negative.</span>
+        <span class="n">probe</span> <span class="o">=</span> <span class="n">jax</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">uniform</span><span class="p">(</span><span class="n">jax</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">key</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="n">PENALTY_PROBE_ROWS</span><span class="p">,))</span>
+        <span class="n">check_penalty</span><span class="p">(</span><span class="s2">"bound_penalty"</span><span class="p">,</span> <span class="n">bound_penalty</span><span class="p">,</span> <span class="n">probe</span><span class="p">)</span>
         <span class="n">weight</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">weight</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">math</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">weight</span><span class="p">)</span> <span class="ow">or</span> <span class="n">weight</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"weight must be finite and nonnegative"</span><span class="p">)</span>
@@ -465,6 +495,7 @@ overview of what Hybrax can do, see the
             <span class="n">dense_grid_n</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">dense_grid_n</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">bound_records</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">bound_records</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">weight</span> <span class="o">=</span> <span class="n">weight</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">bound_penalty</span> <span class="o">=</span> <span class="n">bound_penalty</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_dense_grid_n</span> <span class="o">=</span> <span class="n">dense_grid_n</span>
         <span class="n">own_loss_names</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">target_names</span> <span class="o">+</span> <span class="nb">tuple</span><span class="p">(</span>
             <span class="n">record</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">bound_records</span>
@@ -473,6 +504,20 @@ overview of what Hybrax can do, see the
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"Bounds loss names must be unique; got </span><span class="si">{</span><span class="n">own_loss_names</span><span class="si">!r}</span><span class="s2">"</span>
             <span class="p">)</span>
+
+<div class="viewcode-block" id="BoundsViolationLossModule.from_collection">
+<a class="viewcode-back" href="../../../autoapi/hybrax/train/bounds_loss/index.html#hybrax.train.bounds_loss.BoundsViolationLossModule.from_collection">[docs]</a>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">from_collection</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">collection</span><span class="p">:</span> <span class="n">BioProcessCollection</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Self</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Build the loss with every bound declared in ``collection``.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            collection: The ``training_parent_collection`` that the</span>
+<span class="sd">                ``build_loss_module`` hook receives.</span>
+<span class="sd">            **kwargs: Constructor arguments other than ``bound_records``.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="n">bound_records</span><span class="o">=</span><span class="n">bound_records_from_collection</span><span class="p">(</span><span class="n">collection</span><span class="p">),</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
+
 
 <div class="viewcode-block" id="BoundsViolationLossModule.dense_grid_n">
 <a class="viewcode-back" href="../../../autoapi/hybrax/train/bounds_loss/index.html#hybrax.train.bounds_loss.BoundsViolationLossModule.dense_grid_n">[docs]</a>
@@ -493,7 +538,7 @@ overview of what Hybrax can do, see the
 
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">inputs</span><span class="p">:</span> <span class="n">LossInputs</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">LossOutputs</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Default measurement MSE plus one squared-hinge term per bound record."""</span>
+<span class="w">        </span><span class="sd">"""Default measurement loss plus one hinge term per bound record."""</span>
         <span class="n">named_losses</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__call__</span><span class="p">(</span><span class="n">inputs</span><span class="p">)</span><span class="o">.</span><span class="n">named_losses</span><span class="p">)</span>
         <span class="n">measurement_mask</span> <span class="o">=</span> <span class="n">inputs</span><span class="o">.</span><span class="n">mask_measured_any</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">dense_grid_n</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -530,13 +575,15 @@ overview of what Hybrax can do, see the
             <span class="n">normalized</span> <span class="o">=</span> <span class="n">scaler</span><span class="o">.</span><span class="n">scale_derivative</span><span class="p">(</span>
                 <span class="n">jax</span><span class="o">.</span><span class="n">nn</span><span class="o">.</span><span class="n">relu</span><span class="p">(</span><span class="n">sign</span> <span class="o">*</span> <span class="p">(</span><span class="n">threshold</span> <span class="o">-</span> <span class="n">values</span><span class="p">))</span>
             <span class="p">)</span>
-            <span class="n">squared_sum</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">square</span><span class="p">(</span><span class="n">normalized</span><span class="p">)</span> <span class="o">*</span> <span class="n">measurement_mask</span><span class="p">)</span>
+            <span class="n">penalty_sum</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">bound_penalty</span><span class="p">(</span><span class="n">normalized</span> <span class="o">*</span> <span class="n">measurement_mask</span><span class="p">))</span>
             <span class="k">if</span> <span class="n">dense_mask</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">dense_normalized</span> <span class="o">=</span> <span class="n">scaler</span><span class="o">.</span><span class="n">scale_derivative</span><span class="p">(</span>
                     <span class="n">jax</span><span class="o">.</span><span class="n">nn</span><span class="o">.</span><span class="n">relu</span><span class="p">(</span><span class="n">sign</span> <span class="o">*</span> <span class="p">(</span><span class="n">threshold</span> <span class="o">-</span> <span class="n">dense_values</span><span class="p">))</span>
                 <span class="p">)</span>
-                <span class="n">squared_sum</span> <span class="o">+=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">square</span><span class="p">(</span><span class="n">dense_normalized</span><span class="p">)</span> <span class="o">*</span> <span class="n">dense_mask</span><span class="p">)</span>
-            <span class="n">named_losses</span><span class="p">[</span><span class="n">label</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">weight</span> <span class="o">*</span> <span class="n">squared_sum</span> <span class="o">/</span> <span class="n">n_active</span>
+                <span class="n">penalty_sum</span> <span class="o">+=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">bound_penalty</span><span class="p">(</span><span class="n">dense_normalized</span> <span class="o">*</span> <span class="n">dense_mask</span><span class="p">)</span>
+                <span class="p">)</span>
+            <span class="n">named_losses</span><span class="p">[</span><span class="n">label</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">weight</span> <span class="o">*</span> <span class="n">penalty_sum</span> <span class="o">/</span> <span class="n">n_active</span>
 
         <span class="k">return</span> <span class="n">LossOutputs</span><span class="p">(</span><span class="n">named_losses</span><span class="o">=</span><span class="n">named_losses</span><span class="p">)</span></div>
 

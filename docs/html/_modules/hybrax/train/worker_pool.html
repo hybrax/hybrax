@@ -295,6 +295,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../../../autoapi/hybrax/format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -334,6 +335,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/preflight/index.html">hybrax.train.preflight</a></li>
@@ -392,9 +394,15 @@ overview of what Hybrax can do, see the
 <span class="sd">collects one loss and gradient per batch process, averages them in batch</span>
 <span class="sd">order, and applies a single optimizer update.</span>
 
-<span class="sd">Each worker receives the parent's prepared training context once, as a pickle,</span>
-<span class="sd">and compiles the gradient of a one-process batch once. ``cloudpickle`` sends</span>
-<span class="sd">lambdas and JAX functions by value. Model classes are sent by reference, so</span>
+<span class="sd">Each worker receives the parent's prepared training context once, as a pickle.</span>
+<span class="sd">The parent compiles the gradient of a one-process batch once and sends the</span>
+<span class="sd">executable along, so the workers do not each trace and compile it again (on a</span>
+<span class="sd">laptop they would all compile at once on the same few cores). The workers start</span>
+<span class="sd">before that compile, so their imports run alongside it. Context and executable go</span>
+<span class="sd">through temporary files, not the process start: a spawn start sends its arguments</span>
+<span class="sd">through a pipe and waits until the new process has read them, after its imports, so</span>
+<span class="sd">workers would start one after another. ``cloudpickle`` sends lambdas and JAX</span>
+<span class="sd">functions by value. Model classes are sent by reference, so</span>
 <span class="sd">they must come from ``custom.py`` (re-imported in each worker) or another</span>
 <span class="sd">importable module, not from a script's ``__main__``, a notebook or a function.</span>
 <span class="sd">"""</span>
@@ -404,12 +412,18 @@ overview of what Hybrax can do, see the
 <span class="kn">import</span><span class="w"> </span><span class="nn">ctypes</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">gc</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">io</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">multiprocessing</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">pickle</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">concurrent.futures</span><span class="w"> </span><span class="kn">import</span> <span class="n">ProcessPoolExecutor</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">concurrent.futures.process</span><span class="w"> </span><span class="kn">import</span> <span class="n">BrokenProcessPool</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">functools</span><span class="w"> </span><span class="kn">import</span> <span class="n">partial</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">tempfile</span><span class="w"> </span><span class="kn">import</span> <span class="n">TemporaryDirectory</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Self</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">cloudpickle</span>
@@ -419,8 +433,14 @@ overview of what Hybrax can do, see the
 <span class="kn">import</span><span class="w"> </span><span class="nn">jax.tree_util</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jtu</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">diffrax._root_finder._with_tols</span><span class="w"> </span><span class="kn">import</span> <span class="n">use_stepsize_tol</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">equinox</span><span class="w"> </span><span class="kn">import</span> <span class="n">_compile_utils</span><span class="p">,</span> <span class="n">_jit</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">equinox._module._flatten</span><span class="w"> </span><span class="kn">import</span> <span class="n">MISSING</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">jax.experimental</span><span class="w"> </span><span class="kn">import</span> <span class="n">serialize_executable</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">jaxlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">lapack</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">CUSTOM_MODULE_NAME</span><span class="p">,</span> <span class="n">load_custom_module</span>
+
+<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 
 <span class="c1"># Set by ``_initialize`` in each worker: the compiled gradient, the parameter</span>
 <span class="c1"># template for the flat transport, and whether the first job has run.</span>
@@ -429,9 +449,11 @@ overview of what Hybrax can do, see the
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_Pickler</span><span class="p">(</span><span class="n">cloudpickle</span><span class="o">.</span><span class="n">Pickler</span><span class="p">):</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">persistent_id</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">obj</span><span class="p">):</span>
-        <span class="c1"># Diffrax tests its default-tolerance marker by identity, so send a</span>
-        <span class="c1"># reference to that singleton instead of a copy.</span>
-        <span class="k">return</span> <span class="s2">"use_stepsize_tol"</span> <span class="k">if</span> <span class="n">obj</span> <span class="ow">is</span> <span class="n">use_stepsize_tol</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="c1"># Diffrax and Equinox test these markers by identity, so send a</span>
+        <span class="c1"># reference to the singleton instead of a copy.</span>
+        <span class="k">if</span> <span class="n">obj</span> <span class="ow">is</span> <span class="n">use_stepsize_tol</span><span class="p">:</span>
+            <span class="k">return</span> <span class="s2">"use_stepsize_tol"</span>
+        <span class="k">return</span> <span class="s2">"eqx_missing"</span> <span class="k">if</span> <span class="n">obj</span> <span class="ow">is</span> <span class="n">MISSING</span> <span class="k">else</span> <span class="kc">None</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">reducer_override</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">obj</span><span class="p">):</span>
         <span class="c1"># cloudpickle would send classes from ``__main__`` or a function body</span>
@@ -451,8 +473,7 @@ overview of what Hybrax can do, see the
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_Unpickler</span><span class="p">(</span><span class="n">pickle</span><span class="o">.</span><span class="n">Unpickler</span><span class="p">):</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">persistent_load</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">pid</span><span class="p">):</span>
-        <span class="k">assert</span> <span class="n">pid</span> <span class="o">==</span> <span class="s2">"use_stepsize_tol"</span>
-        <span class="k">return</span> <span class="n">use_stepsize_tol</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"use_stepsize_tol"</span><span class="p">:</span> <span class="n">use_stepsize_tol</span><span class="p">,</span> <span class="s2">"eqx_missing"</span><span class="p">:</span> <span class="n">MISSING</span><span class="p">}[</span><span class="n">pid</span><span class="p">]</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_dumps</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bytes</span><span class="p">:</span>
@@ -496,27 +517,139 @@ overview of what Hybrax can do, see the
             <span class="n">trim</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_initialize</span><span class="p">(</span><span class="n">custom_py</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">payload</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Worker start-up: rebuild the parent's context and the gradient function."""</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">_ExecutablePickler</span><span class="p">(</span><span class="n">cloudpickle</span><span class="o">.</span><span class="n">Pickler</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""JAX's executable pickler, but sending host callbacks (Equinox runtime</span>
+<span class="sd">    errors) by value, as they are local functions."""</span>
+
+    <span class="n">device_types</span> <span class="o">=</span> <span class="n">serialize_executable</span><span class="o">.</span><span class="n">_JaxPjrtPickler</span><span class="o">.</span><span class="n">device_types</span>
+    <span class="n">client_types</span> <span class="o">=</span> <span class="n">serialize_executable</span><span class="o">.</span><span class="n">_JaxPjrtPickler</span><span class="o">.</span><span class="n">client_types</span>
+    <span class="n">persistent_id</span> <span class="o">=</span> <span class="n">serialize_executable</span><span class="o">.</span><span class="n">_JaxPjrtPickler</span><span class="o">.</span><span class="n">persistent_id</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">_ExecutableUnpickler</span><span class="p">(</span><span class="n">serialize_executable</span><span class="o">.</span><span class="n">_JaxPjrtUnpickler</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Leaves the executable serialised: :func:`_load` loads it with its callbacks."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">persistent_load</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">pid</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">pid</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="n">pid</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"exec"</span> <span class="k">else</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">persistent_load</span><span class="p">(</span><span class="n">pid</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_compile</span><span class="p">(</span><span class="n">gradient</span><span class="p">,</span> <span class="n">params</span><span class="p">,</span> <span class="n">index</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bytes</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Compile ``gradient`` for a one-process batch and serialise it.</span>
+
+<span class="sd">    ``gradient`` must be a ``functools.partial`` of an ``eqx.filter_jit``</span>
+<span class="sd">    function, as Hybrax builds it. Returns None for anything else, or if the</span>
+<span class="sd">    executable cannot be serialised; the workers then compile themselves.</span>
+<span class="sd">    Follows ``jax.experimental.serialize_executable.serialize``, which cannot</span>
+<span class="sd">    send host callbacks.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">gradient</span><span class="p">,</span> <span class="n">partial</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">gradient</span><span class="o">.</span><span class="n">func</span><span class="p">,</span> <span class="s2">"lower"</span><span class="p">)):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">compiled</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">gradient</span><span class="o">.</span><span class="n">func</span><span class="o">.</span><span class="n">lower</span><span class="p">(</span>
+            <span class="n">params</span><span class="p">,</span>
+            <span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">([</span><span class="n">index</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">int32</span><span class="p">),</span>
+            <span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">int32</span><span class="p">),</span>
+            <span class="o">**</span><span class="n">gradient</span><span class="o">.</span><span class="n">keywords</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="o">.</span><span class="n">compile</span><span class="p">()</span>
+        <span class="o">.</span><span class="n">compiled</span>
+    <span class="p">)</span>
+    <span class="n">unloaded</span> <span class="o">=</span> <span class="n">compiled</span><span class="o">.</span><span class="n">_executable</span><span class="o">.</span><span class="n">_unloaded_executable</span>
+    <span class="n">args_info_flat</span><span class="p">,</span> <span class="n">in_tree</span> <span class="o">=</span> <span class="n">jtu</span><span class="o">.</span><span class="n">tree_flatten</span><span class="p">(</span><span class="n">compiled</span><span class="o">.</span><span class="n">args_info</span><span class="p">)</span>
+    <span class="n">buffer</span> <span class="o">=</span> <span class="n">io</span><span class="o">.</span><span class="n">BytesIO</span><span class="p">()</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">compiled</span><span class="o">.</span><span class="n">_params</span><span class="o">.</span><span class="n">const_args</span> <span class="ow">or</span> <span class="p">(</span><span class="n">unloaded</span><span class="o">.</span><span class="n">mut</span> <span class="ow">and</span> <span class="n">unloaded</span><span class="o">.</span><span class="n">mut</span><span class="o">.</span><span class="n">in_mut</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"constant or mutable arguments"</span><span class="p">)</span>
+        <span class="n">_ExecutablePickler</span><span class="p">(</span><span class="n">buffer</span><span class="p">)</span><span class="o">.</span><span class="n">dump</span><span class="p">((</span><span class="n">unloaded</span><span class="p">,</span> <span class="n">args_info_flat</span><span class="p">,</span> <span class="n">compiled</span><span class="o">.</span><span class="n">_no_kwargs</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">_dumps</span><span class="p">((</span><span class="n">buffer</span><span class="o">.</span><span class="n">getvalue</span><span class="p">(),</span> <span class="n">in_tree</span><span class="p">,</span> <span class="n">compiled</span><span class="o">.</span><span class="n">out_tree</span><span class="p">))</span>
+    <span class="k">except</span> <span class="p">(</span><span class="n">pickle</span><span class="o">.</span><span class="n">PicklingError</span><span class="p">,</span> <span class="ne">AttributeError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"workers compile the gradient themselves: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">exc</span><span class="p">)</span>
+        <span class="k">return</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_load</span><span class="p">(</span><span class="n">gradient</span><span class="p">,</span> <span class="n">executable</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""``gradient`` (see :func:`_compile`) running the parent's executable.</span>
+
+<span class="sd">    Follows ``jax.experimental.serialize_executable.deserialize_and_load``, but</span>
+<span class="sd">    loads the executable with its host callbacks, as JAX does when it shares an</span>
+<span class="sd">    executable between hosts; without them a runtime error crashes the worker.</span>
+<span class="sd">    """</span>
+    <span class="c1"># LAPACK kernels (implicit solvers) are set up while lowering, which never</span>
+    <span class="c1"># happens here; ``jax.export`` deserialisation does the same.</span>
+    <span class="n">lapack</span><span class="o">.</span><span class="n">_lapack</span><span class="o">.</span><span class="n">initialize</span><span class="p">()</span>
+    <span class="n">serialized</span><span class="p">,</span> <span class="n">in_tree</span><span class="p">,</span> <span class="n">out_tree</span> <span class="o">=</span> <span class="n">_Unpickler</span><span class="p">(</span><span class="n">io</span><span class="o">.</span><span class="n">BytesIO</span><span class="p">(</span><span class="n">executable</span><span class="p">))</span><span class="o">.</span><span class="n">load</span><span class="p">()</span>
+    <span class="n">backend</span> <span class="o">=</span> <span class="n">jax</span><span class="o">.</span><span class="n">devices</span><span class="p">(</span><span class="s2">"cpu"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">client</span>
+    <span class="n">unloaded</span><span class="p">,</span> <span class="n">args_info_flat</span><span class="p">,</span> <span class="n">no_kwargs</span> <span class="o">=</span> <span class="n">_ExecutableUnpickler</span><span class="p">(</span>
+        <span class="n">io</span><span class="o">.</span><span class="n">BytesIO</span><span class="p">(</span><span class="n">serialized</span><span class="p">),</span> <span class="n">backend</span>
+    <span class="p">)</span><span class="o">.</span><span class="n">load</span><span class="p">()</span>
+    <span class="n">unloaded</span><span class="o">.</span><span class="n">xla_executable</span> <span class="o">=</span> <span class="n">backend</span><span class="o">.</span><span class="n">deserialize_executable</span><span class="p">(</span>
+        <span class="n">unloaded</span><span class="o">.</span><span class="n">xla_executable</span><span class="p">,</span> <span class="n">unloaded</span><span class="o">.</span><span class="n">device_list</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">unloaded</span><span class="o">.</span><span class="n">host_callbacks</span>
+    <span class="p">)</span>
+    <span class="n">compiled</span> <span class="o">=</span> <span class="n">jax</span><span class="o">.</span><span class="n">stages</span><span class="o">.</span><span class="n">Compiled</span><span class="p">(</span>
+        <span class="n">unloaded</span><span class="o">.</span><span class="n">load</span><span class="p">(),</span>
+        <span class="p">[],</span>
+        <span class="n">in_tree</span><span class="o">.</span><span class="n">unflatten</span><span class="p">(</span><span class="n">args_info_flat</span><span class="p">),</span>
+        <span class="n">out_tree</span><span class="p">,</span>
+        <span class="n">no_kwargs</span><span class="o">=</span><span class="n">no_kwargs</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">jitted</span> <span class="o">=</span> <span class="n">gradient</span><span class="o">.</span><span class="n">func</span>
+    <span class="n">info</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">jitted</span><span class="o">.</span><span class="n">_signature</span><span class="p">,</span>
+        <span class="n">jitted</span><span class="o">.</span><span class="n">_dynamic_fun</span><span class="p">,</span>
+        <span class="n">jitted</span><span class="o">.</span><span class="n">_static_fun</span><span class="p">,</span>
+        <span class="n">jitted</span><span class="o">.</span><span class="n">donate_first</span><span class="p">,</span>
+        <span class="n">jitted</span><span class="o">.</span><span class="n">donate_rest</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">partial</span><span class="p">(</span>
+        <span class="n">_compile_utils</span><span class="o">.</span><span class="n">Compiled</span><span class="p">(</span><span class="n">compiled</span><span class="p">,</span> <span class="n">info</span><span class="p">,</span> <span class="n">_jit</span><span class="o">.</span><span class="n">_preprocess</span><span class="p">,</span> <span class="n">_jit</span><span class="o">.</span><span class="n">_postprocess</span><span class="p">),</span>
+        <span class="o">**</span><span class="n">gradient</span><span class="o">.</span><span class="n">keywords</span><span class="p">,</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_initialize</span><span class="p">(</span>
+    <span class="n">custom_py</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">directory</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">warmup_index</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">compiled</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Worker start-up: rebuild the parent's context and the gradient function.</span>
+
+<span class="sd">    ``directory`` holds the pickled context and, once ``compiled`` is released, the</span>
+<span class="sd">    parent's executable (or None). Without an executable file the parent failed and is</span>
+<span class="sd">    shutting down. With the executable, nothing is compiled here. Otherwise, with</span>
+<span class="sd">    ``warmup_index``, compile the gradient now by solving that process once; without it,</span>
+<span class="sd">    each worker compiles on its first job, the free, already compiled workers then take</span>
+<span class="sd">    most jobs, so the others reach their first job, and every update waits for their</span>
+<span class="sd">    compile, one update after another.</span>
+<span class="sd">    """</span>
     <span class="k">if</span> <span class="n">custom_py</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="c1"># The payload refers to custom classes by module name.</span>
         <span class="n">load_custom_module</span><span class="p">(</span><span class="n">custom_py</span><span class="p">)</span>
+    <span class="n">payload</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">directory</span><span class="p">,</span> <span class="s2">"context"</span><span class="p">)</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">()</span>
     <span class="n">build_gradient</span><span class="p">,</span> <span class="n">context</span><span class="p">,</span> <span class="n">params</span> <span class="o">=</span> <span class="n">_Unpickler</span><span class="p">(</span><span class="n">io</span><span class="o">.</span><span class="n">BytesIO</span><span class="p">(</span><span class="n">payload</span><span class="p">))</span><span class="o">.</span><span class="n">load</span><span class="p">()</span>
-    <span class="n">_WORKER</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
-        <span class="n">gradient</span><span class="o">=</span><span class="n">build_gradient</span><span class="p">(</span><span class="o">*</span><span class="n">context</span><span class="p">),</span> <span class="n">params</span><span class="o">=</span><span class="n">params</span><span class="p">,</span> <span class="n">first_job_done</span><span class="o">=</span><span class="kc">False</span>
-    <span class="p">)</span>
+    <span class="n">gradient</span> <span class="o">=</span> <span class="n">build_gradient</span><span class="p">(</span><span class="o">*</span><span class="n">context</span><span class="p">)</span>
+    <span class="k">while</span> <span class="ow">not</span> <span class="n">compiled</span><span class="o">.</span><span class="n">acquire</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="mf">1.0</span><span class="p">):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">multiprocessing</span><span class="o">.</span><span class="n">parent_process</span><span class="p">()</span><span class="o">.</span><span class="n">is_alive</span><span class="p">():</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"the training process died"</span><span class="p">)</span>
+    <span class="n">executable_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">directory</span><span class="p">,</span> <span class="s2">"executable"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">executable_path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+        <span class="k">return</span>
+    <span class="n">executable</span> <span class="o">=</span> <span class="n">pickle</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">executable_path</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">())</span>
+    <span class="k">if</span> <span class="n">executable</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">gradient</span> <span class="o">=</span> <span class="n">_load</span><span class="p">(</span><span class="n">gradient</span><span class="p">,</span> <span class="n">executable</span><span class="p">)</span>
+    <span class="n">_WORKER</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">gradient</span><span class="o">=</span><span class="n">gradient</span><span class="p">,</span> <span class="n">params</span><span class="o">=</span><span class="n">params</span><span class="p">,</span> <span class="n">first_job_done</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
     <span class="n">jax</span><span class="o">.</span><span class="n">clear_caches</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">executable</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">warmup_index</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">_gradient_job</span><span class="p">(</span><span class="n">warmup_index</span><span class="p">,</span> <span class="n">_flatten</span><span class="p">(</span><span class="n">params</span><span class="p">),</span> <span class="mi">0</span><span class="p">)</span>
     <span class="n">_trim_memory</span><span class="p">()</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_gradient_job</span><span class="p">(</span><span class="n">index</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">flat_params</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">step</span><span class="p">:</span> <span class="nb">int</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Loss outputs and flat gradient for the one-process batch ``[index]``."""</span>
+<span class="w">    </span><span class="sd">"""Loss outputs, flat gradient and seconds taken for the batch ``[index]``."""</span>
+    <span class="n">start</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span>
     <span class="n">outputs</span><span class="p">,</span> <span class="n">grads</span> <span class="o">=</span> <span class="n">_WORKER</span><span class="p">[</span><span class="s2">"gradient"</span><span class="p">](</span>
         <span class="n">_restore</span><span class="p">(</span><span class="n">flat_params</span><span class="p">,</span> <span class="n">_WORKER</span><span class="p">[</span><span class="s2">"params"</span><span class="p">]),</span>
         <span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">([</span><span class="n">index</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">int32</span><span class="p">),</span>
         <span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">step</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">int32</span><span class="p">),</span>
     <span class="p">)</span>
-    <span class="n">result</span> <span class="o">=</span> <span class="n">jax</span><span class="o">.</span><span class="n">device_get</span><span class="p">(</span><span class="n">outputs</span><span class="p">),</span> <span class="n">_flatten</span><span class="p">(</span><span class="n">grads</span><span class="p">)</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">jax</span><span class="o">.</span><span class="n">device_get</span><span class="p">(</span><span class="n">outputs</span><span class="p">),</span> <span class="n">_flatten</span><span class="p">(</span><span class="n">grads</span><span class="p">),</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span> <span class="o">-</span> <span class="n">start</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">_WORKER</span><span class="p">[</span><span class="s2">"first_job_done"</span><span class="p">]:</span>
         <span class="c1"># Compilation leaves a lot of free scratch memory behind. Release it</span>
         <span class="c1"># once; the compiled function itself stays cached.</span>
@@ -542,7 +675,12 @@ overview of what Hybrax can do, see the
 <span class="sd">    """</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span> <span class="n">workers</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">build_gradient</span><span class="p">:</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">context</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">,</span> <span class="n">params</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">workers</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">build_gradient</span><span class="p">:</span> <span class="n">Callable</span><span class="p">,</span>
+        <span class="n">context</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">,</span>
+        <span class="n">params</span><span class="p">,</span>
+        <span class="n">warmup_index</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">jax</span><span class="o">.</span><span class="n">default_backend</span><span class="p">()</span> <span class="o">!=</span> <span class="s2">"cpu"</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"parallel.workers_per_run &gt; 1 is only supported on CPU"</span><span class="p">)</span>
@@ -554,15 +692,44 @@ overview of what Hybrax can do, see the
                 <span class="sa">f</span><span class="s2">"it cannot be pickled: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span>
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
         <span class="n">custom_module</span> <span class="o">=</span> <span class="n">sys</span><span class="o">.</span><span class="n">modules</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">CUSTOM_MODULE_NAME</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_directory</span> <span class="o">=</span> <span class="n">TemporaryDirectory</span><span class="p">(</span><span class="n">prefix</span><span class="o">=</span><span class="s2">"hybrax-workers-"</span><span class="p">)</span>
+        <span class="n">Path</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_directory</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="s2">"context"</span><span class="p">)</span><span class="o">.</span><span class="n">write_bytes</span><span class="p">(</span><span class="n">payload</span><span class="p">)</span>
+        <span class="n">mp_context</span> <span class="o">=</span> <span class="n">multiprocessing</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">"spawn"</span><span class="p">)</span>
+        <span class="c1"># Not an Event: its set() blocks forever if a waiting worker was killed.</span>
+        <span class="n">compiled</span> <span class="o">=</span> <span class="n">mp_context</span><span class="o">.</span><span class="n">Semaphore</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_seconds</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>  <span class="c1"># last solve time per process</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_executor</span> <span class="o">=</span> <span class="n">ProcessPoolExecutor</span><span class="p">(</span>
             <span class="n">max_workers</span><span class="o">=</span><span class="n">workers</span><span class="p">,</span>
-            <span class="n">mp_context</span><span class="o">=</span><span class="n">multiprocessing</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">"spawn"</span><span class="p">),</span>
+            <span class="n">mp_context</span><span class="o">=</span><span class="n">mp_context</span><span class="p">,</span>
             <span class="n">initializer</span><span class="o">=</span><span class="n">_initialize</span><span class="p">,</span>
             <span class="n">initargs</span><span class="o">=</span><span class="p">(</span>
                 <span class="kc">None</span> <span class="k">if</span> <span class="n">custom_module</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">custom_module</span><span class="o">.</span><span class="vm">__file__</span><span class="p">,</span>
-                <span class="n">payload</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_directory</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+                <span class="n">warmup_index</span><span class="p">,</span>
+                <span class="n">compiled</span><span class="p">,</span>
             <span class="p">),</span>
         <span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="c1"># The executor starts one process per job while none is idle.</span>
+            <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">workers</span><span class="p">):</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_executor</span><span class="o">.</span><span class="n">submit</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span>
+            <span class="c1"># Compile once here instead of in every worker (see the module docstring).</span>
+            <span class="n">executable</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="kc">None</span>
+                <span class="k">if</span> <span class="n">warmup_index</span> <span class="ow">is</span> <span class="kc">None</span>
+                <span class="k">else</span> <span class="n">_compile</span><span class="p">(</span><span class="n">build_gradient</span><span class="p">(</span><span class="o">*</span><span class="n">context</span><span class="p">),</span> <span class="n">params</span><span class="p">,</span> <span class="n">warmup_index</span><span class="p">)</span>
+            <span class="p">)</span>
+            <span class="n">Path</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_directory</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="s2">"executable"</span><span class="p">)</span><span class="o">.</span><span class="n">write_bytes</span><span class="p">(</span>
+                <span class="n">pickle</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">executable</span><span class="p">)</span>
+            <span class="p">)</span>
+        <span class="k">except</span> <span class="ne">BaseException</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">workers</span><span class="p">):</span>
+                <span class="n">compiled</span><span class="o">.</span><span class="n">release</span><span class="p">()</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_executor</span><span class="o">.</span><span class="n">shutdown</span><span class="p">(</span><span class="n">cancel_futures</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_directory</span><span class="o">.</span><span class="n">cleanup</span><span class="p">()</span>
+            <span class="k">raise</span>
+        <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">workers</span><span class="p">):</span>
+            <span class="n">compiled</span><span class="o">.</span><span class="n">release</span><span class="p">()</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__enter__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Self</span><span class="p">:</span>
         <span class="k">return</span> <span class="bp">self</span>
@@ -573,6 +740,7 @@ overview of what Hybrax can do, see the
         <span class="c1"># the workers instead can deadlock the executor when one of them is in</span>
         <span class="c1"># the middle of sending a result.</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_executor</span><span class="o">.</span><span class="n">shutdown</span><span class="p">(</span><span class="n">wait</span><span class="o">=</span><span class="n">exc_type</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">,</span> <span class="n">cancel_futures</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_directory</span><span class="o">.</span><span class="n">cleanup</span><span class="p">()</span>
 
 <div class="viewcode-block" id="GradientWorkerPool.mean_gradient">
 <a class="viewcode-back" href="../../../autoapi/hybrax/train/worker_pool/index.html#hybrax.train.worker_pool.GradientWorkerPool.mean_gradient">[docs]</a>
@@ -583,13 +751,23 @@ overview of what Hybrax can do, see the
 <span class="sd">        per-process gradients. A failing or dying worker raises here.</span>
 <span class="sd">        """</span>
         <span class="n">flat_params</span> <span class="o">=</span> <span class="n">_flatten</span><span class="p">(</span><span class="n">params</span><span class="p">)</span>
-        <span class="n">futures</span> <span class="o">=</span> <span class="p">[</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_executor</span><span class="o">.</span><span class="n">submit</span><span class="p">(</span><span class="n">_gradient_job</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">index</span><span class="p">),</span> <span class="n">flat_params</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">step</span><span class="p">))</span>
-            <span class="k">for</span> <span class="n">index</span> <span class="ow">in</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">batch_indices</span><span class="p">)</span>
-        <span class="p">]</span>
+        <span class="n">indices</span> <span class="o">=</span> <span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">index</span><span class="p">)</span> <span class="k">for</span> <span class="n">index</span> <span class="ow">in</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">batch_indices</span><span class="p">)]</span>
+        <span class="c1"># Longest solves first (new processes before all), so that no worker starts</span>
+        <span class="c1"># a long one while the others run out of work.</span>
+        <span class="n">order</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span>
+            <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">indices</span><span class="p">)),</span>
+            <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">i</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_seconds</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">indices</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="n">math</span><span class="o">.</span><span class="n">inf</span><span class="p">),</span>
+            <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="p">)</span>
         <span class="k">try</span><span class="p">:</span>
+            <span class="n">futures</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="n">i</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_executor</span><span class="o">.</span><span class="n">submit</span><span class="p">(</span>
+                    <span class="n">_gradient_job</span><span class="p">,</span> <span class="n">indices</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="n">flat_params</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">step</span><span class="p">)</span>
+                <span class="p">)</span>
+                <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">order</span>
+            <span class="p">}</span>
             <span class="c1"># Collect in batch order, whatever order the workers finish in.</span>
-            <span class="n">results</span> <span class="o">=</span> <span class="p">[</span><span class="n">future</span><span class="o">.</span><span class="n">result</span><span class="p">()</span> <span class="k">for</span> <span class="n">future</span> <span class="ow">in</span> <span class="n">futures</span><span class="p">]</span>
+            <span class="n">results</span> <span class="o">=</span> <span class="p">[</span><span class="n">futures</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">result</span><span class="p">()</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">indices</span><span class="p">))]</span>
         <span class="k">except</span> <span class="n">BrokenProcessPool</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
                 <span class="s2">"a gradient worker process failed to start or died. A start-up "</span>
@@ -598,8 +776,10 @@ overview of what Hybrax can do, see the
                 <span class="s2">"memory, since every worker holds its own copy of the model "</span>
                 <span class="s2">"and data"</span>
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
-        <span class="n">mean_grads</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">([</span><span class="n">grads</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">grads</span> <span class="ow">in</span> <span class="n">results</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
-        <span class="k">return</span> <span class="p">[</span><span class="n">outputs</span> <span class="k">for</span> <span class="n">outputs</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">results</span><span class="p">],</span> <span class="n">_restore</span><span class="p">(</span><span class="n">mean_grads</span><span class="p">,</span> <span class="n">params</span><span class="p">)</span></div>
+        <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="p">(</span><span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">seconds</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">indices</span><span class="p">,</span> <span class="n">results</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_seconds</span><span class="p">[</span><span class="n">index</span><span class="p">]</span> <span class="o">=</span> <span class="n">seconds</span>
+        <span class="n">mean_grads</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">([</span><span class="n">grads</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">grads</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">results</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">[</span><span class="n">outputs</span> <span class="k">for</span> <span class="n">outputs</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">results</span><span class="p">],</span> <span class="n">_restore</span><span class="p">(</span><span class="n">mean_grads</span><span class="p">,</span> <span class="n">params</span><span class="p">)</span></div>
 </div>
 
 </pre></div>

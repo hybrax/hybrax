@@ -29,6 +29,10 @@ declared feed component uses its reactor component's unit, that every volume cha
 uses the process volume unit, and that processes in a case study agree. `"g/L"` and
 `"g/l"` are different strings. Pick one spelling.
 
+For a dimensionless quantity, such as a ratio, pH or a generation count, write `"-"`.
+That is the spelling every Hybrax example uses. `unit` is always a string, so don't
+use `None`: plot labels print the unit as it is.
+
 ## Things that raise
 
 Loud failures, which is the design intent. Each of these is better than the silent

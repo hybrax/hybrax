@@ -15,6 +15,7 @@ Attributes
 .. autoapisummary::
 
    hybrax.train.defaults.DefaultStatefulReactionModule
+   hybrax.train.defaults.PENALTY_PROBE_ROWS
 
 
 Classes
@@ -33,6 +34,7 @@ Functions
 
 .. autoapisummary::
 
+   hybrax.train.defaults.check_penalty
    hybrax.train.defaults.default_build_loss_module
    hybrax.train.defaults.default_build_reaction_module
    hybrax.train.defaults.default_transform_process_collection
@@ -69,20 +71,31 @@ Module Contents
       :type:  equinox.nn.Linear
 
 
-.. py:class:: DefaultLossModule(*, target_names)
+.. py:class:: DefaultLossModule(*, target_names, penalty=jnp.square)
 
    Bases: :py:obj:`hybrax.train.model_api.UserLossModule`
 
 
    Per-target SCL-space measurement loss — the default when no loss hook.
 
-   Emits one named term per measured target (named after the target). Override
-   ``residual_reduction`` to swap the per-target reduction (MSE → MAE / Huber).
+   Emits one named term per measured target (named after the target): ``penalty``
+   of every measured residual, averaged per target. The default is MSE; pass
+   another elementwise function for other losses::
+
+       DefaultLossModule(target_names=target_names, penalty=jnp.abs)  # MAE
+       DefaultLossModule(  # Huber
+           target_names=target_names,
+           penalty=functools.partial(optax.huber_loss, delta=0.5),
+       )
+
+   Override ``residual_reduction`` for a loss that is not a per-target mean of
+   cell penalties, such as RMSE. The initial-time row ``t0`` is excluded from
+   every term (see ``__call__``).
 
 
    .. py:method:: residual_reduction(residual, mask)
 
-      Per-column reduction of the masked residual; default mean-squared.
+      Per-column mean of ``penalty`` over the active cells.
 
       ``residual`` / ``mask`` are ``(n_meas, n_target)``; returns
       ``(n_target,)``. Each column is normalised by its own active-cell count
@@ -95,6 +108,10 @@ Module Contents
 
 
       Equal to ``target_names``, one loss term per measured target.
+
+
+   .. py:attribute:: penalty
+      :type:  collections.abc.Callable[[jax.Array], jax.Array]
 
 
    .. py:attribute:: target_names
@@ -153,6 +170,16 @@ Module Contents
       :type:  equinox.nn.MLP
 
 
+.. py:function:: check_penalty(name, penalty, probe)
+
+   Raise ``ValueError`` unless ``penalty`` can serve as an elementwise loss.
+
+   Evaluates ``penalty`` and its Jacobian at 0 and at ``probe``, an array with the
+   layout and sign range of the real inputs. The loss modules set masked cells to 0
+   before they apply the penalty, so the value and gradient at 0 must not disturb
+   the loss.
+
+
 .. py:function:: default_build_loss_module(*, target_names, process_names, config, seed, training_parent_collection)
 
    Default train hook for loss-module construction (per-target MSE).
@@ -173,8 +200,16 @@ Module Contents
 
 .. py:function:: default_transform_process_collection(collection, config)
 
-   Default prep hook for process-collection transformation.
+   Default ``transform_process_collection`` hook: return the collection unchanged.
+
+   ``prepare`` applies ``prepare.process_rename_map`` before calling this hook,
+   so a custom hook that chains to this default sees renamed processes and is
+   not renamed a second time.
 
 
 .. py:data:: DefaultStatefulReactionModule
+
+.. py:data:: PENALTY_PROBE_ROWS
+   :value: 4
+
 

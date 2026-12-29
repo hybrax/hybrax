@@ -296,6 +296,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul class="current">
 <li class="toctree-l1 has-children"><a class="reference internal" href="../../format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -335,6 +336,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../preflight/index.html">hybrax.train.preflight</a></li>
@@ -515,14 +517,9 @@ training parent, so no biological expression is ever serialized.</p>
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">hybrax.train.runtime_artifact.</span></span><span class="sig-name descname"><span class="pre">RuntimeArtifact</span></span><a class="reference internal" href="../../../../_modules/hybrax/train/runtime_artifact.html#RuntimeArtifact"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.runtime_artifact.RuntimeArtifact" title="Link to this definition">¶</a></dt>
 <dd><p>One fold’s loaded runtime inputs.</p>
 <p><code class="docutils literal notranslate"><span class="pre">training_parent_collection</span></code> is already filtered to the parents represented
-by <code class="docutils literal notranslate"><span class="pre">fold.train</span></code>; <code class="docutils literal notranslate"><span class="pre">augmentation_parents</span></code> is the canonical full mapping, kept
-so consumers can re-derive that selection independently instead of trusting
+by <code class="docutils literal notranslate"><span class="pre">fold.train</span></code>. <code class="docutils literal notranslate"><span class="pre">training_data.augmentation_parents</span></code> is the canonical
+full mapping, so consumers can re-derive that selection instead of trusting
 the filtered collection’s own keys.</p>
-<dl class="py attribute">
-<dt class="sig sig-object py" id="hybrax.train.runtime_artifact.RuntimeArtifact.augmentation_parents">
-<span class="sig-name descname"><span class="pre">augmentation_parents</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#hybrax.train.runtime_artifact.RuntimeArtifact.augmentation_parents" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
-
 <dl class="py attribute">
 <dt class="sig sig-object py" id="hybrax.train.runtime_artifact.RuntimeArtifact.fold">
 <span class="sig-name descname"><span class="pre">fold</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="#hybrax.train.runtime_artifact.RuntimeArtifactFold" title="hybrax.train.runtime_artifact.RuntimeArtifactFold"><span class="pre">RuntimeArtifactFold</span></a></span><a class="headerlink" href="#hybrax.train.runtime_artifact.RuntimeArtifact.fold" title="Link to this definition">¶</a></dt>
@@ -634,7 +631,7 @@ or checksummed.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="hybrax.train.runtime_artifact.write_runtime_artifact">
-<span class="sig-prename descclassname"><span class="pre">hybrax.train.runtime_artifact.</span></span><span class="sig-name descname"><span class="pre">write_runtime_artifact</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">training_data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">parent_collection</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">augmentation_parents</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">folds</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rhs_names</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">identity_inputs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/runtime_artifact.html#write_runtime_artifact"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.runtime_artifact.write_runtime_artifact" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">hybrax.train.runtime_artifact.</span></span><span class="sig-name descname"><span class="pre">write_runtime_artifact</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">training_data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">parent_collection</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">folds</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rhs_names</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">identity_inputs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/runtime_artifact.html#write_runtime_artifact"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.runtime_artifact.write_runtime_artifact" title="Link to this definition">¶</a></dt>
 <dd><p>Atomically write shared runtime data and independently loadable scales.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -642,7 +639,6 @@ or checksummed.</p>
 <li><p><strong>path</strong> (<em>str</em><em> | </em><em>pathlib.Path</em>)</p></li>
 <li><p><strong>training_data</strong> (<a class="reference internal" href="../training_data/index.html#hybrax.train.training_data.TrainingDataStore" title="hybrax.train.training_data.TrainingDataStore"><em>hybrax.train.training_data.TrainingDataStore</em></a>)</p></li>
 <li><p><strong>parent_collection</strong> (<a class="reference internal" href="../../format/dataclasses/index.html#hybrax.format.dataclasses.BioProcessCollection" title="hybrax.format.dataclasses.BioProcessCollection"><em>hybrax.format.dataclasses.BioProcessCollection</em></a>)</p></li>
-<li><p><strong>augmentation_parents</strong> (<em>tuple</em><em>[</em><em>str</em><em> | </em><em>None</em><em>, </em><em>...</em><em>]</em>)</p></li>
 <li><p><strong>folds</strong> (<em>tuple</em><em>[</em><em>tuple</em><em>[</em><a class="reference internal" href="#hybrax.train.runtime_artifact.RuntimeArtifactFold" title="hybrax.train.runtime_artifact.RuntimeArtifactFold"><em>RuntimeArtifactFold</em></a><em>, </em><a class="reference internal" href="../model_api/index.html#hybrax.train.model_api.EstimatedScales" title="hybrax.train.model_api.EstimatedScales"><em>hybrax.train.model_api.EstimatedScales</em></a><em>]</em><em>, </em><em>...</em><em>]</em>)</p></li>
 <li><p><strong>rhs_names</strong> (<a class="reference internal" href="#hybrax.train.runtime_artifact.RhsNames" title="hybrax.train.runtime_artifact.RhsNames"><em>RhsNames</em></a>)</p></li>
 <li><p><strong>identity_inputs</strong> (<em>dict</em><em>[</em><em>str</em><em>, </em><em>str</em><em>] </em><em>| </em><em>None</em>)</p></li>
@@ -736,7 +732,6 @@ or checksummed.</p>
 </ul>
 </li>
 <li><a class="reference internal" href="#hybrax.train.runtime_artifact.RuntimeArtifact"><code class="docutils literal notranslate"><span class="pre">RuntimeArtifact</span></code></a><ul>
-<li><a class="reference internal" href="#hybrax.train.runtime_artifact.RuntimeArtifact.augmentation_parents"><code class="docutils literal notranslate"><span class="pre">RuntimeArtifact.augmentation_parents</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.runtime_artifact.RuntimeArtifact.fold"><code class="docutils literal notranslate"><span class="pre">RuntimeArtifact.fold</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.runtime_artifact.RuntimeArtifact.identity"><code class="docutils literal notranslate"><span class="pre">RuntimeArtifact.identity</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.runtime_artifact.RuntimeArtifact.scales"><code class="docutils literal notranslate"><span class="pre">RuntimeArtifact.scales</span></code></a></li>

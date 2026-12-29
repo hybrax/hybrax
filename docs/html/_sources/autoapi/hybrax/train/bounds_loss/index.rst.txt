@@ -40,18 +40,48 @@ Functions
 Module Contents
 ---------------
 
-.. py:class:: BoundsViolationLossModule(*, target_names, bound_records, weight, dense_grid_n=None)
+.. py:class:: BoundsViolationLossModule(*, target_names, bound_records, weight, dense_grid_n=None, penalty=jnp.square, bound_penalty=jnp.square)
 
    Bases: :py:obj:`hybrax.train.defaults.DefaultLossModule`
 
 
-   Default measurement MSE plus hybrax.format state and rate bound penalties.
+   Default measurement loss plus hybrax.format state and rate bound penalties.
 
    Violations are measured in RAW physical space and normalized by the matching
    offset-free derivative scale. By default they are evaluated on real
    measurement-grid rows; ``dense_grid_n`` opts into the deduplicated union of
    measurement and dense-grid rows. Each finite bound side becomes one named
    loss term.
+
+   ``penalty`` shapes the measurement terms and ``bound_penalty`` the bound terms.
+   Both default to ``jnp.square``. MAE plus squared violations of every declared
+   bound::
+
+       BoundsViolationLossModule.from_collection(
+           training_parent_collection,
+           target_names=target_names,
+           weight=1.0,
+           penalty=jnp.abs,
+       )
+
+   To penalize only some bounds, filter the records from
+   :func:`bound_records_from_collection` and pass them to the constructor.
+
+
+   .. py:method:: from_collection(collection, **kwargs)
+      :classmethod:
+
+
+      Build the loss with every bound declared in ``collection``.
+
+      :param collection: The ``training_parent_collection`` that the
+                         ``build_loss_module`` hook receives.
+      :param \*\*kwargs: Constructor arguments other than ``bound_records``.
+
+
+
+   .. py:attribute:: bound_penalty
+      :type:  collections.abc.Callable[[jax.Array], jax.Array]
 
 
    .. py:attribute:: bound_records

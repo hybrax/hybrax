@@ -295,6 +295,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../../../autoapi/hybrax/format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -334,6 +335,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/preflight/index.html">hybrax.train.preflight</a></li>
@@ -388,14 +390,18 @@ overview of what Hybrax can do, see the
 <span class="sd">:class:`~hybrax.train.run_config.AugmentationConfig`.</span>
 
 <span class="sd">Resamples each real (parent) process's fitted state splines onto a new,</span>
-<span class="sd">randomly jittered time grid, optionally adds Gaussian noise, and stores the</span>
-<span class="sd">result as new :class:`~hybrax.format.dataclasses.AugmentedBioProcess` entries</span>
-<span class="sd">in the collection. See ``AugmentationConfig`` for the full parameter</span>
-<span class="sd">semantics (seed, grid spacing, noise, initial-value handling).</span>
+<span class="sd">randomly jittered time grid, or keeps its real measurement times, optionally</span>
+<span class="sd">adds Gaussian noise, and stores the result as new</span>
+<span class="sd">:class:`~hybrax.format.dataclasses.AugmentedBioProcess` entries in the</span>
+<span class="sd">collection. A child can cover only a window of its parent's run; it is then</span>
+<span class="sd">cut from the parent with :func:`hybrax.format.crop_process`. See</span>
+<span class="sd">``AugmentationConfig`` for the full parameter semantics (seed, points,</span>
+<span class="sd">windows, grid spacing, noise, initial-state handling).</span>
 <span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">copy</span><span class="w"> </span><span class="kn">import</span> <span class="n">deepcopy</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">replace</span>
@@ -404,17 +410,28 @@ overview of what Hybrax can do, see the
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.crop</span><span class="w"> </span><span class="kn">import</span> <span class="n">crop_process</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">AugmentedBioProcess</span><span class="p">,</span>
     <span class="n">BioProcess</span><span class="p">,</span>
     <span class="n">BioProcessCollection</span><span class="p">,</span>
+    <span class="n">Bounds</span><span class="p">,</span>
     <span class="n">Outflow</span><span class="p">,</span>
     <span class="n">StaticVariable</span><span class="p">,</span>
     <span class="n">TimeSeries</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.mechanistic</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_process_ordering</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">.run_config</span><span class="w"> </span><span class="kn">import</span> <span class="n">AugmentationConfig</span><span class="p">,</span> <span class="n">InitialValueSource</span><span class="p">,</span> <span class="n">RunConfig</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.run_config</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">ALL_OTHERS</span><span class="p">,</span>
+    <span class="n">AugmentationConfig</span><span class="p">,</span>
+    <span class="n">NoiseStd</span><span class="p">,</span>
+    <span class="n">RunConfig</span><span class="p">,</span>
+    <span class="n">WindowFractionRange</span><span class="p">,</span>
+    <span class="n">WindowFractionSpec</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 
 <span class="n">_TIME_ATOL</span> <span class="o">=</span> <span class="mf">1e-9</span>
 <span class="n">_SPLINE_ROOT_IMAG_ATOL</span> <span class="o">=</span> <span class="mf">1e-12</span>
@@ -427,10 +444,25 @@ overview of what Hybrax can do, see the
 <span class="c1"># Matches hybrax.format.validate_measurement_sampling_alignment's default.</span>
 <span class="n">_SAMPLING_NEAR_MISS_REL_THRESHOLD</span> <span class="o">=</span> <span class="mf">1e-4</span>
 <span class="n">_MAX_GRID_ATTEMPTS</span> <span class="o">=</span> <span class="mi">100</span>
+<span class="c1"># Relative slack (of the parent's measurement span) when comparing a</span>
+<span class="c1"># measurement-window end with measurement times, so a full-length window</span>
+<span class="c1"># (`window_fraction` 1.0) starts at the first and reaches the last one.</span>
+<span class="n">_WINDOW_TIME_RTOL</span> <span class="o">=</span> <span class="mf">1e-9</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_times_match</span><span class="p">(</span><span class="n">left</span><span class="p">,</span> <span class="n">right</span><span class="p">):</span>
-    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">isclose</span><span class="p">(</span><span class="n">left</span><span class="p">,</span> <span class="n">right</span><span class="p">,</span> <span class="n">atol</span><span class="o">=</span><span class="n">_TIME_ATOL</span><span class="p">,</span> <span class="n">rtol</span><span class="o">=</span><span class="mf">0.0</span><span class="p">)</span>
+<div class="viewcode-block" id="starts_after">
+<a class="viewcode-back" href="../../../autoapi/hybrax/train/augmentation/index.html#hybrax.train.augmentation.starts_after">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">starts_after</span><span class="p">(</span><span class="n">child_start</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">parent_start</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether a child really starts later than its parent's run.</span>
+
+<span class="sd">    The single definition of a mid-run child, shared by this module's INFO</span>
+<span class="sd">    notice and the training/evaluation guard in ``harness.py``: a start within</span>
+<span class="sd">    ``_TIME_ATOL`` of the parent's is the parent's start, not a window into the</span>
+<span class="sd">    run. Measurement timestamps a few ULP off a process's ``time_axis.start``</span>
+<span class="sd">    are ordinary, and a child cut at one of them has no history to miss.</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">child_start</span> <span class="o">-</span> <span class="n">parent_start</span> <span class="o">&gt;</span> <span class="n">_TIME_ATOL</span><span class="p">)</span></div>
+
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_rng</span><span class="p">(</span><span class="n">seed</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="o">*</span><span class="n">identity</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span><span class="p">:</span>
@@ -443,56 +475,61 @@ overview of what Hybrax can do, see the
     <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">parent_name</span><span class="si">}</span><span class="s2">__aug_</span><span class="si">{</span><span class="n">child_index</span><span class="si">:</span><span class="s2">03d</span><span class="si">}</span><span class="s2">"</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_draw_window_fraction</span><span class="p">(</span><span class="n">spec</span><span class="p">:</span> <span class="n">WindowFractionSpec</span><span class="p">,</span> <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return a child's window fraction, drawn from ``rng`` for a range."""</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="n">WindowFractionRange</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">rng</span><span class="o">.</span><span class="n">uniform</span><span class="p">(</span><span class="n">spec</span><span class="o">.</span><span class="n">min</span><span class="p">,</span> <span class="n">spec</span><span class="o">.</span><span class="n">max</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">spec</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_child_grid</span><span class="p">(</span>
     <span class="n">augmentation</span><span class="p">:</span> <span class="n">AugmentationConfig</span><span class="p">,</span>
     <span class="n">parent_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
     <span class="n">child_index</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">window_fraction</span><span class="p">:</span> <span class="n">WindowFractionSpec</span><span class="p">,</span>
     <span class="n">t0</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
     <span class="n">t_end</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
     <span class="n">sampling_times</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-    <span class="n">n_intervals</span> <span class="o">=</span> <span class="n">augmentation</span><span class="o">.</span><span class="n">n_time_points</span> <span class="o">-</span> <span class="mi">1</span>
-    <span class="n">duration</span> <span class="o">=</span> <span class="n">t_end</span> <span class="o">-</span> <span class="n">t0</span>
-    <span class="n">min_spacing</span> <span class="o">=</span> <span class="n">augmentation</span><span class="o">.</span><span class="n">min_spacing_fraction</span> <span class="o">*</span> <span class="n">duration</span> <span class="o">/</span> <span class="n">n_intervals</span>
-    <span class="n">remaining_duration</span> <span class="o">=</span> <span class="n">duration</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">augmentation</span><span class="o">.</span><span class="n">min_spacing_fraction</span><span class="p">)</span>
-    <span class="n">resolution</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">spacing</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="nb">abs</span><span class="p">(</span><span class="n">t0</span><span class="p">),</span> <span class="nb">abs</span><span class="p">(</span><span class="n">t_end</span><span class="p">)))</span>
-    <span class="k">if</span> <span class="n">min_spacing</span> <span class="o">&lt;=</span> <span class="n">_MIN_SPACING_MIN_ULPS</span> <span class="o">*</span> <span class="n">resolution</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_child_name</span><span class="p">(</span><span class="n">parent_name</span><span class="p">,</span><span class="w"> </span><span class="n">child_index</span><span class="p">)</span><span class="si">}</span><span class="s2">: cannot represent the "</span>
-            <span class="s2">"requested minimum child-grid spacing"</span>
-        <span class="p">)</span>
+<span class="w">    </span><span class="sd">"""Draw a child's spline-resampling grid (``points="spline"``).</span>
 
-    <span class="n">samples</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">sampling_times</span><span class="p">)</span>
+<span class="sd">    Without a window (``window_fraction`` is the fixed 1.0) the</span>
+<span class="sd">    grid spans ``[t0, t_end]``. Otherwise each attempt draws the window</span>
+<span class="sd">    (fraction and start) and then the grid on it, so a sampling-event</span>
+<span class="sd">    near-miss moves the whole window. A full-run grid with no random interior</span>
+<span class="sd">    points cannot change between attempts and fails on the first near-miss.</span>
+<span class="sd">    """</span>
+    <span class="n">windowed</span> <span class="o">=</span> <span class="n">window_fraction</span> <span class="o">!=</span> <span class="mf">1.0</span>
+    <span class="n">deterministic</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">windowed</span> <span class="ow">and</span> <span class="p">(</span>
+        <span class="n">augmentation</span><span class="o">.</span><span class="n">min_spacing_fraction</span> <span class="o">==</span> <span class="mf">1.0</span> <span class="ow">or</span> <span class="n">augmentation</span><span class="o">.</span><span class="n">n_time_points</span> <span class="o">==</span> <span class="mi">2</span>
+    <span class="p">)</span>
+    <span class="n">samples</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">sampling_times</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">attempt</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">_MAX_GRID_ATTEMPTS</span><span class="p">):</span>
-        <span class="n">identity</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="p">(</span><span class="n">augmentation</span><span class="o">.</span><span class="n">seed</span><span class="p">,</span> <span class="n">parent_name</span><span class="p">,</span> <span class="n">child_index</span><span class="p">,</span> <span class="s2">"grid"</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">attempt</span> <span class="o">==</span> <span class="mi">0</span>
-            <span class="k">else</span> <span class="p">(</span><span class="n">augmentation</span><span class="o">.</span><span class="n">seed</span><span class="p">,</span> <span class="n">parent_name</span><span class="p">,</span> <span class="n">child_index</span><span class="p">,</span> <span class="s2">"grid"</span><span class="p">,</span> <span class="n">attempt</span><span class="p">)</span>
+        <span class="n">retry</span> <span class="o">=</span> <span class="p">()</span> <span class="k">if</span> <span class="n">attempt</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="p">(</span><span class="n">attempt</span><span class="p">,)</span>
+        <span class="n">start</span><span class="p">,</span> <span class="n">end</span> <span class="o">=</span> <span class="n">t0</span><span class="p">,</span> <span class="n">t_end</span>
+        <span class="k">if</span> <span class="n">windowed</span><span class="p">:</span>
+            <span class="n">rng</span> <span class="o">=</span> <span class="n">_rng</span><span class="p">(</span><span class="n">augmentation</span><span class="o">.</span><span class="n">seed</span><span class="p">,</span> <span class="n">parent_name</span><span class="p">,</span> <span class="n">child_index</span><span class="p">,</span> <span class="s2">"window"</span><span class="p">,</span> <span class="o">*</span><span class="n">retry</span><span class="p">)</span>
+            <span class="n">frac</span> <span class="o">=</span> <span class="n">_draw_window_fraction</span><span class="p">(</span><span class="n">window_fraction</span><span class="p">,</span> <span class="n">rng</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">frac</span> <span class="o">&lt;</span> <span class="mf">1.0</span><span class="p">:</span>
+                <span class="n">length</span> <span class="o">=</span> <span class="n">frac</span> <span class="o">*</span> <span class="p">(</span><span class="n">t_end</span> <span class="o">-</span> <span class="n">t0</span><span class="p">)</span>
+                <span class="n">start</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">uniform</span><span class="p">(</span><span class="n">t0</span><span class="p">,</span> <span class="nb">max</span><span class="p">(</span><span class="n">t0</span><span class="p">,</span> <span class="n">t_end</span> <span class="o">-</span> <span class="n">length</span><span class="p">))</span>
+                <span class="n">end</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">start</span> <span class="o">+</span> <span class="n">length</span><span class="p">,</span> <span class="n">t_end</span><span class="p">)</span>
+        <span class="n">grid</span> <span class="o">=</span> <span class="n">_grid_on_window</span><span class="p">(</span>
+            <span class="n">augmentation</span><span class="p">,</span> <span class="n">parent_name</span><span class="p">,</span> <span class="n">child_index</span><span class="p">,</span> <span class="n">start</span><span class="p">,</span> <span class="n">end</span><span class="p">,</span> <span class="n">retry</span>
         <span class="p">)</span>
-        <span class="n">cuts</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span>
-            <span class="n">_rng</span><span class="p">(</span><span class="o">*</span><span class="n">identity</span><span class="p">)</span><span class="o">.</span><span class="n">uniform</span><span class="p">(</span>
-                <span class="mf">0.0</span><span class="p">,</span>
-                <span class="n">remaining_duration</span><span class="p">,</span>
-                <span class="n">augmentation</span><span class="o">.</span><span class="n">n_time_points</span> <span class="o">-</span> <span class="mi">2</span><span class="p">,</span>
-            <span class="p">)</span>
-        <span class="p">)</span>
-        <span class="n">interior</span> <span class="o">=</span> <span class="n">t0</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">n_intervals</span><span class="p">)</span> <span class="o">*</span> <span class="n">min_spacing</span> <span class="o">+</span> <span class="n">cuts</span>
-        <span class="n">grid</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(([</span><span class="n">t0</span><span class="p">],</span> <span class="n">interior</span><span class="p">,</span> <span class="p">[</span><span class="n">t_end</span><span class="p">]))</span>
-        <span class="n">diffs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">diff</span><span class="p">(</span><span class="n">grid</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">diffs</span> <span class="o">&lt;=</span> <span class="mf">0.0</span><span class="p">)</span> <span class="ow">or</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span>
-            <span class="n">diffs</span> <span class="o">&lt;</span> <span class="n">min_spacing</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">_MIN_SPACING_REL_TOL</span><span class="p">)</span>
-        <span class="p">):</span>
+        <span class="n">window_samples</span> <span class="o">=</span> <span class="n">samples</span><span class="p">[(</span><span class="n">samples</span> <span class="o">&gt;=</span> <span class="n">start</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">samples</span> <span class="o">&lt;=</span> <span class="n">end</span><span class="p">)]</span>
+        <span class="n">deltas</span> <span class="o">=</span> <span class="n">grid</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">-</span> <span class="n">window_samples</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:]</span>
+        <span class="n">threshold</span> <span class="o">=</span> <span class="n">_SAMPLING_NEAR_MISS_REL_THRESHOLD</span> <span class="o">*</span> <span class="p">(</span><span class="n">end</span> <span class="o">-</span> <span class="n">start</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">((</span><span class="n">deltas</span> <span class="o">&gt;</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">deltas</span> <span class="o">&lt;=</span> <span class="n">threshold</span><span class="p">)):</span>
+            <span class="k">return</span> <span class="n">grid</span>
+        <span class="k">if</span> <span class="n">deterministic</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_child_name</span><span class="p">(</span><span class="n">parent_name</span><span class="p">,</span><span class="w"> </span><span class="n">child_index</span><span class="p">)</span><span class="si">}</span><span class="s2">: cannot represent the "</span>
-                <span class="s2">"requested minimum child-grid spacing"</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_child_name</span><span class="p">(</span><span class="n">parent_name</span><span class="p">,</span><span class="w"> </span><span class="n">child_index</span><span class="p">)</span><span class="si">}</span><span class="s2">: could not sample a "</span>
+                <span class="s2">"child grid away from sampling-event near-misses: a full-run "</span>
+                <span class="s2">"grid with min_spacing_fraction 1.0 or n_time_points 2 is the "</span>
+                <span class="s2">"same on every attempt; use min_spacing_fraction &lt; 1.0, another "</span>
+                <span class="s2">"n_time_points, or points: measurements"</span>
             <span class="p">)</span>
-        <span class="k">if</span> <span class="n">samples</span><span class="o">.</span><span class="n">size</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">grid</span>
-        <span class="n">deltas</span> <span class="o">=</span> <span class="n">grid</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">-</span> <span class="n">samples</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:]</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span>
-            <span class="p">(</span><span class="n">deltas</span> <span class="o">&gt;</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">deltas</span> <span class="o">&lt;=</span> <span class="n">_SAMPLING_NEAR_MISS_REL_THRESHOLD</span> <span class="o">*</span> <span class="n">duration</span><span class="p">)</span>
-        <span class="p">):</span>
-            <span class="k">return</span> <span class="n">grid</span>
 
     <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
         <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_child_name</span><span class="p">(</span><span class="n">parent_name</span><span class="p">,</span><span class="w"> </span><span class="n">child_index</span><span class="p">)</span><span class="si">}</span><span class="s2">: could not sample a child grid "</span>
@@ -500,10 +537,197 @@ overview of what Hybrax can do, see the
     <span class="p">)</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_grid_on_window</span><span class="p">(</span>
+    <span class="n">augmentation</span><span class="p">:</span> <span class="n">AugmentationConfig</span><span class="p">,</span>
+    <span class="n">parent_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">child_index</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">start</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">end</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">retry</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Draw ``n_time_points`` jittered points on ``[start, end]``."""</span>
+    <span class="n">n_intervals</span> <span class="o">=</span> <span class="n">augmentation</span><span class="o">.</span><span class="n">n_time_points</span> <span class="o">-</span> <span class="mi">1</span>
+    <span class="n">duration</span> <span class="o">=</span> <span class="n">end</span> <span class="o">-</span> <span class="n">start</span>
+    <span class="n">min_spacing</span> <span class="o">=</span> <span class="n">augmentation</span><span class="o">.</span><span class="n">min_spacing_fraction</span> <span class="o">*</span> <span class="n">duration</span> <span class="o">/</span> <span class="n">n_intervals</span>
+    <span class="n">remaining_duration</span> <span class="o">=</span> <span class="n">duration</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">augmentation</span><span class="o">.</span><span class="n">min_spacing_fraction</span><span class="p">)</span>
+    <span class="n">resolution</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">spacing</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="nb">abs</span><span class="p">(</span><span class="n">start</span><span class="p">),</span> <span class="nb">abs</span><span class="p">(</span><span class="n">end</span><span class="p">)))</span>
+    <span class="k">if</span> <span class="n">min_spacing</span> <span class="o">&lt;=</span> <span class="n">_MIN_SPACING_MIN_ULPS</span> <span class="o">*</span> <span class="n">resolution</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_child_name</span><span class="p">(</span><span class="n">parent_name</span><span class="p">,</span><span class="w"> </span><span class="n">child_index</span><span class="p">)</span><span class="si">}</span><span class="s2">: cannot represent the "</span>
+            <span class="s2">"requested minimum child-grid spacing"</span>
+        <span class="p">)</span>
+    <span class="n">cuts</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span>
+        <span class="n">_rng</span><span class="p">(</span><span class="n">augmentation</span><span class="o">.</span><span class="n">seed</span><span class="p">,</span> <span class="n">parent_name</span><span class="p">,</span> <span class="n">child_index</span><span class="p">,</span> <span class="s2">"grid"</span><span class="p">,</span> <span class="o">*</span><span class="n">retry</span><span class="p">)</span><span class="o">.</span><span class="n">uniform</span><span class="p">(</span>
+            <span class="mf">0.0</span><span class="p">,</span>
+            <span class="n">remaining_duration</span><span class="p">,</span>
+            <span class="n">augmentation</span><span class="o">.</span><span class="n">n_time_points</span> <span class="o">-</span> <span class="mi">2</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="p">)</span>
+    <span class="n">interior</span> <span class="o">=</span> <span class="n">start</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">n_intervals</span><span class="p">)</span> <span class="o">*</span> <span class="n">min_spacing</span> <span class="o">+</span> <span class="n">cuts</span>
+    <span class="n">grid</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(([</span><span class="n">start</span><span class="p">],</span> <span class="n">interior</span><span class="p">,</span> <span class="p">[</span><span class="n">end</span><span class="p">]))</span>
+    <span class="n">diffs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">diff</span><span class="p">(</span><span class="n">grid</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">diffs</span> <span class="o">&lt;=</span> <span class="mf">0.0</span><span class="p">)</span> <span class="ow">or</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span>
+        <span class="n">diffs</span> <span class="o">&lt;</span> <span class="n">min_spacing</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">_MIN_SPACING_REL_TOL</span><span class="p">)</span>
+    <span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_child_name</span><span class="p">(</span><span class="n">parent_name</span><span class="p">,</span><span class="w"> </span><span class="n">child_index</span><span class="p">)</span><span class="si">}</span><span class="s2">: cannot represent the "</span>
+            <span class="s2">"requested minimum child-grid spacing"</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">grid</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_sample_times</span><span class="p">(</span><span class="n">series</span><span class="p">:</span> <span class="n">TimeSeries</span><span class="p">,</span> <span class="n">t0</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">t_end</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">series</span><span class="o">.</span><span class="n">times</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">series</span><span class="o">.</span><span class="n">times</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">),</span> <span class="n">t0</span><span class="p">,</span> <span class="n">t_end</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_reachable_starts</span><span class="p">(</span>
+    <span class="n">rows</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">eligible</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">length</span><span class="p">:</span> <span class="nb">float</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return the ``eligible`` starts up to the first whose window of ``length``</span>
+<span class="sd">    reaches the last row."""</span>
+    <span class="n">tolerance</span> <span class="o">=</span> <span class="n">_WINDOW_TIME_RTOL</span> <span class="o">*</span> <span class="p">(</span><span class="n">rows</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">rows</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+    <span class="n">first_full</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span><span class="n">eligible</span><span class="p">,</span> <span class="n">rows</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">length</span> <span class="o">-</span> <span class="n">tolerance</span><span class="p">,</span> <span class="n">side</span><span class="o">=</span><span class="s2">"left"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">eligible</span><span class="p">[:</span> <span class="n">first_full</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_measurement_grid</span><span class="p">(</span>
+    <span class="n">parent_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">parent</span><span class="p">:</span> <span class="n">BioProcess</span><span class="p">,</span>
+    <span class="n">state_names</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span>
+    <span class="n">augmentation</span><span class="p">:</span> <span class="n">AugmentationConfig</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Return ``(rows, eligible_starts)`` for ``points="measurements"``.</span>
+
+<span class="sd">    Raises if a child can start where a state has neither a measurement nor a</span>
+<span class="sd">    spline to take its value from.</span>
+<span class="sd">    """</span>
+    <span class="n">t0</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">parent</span><span class="o">.</span><span class="n">time_axis</span><span class="o">.</span><span class="n">start</span><span class="p">)</span>
+    <span class="n">t_end</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">parent</span><span class="o">.</span><span class="n">time_axis</span><span class="o">.</span><span class="n">end</span><span class="p">)</span>
+    <span class="n">sample_times</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="n">name</span><span class="p">:</span> <span class="n">_sample_times</span><span class="p">(</span><span class="n">_state_series</span><span class="p">(</span><span class="n">parent</span><span class="p">,</span> <span class="n">name</span><span class="p">),</span> <span class="n">t0</span><span class="p">,</span> <span class="n">t_end</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">state_names</span>
+    <span class="p">}</span>
+    <span class="n">rows</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">sample_times</span><span class="o">.</span><span class="n">values</span><span class="p">())))</span>
+    <span class="k">if</span> <span class="n">rows</span><span class="o">.</span><span class="n">size</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">parent_name</span><span class="si">}</span><span class="s2">: points='measurements' needs at least two measurement times"</span>
+        <span class="p">)</span>
+    <span class="n">t_last</span> <span class="o">=</span> <span class="n">rows</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+    <span class="n">tolerance</span> <span class="o">=</span> <span class="n">_WINDOW_TIME_RTOL</span> <span class="o">*</span> <span class="p">(</span><span class="n">t_last</span> <span class="o">-</span> <span class="n">rows</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+    <span class="n">noised_times</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="n">times</span>
+        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">times</span> <span class="ow">in</span> <span class="n">sample_times</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">augmentation</span><span class="o">.</span><span class="n">noise_std</span><span class="o">.</span><span class="n">is_noised</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+    <span class="p">]</span>
+    <span class="n">eligible</span> <span class="o">=</span> <span class="n">rows</span><span class="p">[</span>
+        <span class="p">(</span><span class="n">rows</span> <span class="o">+</span> <span class="n">tolerance</span> <span class="o">&lt;</span> <span class="n">t_last</span><span class="p">)</span>
+        <span class="o">&amp;</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">([</span><span class="n">np</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">times</span><span class="p">)</span> <span class="k">for</span> <span class="n">times</span> <span class="ow">in</span> <span class="n">noised_times</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="p">]</span>
+    <span class="k">if</span> <span class="n">eligible</span><span class="o">.</span><span class="n">size</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">parent_name</span><span class="si">}</span><span class="s2">: no measurement time before the last one has every "</span>
+            <span class="sa">f</span><span class="s2">"noised state measured, so no measurement window can start"</span>
+        <span class="p">)</span>
+    <span class="n">shortest</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span>
+        <span class="n">spec</span><span class="o">.</span><span class="n">min</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="n">WindowFractionRange</span><span class="p">)</span> <span class="k">else</span> <span class="n">spec</span>
+        <span class="k">for</span> <span class="n">spec</span> <span class="ow">in</span> <span class="n">augmentation</span><span class="o">.</span><span class="n">child_window_fractions</span><span class="p">(</span><span class="n">parent_name</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="n">starts</span> <span class="o">=</span> <span class="n">_reachable_starts</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">eligible</span><span class="p">,</span> <span class="n">shortest</span> <span class="o">*</span> <span class="p">(</span><span class="n">t_last</span> <span class="o">-</span> <span class="n">rows</span><span class="p">[</span><span class="mi">0</span><span class="p">]))</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">times</span> <span class="ow">in</span> <span class="n">sample_times</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">unmeasured</span> <span class="o">=</span> <span class="n">starts</span><span class="p">[</span><span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">starts</span><span class="p">,</span> <span class="n">times</span><span class="p">)]</span>
+        <span class="k">if</span> <span class="n">unmeasured</span><span class="o">.</span><span class="n">size</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">_state_series</span><span class="p">(</span><span class="n">parent</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">breaks</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">parent_name</span><span class="si">}</span><span class="s2">: modeled state </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> has no spline and no "</span>
+                <span class="sa">f</span><span class="s2">"measurement at t=</span><span class="si">{</span><span class="n">unmeasured</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">:</span><span class="s2">.6g</span><span class="si">}</span><span class="s2">, where a child can start; fit "</span>
+                <span class="s2">"a spline to it"</span>
+            <span class="p">)</span>
+    <span class="k">return</span> <span class="n">rows</span><span class="p">,</span> <span class="n">eligible</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_measurement_window</span><span class="p">(</span>
+    <span class="n">augmentation</span><span class="p">:</span> <span class="n">AugmentationConfig</span><span class="p">,</span>
+    <span class="n">parent_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">child_index</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">window_fraction</span><span class="p">:</span> <span class="n">WindowFractionSpec</span><span class="p">,</span>
+    <span class="n">rows</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">eligible</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Draw a child's window ``(t_s, t_e)`` on the parent's measurement rows.</span>
+
+<span class="sd">    The start is drawn uniformly from ``eligible`` up to the first row whose</span>
+<span class="sd">    window reaches the last row. The end is the last row in the window, or the</span>
+<span class="sd">    next row after the start if the window holds none.</span>
+<span class="sd">    """</span>
+    <span class="n">span</span> <span class="o">=</span> <span class="n">rows</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">rows</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">tolerance</span> <span class="o">=</span> <span class="n">_WINDOW_TIME_RTOL</span> <span class="o">*</span> <span class="n">span</span>
+    <span class="n">rng</span> <span class="o">=</span> <span class="n">_rng</span><span class="p">(</span><span class="n">augmentation</span><span class="o">.</span><span class="n">seed</span><span class="p">,</span> <span class="n">parent_name</span><span class="p">,</span> <span class="n">child_index</span><span class="p">,</span> <span class="s2">"window"</span><span class="p">)</span>
+    <span class="n">length</span> <span class="o">=</span> <span class="n">_draw_window_fraction</span><span class="p">(</span><span class="n">window_fraction</span><span class="p">,</span> <span class="n">rng</span><span class="p">)</span> <span class="o">*</span> <span class="n">span</span>
+    <span class="n">starts</span> <span class="o">=</span> <span class="n">_reachable_starts</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">eligible</span><span class="p">,</span> <span class="n">length</span><span class="p">)</span>
+    <span class="n">t_s</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">starts</span><span class="p">[</span><span class="n">rng</span><span class="o">.</span><span class="n">integers</span><span class="p">(</span><span class="n">starts</span><span class="o">.</span><span class="n">size</span><span class="p">)])</span>
+    <span class="n">in_window</span> <span class="o">=</span> <span class="n">rows</span><span class="p">[(</span><span class="n">rows</span> <span class="o">&gt;</span> <span class="n">t_s</span> <span class="o">+</span> <span class="n">tolerance</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">rows</span> <span class="o">&lt;=</span> <span class="n">t_s</span> <span class="o">+</span> <span class="n">length</span> <span class="o">+</span> <span class="n">tolerance</span><span class="p">)]</span>
+    <span class="k">if</span> <span class="n">in_window</span><span class="o">.</span><span class="n">size</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">end</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">rows</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">t_s</span> <span class="o">+</span> <span class="n">tolerance</span><span class="p">,</span> <span class="n">side</span><span class="o">=</span><span class="s2">"right"</span><span class="p">)])</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">end</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">in_window</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+    <span class="n">end</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">rows</span><span class="p">[</span><span class="n">rows</span> <span class="o">&lt;=</span> <span class="n">end</span> <span class="o">+</span> <span class="n">tolerance</span><span class="p">][</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+    <span class="k">return</span> <span class="n">t_s</span><span class="p">,</span> <span class="n">end</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_window_rows</span><span class="p">(</span>
+    <span class="n">series</span><span class="p">:</span> <span class="n">TimeSeries</span><span class="p">,</span>
+    <span class="n">t_s</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">t_e</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">t0</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">t_end</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Return a state's measured rows in ``[t_s, t_e]``, starting at ``t_s``.</span>
+
+<span class="sd">    The values of the rows are the measurements. Without a measurement at</span>
+<span class="sd">    ``t_s``, the state gets its pre-event spline value there.</span>
+<span class="sd">    """</span>
+    <span class="n">times</span> <span class="o">=</span> <span class="n">_sample_times</span><span class="p">(</span><span class="n">series</span><span class="p">,</span> <span class="n">t0</span><span class="p">,</span> <span class="n">t_end</span><span class="p">)</span>
+    <span class="n">values</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span> <span class="k">if</span> <span class="n">series</span><span class="o">.</span><span class="n">values</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">series</span><span class="o">.</span><span class="n">values</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="n">keep</span> <span class="o">=</span> <span class="p">(</span><span class="n">times</span> <span class="o">&gt;=</span> <span class="n">t_s</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">times</span> <span class="o">&lt;=</span> <span class="n">t_e</span><span class="p">)</span>
+    <span class="n">times</span><span class="p">,</span> <span class="n">values</span> <span class="o">=</span> <span class="n">times</span><span class="p">[</span><span class="n">keep</span><span class="p">],</span> <span class="n">values</span><span class="p">[</span><span class="n">keep</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">times</span><span class="o">.</span><span class="n">size</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">times</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="n">t_s</span><span class="p">:</span>
+        <span class="n">start_val</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">series</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span><span class="n">t_s</span><span class="p">,</span> <span class="n">side</span><span class="o">=</span><span class="s2">"left"</span><span class="p">))</span>
+        <span class="n">times</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(([</span><span class="n">t_s</span><span class="p">],</span> <span class="n">times</span><span class="p">))</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(([</span><span class="n">start_val</span><span class="p">],</span> <span class="n">values</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">times</span><span class="p">,</span> <span class="n">values</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_clip_array_to_bounds</span><span class="p">(</span><span class="n">values</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">bounds</span><span class="p">:</span> <span class="n">Bounds</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">bounds</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">values</span>
+    <span class="n">lo</span><span class="p">,</span> <span class="n">hi</span> <span class="o">=</span> <span class="n">bounds</span>
+    <span class="k">if</span> <span class="n">lo</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">hi</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">values</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">lo</span><span class="p">,</span> <span class="n">hi</span><span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_state_series</span><span class="p">(</span><span class="n">process</span><span class="p">,</span> <span class="n">state_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">TimeSeries</span> <span class="o">|</span> <span class="n">StaticVariable</span><span class="p">:</span>
     <span class="k">if</span> <span class="n">state_name</span> <span class="ow">in</span> <span class="n">process</span><span class="o">.</span><span class="n">reactor_medium</span><span class="o">.</span><span class="n">components</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">process</span><span class="o">.</span><span class="n">reactor_medium</span><span class="o">.</span><span class="n">components</span><span class="p">[</span><span class="n">state_name</span><span class="p">]</span><span class="o">.</span><span class="n">concentration</span>
     <span class="k">return</span> <span class="n">process</span><span class="o">.</span><span class="n">process_variables</span><span class="p">[</span><span class="n">state_name</span><span class="p">]</span><span class="o">.</span><span class="n">values</span>
+
+
+<div class="viewcode-block" id="state_unit">
+<a class="viewcode-back" href="../../../autoapi/hybrax/train/augmentation/index.html#hybrax.train.augmentation.state_unit">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">state_unit</span><span class="p">(</span><span class="n">process</span><span class="p">,</span> <span class="n">state_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">state_name</span> <span class="ow">in</span> <span class="n">process</span><span class="o">.</span><span class="n">reactor_medium</span><span class="o">.</span><span class="n">components</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">process</span><span class="o">.</span><span class="n">reactor_medium</span><span class="o">.</span><span class="n">components</span><span class="p">[</span><span class="n">state_name</span><span class="p">]</span><span class="o">.</span><span class="n">unit</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">process</span><span class="o">.</span><span class="n">process_variables</span><span class="p">[</span><span class="n">state_name</span><span class="p">]</span><span class="o">.</span><span class="n">unit</span><span class="p">)</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_state_bounds</span><span class="p">(</span><span class="n">process</span><span class="p">,</span> <span class="n">state_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Bounds</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">state_name</span> <span class="ow">in</span> <span class="n">process</span><span class="o">.</span><span class="n">reactor_medium</span><span class="o">.</span><span class="n">components</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">process</span><span class="o">.</span><span class="n">reactor_medium</span><span class="o">.</span><span class="n">components</span><span class="p">[</span><span class="n">state_name</span><span class="p">]</span><span class="o">.</span><span class="n">bounds</span>
+    <span class="k">return</span> <span class="n">process</span><span class="o">.</span><span class="n">process_variables</span><span class="p">[</span><span class="n">state_name</span><span class="p">]</span><span class="o">.</span><span class="n">bounds</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_parent_processes</span><span class="p">(</span>
@@ -530,30 +754,6 @@ overview of what Hybrax can do, see the
         <span class="n">process</span><span class="o">.</span><span class="n">reactor_medium</span><span class="o">.</span><span class="n">components</span><span class="p">[</span><span class="n">state_name</span><span class="p">]</span><span class="o">.</span><span class="n">concentration</span> <span class="o">=</span> <span class="n">series</span>
     <span class="k">else</span><span class="p">:</span>
         <span class="n">process</span><span class="o">.</span><span class="n">process_variables</span><span class="p">[</span><span class="n">state_name</span><span class="p">]</span><span class="o">.</span><span class="n">values</span> <span class="o">=</span> <span class="n">series</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">_initial_value_source</span><span class="p">(</span>
-    <span class="n">augmentation</span><span class="p">:</span> <span class="n">AugmentationConfig</span><span class="p">,</span>
-    <span class="n">state_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">InitialValueSource</span><span class="p">:</span>
-    <span class="n">source</span> <span class="o">=</span> <span class="n">augmentation</span><span class="o">.</span><span class="n">initial_value_source</span>
-    <span class="k">return</span> <span class="n">source</span><span class="p">[</span><span class="n">state_name</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="n">source</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">_measured_initial_value</span><span class="p">(</span>
-    <span class="n">parent_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-    <span class="n">state_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-    <span class="n">series</span><span class="p">:</span> <span class="n">TimeSeries</span><span class="p">,</span>
-    <span class="n">t0</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-    <span class="n">times</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">series</span><span class="o">.</span><span class="n">times</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
-    <span class="n">matches</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">_times_match</span><span class="p">(</span><span class="n">times</span><span class="p">,</span> <span class="n">t0</span><span class="p">))</span>
-    <span class="k">if</span> <span class="n">matches</span><span class="o">.</span><span class="n">size</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">parent_name</span><span class="si">}</span><span class="s2">: initial_value_source='measured' for </span><span class="si">{</span><span class="n">state_name</span><span class="si">!r}</span><span class="s2"> "</span>
-            <span class="sa">f</span><span class="s2">"requires an observation at process start t=</span><span class="si">{</span><span class="n">t0</span><span class="si">:</span><span class="s2">.6g</span><span class="si">}</span><span class="s2">"</span>
-        <span class="p">)</span>
-    <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">series</span><span class="o">.</span><span class="n">values</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)[</span><span class="n">matches</span><span class="p">[</span><span class="mi">0</span><span class="p">]])</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_spline_dips_below_zero</span><span class="p">(</span><span class="n">series</span><span class="p">:</span> <span class="n">TimeSeries</span><span class="p">,</span> <span class="n">t0</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">t_end</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
@@ -583,27 +783,216 @@ overview of what Hybrax can do, see the
     <span class="k">return</span> <span class="kc">False</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_validate_requested_states</span><span class="p">(</span>
+<div class="viewcode-block" id="modeled_state_names">
+<a class="viewcode-back" href="../../../autoapi/hybrax/train/augmentation/index.html#hybrax.train.augmentation.modeled_state_names">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">modeled_state_names</span><span class="p">(</span><span class="n">process</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Return the process's modeled states, which are the ones noise can cover."""</span>
+    <span class="n">ordering</span> <span class="o">=</span> <span class="n">get_process_ordering</span><span class="p">(</span><span class="n">process</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">ordering</span><span class="o">.</span><span class="n">name_modeled_RMCs</span> <span class="o">+</span> <span class="n">ordering</span><span class="o">.</span><span class="n">name_modeled_PVs</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="noise_sigma">
+<a class="viewcode-back" href="../../../autoapi/hybrax/train/augmentation/index.html#hybrax.train.augmentation.noise_sigma">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">noise_sigma</span><span class="p">(</span><span class="n">noise_std</span><span class="p">:</span> <span class="n">NoiseStd</span><span class="p">,</span> <span class="n">state_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">values</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return the standard deviation of a state's noise at each of its ``values``."""</span>
+    <span class="n">multiplicative</span><span class="p">,</span> <span class="n">additive</span> <span class="o">=</span> <span class="n">noise_std</span><span class="o">.</span><span class="n">levels</span><span class="p">(</span><span class="n">state_name</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">hypot</span><span class="p">(</span><span class="n">multiplicative</span> <span class="o">*</span> <span class="n">values</span><span class="p">,</span> <span class="n">additive</span><span class="p">)</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_validate_noise_settings</span><span class="p">(</span>
     <span class="n">parent_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-    <span class="n">process</span><span class="p">,</span>
+    <span class="n">parent</span><span class="p">:</span> <span class="n">BioProcess</span><span class="p">,</span>
+    <span class="n">modeled_names</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span>
+    <span class="n">augmentation</span><span class="p">:</span> <span class="n">AugmentationConfig</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Check the names, coverage and units of the noise settings."""</span>
+    <span class="n">noise_std</span> <span class="o">=</span> <span class="n">augmentation</span><span class="o">.</span><span class="n">noise_std</span>
+    <span class="n">initial_noise</span> <span class="o">=</span> <span class="n">augmentation</span><span class="o">.</span><span class="n">add_noise_to_initial_state</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">initial_noise</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+        <span class="n">initial_noise</span> <span class="o">=</span> <span class="p">{</span><span class="n">ALL_OTHERS</span><span class="p">:</span> <span class="n">initial_noise</span><span class="p">}</span>
+    <span class="k">for</span> <span class="n">setting</span><span class="p">,</span> <span class="n">names</span> <span class="ow">in</span> <span class="p">(</span>
+        <span class="p">(</span><span class="s2">"noise_std.multiplicative"</span><span class="p">,</span> <span class="n">noise_std</span><span class="o">.</span><span class="n">multiplicative</span><span class="p">),</span>
+        <span class="p">(</span><span class="s2">"noise_std.additive"</span><span class="p">,</span> <span class="n">noise_std</span><span class="o">.</span><span class="n">additive</span><span class="p">),</span>
+        <span class="p">(</span><span class="s2">"add_noise_to_initial_state"</span><span class="p">,</span> <span class="n">initial_noise</span><span class="p">),</span>
+    <span class="p">):</span>
+        <span class="n">unknown</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">names</span><span class="p">)</span> <span class="o">-</span> <span class="p">{</span><span class="o">*</span><span class="n">modeled_names</span><span class="p">,</span> <span class="n">ALL_OTHERS</span><span class="p">}</span>
+        <span class="k">if</span> <span class="n">unknown</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">parent_name</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">setting</span><span class="si">}</span><span class="s2"> names </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">unknown</span><span class="p">)</span><span class="si">}</span><span class="s2">, which are not "</span>
+                <span class="sa">f</span><span class="s2">"modeled states; the modeled states are </span><span class="si">{</span><span class="nb">list</span><span class="p">(</span><span class="n">modeled_names</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+            <span class="p">)</span>
+
+    <span class="n">covered</span> <span class="o">=</span> <span class="p">{</span><span class="o">*</span><span class="n">noise_std</span><span class="o">.</span><span class="n">multiplicative</span><span class="p">,</span> <span class="o">*</span><span class="n">noise_std</span><span class="o">.</span><span class="n">additive</span><span class="p">}</span>
+    <span class="n">uncovered</span> <span class="o">=</span> <span class="p">[</span><span class="n">name</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">modeled_names</span> <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">covered</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">uncovered</span> <span class="ow">and</span> <span class="n">ALL_OTHERS</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">covered</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">parent_name</span><span class="si">}</span><span class="s2">: noise_std does not cover the modeled states </span><span class="si">{</span><span class="n">uncovered</span><span class="si">}</span><span class="s2">; "</span>
+            <span class="s2">"name them or add '*' (0 for no noise)"</span>
+        <span class="p">)</span>
+    <span class="n">uncovered</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="n">name</span>
+        <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">modeled_names</span>
+        <span class="k">if</span> <span class="n">noise_std</span><span class="o">.</span><span class="n">is_noised</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="ow">and</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">initial_noise</span>
+    <span class="p">]</span>
+    <span class="k">if</span> <span class="n">uncovered</span> <span class="ow">and</span> <span class="n">ALL_OTHERS</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">initial_noise</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">parent_name</span><span class="si">}</span><span class="s2">: add_noise_to_initial_state does not cover the noised "</span>
+            <span class="sa">f</span><span class="s2">"states </span><span class="si">{</span><span class="n">uncovered</span><span class="si">}</span><span class="s2">; name them or add '*'"</span>
+        <span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">noise_std</span><span class="o">.</span><span class="n">additive</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">ALL_OTHERS</span><span class="p">):</span>
+        <span class="n">units</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="n">name</span><span class="p">:</span> <span class="n">state_unit</span><span class="p">(</span><span class="n">parent</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">modeled_names</span>
+            <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">noise_std</span><span class="o">.</span><span class="n">additive</span>
+        <span class="p">}</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">units</span><span class="o">.</span><span class="n">values</span><span class="p">()))</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">parent_name</span><span class="si">}</span><span class="s2">: '*' in noise_std.additive covers states with "</span>
+                <span class="sa">f</span><span class="s2">"different units: </span><span class="si">{</span><span class="n">units</span><span class="si">}</span><span class="s2">; name them instead"</span>
+            <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_augmented_state_names</span><span class="p">(</span>
+    <span class="n">parent_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">parent</span><span class="p">:</span> <span class="n">BioProcess</span><span class="p">,</span>
+    <span class="n">modeled_names</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span>
     <span class="n">augmentation</span><span class="p">:</span> <span class="n">AugmentationConfig</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
-    <span class="n">ordering</span> <span class="o">=</span> <span class="n">get_process_ordering</span><span class="p">(</span><span class="n">process</span><span class="p">)</span>
-    <span class="n">modeled_names</span> <span class="o">=</span> <span class="n">ordering</span><span class="o">.</span><span class="n">name_modeled_RMCs</span> <span class="o">+</span> <span class="n">ordering</span><span class="o">.</span><span class="n">name_modeled_PVs</span>
-    <span class="k">for</span> <span class="n">state_name</span> <span class="ow">in</span> <span class="n">augmentation</span><span class="o">.</span><span class="n">noise_std</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">state_name</span> <span class="ow">in</span> <span class="n">ordering</span><span class="o">.</span><span class="n">name_controlled_PVs</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return the modeled states whose values augmentation sets on children.</span>
+
+<span class="sd">    These are the states with a trajectory for ``points``: a fitted spline or,</span>
+<span class="sd">    with ``points="measurements"``, any time series. The others are copied from</span>
+<span class="sd">    the parent, which cannot work if they are noised or if a child can start</span>
+<span class="sd">    where they have no value.</span>
+<span class="sd">    """</span>
+    <span class="n">names</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">modeled_names</span><span class="p">:</span>
+        <span class="n">series</span> <span class="o">=</span> <span class="n">_state_series</span><span class="p">(</span><span class="n">parent</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+        <span class="n">is_noised</span> <span class="o">=</span> <span class="n">augmentation</span><span class="o">.</span><span class="n">noise_std</span><span class="o">.</span><span class="n">is_noised</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">series</span><span class="p">,</span> <span class="n">StaticVariable</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">is_noised</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">parent_name</span><span class="si">}</span><span class="s2">: modeled state </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> is constant and cannot "</span>
+                    <span class="s2">"be noised; set its noise_std to 0"</span>
+                <span class="p">)</span>
+        <span class="k">elif</span> <span class="n">series</span><span class="o">.</span><span class="n">breaks</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">augmentation</span><span class="o">.</span><span class="n">points</span> <span class="o">==</span> <span class="s2">"measurements"</span><span class="p">:</span>
+            <span class="n">names</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">is_noised</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">parent_name</span><span class="si">}</span><span class="s2">: controlled process variable </span><span class="si">{</span><span class="n">state_name</span><span class="si">!r}</span><span class="s2"> "</span>
-                <span class="s2">"cannot be augmented"</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">parent_name</span><span class="si">}</span><span class="s2">: modeled state </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> requires a spline to be "</span>
+                <span class="s2">"noised with points='spline'; fit one, set its noise_std to 0 or "</span>
+                <span class="s2">"use points='measurements'"</span>
             <span class="p">)</span>
-        <span class="k">if</span> <span class="n">state_name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">modeled_names</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">parent_name</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">state_name</span><span class="si">!r}</span><span class="s2"> is not a modeled state"</span><span class="p">)</span>
-        <span class="n">series</span> <span class="o">=</span> <span class="n">_state_series</span><span class="p">(</span><span class="n">process</span><span class="p">,</span> <span class="n">state_name</span><span class="p">)</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">series</span><span class="p">,</span> <span class="n">TimeSeries</span><span class="p">)</span> <span class="ow">or</span> <span class="n">series</span><span class="o">.</span><span class="n">poly</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">elif</span> <span class="n">augmentation</span><span class="o">.</span><span class="n">windows_active</span><span class="p">(</span><span class="n">parent_name</span><span class="p">):</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">parent_name</span><span class="si">}</span><span class="s2">: modeled state </span><span class="si">{</span><span class="n">state_name</span><span class="si">!r}</span><span class="s2"> requires a spline"</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">parent_name</span><span class="si">}</span><span class="s2">: modeled state </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> has no spline, so "</span>
+                <span class="s2">"augmentation windows cannot give it a value at their start; fit a "</span>
+                <span class="s2">"spline to it"</span>
             <span class="p">)</span>
-    <span class="k">return</span> <span class="n">modeled_names</span>
+    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">names</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_child_rows</span><span class="p">(</span>
+    <span class="n">augmentation</span><span class="p">:</span> <span class="n">AugmentationConfig</span><span class="p">,</span>
+    <span class="n">parent_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">child_index</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">window_fraction</span><span class="p">:</span> <span class="n">WindowFractionSpec</span><span class="p">,</span>
+    <span class="n">parent</span><span class="p">:</span> <span class="n">BioProcess</span><span class="p">,</span>
+    <span class="n">state_names</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span>
+    <span class="n">measurement_grid</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]]]:</span>
+<span class="w">    </span><span class="sd">"""Return a child's window and, per augmented state, its times and values.</span>
+
+<span class="sd">    The window is ``None`` for a full-run child resampled on the spline. The</span>
+<span class="sd">    values are the parent's measurements with ``points="measurements"`` and</span>
+<span class="sd">    ``None`` (evaluate the spline) with ``points="spline"``.</span>
+<span class="sd">    """</span>
+    <span class="n">t0</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">parent</span><span class="o">.</span><span class="n">time_axis</span><span class="o">.</span><span class="n">start</span><span class="p">)</span>
+    <span class="n">t_end</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">parent</span><span class="o">.</span><span class="n">time_axis</span><span class="o">.</span><span class="n">end</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">augmentation</span><span class="o">.</span><span class="n">points</span> <span class="o">==</span> <span class="s2">"measurements"</span><span class="p">:</span>
+        <span class="k">assert</span> <span class="n">measurement_grid</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="n">rows</span><span class="p">,</span> <span class="n">eligible</span> <span class="o">=</span> <span class="n">measurement_grid</span>
+        <span class="n">window</span> <span class="o">=</span> <span class="n">_measurement_window</span><span class="p">(</span>
+            <span class="n">augmentation</span><span class="p">,</span> <span class="n">parent_name</span><span class="p">,</span> <span class="n">child_index</span><span class="p">,</span> <span class="n">window_fraction</span><span class="p">,</span> <span class="n">rows</span><span class="p">,</span> <span class="n">eligible</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">window</span><span class="p">,</span> <span class="p">{</span>
+            <span class="n">name</span><span class="p">:</span> <span class="n">_window_rows</span><span class="p">(</span><span class="n">_state_series</span><span class="p">(</span><span class="n">parent</span><span class="p">,</span> <span class="n">name</span><span class="p">),</span> <span class="o">*</span><span class="n">window</span><span class="p">,</span> <span class="n">t0</span><span class="p">,</span> <span class="n">t_end</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">state_names</span>
+        <span class="p">}</span>
+    <span class="n">grid</span> <span class="o">=</span> <span class="n">_child_grid</span><span class="p">(</span>
+        <span class="n">augmentation</span><span class="p">,</span>
+        <span class="n">parent_name</span><span class="p">,</span>
+        <span class="n">child_index</span><span class="p">,</span>
+        <span class="n">window_fraction</span><span class="p">,</span>
+        <span class="n">t0</span><span class="p">,</span>
+        <span class="n">t_end</span><span class="p">,</span>
+        <span class="n">_sampling_times</span><span class="p">(</span><span class="n">parent</span><span class="p">),</span>
+    <span class="p">)</span>
+    <span class="n">window</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">window_fraction</span> <span class="o">!=</span> <span class="mf">1.0</span><span class="p">:</span>
+        <span class="n">window</span> <span class="o">=</span> <span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">grid</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="nb">float</span><span class="p">(</span><span class="n">grid</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]))</span>
+    <span class="k">return</span> <span class="n">window</span><span class="p">,</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="p">(</span><span class="n">grid</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">state_names</span><span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_run_child_hook</span><span class="p">(</span>
+    <span class="n">transform_augmented_child</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">child</span><span class="p">:</span> <span class="n">AugmentedBioProcess</span><span class="p">,</span>
+    <span class="n">parent</span><span class="p">:</span> <span class="n">BioProcess</span><span class="p">,</span>
+    <span class="n">parent_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">child_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">run_config</span><span class="p">:</span> <span class="n">RunConfig</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AugmentedBioProcess</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Call ``transform_augmented_child`` and check what it returns.</span>
+
+<span class="sd">    ``parent`` is passed as-is (no copy per child); the hook is documented as</span>
+<span class="sd">    read-only on it. The returned child keeps the key and parent link</span>
+<span class="sd">    augmentation gave it, so a hook cannot reattach a child to another parent.</span>
+<span class="sd">    """</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">transform_augmented_child</span><span class="p">(</span><span class="n">child</span><span class="o">=</span><span class="n">child</span><span class="p">,</span> <span class="n">parent</span><span class="o">=</span><span class="n">parent</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">run_config</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">AugmentedBioProcess</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
+            <span class="s2">"transform_augmented_child must return an AugmentedBioProcess, got "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">result</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">parent_process</span> <span class="o">!=</span> <span class="n">parent_name</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">child_name</span><span class="si">}</span><span class="s2">: transform_augmented_child changed parent_process to "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">parent_process</span><span class="si">!r}</span><span class="s2">; expected </span><span class="si">{</span><span class="n">parent_name</span><span class="si">!r}</span><span class="s2">"</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">metadata</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">result</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">name</span> <span class="o">!=</span> <span class="n">child_name</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">child_name</span><span class="si">}</span><span class="s2">: transform_augmented_child renamed the child to "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2">; it is stored under the name augmentation "</span>
+            <span class="s2">"gave it"</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">result</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_log_inherited_constants</span><span class="p">(</span><span class="n">n_children</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">constant_names</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Point at ``transform_augmented_child`` for start-dependent constants.</span>
+
+<span class="sd">    Children cut from a window start later than their parent but inherit every</span>
+<span class="sd">    constant of it, because :func:`crop_process` copies static process</span>
+<span class="sd">    variables unchanged. That is right for a setpoint and wrong for a value</span>
+<span class="sd">    that describes the run up to the child's start, so say which constants are</span>
+<span class="sd">    involved once per prepare run.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">constant_names</span><span class="p">:</span>
+        <span class="k">return</span>
+    <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
+        <span class="s2">"augmentation: </span><span class="si">%d</span><span class="s2"> augmented child(ren) start after their parent and "</span>
+        <span class="s2">"inherit its constants unchanged: </span><span class="si">%s</span><span class="s2">. A constant whose value depends on "</span>
+        <span class="s2">"where the child starts (e.g. the generations a culture had completed "</span>
+        <span class="s2">"by then) has to be recomputed per child: define "</span>
+        <span class="s2">"transform_augmented_child(*, child, parent, config) in custom.py and "</span>
+        <span class="s2">"set it there."</span><span class="p">,</span>
+        <span class="n">n_children</span><span class="p">,</span>
+        <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">constant_names</span><span class="p">)),</span>
+    <span class="p">)</span>
 
 
 <div class="viewcode-block" id="augment_process_collection">
@@ -612,21 +1001,25 @@ overview of what Hybrax can do, see the
     <span class="n">collection</span><span class="p">:</span> <span class="n">BioProcessCollection</span><span class="p">,</span>
     <span class="n">run_config</span><span class="p">:</span> <span class="n">RunConfig</span><span class="p">,</span>
     <span class="n">augment_state_values</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">transform_augmented_child</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">BioProcessCollection</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Generate augmented children for every parent process and add them to</span>
 <span class="sd">    ``collection``.</span>
 
 <span class="sd">    No-op (returns ``collection`` unchanged) when ``run_config.prepare.augmentation``</span>
-<span class="sd">    is unset. Otherwise, for each real (non-augmented) process, generates</span>
-<span class="sd">    ``augmentation.n_children_per_process`` synthetic children: each gets its</span>
-<span class="sd">    own randomly jittered time grid, and every modeled state named in</span>
-<span class="sd">    ``augmentation.noise_std`` is resampled from the parent's fitted spline</span>
-<span class="sd">    onto that grid with Gaussian noise added. Other modeled states with fitted</span>
-<span class="sd">    splines are resampled onto the child's grid without noise; other states are</span>
-<span class="sd">    copied from the parent unchanged. Resampled reactor-medium values are</span>
-<span class="sd">    clipped to be non-negative before the optional custom hook, whose results</span>
-<span class="sd">    are not clipped again. Mutates `collection.processes` in place with</span>
-<span class="sd">    the new children and also returns ``collection``.</span>
+<span class="sd">    is unset. Otherwise, for each real (non-augmented) process, generates the</span>
+<span class="sd">    synthetic children ``augmentation.children`` sets for it. With</span>
+<span class="sd">    ``points="spline"``, each child gets its own randomly jittered time grid,</span>
+<span class="sd">    and every modeled state with a fitted spline is resampled from it onto</span>
+<span class="sd">    that grid. With ``points="measurements"``, each child keeps the parent's</span>
+<span class="sd">    measurements in its window. These values get Gaussian noise with the levels</span>
+<span class="sd">    of ``augmentation.noise_std``; the remaining modeled states are copied from</span>
+<span class="sd">    the parent unchanged. A child with a window shorter than the parent's run is</span>
+<span class="sd">    cut from the parent with :func:`hybrax.format.crop_process` before its state</span>
+<span class="sd">    values are set. Reactor-medium values are clipped to be non-negative before</span>
+<span class="sd">    the optional custom hook, whose results are not clipped again.</span>
+<span class="sd">    Mutates `collection.processes` in place with the new children and also</span>
+<span class="sd">    returns ``collection``.</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        collection: Parent process collection to augment; every non-augmented</span>
@@ -634,33 +1027,59 @@ overview of what Hybrax can do, see the
 <span class="sd">        run_config: Run configuration; only ``run_config.prepare.augmentation``</span>
 <span class="sd">            is read.</span>
 <span class="sd">        augment_state_values: Optional ``augment_state_values`` custom hook.</span>
-<span class="sd">            When given, called once per augmented state per child to override</span>
-<span class="sd">            the noised values before they are stored; must return an array of</span>
-<span class="sd">            the same shape with only finite values.</span>
+<span class="sd">            When given, called once per child for every state whose values</span>
+<span class="sd">            augmentation sets, also those without noise, to override the values</span>
+<span class="sd">            before they are stored; must return an array of the same shape with</span>
+<span class="sd">            only finite values.</span>
+<span class="sd">        transform_augmented_child: Optional ``transform_augmented_child`` custom</span>
+<span class="sd">            hook. When given, called once per generated child — full-run,</span>
+<span class="sd">            window and measurement children alike — after every state value is</span>
+<span class="sd">            set and before the child enters the collection; must return the</span>
+<span class="sd">            child (an ``AugmentedBioProcess`` with the same ``parent_process``).</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        ``collection``, with the generated children added.</span>
 
 <span class="sd">    Raises:</span>
-<span class="sd">        ValueError: If a generated child name collides with an existing</span>
-<span class="sd">            process, a requested state cannot be augmented (controlled PV,</span>
-<span class="sd">            unmodeled, or spline-less), the degenerate case ``t0 == t_end``,</span>
-<span class="sd">            the requested grid spacing cannot be represented, no acceptable</span>
-<span class="sd">            child grid is found within the attempt limit, a `measured` initial</span>
-<span class="sd">            value has no observation at the process start, or a custom</span>
+<span class="sd">        ValueError: If ``augmentation.children`` names a process that is not a</span>
+<span class="sd">            parent, a generated child name collides with an existing</span>
+<span class="sd">            process, the noise settings name a state that is not modeled, do</span>
+<span class="sd">            not cover every state or apply one additive level to different</span>
+<span class="sd">            units, a noised state is constant or lacks a spline it needs, a</span>
+<span class="sd">            modeled state has no value where a child can start, the</span>
+<span class="sd">            degenerate case ``t0 == t_end``, the</span>
+<span class="sd">            requested grid spacing cannot be represented, no acceptable</span>
+<span class="sd">            child grid is found within the attempt limit, no measurement</span>
+<span class="sd">            window can start (``points="measurements"``), a custom</span>
 <span class="sd">            ``augment_state_values`` hook returns a mismatched shape or</span>
-<span class="sd">            non-finite values.</span>
+<span class="sd">            non-finite values, or a custom ``transform_augmented_child`` hook</span>
+<span class="sd">            returns a child of another parent.</span>
+<span class="sd">        TypeError: If a custom ``transform_augmented_child`` hook does not</span>
+<span class="sd">            return an ``AugmentedBioProcess``.</span>
 <span class="sd">    """</span>
     <span class="n">prepare</span> <span class="o">=</span> <span class="n">run_config</span><span class="o">.</span><span class="n">prepare</span>
     <span class="k">if</span> <span class="n">prepare</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">prepare</span><span class="o">.</span><span class="n">augmentation</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">collection</span>
     <span class="n">augmentation</span> <span class="o">=</span> <span class="n">prepare</span><span class="o">.</span><span class="n">augmentation</span>
     <span class="n">parents</span> <span class="o">=</span> <span class="n">_parent_processes</span><span class="p">(</span><span class="n">collection</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">augmentation</span><span class="o">.</span><span class="n">children</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+        <span class="n">unknown</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">augmentation</span><span class="o">.</span><span class="n">children</span><span class="p">)</span> <span class="o">-</span> <span class="p">{</span><span class="n">name</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">parents</span><span class="p">}</span>
+        <span class="n">unknown</span><span class="o">.</span><span class="n">discard</span><span class="p">(</span><span class="n">ALL_OTHERS</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">unknown</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"prepare.augmentation.children names processes that are not "</span>
+                <span class="sa">f</span><span class="s2">"parents in the collection: </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">unknown</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+            <span class="p">)</span>
+    <span class="n">window_fractions</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="n">name</span><span class="p">:</span> <span class="n">augmentation</span><span class="o">.</span><span class="n">child_window_fractions</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">parents</span>
+    <span class="p">}</span>
+    <span class="c1"># A parent without children needs no splines or measurements for them.</span>
+    <span class="n">parents</span> <span class="o">=</span> <span class="p">[(</span><span class="n">name</span><span class="p">,</span> <span class="n">parent</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">parent</span> <span class="ow">in</span> <span class="n">parents</span> <span class="k">if</span> <span class="n">window_fractions</span><span class="p">[</span><span class="n">name</span><span class="p">]]</span>
 
     <span class="n">child_names</span> <span class="o">=</span> <span class="p">[</span>
         <span class="n">_child_name</span><span class="p">(</span><span class="n">parent_name</span><span class="p">,</span> <span class="n">child_index</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">parent_name</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">parents</span>
-        <span class="k">for</span> <span class="n">child_index</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">augmentation</span><span class="o">.</span><span class="n">n_children_per_process</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">child_index</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">window_fractions</span><span class="p">[</span><span class="n">parent_name</span><span class="p">]))</span>
     <span class="p">]</span>
     <span class="n">collisions</span> <span class="o">=</span> <span class="p">[</span><span class="n">name</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">child_names</span> <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">collection</span><span class="o">.</span><span class="n">processes</span><span class="p">]</span>
     <span class="k">if</span> <span class="n">collisions</span><span class="p">:</span>
@@ -668,75 +1087,60 @@ overview of what Hybrax can do, see the
 
     <span class="n">validated_parents</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">parent_name</span><span class="p">,</span> <span class="n">parent</span> <span class="ow">in</span> <span class="n">parents</span><span class="p">:</span>
-        <span class="n">modeled_names</span> <span class="o">=</span> <span class="n">_validate_requested_states</span><span class="p">(</span><span class="n">parent_name</span><span class="p">,</span> <span class="n">parent</span><span class="p">,</span> <span class="n">augmentation</span><span class="p">)</span>
+        <span class="n">modeled_names</span> <span class="o">=</span> <span class="n">modeled_state_names</span><span class="p">(</span><span class="n">parent</span><span class="p">)</span>
+        <span class="n">_validate_noise_settings</span><span class="p">(</span><span class="n">parent_name</span><span class="p">,</span> <span class="n">parent</span><span class="p">,</span> <span class="n">modeled_names</span><span class="p">,</span> <span class="n">augmentation</span><span class="p">)</span>
+        <span class="n">state_names</span> <span class="o">=</span> <span class="n">_augmented_state_names</span><span class="p">(</span>
+            <span class="n">parent_name</span><span class="p">,</span> <span class="n">parent</span><span class="p">,</span> <span class="n">modeled_names</span><span class="p">,</span> <span class="n">augmentation</span>
+        <span class="p">)</span>
         <span class="n">t0</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">parent</span><span class="o">.</span><span class="n">time_axis</span><span class="o">.</span><span class="n">start</span><span class="p">)</span>
         <span class="n">t_end</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">parent</span><span class="o">.</span><span class="n">time_axis</span><span class="o">.</span><span class="n">end</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">t0</span> <span class="o">==</span> <span class="n">t_end</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">parent_name</span><span class="si">}</span><span class="s2">: cannot augment a degenerate time range"</span><span class="p">)</span>
-        <span class="n">measured_initial_values</span> <span class="o">=</span> <span class="p">{</span>
-            <span class="n">state_name</span><span class="p">:</span> <span class="n">_measured_initial_value</span><span class="p">(</span>
-                <span class="n">parent_name</span><span class="p">,</span>
-                <span class="n">state_name</span><span class="p">,</span>
-                <span class="n">_state_series</span><span class="p">(</span><span class="n">parent</span><span class="p">,</span> <span class="n">state_name</span><span class="p">),</span>
-                <span class="n">t0</span><span class="p">,</span>
-            <span class="p">)</span>
-            <span class="k">for</span> <span class="n">state_name</span> <span class="ow">in</span> <span class="n">augmentation</span><span class="o">.</span><span class="n">noise_std</span>
-            <span class="k">if</span> <span class="n">_initial_value_source</span><span class="p">(</span><span class="n">augmentation</span><span class="p">,</span> <span class="n">state_name</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"measured"</span>
-        <span class="p">}</span>
+        <span class="n">measurement_grid</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">_measurement_grid</span><span class="p">(</span><span class="n">parent_name</span><span class="p">,</span> <span class="n">parent</span><span class="p">,</span> <span class="n">state_names</span><span class="p">,</span> <span class="n">augmentation</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">augmentation</span><span class="o">.</span><span class="n">points</span> <span class="o">==</span> <span class="s2">"measurements"</span>
+            <span class="k">else</span> <span class="kc">None</span>
+        <span class="p">)</span>
         <span class="n">validated_parents</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
             <span class="p">(</span>
                 <span class="n">parent_name</span><span class="p">,</span>
                 <span class="n">parent</span><span class="p">,</span>
-                <span class="n">modeled_names</span><span class="p">,</span>
+                <span class="n">state_names</span><span class="p">,</span>
                 <span class="n">t0</span><span class="p">,</span>
                 <span class="n">t_end</span><span class="p">,</span>
-                <span class="n">measured_initial_values</span><span class="p">,</span>
+                <span class="n">measurement_grid</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="p">)</span>
 
-    <span class="n">child_times</span> <span class="o">=</span> <span class="p">{</span>
-        <span class="p">(</span><span class="n">parent_name</span><span class="p">,</span> <span class="n">child_index</span><span class="p">):</span> <span class="n">_child_grid</span><span class="p">(</span>
-            <span class="n">augmentation</span><span class="p">,</span>
-            <span class="n">parent_name</span><span class="p">,</span>
-            <span class="n">child_index</span><span class="p">,</span>
-            <span class="n">t0</span><span class="p">,</span>
-            <span class="n">t_end</span><span class="p">,</span>
-            <span class="n">_sampling_times</span><span class="p">(</span><span class="n">parent</span><span class="p">),</span>
-        <span class="p">)</span>
-        <span class="k">for</span> <span class="n">parent_name</span><span class="p">,</span> <span class="n">parent</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">t0</span><span class="p">,</span> <span class="n">t_end</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">validated_parents</span>
-        <span class="k">for</span> <span class="n">child_index</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">augmentation</span><span class="o">.</span><span class="n">n_children_per_process</span><span class="p">)</span>
-    <span class="p">}</span>
     <span class="n">children</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="c1"># Children that really start later than their parent: their count and the</span>
+    <span class="c1"># constants they inherit, for the notice when no per-child hook runs.</span>
+    <span class="n">n_mid_run_children</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="n">inherited_constant_names</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
 
     <span class="k">for</span> <span class="p">(</span>
         <span class="n">parent_name</span><span class="p">,</span>
         <span class="n">parent</span><span class="p">,</span>
-        <span class="n">modeled_names</span><span class="p">,</span>
+        <span class="n">state_names</span><span class="p">,</span>
         <span class="n">t0</span><span class="p">,</span>
         <span class="n">t_end</span><span class="p">,</span>
-        <span class="n">measured_initial_values</span><span class="p">,</span>
+        <span class="n">measurement_grid</span><span class="p">,</span>
     <span class="p">)</span> <span class="ow">in</span> <span class="n">validated_parents</span><span class="p">:</span>
-        <span class="k">for</span> <span class="n">state_name</span> <span class="ow">in</span> <span class="n">modeled_names</span><span class="p">:</span>
+        <span class="c1"># The earliest time a child of this parent can start.</span>
+        <span class="n">earliest_start</span> <span class="o">=</span> <span class="n">t0</span> <span class="k">if</span> <span class="n">measurement_grid</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">measurement_grid</span><span class="p">[</span><span class="mi">1</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">state_name</span> <span class="ow">in</span> <span class="n">state_names</span><span class="p">:</span>
             <span class="n">series</span> <span class="o">=</span> <span class="n">_state_series</span><span class="p">(</span><span class="n">parent</span><span class="p">,</span> <span class="n">state_name</span><span class="p">)</span>
-            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">series</span><span class="p">,</span> <span class="n">TimeSeries</span><span class="p">)</span> <span class="ow">or</span> <span class="n">series</span><span class="o">.</span><span class="n">poly</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="k">continue</span>
-            <span class="n">source</span> <span class="o">=</span> <span class="p">(</span>
-                <span class="n">_initial_value_source</span><span class="p">(</span><span class="n">augmentation</span><span class="p">,</span> <span class="n">state_name</span><span class="p">)</span>
-                <span class="k">if</span> <span class="n">state_name</span> <span class="ow">in</span> <span class="n">augmentation</span><span class="o">.</span><span class="n">noise_std</span>
-                <span class="k">else</span> <span class="s2">"spline"</span>
-            <span class="p">)</span>
-            <span class="k">if</span> <span class="n">source</span> <span class="o">!=</span> <span class="s2">"measured"</span> <span class="ow">and</span> <span class="n">series</span><span class="o">.</span><span class="n">times</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">series</span><span class="o">.</span><span class="n">times</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">first_observation</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">series</span><span class="o">.</span><span class="n">times</span><span class="p">)[</span><span class="mi">0</span><span class="p">])</span>
-                <span class="n">extrapolates_to_t0</span> <span class="o">=</span> <span class="n">first_observation</span> <span class="o">&gt;</span> <span class="n">t0</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_times_match</span><span class="p">(</span>
-                    <span class="n">first_observation</span><span class="p">,</span> <span class="n">t0</span>
-                <span class="p">)</span>
-                <span class="k">if</span> <span class="n">extrapolates_to_t0</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">starts_after</span><span class="p">(</span><span class="n">first_observation</span><span class="p">,</span> <span class="n">earliest_start</span><span class="p">):</span>
                     <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
                         <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">parent_name</span><span class="si">}</span><span class="s2">: spline for </span><span class="si">{</span><span class="n">state_name</span><span class="si">!r}</span><span class="s2"> is extrapolated "</span>
                         <span class="sa">f</span><span class="s2">"before its first observation to construct the augmented "</span>
-                        <span class="sa">f</span><span class="s2">"initial value at t=</span><span class="si">{</span><span class="n">t0</span><span class="si">:</span><span class="s2">.6g</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                        <span class="sa">f</span><span class="s2">"initial value at t=</span><span class="si">{</span><span class="n">earliest_start</span><span class="si">:</span><span class="s2">.6g</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
                         <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
                     <span class="p">)</span>
+            <span class="k">if</span> <span class="n">series</span><span class="o">.</span><span class="n">breaks</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">continue</span>
             <span class="n">is_rmc</span> <span class="o">=</span> <span class="n">state_name</span> <span class="ow">in</span> <span class="n">parent</span><span class="o">.</span><span class="n">reactor_medium</span><span class="o">.</span><span class="n">components</span>
             <span class="n">mostly_nonnegative</span> <span class="o">=</span> <span class="n">series</span><span class="o">.</span><span class="n">values</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="p">(</span>
                 <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">series</span><span class="o">.</span><span class="n">values</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">_MOSTLY_NONNEGATIVE_FRACTION</span>
@@ -753,10 +1157,22 @@ overview of what Hybrax can do, see the
                     <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
                 <span class="p">)</span>
 
-        <span class="k">for</span> <span class="n">child_index</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">augmentation</span><span class="o">.</span><span class="n">n_children_per_process</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">child_index</span><span class="p">,</span> <span class="n">window_fraction</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">window_fractions</span><span class="p">[</span><span class="n">parent_name</span><span class="p">]):</span>
             <span class="n">child_name</span> <span class="o">=</span> <span class="n">_child_name</span><span class="p">(</span><span class="n">parent_name</span><span class="p">,</span> <span class="n">child_index</span><span class="p">)</span>
+            <span class="n">window</span><span class="p">,</span> <span class="n">rows</span> <span class="o">=</span> <span class="n">_child_rows</span><span class="p">(</span>
+                <span class="n">augmentation</span><span class="p">,</span>
+                <span class="n">parent_name</span><span class="p">,</span>
+                <span class="n">child_index</span><span class="p">,</span>
+                <span class="n">window_fraction</span><span class="p">,</span>
+                <span class="n">parent</span><span class="p">,</span>
+                <span class="n">state_names</span><span class="p">,</span>
+                <span class="n">measurement_grid</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="n">source_process</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="n">deepcopy</span><span class="p">(</span><span class="n">parent</span><span class="p">)</span> <span class="k">if</span> <span class="n">window</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">crop_process</span><span class="p">(</span><span class="n">parent</span><span class="p">,</span> <span class="o">*</span><span class="n">window</span><span class="p">)</span>
+            <span class="p">)</span>
             <span class="n">child</span> <span class="o">=</span> <span class="n">AugmentedBioProcess</span><span class="p">(</span>
-                <span class="o">**</span><span class="nb">vars</span><span class="p">(</span><span class="n">deepcopy</span><span class="p">(</span><span class="n">parent</span><span class="p">)),</span>
+                <span class="o">**</span><span class="nb">vars</span><span class="p">(</span><span class="n">source_process</span><span class="p">),</span>
                 <span class="n">parent_process</span><span class="o">=</span><span class="n">parent_name</span><span class="p">,</span>
             <span class="p">)</span>
             <span class="k">if</span> <span class="n">child</span><span class="o">.</span><span class="n">metadata</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -764,44 +1180,43 @@ overview of what Hybrax can do, see the
                 <span class="c1"># Children are new processes, not renames of their parent.</span>
                 <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">child</span><span class="o">.</span><span class="n">metadata</span><span class="p">,</span> <span class="s2">"_pre_transform_key"</span><span class="p">):</span>
                     <span class="k">del</span> <span class="n">child</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">_pre_transform_key</span>
-            <span class="n">times</span> <span class="o">=</span> <span class="n">child_times</span><span class="p">[</span><span class="n">parent_name</span><span class="p">,</span> <span class="n">child_index</span><span class="p">]</span>
 
-            <span class="k">for</span> <span class="n">state_name</span> <span class="ow">in</span> <span class="n">modeled_names</span><span class="p">:</span>
-                <span class="n">series</span> <span class="o">=</span> <span class="n">_state_series</span><span class="p">(</span><span class="n">child</span><span class="p">,</span> <span class="n">state_name</span><span class="p">)</span>
-                <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">series</span><span class="p">,</span> <span class="n">TimeSeries</span><span class="p">)</span> <span class="ow">or</span> <span class="n">series</span><span class="o">.</span><span class="n">poly</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-                    <span class="k">continue</span>
+            <span class="k">for</span> <span class="n">state_name</span> <span class="ow">in</span> <span class="n">state_names</span><span class="p">:</span>
+                <span class="n">times</span><span class="p">,</span> <span class="n">measured</span> <span class="o">=</span> <span class="n">rows</span><span class="p">[</span><span class="n">state_name</span><span class="p">]</span>
                 <span class="n">is_rmc</span> <span class="o">=</span> <span class="n">state_name</span> <span class="ow">in</span> <span class="n">child</span><span class="o">.</span><span class="n">reactor_medium</span><span class="o">.</span><span class="n">components</span>
-                <span class="n">base_values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span>
-                    <span class="n">series</span><span class="o">.</span><span class="n">evaluate_many</span><span class="p">(</span><span class="n">times</span><span class="p">),</span>
-                    <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">,</span>
-                    <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-                <span class="p">)</span>
-                <span class="k">if</span> <span class="n">state_name</span> <span class="ow">in</span> <span class="n">augmentation</span><span class="o">.</span><span class="n">noise_std</span><span class="p">:</span>
-                    <span class="n">noise_std</span> <span class="o">=</span> <span class="n">augmentation</span><span class="o">.</span><span class="n">noise_std</span><span class="p">[</span><span class="n">state_name</span><span class="p">]</span>
-                    <span class="k">if</span> <span class="n">noise_std</span> <span class="o">==</span> <span class="mf">0.0</span><span class="p">:</span>
-                        <span class="n">values</span> <span class="o">=</span> <span class="n">base_values</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
-                    <span class="k">else</span><span class="p">:</span>
-                        <span class="n">standard_normal</span> <span class="o">=</span> <span class="n">_rng</span><span class="p">(</span>
-                            <span class="n">augmentation</span><span class="o">.</span><span class="n">seed</span><span class="p">,</span>
-                            <span class="n">parent_name</span><span class="p">,</span>
-                            <span class="n">child_index</span><span class="p">,</span>
-                            <span class="n">state_name</span><span class="p">,</span>
-                            <span class="s2">"values"</span><span class="p">,</span>
-                        <span class="p">)</span><span class="o">.</span><span class="n">standard_normal</span><span class="p">(</span><span class="n">times</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
-                        <span class="n">values</span> <span class="o">=</span> <span class="n">base_values</span> <span class="o">+</span> <span class="n">noise_std</span> <span class="o">*</span> <span class="n">standard_normal</span>
-                    <span class="n">source</span> <span class="o">=</span> <span class="n">_initial_value_source</span><span class="p">(</span><span class="n">augmentation</span><span class="p">,</span> <span class="n">state_name</span><span class="p">)</span>
-                    <span class="k">if</span> <span class="n">source</span> <span class="o">==</span> <span class="s2">"measured"</span><span class="p">:</span>
-                        <span class="n">values</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="n">measured_initial_values</span><span class="p">[</span><span class="n">state_name</span><span class="p">]</span>
-                    <span class="k">elif</span> <span class="n">source</span> <span class="o">==</span> <span class="s2">"spline"</span><span class="p">:</span>
+                <span class="n">parent_series</span> <span class="o">=</span> <span class="n">_state_series</span><span class="p">(</span><span class="n">parent</span><span class="p">,</span> <span class="n">state_name</span><span class="p">)</span>
+                <span class="n">bounds</span> <span class="o">=</span> <span class="n">_state_bounds</span><span class="p">(</span><span class="n">parent</span><span class="p">,</span> <span class="n">state_name</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">measured</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="n">base_values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span>
+                        <span class="n">parent_series</span><span class="o">.</span><span class="n">evaluate_many</span><span class="p">(</span><span class="n">times</span><span class="p">),</span>
+                        <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">,</span>
+                        <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                    <span class="p">)</span>
+                    <span class="k">if</span> <span class="n">window</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                        <span class="n">base_values</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span>
+                            <span class="n">parent_series</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span><span class="n">times</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">side</span><span class="o">=</span><span class="s2">"left"</span><span class="p">)</span>
+                        <span class="p">)</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">base_values</span> <span class="o">=</span> <span class="n">measured</span>
+                <span class="k">if</span> <span class="n">augmentation</span><span class="o">.</span><span class="n">noise_std</span><span class="o">.</span><span class="n">is_noised</span><span class="p">(</span><span class="n">state_name</span><span class="p">):</span>
+                    <span class="n">standard_normal</span> <span class="o">=</span> <span class="n">_rng</span><span class="p">(</span>
+                        <span class="n">augmentation</span><span class="o">.</span><span class="n">seed</span><span class="p">,</span>
+                        <span class="n">parent_name</span><span class="p">,</span>
+                        <span class="n">child_index</span><span class="p">,</span>
+                        <span class="n">state_name</span><span class="p">,</span>
+                        <span class="s2">"values"</span><span class="p">,</span>
+                    <span class="p">)</span><span class="o">.</span><span class="n">standard_normal</span><span class="p">(</span><span class="n">times</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+                    <span class="n">sigma</span> <span class="o">=</span> <span class="n">noise_sigma</span><span class="p">(</span><span class="n">augmentation</span><span class="o">.</span><span class="n">noise_std</span><span class="p">,</span> <span class="n">state_name</span><span class="p">,</span> <span class="n">base_values</span><span class="p">)</span>
+                    <span class="n">values</span> <span class="o">=</span> <span class="n">base_values</span> <span class="o">+</span> <span class="n">sigma</span> <span class="o">*</span> <span class="n">standard_normal</span>
+                    <span class="k">if</span> <span class="ow">not</span> <span class="n">augmentation</span><span class="o">.</span><span class="n">adds_noise_to_initial_state</span><span class="p">(</span><span class="n">state_name</span><span class="p">):</span>
                         <span class="n">values</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="n">base_values</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
                 <span class="k">else</span><span class="p">:</span>
                     <span class="n">values</span> <span class="o">=</span> <span class="n">base_values</span>
                 <span class="k">if</span> <span class="n">is_rmc</span><span class="p">:</span>
                     <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-                <span class="k">if</span> <span class="p">(</span>
-                    <span class="n">state_name</span> <span class="ow">in</span> <span class="n">augmentation</span><span class="o">.</span><span class="n">noise_std</span>
-                    <span class="ow">and</span> <span class="n">augment_state_values</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-                <span class="p">):</span>
+                <span class="k">if</span> <span class="n">window</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="n">values</span> <span class="o">=</span> <span class="n">_clip_array_to_bounds</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">bounds</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">augment_state_values</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                     <span class="n">custom_values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
                         <span class="n">augment_state_values</span><span class="p">(</span>
                             <span class="n">parent_name</span><span class="o">=</span><span class="n">parent_name</span><span class="p">,</span>
@@ -830,7 +1245,7 @@ overview of what Hybrax can do, see the
                     <span class="n">child</span><span class="p">,</span>
                     <span class="n">state_name</span><span class="p">,</span>
                     <span class="n">replace</span><span class="p">(</span>
-                        <span class="n">series</span><span class="p">,</span>
+                        <span class="n">_state_series</span><span class="p">(</span><span class="n">child</span><span class="p">,</span> <span class="n">state_name</span><span class="p">),</span>
                         <span class="n">times</span><span class="o">=</span><span class="n">times</span><span class="p">,</span>
                         <span class="n">values</span><span class="o">=</span><span class="n">values</span><span class="p">,</span>
                         <span class="n">breaks</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
@@ -839,8 +1254,22 @@ overview of what Hybrax can do, see the
                     <span class="p">),</span>
                 <span class="p">)</span>
 
+            <span class="k">if</span> <span class="n">transform_augmented_child</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">child</span> <span class="o">=</span> <span class="n">_run_child_hook</span><span class="p">(</span>
+                    <span class="n">transform_augmented_child</span><span class="p">,</span>
+                    <span class="n">child</span><span class="o">=</span><span class="n">child</span><span class="p">,</span>
+                    <span class="n">parent</span><span class="o">=</span><span class="n">parent</span><span class="p">,</span>
+                    <span class="n">parent_name</span><span class="o">=</span><span class="n">parent_name</span><span class="p">,</span>
+                    <span class="n">child_name</span><span class="o">=</span><span class="n">child_name</span><span class="p">,</span>
+                    <span class="n">run_config</span><span class="o">=</span><span class="n">run_config</span><span class="p">,</span>
+                <span class="p">)</span>
+            <span class="k">elif</span> <span class="n">window</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">starts_after</span><span class="p">(</span><span class="n">window</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">t0</span><span class="p">)</span> <span class="ow">and</span> <span class="n">child</span><span class="o">.</span><span class="n">constants</span><span class="p">:</span>
+                <span class="n">n_mid_run_children</span> <span class="o">+=</span> <span class="mi">1</span>
+                <span class="n">inherited_constant_names</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">child</span><span class="o">.</span><span class="n">constants</span><span class="p">)</span>
+
             <span class="n">children</span><span class="p">[</span><span class="n">child_name</span><span class="p">]</span> <span class="o">=</span> <span class="n">child</span>
 
+    <span class="n">_log_inherited_constants</span><span class="p">(</span><span class="n">n_mid_run_children</span><span class="p">,</span> <span class="n">inherited_constant_names</span><span class="p">)</span>
     <span class="n">collection</span><span class="o">.</span><span class="n">processes</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">children</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">collection</span></div>
 

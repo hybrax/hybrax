@@ -296,6 +296,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../autoapi/hybrax/format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -335,6 +336,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/preflight/index.html">hybrax.train.preflight</a></li>
@@ -406,8 +408,9 @@ hybrax<span class="w"> </span>train<span class="w"> </span>--resume<span class="
 <p>Before the first step, training resolves six hooks from <code class="docutils literal notranslate"><span class="pre">custom.py</span></code>:
 <code class="docutils literal notranslate"><span class="pre">build_learning_rate</span></code> → <code class="docutils literal notranslate"><span class="pre">build_optimizer</span></code> → <code class="docutils literal notranslate"><span class="pre">estimate_all_scales</span></code> →
 <code class="docutils literal notranslate"><span class="pre">build_reaction_module</span></code> → <code class="docutils literal notranslate"><span class="pre">build_loss_module</span></code>, plus <code class="docutils literal notranslate"><span class="pre">build_solver</span></code>.
-Two more, <code class="docutils literal notranslate"><span class="pre">transform_process_collection</span></code>
-and <code class="docutils literal notranslate"><span class="pre">augment_state_values</span></code>, already ran during <code class="docutils literal notranslate"><span class="pre">prepare</span></code>. See
+Four more, <code class="docutils literal notranslate"><span class="pre">transform_process_collection</span></code>, <code class="docutils literal notranslate"><span class="pre">augment_state_values</span></code>,
+<code class="docutils literal notranslate"><span class="pre">transform_augmented_child</span></code> and <code class="docutils literal notranslate"><span class="pre">transform_augmented_process_collection</span></code>, already ran
+during <code class="docutils literal notranslate"><span class="pre">prepare</span></code>. See
 <a class="reference internal" href="hooks_cheatsheet.html"><span class="std std-doc">Customization</span></a> for the full table, with every signature.</p>
 <p>This page covers <code class="docutils literal notranslate"><span class="pre">build_learning_rate</span></code>, <code class="docutils literal notranslate"><span class="pre">build_optimizer</span></code>, and <code class="docutils literal notranslate"><span class="pre">build_solver</span></code>.
 The other three training hooks have their own pages:
@@ -856,6 +859,9 @@ the previous output before starting fresh.</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">--epochs</span></code> overrides the config</strong>, which is what you want while iterating.</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">batch_size</span></code> greater than the process count</strong> raises rather than clamping.</p></li>
 <li><p><strong>Stateful modules need <code class="docutils literal notranslate"><span class="pre">train.allow_stateful_models:</span> <span class="pre">true</span></code>.</strong></p></li>
+<li><p><strong>Stateful modules cannot train on mid-run window children.</strong> Training raises if a
+selected augmented child starts after its parent (see
+<a class="reference internal" href="prepare.html#window-children"><span class="std std-ref">window children</span></a>).</p></li>
 <li><p><strong>x64 is on globally.</strong> Importing <code class="docutils literal notranslate"><span class="pre">hybrax</span></code> enables JAX double precision.</p></li>
 </ul>
 </section>

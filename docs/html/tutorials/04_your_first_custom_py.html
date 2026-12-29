@@ -296,6 +296,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../autoapi/hybrax/format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -335,6 +336,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/preflight/index.html">hybrax.train.preflight</a></li>
@@ -772,6 +774,7 @@ train hooks default: build_learning_rate, build_optimizer, build_loss_module, bu
 | SCL_modeled_RMCs                   | (3,)   | biomass, glucose, product       |
 | SCL_modeled_PVs                    | (0,)   |                                 |
 | SCL_modeled_V                      | ()     | V_real                          |
+| RAW_modeled_V                      | ()     | V_real                          |
 | SCL_modeled_Inflows_cumulative     | (0,)   |                                 |
 | SCL_modeled_Outflows_cumulative    | (0,)   |                                 |
 | SCL_controlled_Inflows_cumulative  | (0,)   |                                 |
@@ -866,12 +869,12 @@ the mean over the ten seeds. In the table, “worst” is the lowest of these te
 These are fits to the training data, not predictions for new processes.</p>
 <div class="cell tag_remove-input docutils container">
 <div class="cell_output docutils container">
-<img alt="../_images/6e10ce50e689710dc16736ac83c7545894920470e710b91a76e8ea6a6080eee8.png" src="../_images/6e10ce50e689710dc16736ac83c7545894920470e710b91a76e8ea6a6080eee8.png" />
+<img alt="../_images/bfd562eb597fe52fb502e8cd557f63f494b7106df75cbe91340c32f179ebb5e0.png" src="../_images/bfd562eb597fe52fb502e8cd557f63f494b7106df75cbe91340c32f179ebb5e0.png" />
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>target                unit scales       estimated scales
                  mean       worst       mean       worst
-biomass        0.9912      0.9505     0.9961      0.9958
-glucose        0.9973      0.9965     0.9962      0.9950
-product        0.9222      0.6561     0.9986      0.9980
+biomass        0.9956      0.9885     0.9961      0.9958
+glucose        0.9973      0.9971     0.9962      0.9950
+product        0.9505      0.8406     0.9986      0.9980
 </pre></div>
 </div>
 </div>
@@ -927,7 +930,7 @@ To plot your own <code class="docutils literal notranslate"><span class="pre">ru
 <code class="docutils literal notranslate"><span class="pre">forward-config.json</span></code> to <code class="docutils literal notranslate"><span class="pre">[&quot;run_scaled&quot;]</span></code>.</p>
 <div class="cell tag_remove-input docutils container">
 <div class="cell_output docutils container">
-<img alt="../_images/bb34f5b72281157891fb85404a40b4d518d23f3df5d2e3261aa94c10fa552e42.png" src="../_images/bb34f5b72281157891fb85404a40b4d518d23f3df5d2e3261aa94c10fa552e42.png" />
+<img alt="../_images/30a4a086be0c87c388f0ef174935718102c9e205ca71e6090ff1a9c6ced6ec5d.png" src="../_images/30a4a086be0c87c388f0ef174935718102c9e205ca71e6090ff1a9c6ced6ec5d.png" />
 </div>
 </div>
 <p>The plot shows process <code class="docutils literal notranslate"><span class="pre">run_1</span></code>. The left column holds the concentrations and the right

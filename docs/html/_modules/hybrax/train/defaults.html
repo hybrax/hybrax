@@ -295,6 +295,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../../../autoapi/hybrax/format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -334,6 +335,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/preflight/index.html">hybrax.train.preflight</a></li>
@@ -389,13 +391,14 @@ overview of what Hybrax can do, see the
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">operator</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Protocol</span><span class="p">,</span> <span class="n">SupportsIndex</span><span class="p">,</span> <span class="n">cast</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">equinox</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">eqx</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">jax</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">jax.numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jnp</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">BioProcess</span><span class="p">,</span> <span class="n">BioProcessCollection</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">BioProcessCollection</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.mechanistic</span><span class="w"> </span><span class="kn">import</span> <span class="n">RhsOde</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">.model_api</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
@@ -413,31 +416,20 @@ overview of what Hybrax can do, see the
 <span class="kn">from</span><span class="w"> </span><span class="nn">.run_config</span><span class="w"> </span><span class="kn">import</span> <span class="n">RunConfig</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.runtime_context</span><span class="w"> </span><span class="kn">import</span> <span class="n">rhs_ode_from_training_parents</span>
 
+<span class="c1"># Rows of the sample input on which ``check_penalty`` evaluates a penalty.</span>
+<span class="n">PENALTY_PROBE_ROWS</span> <span class="o">=</span> <span class="mi">4</span>
+
 
 <div class="viewcode-block" id="default_transform_process_collection">
 <a class="viewcode-back" href="../../../autoapi/hybrax/train/defaults/index.html#hybrax.train.defaults.default_transform_process_collection">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">default_transform_process_collection</span><span class="p">(</span><span class="n">collection</span><span class="p">,</span> <span class="n">config</span><span class="p">:</span> <span class="n">RunConfig</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Default prep hook for process-collection transformation."""</span>
-    <span class="k">if</span> <span class="n">config</span><span class="o">.</span><span class="n">prepare</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"prepare config section is required"</span><span class="p">)</span>
-    <span class="n">rename_map</span> <span class="o">=</span> <span class="n">config</span><span class="o">.</span><span class="n">prepare</span><span class="o">.</span><span class="n">process_rename_map</span>
-    <span class="k">if</span> <span class="n">rename_map</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">collection</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">rename_map</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">"process_rename_map must be a dict from old name to new name"</span><span class="p">)</span>
+<span class="w">    </span><span class="sd">"""Default ``transform_process_collection`` hook: return the collection unchanged.</span>
 
-    <span class="n">renamed_processes</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">BioProcess</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-    <span class="k">for</span> <span class="n">process_name</span><span class="p">,</span> <span class="n">process</span> <span class="ow">in</span> <span class="n">collection</span><span class="o">.</span><span class="n">processes</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-        <span class="n">new_name</span> <span class="o">=</span> <span class="n">process_name</span>
-        <span class="k">if</span> <span class="n">process_name</span> <span class="ow">in</span> <span class="n">rename_map</span><span class="p">:</span>
-            <span class="n">new_name</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">rename_map</span><span class="p">[</span><span class="n">process_name</span><span class="p">])</span>
-            <span class="k">if</span> <span class="n">process</span><span class="o">.</span><span class="n">metadata</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="n">process</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="n">new_name</span>
-        <span class="k">if</span> <span class="n">new_name</span> <span class="ow">in</span> <span class="n">renamed_processes</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"duplicate renamed process key: </span><span class="si">{</span><span class="n">new_name</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-        <span class="n">renamed_processes</span><span class="p">[</span><span class="n">new_name</span><span class="p">]</span> <span class="o">=</span> <span class="n">process</span>
-
-    <span class="n">collection</span><span class="o">.</span><span class="n">processes</span> <span class="o">=</span> <span class="n">renamed_processes</span>
+<span class="sd">    ``prepare`` applies ``prepare.process_rename_map`` before calling this hook,</span>
+<span class="sd">    so a custom hook that chains to this default sees renamed processes and is</span>
+<span class="sd">    not renamed a second time.</span>
+<span class="sd">    """</span>
+    <span class="k">del</span> <span class="n">config</span>
     <span class="k">return</span> <span class="n">collection</span></div>
 
 
@@ -954,20 +946,81 @@ overview of what Hybrax can do, see the
 
 
 
+<div class="viewcode-block" id="check_penalty">
+<a class="viewcode-back" href="../../../autoapi/hybrax/train/defaults/index.html#hybrax.train.defaults.check_penalty">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">check_penalty</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">penalty</span><span class="p">:</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">probe</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Raise ``ValueError`` unless ``penalty`` can serve as an elementwise loss.</span>
+
+<span class="sd">    Evaluates ``penalty`` and its Jacobian at 0 and at ``probe``, an array with the</span>
+<span class="sd">    layout and sign range of the real inputs. The loss modules set masked cells to 0</span>
+<span class="sd">    before they apply the penalty, so the value and gradient at 0 must not disturb</span>
+<span class="sd">    the loss.</span>
+<span class="sd">    """</span>
+    <span class="n">zeros</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">probe</span><span class="p">)</span>
+    <span class="n">at_zero</span> <span class="o">=</span> <span class="n">penalty</span><span class="p">(</span><span class="n">zeros</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">jnp</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">at_zero</span><span class="p">)</span> <span class="o">!=</span> <span class="n">probe</span><span class="o">.</span><span class="n">shape</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must be elementwise: it maps shape </span><span class="si">{</span><span class="n">probe</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2"> to "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">jnp</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">at_zero</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="n">jnp</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">at_zero</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must be 0 at 0"</span><span class="p">)</span>
+    <span class="n">at_probe</span> <span class="o">=</span> <span class="n">penalty</span><span class="p">(</span><span class="n">probe</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">jnp</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">at_probe</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">at_probe</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">)):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must be finite and nonnegative"</span><span class="p">)</span>
+    <span class="n">jacobian</span> <span class="o">=</span> <span class="n">jax</span><span class="o">.</span><span class="n">jacrev</span><span class="p">(</span><span class="n">penalty</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">jnp</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">jacobian</span><span class="p">(</span><span class="n">zeros</span><span class="p">))):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must have a finite gradient at 0"</span><span class="p">)</span>
+    <span class="n">probe_jacobian</span> <span class="o">=</span> <span class="n">jacobian</span><span class="p">(</span><span class="n">probe</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">probe</span><span class="o">.</span><span class="n">size</span><span class="p">,</span> <span class="n">probe</span><span class="o">.</span><span class="n">size</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">jnp</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">probe_jacobian</span><span class="p">)):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must have finite gradients"</span><span class="p">)</span>
+    <span class="c1"># Each output cell may depend only on its own input cell.</span>
+    <span class="k">if</span> <span class="n">jnp</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">probe_jacobian</span><span class="p">[</span><span class="o">~</span><span class="n">jnp</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="n">probe</span><span class="o">.</span><span class="n">size</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)]</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must be elementwise: it mixes cells"</span><span class="p">)</span></div>
+
+
+
 <div class="viewcode-block" id="DefaultLossModule">
 <a class="viewcode-back" href="../../../autoapi/hybrax/train/defaults/index.html#hybrax.train.defaults.DefaultLossModule">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">DefaultLossModule</span><span class="p">(</span><span class="n">UserLossModule</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Per-target SCL-space measurement loss — the default when no loss hook.</span>
 
-<span class="sd">    Emits one named term per measured target (named after the target). Override</span>
-<span class="sd">    ``residual_reduction`` to swap the per-target reduction (MSE → MAE / Huber).</span>
+<span class="sd">    Emits one named term per measured target (named after the target): ``penalty``</span>
+<span class="sd">    of every measured residual, averaged per target. The default is MSE; pass</span>
+<span class="sd">    another elementwise function for other losses::</span>
+
+<span class="sd">        DefaultLossModule(target_names=target_names, penalty=jnp.abs)  # MAE</span>
+<span class="sd">        DefaultLossModule(  # Huber</span>
+<span class="sd">            target_names=target_names,</span>
+<span class="sd">            penalty=functools.partial(optax.huber_loss, delta=0.5),</span>
+<span class="sd">        )</span>
+
+<span class="sd">    Override ``residual_reduction`` for a loss that is not a per-target mean of</span>
+<span class="sd">    cell penalties, such as RMSE. The initial-time row ``t0`` is excluded from</span>
+<span class="sd">    every term (see ``__call__``).</span>
 <span class="sd">    """</span>
 
     <span class="n">target_names</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="n">eqx</span><span class="o">.</span><span class="n">field</span><span class="p">(</span><span class="n">static</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">penalty</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">jax</span><span class="o">.</span><span class="n">Array</span><span class="p">],</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span><span class="p">]</span> <span class="o">=</span> <span class="n">eqx</span><span class="o">.</span><span class="n">field</span><span class="p">(</span><span class="n">static</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">target_names</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">"""Store the measured target names each become one loss term for."""</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">target_names</span><span class="p">,</span> <span class="n">penalty</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">square</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Store the target names and the penalty.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            target_names: Measured target names; each becomes one loss term.</span>
+<span class="sd">            penalty: Elementwise JAX function applied to the</span>
+<span class="sd">                ``(n_meas, n_target)`` SCL residuals. It must be 0 at 0, never</span>
+<span class="sd">                negative, and have finite values and gradients.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            ValueError: If ``penalty`` breaks one of these rules on a sample input.</span>
+<span class="sd">        """</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">target_names</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">target_names</span><span class="p">)</span>
+        <span class="n">probe_shape</span> <span class="o">=</span> <span class="p">(</span><span class="n">PENALTY_PROBE_ROWS</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">target_names</span><span class="p">))</span>
+        <span class="n">check_penalty</span><span class="p">(</span>
+            <span class="s2">"penalty"</span><span class="p">,</span> <span class="n">penalty</span><span class="p">,</span> <span class="n">jax</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">jax</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">key</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span> <span class="n">probe_shape</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">penalty</span> <span class="o">=</span> <span class="n">penalty</span>
 
 <div class="viewcode-block" id="DefaultLossModule.loss_names">
 <a class="viewcode-back" href="../../../autoapi/hybrax/train/defaults/index.html#hybrax.train.defaults.DefaultLossModule.loss_names">[docs]</a>
@@ -980,24 +1033,32 @@ overview of what Hybrax can do, see the
 <div class="viewcode-block" id="DefaultLossModule.residual_reduction">
 <a class="viewcode-back" href="../../../autoapi/hybrax/train/defaults/index.html#hybrax.train.defaults.DefaultLossModule.residual_reduction">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">residual_reduction</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">residual</span><span class="p">,</span> <span class="n">mask</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">"""Per-column reduction of the masked residual; default mean-squared.</span>
+<span class="w">        </span><span class="sd">"""Per-column mean of ``penalty`` over the active cells.</span>
 
 <span class="sd">        ``residual`` / ``mask`` are ``(n_meas, n_target)``; returns</span>
 <span class="sd">        ``(n_target,)``. Each column is normalised by its own active-cell count</span>
 <span class="sd">        so sparsely-measured targets are not diluted by padding rows.</span>
 <span class="sd">        """</span>
-        <span class="n">sq</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">square</span><span class="p">(</span><span class="n">residual</span><span class="p">)</span>
-        <span class="n">masked</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">mask</span><span class="p">,</span> <span class="n">sq</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+        <span class="c1"># Mask before the penalty: where() after it would still pass on a NaN</span>
+        <span class="c1"># gradient from an unmeasured cell. The penalty of a masked cell is 0.</span>
+        <span class="n">penalties</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">penalty</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">mask</span><span class="p">,</span> <span class="n">residual</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">))</span>
         <span class="n">n_active</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">mask</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span> <span class="mi">1</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">jnp</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">masked</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="o">/</span> <span class="n">n_active</span></div>
+        <span class="k">return</span> <span class="n">jnp</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">penalties</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="o">/</span> <span class="n">n_active</span></div>
 
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">inputs</span><span class="p">:</span> <span class="n">LossInputs</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">LossOutputs</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Per-target masked SCL residual, reduced via :meth:`residual_reduction`."""</span>
+<span class="w">        </span><span class="sd">"""Per-target masked SCL residual, reduced via :meth:`residual_reduction`.</span>
+
+<span class="sd">        Row 0 is the solve's initial time ``t0``. Its measured values seed</span>
+<span class="sd">        ``y0`` and the solve reports ``y0`` there, so the row carries no</span>
+<span class="sd">        gradient. It is dropped from the mask handed to</span>
+<span class="sd">        :meth:`residual_reduction`, so it does not dilute the per-target mean.</span>
+<span class="sd">        """</span>
         <span class="n">residual</span> <span class="o">=</span> <span class="n">inputs</span><span class="o">.</span><span class="n">SCL_target_pred</span> <span class="o">-</span> <span class="n">jnp</span><span class="o">.</span><span class="n">where</span><span class="p">(</span>
             <span class="n">inputs</span><span class="o">.</span><span class="n">mask_measured</span><span class="p">,</span> <span class="n">inputs</span><span class="o">.</span><span class="n">SCL_target_measured</span><span class="p">,</span> <span class="mf">0.0</span>
         <span class="p">)</span>
-        <span class="n">per_target</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">residual_reduction</span><span class="p">(</span><span class="n">residual</span><span class="p">,</span> <span class="n">inputs</span><span class="o">.</span><span class="n">mask_measured</span><span class="p">)</span>
+        <span class="n">mask</span> <span class="o">=</span> <span class="n">inputs</span><span class="o">.</span><span class="n">mask_measured</span><span class="o">.</span><span class="n">at</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
+        <span class="n">per_target</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">residual_reduction</span><span class="p">(</span><span class="n">residual</span><span class="p">,</span> <span class="n">mask</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">LossOutputs</span><span class="p">(</span>
             <span class="n">named_losses</span><span class="o">=</span><span class="p">{</span>
                 <span class="n">name</span><span class="p">:</span> <span class="n">per_target</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">target_names</span><span class="p">)</span>

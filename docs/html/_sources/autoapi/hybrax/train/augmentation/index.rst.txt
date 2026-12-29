@@ -9,11 +9,22 @@ hybrax.train.augmentation
    :class:`~hybrax.train.run_config.AugmentationConfig`.
 
    Resamples each real (parent) process's fitted state splines onto a new,
-   randomly jittered time grid, optionally adds Gaussian noise, and stores the
-   result as new :class:`~hybrax.format.dataclasses.AugmentedBioProcess` entries
-   in the collection. See ``AugmentationConfig`` for the full parameter
-   semantics (seed, grid spacing, noise, initial-value handling).
+   randomly jittered time grid, or keeps its real measurement times, optionally
+   adds Gaussian noise, and stores the result as new
+   :class:`~hybrax.format.dataclasses.AugmentedBioProcess` entries in the
+   collection. A child can cover only a window of its parent's run; it is then
+   cut from the parent with :func:`hybrax.format.crop_process`. See
+   ``AugmentationConfig`` for the full parameter semantics (seed, points,
+   windows, grid spacing, noise, initial-state handling).
 
+
+
+Attributes
+----------
+
+.. autoapisummary::
+
+   hybrax.train.augmentation.logger
 
 
 Functions
@@ -22,46 +33,91 @@ Functions
 .. autoapisummary::
 
    hybrax.train.augmentation.augment_process_collection
+   hybrax.train.augmentation.modeled_state_names
+   hybrax.train.augmentation.noise_sigma
+   hybrax.train.augmentation.starts_after
+   hybrax.train.augmentation.state_unit
 
 
 Module Contents
 ---------------
 
-.. py:function:: augment_process_collection(collection, run_config, augment_state_values = None)
+.. py:function:: augment_process_collection(collection, run_config, augment_state_values = None, transform_augmented_child = None)
 
    Generate augmented children for every parent process and add them to
    ``collection``.
 
    No-op (returns ``collection`` unchanged) when ``run_config.prepare.augmentation``
-   is unset. Otherwise, for each real (non-augmented) process, generates
-   ``augmentation.n_children_per_process`` synthetic children: each gets its
-   own randomly jittered time grid, and every modeled state named in
-   ``augmentation.noise_std`` is resampled from the parent's fitted spline
-   onto that grid with Gaussian noise added. Other modeled states with fitted
-   splines are resampled onto the child's grid without noise; other states are
-   copied from the parent unchanged. Resampled reactor-medium values are
-   clipped to be non-negative before the optional custom hook, whose results
-   are not clipped again. Mutates `collection.processes` in place with
-   the new children and also returns ``collection``.
+   is unset. Otherwise, for each real (non-augmented) process, generates the
+   synthetic children ``augmentation.children`` sets for it. With
+   ``points="spline"``, each child gets its own randomly jittered time grid,
+   and every modeled state with a fitted spline is resampled from it onto
+   that grid. With ``points="measurements"``, each child keeps the parent's
+   measurements in its window. These values get Gaussian noise with the levels
+   of ``augmentation.noise_std``; the remaining modeled states are copied from
+   the parent unchanged. A child with a window shorter than the parent's run is
+   cut from the parent with :func:`hybrax.format.crop_process` before its state
+   values are set. Reactor-medium values are clipped to be non-negative before
+   the optional custom hook, whose results are not clipped again.
+   Mutates `collection.processes` in place with the new children and also
+   returns ``collection``.
 
    :param collection: Parent process collection to augment; every non-augmented
                       process in it is a candidate parent.
    :param run_config: Run configuration; only ``run_config.prepare.augmentation``
                       is read.
    :param augment_state_values: Optional ``augment_state_values`` custom hook.
-                                When given, called once per augmented state per child to override
-                                the noised values before they are stored; must return an array of
-                                the same shape with only finite values.
+                                When given, called once per child for every state whose values
+                                augmentation sets, also those without noise, to override the values
+                                before they are stored; must return an array of the same shape with
+                                only finite values.
+   :param transform_augmented_child: Optional ``transform_augmented_child`` custom
+                                     hook. When given, called once per generated child — full-run,
+                                     window and measurement children alike — after every state value is
+                                     set and before the child enters the collection; must return the
+                                     child (an ``AugmentedBioProcess`` with the same ``parent_process``).
 
    :returns: ``collection``, with the generated children added.
 
-   :raises ValueError: If a generated child name collides with an existing
-       process, a requested state cannot be augmented (controlled PV,
-       unmodeled, or spline-less), the degenerate case ``t0 == t_end``,
-       the requested grid spacing cannot be represented, no acceptable
-       child grid is found within the attempt limit, a `measured` initial
-       value has no observation at the process start, or a custom
+   :raises ValueError: If ``augmentation.children`` names a process that is not a
+       parent, a generated child name collides with an existing
+       process, the noise settings name a state that is not modeled, do
+       not cover every state or apply one additive level to different
+       units, a noised state is constant or lacks a spline it needs, a
+       modeled state has no value where a child can start, the
+       degenerate case ``t0 == t_end``, the
+       requested grid spacing cannot be represented, no acceptable
+       child grid is found within the attempt limit, no measurement
+       window can start (``points="measurements"``), a custom
        ``augment_state_values`` hook returns a mismatched shape or
-       non-finite values.
+       non-finite values, or a custom ``transform_augmented_child`` hook
+       returns a child of another parent.
+   :raises TypeError: If a custom ``transform_augmented_child`` hook does not
+       return an ``AugmentedBioProcess``.
 
+
+.. py:function:: modeled_state_names(process)
+
+   Return the process's modeled states, which are the ones noise can cover.
+
+
+.. py:function:: noise_sigma(noise_std, state_name, values)
+
+   Return the standard deviation of a state's noise at each of its ``values``.
+
+
+.. py:function:: starts_after(child_start, parent_start)
+
+   Whether a child really starts later than its parent's run.
+
+   The single definition of a mid-run child, shared by this module's INFO
+   notice and the training/evaluation guard in ``harness.py``: a start within
+   ``_TIME_ATOL`` of the parent's is the parent's start, not a window into the
+   run. Measurement timestamps a few ULP off a process's ``time_axis.start``
+   are ordinary, and a child cut at one of them has no history to miss.
+
+
+.. py:function:: state_unit(process, state_name)
+
+.. py:data:: logger
 

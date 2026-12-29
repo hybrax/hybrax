@@ -46,17 +46,20 @@ Module Contents
    Run the full ``prepare`` pipeline and write ``output_dir/prepared.json``.
 
    Loads the raw collection at ``config.prepare.raw_input``, validates it,
-   applies the ``transform_process_collection`` hook (default: identity),
-   generates augmented children via
-   :func:`~hybrax.train.augmentation.augment_process_collection`,
-   re-validates the result under strict training semantics, extracts and
-   validates each process's control sources, and assembles the
-   `hybrax.train` metadata block (provenance, semantics diffs vs. the raw
-   input, per-process control names, a stable ``content_hash``). Writes the
-   prepared collection to ``prepared.json``, a standalone
-   ``prepare_config.json`` record of the run, and (unless disabled) a
-   per-process control diagnostics plot and, if augmentation ran, an
-   augmentation preview plot.
+   applies ``prepare.process_rename_map``, then the
+   ``transform_process_collection`` hook (default: no-op), generates
+   augmented children via
+   :func:`~hybrax.train.augmentation.augment_process_collection` (passing the
+   optional per-child ``transform_augmented_child`` hook), applies the
+   optional ``transform_augmented_process_collection`` hook (whether or not
+   augmentation is configured), re-validates the result under strict
+   training semantics, extracts and validates each process's control sources,
+   and assembles the `hybrax.train` metadata block (provenance, semantics
+   diffs vs. the raw input, per-process control names, a stable
+   ``content_hash``). Writes the prepared collection to ``prepared.json``, a
+   standalone ``prepare_config.json`` record of the run, and (unless
+   disabled) a per-process control diagnostics plot and, if augmentation ran
+   and children remain, an augmentation preview plot.
 
    :param loaded_config: A :func:`~hybrax.train.run_config.load_prepare_config`
                          result; ``loaded_config.config.prepare`` must be set.
@@ -68,10 +71,14 @@ Module Contents
    :returns: The prepared :class:`~hybrax.format.dataclasses.BioProcessCollection`
              (the same object written to ``prepared.json``).
 
-   :raises ValueError: If ``loaded_config.config.prepare`` is unset, a
-       transform/augmentation hook produces an ambiguous rename, or the
-       prepared collection fails required-control or augmented-parent
-       validation.
+   :raises ValueError: If ``loaded_config.config.prepare`` is unset, the rename
+       map or a transform/augmentation hook produces a duplicate or
+       ambiguous rename, or the prepared collection fails
+       required-control or augmented-parent validation.
+   :raises TypeError: If ``transform_process_collection`` or
+       ``transform_augmented_process_collection`` does not return a
+       ``BioProcessCollection``, or ``transform_augmented_child`` does not
+       return an ``AugmentedBioProcess``.
 
 
 .. py:data:: logger

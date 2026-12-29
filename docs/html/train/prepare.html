@@ -296,6 +296,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../autoapi/hybrax/format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -335,6 +336,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/preflight/index.html">hybrax.train.preflight</a></li>
@@ -406,8 +408,9 @@ dataset</em> rather than <em>the model</em>:</p>
 <ul class="simple">
 <li><p><strong>validation</strong> of the raw dataset, and again after the hooks below, under the stricter
 training rules;</p></li>
-<li><p>your <strong>preparation hooks</strong>: <code class="docutils literal notranslate"><span class="pre">transform_process_collection</span></code> and, if configured,
-augmentation;</p></li>
+<li><p>your <strong>preparation hooks</strong>: <code class="docutils literal notranslate"><span class="pre">transform_process_collection</span></code>, then, if configured,
+augmentation with <code class="docutils literal notranslate"><span class="pre">transform_augmented_child</span></code>, then
+<code class="docutils literal notranslate"><span class="pre">transform_augmented_process_collection</span></code>;</p></li>
 <li><p>the <strong>controls</strong>: which inflows, outflows and process variables drive each process,
 checked against <code class="docutils literal notranslate"><span class="pre">prepare.required_control_names</span></code> and, by default, across processes;</p></li>
 <li><p><strong>provenance</strong>: input and <code class="docutils literal notranslate"><span class="pre">custom.py</span></code> hashes, package versions and a content hash.</p></li>
@@ -425,7 +428,7 @@ comparisons between them meaningful.</p>
 ├── prepare_config.json               exactly what produced it
 ├── prepare_diagnostics/              if prepare.diagnostics (default) and controls exist
 │   └── &lt;process&gt;_controls.png        how each control was interpreted
-└── augmented-data.png                only if augmentation is configured
+└── augmented-data.png                only if augmentation produced children
 </pre></div>
 </div>
 <p>Each process with at least one control gets a diagnostics PNG. If drawing the control
@@ -457,11 +460,17 @@ spline in <code class="docutils literal notranslate"><span class="pre">transform
 </section>
 <section id="hook-transform-process-collection">
 <h2>Hook: <code class="docutils literal notranslate"><span class="pre">transform_process_collection</span></code><a class="headerlink" href="#hook-transform-process-collection" title="Link to this heading">¶</a></h2>
-<p><strong>Fires:</strong> during prepare, on the loaded collection, before anything is derived.
+<p><strong>Fires:</strong> during prepare, on the loaded collection after <code class="docutils literal notranslate"><span class="pre">prepare.process_rename_map</span></code>
+is applied, before anything is derived.
 <strong>Signature:</strong> <code class="docutils literal notranslate"><span class="pre">(collection,</span> <span class="pre">config)</span> <span class="pre">-&gt;</span> <span class="pre">collection</span></code>
-<strong>Default:</strong> applies <code class="docutils literal notranslate"><span class="pre">prepare.process_rename_map</span></code>.</p>
-<p>This is the hook for “my dataset needs one adjustment before it is usable”. It is the
-last point at which you can change the <em>data</em>; everything after it is derived.</p>
+<strong>Default:</strong> returns the collection unchanged.</p>
+<p>The hook sees the renamed process names. Do not rename the processes in
+<code class="docutils literal notranslate"><span class="pre">process_rename_map</span></code> again in the hook.</p>
+<p>This is the hook for “my dataset needs one adjustment before it is usable”. Augmentation
+works from what it returns. To change augmented children too, use
+<a class="reference internal" href="#hook-transform-augmented-child"><code class="docutils literal notranslate"><span class="pre">transform_augmented_child</span></code></a> for one child at a time or
+<a class="reference internal" href="#hook-transform-augmented-process-collection"><code class="docutils literal notranslate"><span class="pre">transform_augmented_process_collection</span></code></a>
+for the finished collection.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">transform_process_collection</span><span class="p">(</span><span class="n">collection</span><span class="p">,</span> <span class="n">config</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Drop the first hour of every run: the inoculation transient."""</span>
     <span class="k">del</span> <span class="n">config</span>
@@ -502,6 +511,94 @@ the fix for the pseudobatch performance cliff described in
 <p><strong>Trimming events outside the time axis.</strong> An event recorded at or after <code class="docutils literal notranslate"><span class="pre">time_axis.end</span></code>
 has nowhere to be applied.</p>
 </section>
+<section id="hook-transform-augmented-child">
+<h2>Hook: <code class="docutils literal notranslate"><span class="pre">transform_augmented_child</span></code><a class="headerlink" href="#hook-transform-augmented-child" title="Link to this heading">¶</a></h2>
+<p><strong>Fires:</strong> during prepare, once per generated augmented child, after all of its state
+values are set and before it enters the collection.
+<strong>Signature:</strong> <code class="docutils literal notranslate"><span class="pre">(*,</span> <span class="pre">child,</span> <span class="pre">parent,</span> <span class="pre">config)</span> <span class="pre">-&gt;</span> <span class="pre">child</span></code>
+<strong>Default:</strong> none; children are used as augmentation built them.</p>
+<p>Every child goes through it — full-run children, <a class="reference internal" href="#window-children">window children</a> and
+<code class="docutils literal notranslate"><span class="pre">points:</span> <span class="pre">&quot;measurements&quot;</span></code> children alike — so the hook is the place for anything one child
+needs that depends on where it starts or on the parent it came from. <code class="docutils literal notranslate"><span class="pre">parent</span></code> is the
+parent process itself, for reading: do not change it, or every later child of that parent
+inherits the change. Return the child; it keeps the key and <code class="docutils literal notranslate"><span class="pre">parent_process</span></code> link
+augmentation gave it, and returning a child of another parent is an error.</p>
+<p>The typical use is a <a class="reference internal" href="../format/data_model.html#constants"><span class="std std-ref">constant</span></a> whose value describes
+the run up to the child’s start. <code class="docutils literal notranslate"><span class="pre">hxf.crop_process</span></code> copies constants unchanged, so a
+window child would otherwise carry its parent’s value:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">transform_augmented_child</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">child</span><span class="p">,</span> <span class="n">parent</span><span class="p">,</span> <span class="n">config</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Carry the generations a batch culture completed before this child starts."""</span>
+    <span class="k">del</span> <span class="n">config</span>
+    <span class="n">biomass</span> <span class="o">=</span> <span class="n">parent</span><span class="o">.</span><span class="n">reactor_medium</span><span class="o">.</span><span class="n">components</span><span class="p">[</span><span class="s2">"biomass"</span><span class="p">]</span><span class="o">.</span><span class="n">concentration</span>
+    <span class="n">start</span> <span class="o">=</span> <span class="n">child</span><span class="o">.</span><span class="n">time_axis</span><span class="o">.</span><span class="n">start</span>
+    <span class="n">grown</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">biomass</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span><span class="n">start</span><span class="p">,</span> <span class="n">side</span><span class="o">=</span><span class="s2">"left"</span><span class="p">))</span> <span class="o">/</span> <span class="nb">float</span><span class="p">(</span>
+        <span class="n">biomass</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span><span class="n">parent</span><span class="o">.</span><span class="n">time_axis</span><span class="o">.</span><span class="n">start</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="c1"># The parent's own value is where its run started, so add to it: a child of</span>
+    <span class="c1"># a parent induced after three generations starts at three plus its own.</span>
+    <span class="n">child</span><span class="o">.</span><span class="n">constants</span><span class="p">[</span><span class="s2">"g0"</span><span class="p">]</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">value</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">parent</span><span class="o">.</span><span class="n">constants</span><span class="p">[</span><span class="s2">"g0"</span><span class="p">]</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">value</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">log2</span><span class="p">(</span><span class="n">grown</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">child</span>
+</pre></div>
+</div>
+<p>That doubling argument holds for a batch culture with no sampling and no feed. Once
+volume changes, biomass concentration no longer tracks growth — a feed dilutes it and a
+sample does not — so a fed-batch run needs the dilution-corrected amount instead, for
+example from <code class="docutils literal notranslate"><span class="pre">pseudobatch_concentration</span></code> or the accumulated dilution factor of
+<code class="docutils literal notranslate"><span class="pre">hybrax.format.splines.build_pseudobatch_transform</span></code>.</p>
+<p>Prepare logs one <code class="docutils literal notranslate"><span class="pre">INFO</span></code> line per run when children really start after their parent and no
+hook is defined, naming the constants they inherit unchanged. A constant that does not
+depend on the start — a setpoint, an inoculum property — needs nothing; the line is there
+because the ones that do depend on it are silent otherwise.</p>
+<p>For changes that need the whole collection, or that also apply to parents, use
+<a class="reference internal" href="#hook-transform-augmented-process-collection"><code class="docutils literal notranslate"><span class="pre">transform_augmented_process_collection</span></code></a>,
+which runs after every child has passed through this hook.</p>
+</section>
+<section id="hook-transform-augmented-process-collection">
+<h2>Hook: <code class="docutils literal notranslate"><span class="pre">transform_augmented_process_collection</span></code><a class="headerlink" href="#hook-transform-augmented-process-collection" title="Link to this heading">¶</a></h2>
+<p><strong>Fires:</strong> during prepare, after augmentation and before the prepared collection is
+validated.
+It runs whenever <code class="docutils literal notranslate"><span class="pre">custom.py</span></code> defines it, also without <code class="docutils literal notranslate"><span class="pre">prepare.augmentation</span></code>.
+<strong>Signature:</strong> <code class="docutils literal notranslate"><span class="pre">(collection,</span> <span class="pre">config)</span> <span class="pre">-&gt;</span> <span class="pre">collection</span></code>
+<strong>Default:</strong> none; the collection is used as augmentation left it.</p>
+<p>Use it for anything that depends on the augmented children, such as a value computed
+from where a <a class="reference internal" href="#window-children">window child</a> starts. Children are
+<code class="docutils literal notranslate"><span class="pre">AugmentedBioProcess</span></code> instances with a <code class="docutils literal notranslate"><span class="pre">parent_process</span></code> name, and a window child keeps
+absolute time, so <code class="docutils literal notranslate"><span class="pre">process.time_axis.start</span></code> is where its window starts. Because the hook
+also runs without augmentation, one <code class="docutils literal notranslate"><span class="pre">custom.py</span></code> serves augmented and unaugmented
+configs alike.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">AugmentedBioProcess</span><span class="p">,</span> <span class="n">ProcessVariable</span><span class="p">,</span> <span class="n">StaticVariable</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">transform_augmented_process_collection</span><span class="p">(</span><span class="n">collection</span><span class="p">,</span> <span class="n">config</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Give every process a static control: time since its parent started."""</span>
+    <span class="k">del</span> <span class="n">config</span>
+    <span class="k">for</span> <span class="n">process</span> <span class="ow">in</span> <span class="n">collection</span><span class="o">.</span><span class="n">processes</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+        <span class="n">offset</span> <span class="o">=</span> <span class="mf">0.0</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">process</span><span class="p">,</span> <span class="n">AugmentedBioProcess</span><span class="p">):</span>
+            <span class="n">parent</span> <span class="o">=</span> <span class="n">collection</span><span class="o">.</span><span class="n">processes</span><span class="p">[</span><span class="n">process</span><span class="o">.</span><span class="n">parent_process</span><span class="p">]</span>
+            <span class="n">offset</span> <span class="o">=</span> <span class="n">process</span><span class="o">.</span><span class="n">time_axis</span><span class="o">.</span><span class="n">start</span> <span class="o">-</span> <span class="n">parent</span><span class="o">.</span><span class="n">time_axis</span><span class="o">.</span><span class="n">start</span>
+        <span class="n">process</span><span class="o">.</span><span class="n">process_variables</span><span class="p">[</span><span class="s2">"t_offset"</span><span class="p">]</span> <span class="o">=</span> <span class="n">ProcessVariable</span><span class="p">(</span>
+            <span class="n">name</span><span class="o">=</span><span class="s2">"t_offset"</span><span class="p">,</span> <span class="n">unit</span><span class="o">=</span><span class="n">process</span><span class="o">.</span><span class="n">time_axis</span><span class="o">.</span><span class="n">unit</span><span class="p">,</span> <span class="n">is_controlled</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+            <span class="n">values</span><span class="o">=</span><span class="n">StaticVariable</span><span class="p">(</span><span class="n">offset</span><span class="p">),</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">collection</span>
+</pre></div>
+</div>
+<p>Everything after it checks its result as it checks augmentation’s: the training
+validation, the <code class="docutils literal notranslate"><span class="pre">parent_process</span></code> references and the controls. Every process needs the
+same process variables, so give parents the new control too, as above; this holds even
+with <code class="docutils literal notranslate"><span class="pre">require_consistent_controls</span></code> off. The augmentation preview plot shows the
+collection the hook returns, one row per parent with children, and is skipped if the
+hook removes every child. In <code class="docutils literal notranslate"><span class="pre">semantics_provenance</span></code>, changes the hook makes to a
+process’s reactor or feed components are attributed to
+<code class="docutils literal notranslate"><span class="pre">transform_augmented_process_collection</span></code>; a process it adds, or renames, counts as
+created by it.</p>
+</section>
 <section id="targets">
 <h2>Targets<a class="headerlink" href="#targets" title="Link to this heading">¶</a></h2>
 <p>A target is a measured quantity the loss is computed against. Which measurements qualify
@@ -531,8 +628,162 @@ noise) to enlarge a small dataset. Children are named <code class="docutils lite
 <code class="docutils literal notranslate"><span class="pre">parent_process</span></code> reference so cross-validation can keep a parent and its synthetic
 children in the same fold. Without that grouping, an augmented sibling in the training
 set leaks the held-out parent.</p>
-<p>The <code class="docutils literal notranslate"><span class="pre">augment_state_values</span></code> hook lets you control the generated values per state. This is
+<p>The <code class="docutils literal notranslate"><span class="pre">augment_state_values</span></code> hook lets you control the generated values per state. It runs
+for every state whose values augmentation sets, also for those without noise. This is
 advanced; see <a class="reference internal" href="../gallery/index.html"><span class="std std-doc">Gallery</span></a>.</p>
+<section id="children-per-parent">
+<h3>Children per parent<a class="headerlink" href="#children-per-parent" title="Link to this heading">¶</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">children</span></code> (required) says which children each parent gets, as a list of groups. A group
+has <code class="docutils literal notranslate"><span class="pre">n</span></code> children, and an optional <a class="reference internal" href="#window-children"><code class="docutils literal notranslate"><span class="pre">window_fraction</span></code></a> that they share.
+A plain list applies to every parent:</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="nt">"children"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">"n"</span><span class="p">:</span><span class="w"> </span><span class="mi">5</span><span class="p">}]</span>
+</pre></div>
+</div>
+<p>To treat parents differently, map parent names to their own lists. <code class="docutils literal notranslate"><span class="pre">&quot;*&quot;</span></code> stands for all
+other parents:</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="nt">"children"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nt">"*"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">"n"</span><span class="p">:</span><span class="w"> </span><span class="mi">10</span><span class="p">,</span><span class="w"> </span><span class="nt">"window_fraction"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.2</span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="nt">"n"</span><span class="p">:</span><span class="w"> </span><span class="mi">5</span><span class="p">}],</span>
+<span class="w">  </span><span class="nt">"short_run"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">"n"</span><span class="p">:</span><span class="w"> </span><span class="mi">15</span><span class="p">}],</span>
+<span class="w">  </span><span class="nt">"odd_run"</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<p>Here most parents get ten short windows and five full-length children, <code class="docutils literal notranslate"><span class="pre">short_run</span></code> is
+never cropped, and <code class="docutils literal notranslate"><span class="pre">odd_run</span></code> gets no children.</p>
+<ul class="simple">
+<li><p>A named parent uses only its own list; nothing is added from <code class="docutils literal notranslate"><span class="pre">&quot;*&quot;</span></code>.</p></li>
+<li><p>Without <code class="docutils literal notranslate"><span class="pre">&quot;*&quot;</span></code>, parents that are not named get no children.</p></li>
+<li><p>Names are the ones after <code class="docutils literal notranslate"><span class="pre">process_rename_map</span></code> and <code class="docutils literal notranslate"><span class="pre">transform_process_collection</span></code>. A
+name that matches no parent is an error.</p></li>
+</ul>
+</section>
+<section id="noise">
+<h3>Noise<a class="headerlink" href="#noise" title="Link to this heading">¶</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">noise_std</span></code> (required) sets the standard deviation of the Gaussian noise on each modeled
+state. It has two parts, and at least one is needed:</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="nt">"noise_std"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nt">"multiplicative"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"*"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.05</span><span class="p">,</span><span class="w"> </span><span class="nt">"product"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.02</span><span class="p">},</span>
+<span class="w">  </span><span class="nt">"additive"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"glycerol"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.1</span><span class="p">}</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">multiplicative</span></code></strong> is a fraction of the value: <code class="docutils literal notranslate"><span class="pre">0.05</span></code> is 5% of it. Values of exactly 0
+stay 0.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">additive</span></code></strong> is absolute, in the state’s own units.</p></li>
+</ul>
+<p>Each part maps state names to levels, and <code class="docutils literal notranslate"><span class="pre">&quot;*&quot;</span></code> stands for every modeled state the part
+does not name. A plain number is short for <code class="docutils literal notranslate"><span class="pre">&quot;*&quot;</span></code> alone, so
+<code class="docutils literal notranslate"><span class="pre">&quot;noise_std&quot;:</span> <span class="pre">{&quot;multiplicative&quot;:</span> <span class="pre">0.05}</span></code> puts 5% noise on everything. A state in both
+parts gets both: the standard deviation is √((multiplicative · value)² + additive²), here
+2% for <code class="docutils literal notranslate"><span class="pre">product</span></code>, and 5% plus a floor of 0.1 for <code class="docutils literal notranslate"><span class="pre">glycerol</span></code>.</p>
+<ul class="simple">
+<li><p><strong>Every modeled state must be covered</strong> by a name or <code class="docutils literal notranslate"><span class="pre">&quot;*&quot;</span></code> in at least one part, so that
+none is left without noise by accident. Use 0 for no noise:
+<code class="docutils literal notranslate"><span class="pre">{&quot;multiplicative&quot;:</span> <span class="pre">{&quot;biomass&quot;:</span> <span class="pre">0.05,</span> <span class="pre">&quot;*&quot;:</span> <span class="pre">0}}</span></code> noises biomass only.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">&quot;*&quot;</span></code> in <code class="docutils literal notranslate"><span class="pre">additive</span></code> needs one unit.</strong> Prepare raises if the states it covers have
+different units, because one absolute number would mean something else for each. Only
+<code class="docutils literal notranslate"><span class="pre">&quot;*&quot;:</span> <span class="pre">0</span></code> is always allowed.</p></li>
+<li><p><strong>A percentage needs a true zero.</strong> Do not use <code class="docutils literal notranslate"><span class="pre">multiplicative</span></code> for a state like pH or a
+temperature in °C.</p></li>
+<li><p><strong>A constant state</strong> (a <code class="docutils literal notranslate"><span class="pre">StaticVariable</span></code>) cannot be noised. If <code class="docutils literal notranslate"><span class="pre">&quot;*&quot;</span></code> covers one, set it
+to 0.</p></li>
+<li><p>With <code class="docutils literal notranslate"><span class="pre">points:</span> <span class="pre">&quot;spline&quot;</span></code>, a noised state needs a fitted spline. With
+<code class="docutils literal notranslate"><span class="pre">points:</span> <span class="pre">&quot;measurements&quot;</span></code>, the noise goes onto the measured values, so it does not.</p></li>
+</ul>
+<p>Reactor-medium values are clipped at 0 after the noise is added.</p>
+</section>
+<section id="window-children">
+<h3>Window children<a class="headerlink" href="#window-children" title="Link to this heading">¶</a></h3>
+<p>By default every child covers its parent’s whole run. A group’s <code class="docutils literal notranslate"><span class="pre">window_fraction</span></code> makes
+its children cover a window of the run instead, so training also sees solves that start
+mid-run from a real state. <code class="docutils literal notranslate"><span class="pre">points</span></code> chooses where the child’s state values come from:</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
+<span class="w">  </span><span class="nt">"seed"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"children"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">"n"</span><span class="p">:</span><span class="w"> </span><span class="mi">15</span><span class="p">,</span><span class="w"> </span><span class="nt">"window_fraction"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"min"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.15</span><span class="p">,</span><span class="w"> </span><span class="nt">"max"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.35</span><span class="p">}}],</span>
+<span class="w">  </span><span class="nt">"points"</span><span class="p">:</span><span class="w"> </span><span class="s2">"measurements"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"noise_std"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"multiplicative"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.05</span><span class="p">}</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">window_fraction</span></code></strong> (default <code class="docutils literal notranslate"><span class="pre">1.0</span></code>) is the window length as a fraction of the
+parent’s duration. It is a number in <code class="docutils literal notranslate"><span class="pre">(0,</span> <span class="pre">1]</span></code>, or a <code class="docutils literal notranslate"><span class="pre">{&quot;min&quot;:</span> <span class="pre">...,</span> <span class="pre">&quot;max&quot;:</span> <span class="pre">...}</span></code> range
+that each child draws its own fraction from uniformly. A range practically never
+draws a full-length child, even with <code class="docutils literal notranslate"><span class="pre">&quot;max&quot;:</span> <span class="pre">1.0</span></code>; add a group without
+<code class="docutils literal notranslate"><span class="pre">window_fraction</span></code> for those.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">points:</span> <span class="pre">&quot;spline&quot;</span></code></strong> (default) resamples the parent’s splines onto
+<code class="docutils literal notranslate"><span class="pre">n_time_points</span></code> jittered points, as without windows. The window start is drawn
+uniformly so that the window fits inside the parent’s time axis. If a grid point
+lands just after a sampling event, the whole window is drawn again.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">points:</span> <span class="pre">&quot;measurements&quot;</span></code></strong> keeps the parent’s real measurement times and values
+in the window, plus noise; leave <code class="docutils literal notranslate"><span class="pre">n_time_points</span></code> unset. The window starts at a
+measurement time at which every noised state is measured, drawn uniformly
+from those up to the first one whose window reaches the last measurement, so no
+child is a short stub at the end of the run. If one state is sampled rarely, this
+leaves few starts; set its noise to 0 to lift the limit. If no measurement falls in
+the window after its start, the window reaches to the next one. A modeled state not
+measured at the window start gets its spline value there.</p></li>
+</ul>
+<p>A child shorter than its parent is cut from it with
+<a class="reference internal" href="../format/volume_feeds_events.html#cropping-a-process-to-a-window"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">hxf.crop_process</span></code></span></a>:
+it keeps absolute time and the parent’s feeds, events and controls on the window, and
+starts from the parent’s volume at the window start.</p>
+<p>Windows have a few requirements:</p>
+<ul class="simple">
+<li><p>A child needs a value for every modeled state at its start. With <code class="docutils literal notranslate"><span class="pre">points:</span> <span class="pre">&quot;spline&quot;</span></code>,
+every modeled state of a parent with window children therefore needs a fitted spline,
+also those without noise. With <code class="docutils literal notranslate"><span class="pre">points:</span> <span class="pre">&quot;measurements&quot;</span></code>, a state needs one only if it is
+not measured at every time where a child can start. Constant states need none.</p></li>
+<li><p>A stateful reaction module (<code class="docutils literal notranslate"><span class="pre">n_latent</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>) cannot train on children that start
+after their parent unless its <code class="docutils literal notranslate"><span class="pre">initial_latent</span></code> is marked with
+<code class="docutils literal notranslate"><span class="pre">&#64;supports_mid_run_latent</span></code>: otherwise their latent state would start from the default
+zeros, without the history before the window. Training, holdout evaluation and forward
+evaluation raise when such a child is among the processes they solve.</p></li>
+</ul>
+</section>
+<section id="initial-state">
+<h3>Initial state<a class="headerlink" href="#initial-state" title="Link to this heading">¶</a></h3>
+<p>A child’s solve starts from its state values at its first time point.
+<code class="docutils literal notranslate"><span class="pre">add_noise_to_initial_state</span></code> decides whether the noised states are noised there too:</p>
+<ul class="simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">true</span></code></strong> (default): the value is noised like every other point of the child, so
+training sees solves that start from imprecise values, as measured ones are.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">false</span></code></strong>: the value comes from the trajectory <code class="docutils literal notranslate"><span class="pre">points</span></code> chose, without noise. That is
+the parent’s spline value with <code class="docutils literal notranslate"><span class="pre">points:</span> <span class="pre">&quot;spline&quot;</span></code>, and the parent’s measurement with
+<code class="docutils literal notranslate"><span class="pre">points:</span> <span class="pre">&quot;measurements&quot;</span></code>.</p></li>
+</ul>
+<p>Set it per state with a mapping, for example <code class="docutils literal notranslate"><span class="pre">{&quot;*&quot;:</span> <span class="pre">true,</span> <span class="pre">&quot;biomass&quot;:</span> <span class="pre">false}</span></code>. The mapping
+must cover every noised state, by name or with <code class="docutils literal notranslate"><span class="pre">&quot;*&quot;</span></code>.</p>
+<p>Noise at the start shifts the whole solve. Compare additive noise with the start values,
+above all for biomass, which often starts low: noise of similar size changes the inoculum
+by a large factor, or clips it to zero so that nothing grows. Multiplicative noise avoids
+that. Additive noise also pushes some starts that are truly 0, such as product, above 0;
+use multiplicative noise only for such a state, or set <code class="docutils literal notranslate"><span class="pre">false</span></code> for it.</p>
+<p>A smoothing spline need not pass through the measurement at the start of the run, and
+before a state’s first measurement it is extrapolated, which prepare warns about. The
+spline of a parent that <code class="docutils literal notranslate"><span class="pre">hxf.crop_process</span></code> cut at a bolus starts at the value after the
+bolus, although the solve still applies the bolus there. To start from another value,
+such as the raw measurement, set it in
+<a class="reference internal" href="#hook-transform-augmented-child"><code class="docutils literal notranslate"><span class="pre">transform_augmented_child</span></code></a>:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">replace</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">transform_augmented_child</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">child</span><span class="p">,</span> <span class="n">parent</span><span class="p">,</span> <span class="n">config</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Start children that begin with their parent from its first measurement."""</span>
+    <span class="k">del</span> <span class="n">config</span>
+    <span class="k">if</span> <span class="n">child</span><span class="o">.</span><span class="n">time_axis</span><span class="o">.</span><span class="n">start</span> <span class="o">==</span> <span class="n">parent</span><span class="o">.</span><span class="n">time_axis</span><span class="o">.</span><span class="n">start</span><span class="p">:</span>
+        <span class="n">measured</span> <span class="o">=</span> <span class="n">parent</span><span class="o">.</span><span class="n">reactor_medium</span><span class="o">.</span><span class="n">components</span><span class="p">[</span><span class="s2">"biomass"</span><span class="p">]</span><span class="o">.</span><span class="n">concentration</span>
+        <span class="k">assert</span> <span class="n">measured</span><span class="o">.</span><span class="n">times</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="n">parent</span><span class="o">.</span><span class="n">time_axis</span><span class="o">.</span><span class="n">start</span>
+        <span class="n">biomass</span> <span class="o">=</span> <span class="n">child</span><span class="o">.</span><span class="n">reactor_medium</span><span class="o">.</span><span class="n">components</span><span class="p">[</span><span class="s2">"biomass"</span><span class="p">]</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">biomass</span><span class="o">.</span><span class="n">concentration</span><span class="o">.</span><span class="n">values</span><span class="p">)</span>
+        <span class="n">values</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="n">measured</span><span class="o">.</span><span class="n">values</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">biomass</span><span class="o">.</span><span class="n">concentration</span> <span class="o">=</span> <span class="n">replace</span><span class="p">(</span><span class="n">biomass</span><span class="o">.</span><span class="n">concentration</span><span class="p">,</span> <span class="n">values</span><span class="o">=</span><span class="n">values</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">child</span>
+</pre></div>
+</div>
+</section>
 </section>
 <section id="gotchas">
 <h2>Gotchas<a class="headerlink" href="#gotchas" title="Link to this heading">¶</a></h2>
@@ -542,8 +793,10 @@ advanced; see <a class="reference internal" href="../gallery/index.html"><span c
 there, before writing fresh output. There is no partial or selective overwrite.</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">--output-dir</span></code> is optional.</strong> It overrides <code class="docutils literal notranslate"><span class="pre">output.dir</span></code> from the config, which itself
 falls back to the literal <code class="docutils literal notranslate"><span class="pre">output/</span></code> if neither is set.</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">transform_process_collection</span></code> must return the collection.</strong> Mutating in place and
-returning <code class="docutils literal notranslate"><span class="pre">None</span></code> gives you a <code class="docutils literal notranslate"><span class="pre">None</span></code> collection downstream.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">transform_process_collection</span></code> and <code class="docutils literal notranslate"><span class="pre">transform_augmented_process_collection</span></code> must
+return the collection.</strong> Returning anything else, such as <code class="docutils literal notranslate"><span class="pre">None</span></code> after changing it in
+place, raises <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>. The same holds for <code class="docutils literal notranslate"><span class="pre">transform_augmented_child</span></code> and its
+child.</p></li>
 <li><p><strong>Prepare is where bad volume descriptions become visible</strong>: via the diagnostic plots,
 not via an error. Look at them.</p></li>
 <li><p><strong>Programmatic prepare takes a loaded config, not a path</strong>: call <code class="docutils literal notranslate"><span class="pre">load_prepare_config</span></code>
@@ -621,8 +874,16 @@ first, then <code class="docutils literal notranslate"><span class="pre">prepare
 <li><a class="reference internal" href="#what-it-writes">What it writes</a></li>
 <li><a class="reference internal" href="#configuration">Configuration</a></li>
 <li><a class="reference internal" href="#hook-transform-process-collection">Hook: <code class="docutils literal notranslate"><span class="pre">transform_process_collection</span></code></a></li>
+<li><a class="reference internal" href="#hook-transform-augmented-child">Hook: <code class="docutils literal notranslate"><span class="pre">transform_augmented_child</span></code></a></li>
+<li><a class="reference internal" href="#hook-transform-augmented-process-collection">Hook: <code class="docutils literal notranslate"><span class="pre">transform_augmented_process_collection</span></code></a></li>
 <li><a class="reference internal" href="#targets">Targets</a></li>
-<li><a class="reference internal" href="#augmentation">Augmentation</a></li>
+<li><a class="reference internal" href="#augmentation">Augmentation</a><ul>
+<li><a class="reference internal" href="#children-per-parent">Children per parent</a></li>
+<li><a class="reference internal" href="#noise">Noise</a></li>
+<li><a class="reference internal" href="#window-children">Window children</a></li>
+<li><a class="reference internal" href="#initial-state">Initial state</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#gotchas">Gotchas</a></li>
 <li><a class="reference internal" href="#see-also">See also</a></li>
 </ul>

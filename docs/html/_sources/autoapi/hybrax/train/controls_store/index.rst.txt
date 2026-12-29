@@ -53,6 +53,7 @@ Functions
 .. autoapisummary::
 
    hybrax.train.controls_store.derive_control_partition
+   hybrax.train.controls_store.split_linear_columns
 
 
 Module Contents
@@ -254,7 +255,7 @@ Module Contents
    process) or `BatchControls` (batched training).
 
 
-   .. py:method:: from_collection(collection)
+   .. py:method:: from_collection(collection, *, measured_times_by_process = None)
       :classmethod:
 
 
@@ -283,7 +284,7 @@ Module Contents
 
 
 
-   .. py:method:: select_processes(process_names, collection, *, modeled_rmc_names = None)
+   .. py:method:: select_processes(process_names, collection, *, modeled_rmc_names = None, measured_times_by_process = None)
 
       Return a closed row-selected store without rebuilding controls.
 
@@ -640,6 +641,15 @@ Module Contents
 
    Used at the runtime-artifact trust boundary to check a stored split against its
    parent collection, because `ControlsStore.__post_init__` validates structure only.
+
+
+.. py:function:: split_linear_columns(controls)
+
+   Hold the linear tables of a one-process batch as tuples of columns.
+
+   XLA:CPU runs a compiled loop body kernel by kernel without scheduling cost
+   only while every buffer it touches is below 64 KiB. One dense control table
+   above that made each RHS gradient about 1.4x slower.
 
 
 .. py:data:: BATCH_ROW_FIELDS

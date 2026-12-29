@@ -295,6 +295,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../../../autoapi/hybrax/format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -334,6 +335,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/preflight/index.html">hybrax.train.preflight</a></li>
@@ -437,6 +439,7 @@ overview of what Hybrax can do, see the
 <span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.mechanistic</span><span class="w"> </span><span class="kn">import</span> <span class="n">RhsOde</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.serialization</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_process_collection</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">.augmentation</span><span class="w"> </span><span class="kn">import</span> <span class="n">starts_after</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.checkpointing</span><span class="w"> </span><span class="kn">import</span> <span class="n">CheckpointWriter</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.constants</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">DEFAULT_FLOW_INTEGRAL_RELATIVE_TOLERANCE</span><span class="p">,</span>
@@ -461,6 +464,7 @@ overview of what Hybrax can do, see the
     <span class="n">UserLossModule</span><span class="p">,</span>
     <span class="n">_as_scaler</span><span class="p">,</span>
     <span class="n">_scale_axis_shapes</span><span class="p">,</span>
+    <span class="n">_supports_mid_run_latent_start</span><span class="p">,</span>
     <span class="n">partition_trainable</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.physical_solve</span><span class="w"> </span><span class="kn">import</span> <span class="n">within_fail_time</span>
@@ -519,6 +523,8 @@ overview of what Hybrax can do, see the
 <span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 
 <span class="n">_EVALUATION_BATCH_SIZE</span> <span class="o">=</span> <span class="mi">32</span>
+<span class="c1"># Process names an error message lists before abbreviating.</span>
+<span class="n">_MAX_LISTED_PROCESSES</span> <span class="o">=</span> <span class="mi">5</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_host_view</span><span class="p">(</span><span class="n">store</span><span class="p">:</span> <span class="n">TrainingDataStore</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">TrainingDataStore</span><span class="p">:</span>
@@ -584,6 +590,11 @@ overview of what Hybrax can do, see the
     <span class="k">if</span> <span class="n">duplicates</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"duplicate process names: </span><span class="si">{</span><span class="n">duplicates</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
     <span class="n">store</span><span class="o">.</span><span class="n">validate_control_support</span><span class="p">(</span><span class="n">process_names</span><span class="p">)</span>
+    <span class="c1"># Every batched evaluation passes here — dense exports, loss-only</span>
+    <span class="c1"># processes, holdout and prediction alike — so one check covers them all.</span>
+    <span class="n">_reject_stateful_mid_run_children</span><span class="p">(</span>
+        <span class="n">trained_wrapper</span><span class="o">.</span><span class="n">reaction_module</span><span class="p">,</span> <span class="n">store</span><span class="p">,</span> <span class="n">process_names</span><span class="p">,</span> <span class="n">action</span><span class="o">=</span><span class="s2">"evaluate"</span>
+    <span class="p">)</span>
 
     <span class="n">host_store</span> <span class="o">=</span> <span class="n">_host_view</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
     <span class="c1"># Small sets (e.g. a single holdout) skip padding to the full batch size.</span>
@@ -1104,6 +1115,90 @@ overview of what Hybrax can do, see the
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
             <span class="s2">"Stateful reaction modules (n_latent &gt; 0) require explicit opt-in: "</span>
             <span class="s2">"set train.allow_stateful_models=true."</span>
+        <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_reject_empty_window_children</span><span class="p">(</span>
+    <span class="n">store</span><span class="p">:</span> <span class="n">TrainingDataStore</span><span class="p">,</span>
+    <span class="n">selected_processes</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Reject selected augmented children that have no post-start target row.</span>
+
+<span class="sd">    A measurement window built across all modeled states can end up with only</span>
+<span class="sd">    the initial ``t0`` row once training narrows to a subset of ``targets``;</span>
+<span class="sd">    ``DefaultLossModule`` excludes row 0, so such children contribute zero</span>
+<span class="sd">    loss.</span>
+<span class="sd">    """</span>
+    <span class="n">parent_of</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">store</span><span class="o">.</span><span class="n">process_order</span><span class="p">,</span> <span class="n">store</span><span class="o">.</span><span class="n">augmentation_parents</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+    <span class="n">children</span> <span class="o">=</span> <span class="p">[</span><span class="n">name</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">selected_processes</span> <span class="k">if</span> <span class="n">parent_of</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">]</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">children</span><span class="p">:</span>
+        <span class="k">return</span>
+    <span class="n">counts</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">store</span><span class="o">.</span><span class="n">process_order</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">store</span><span class="o">.</span><span class="n">n_measured</span><span class="p">),</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+    <span class="n">empty</span> <span class="o">=</span> <span class="p">[</span><span class="n">name</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">children</span> <span class="k">if</span> <span class="nb">int</span><span class="p">(</span><span class="n">counts</span><span class="p">[</span><span class="n">name</span><span class="p">])</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">empty</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="s2">"Selected augmented children have only a single measurement row "</span>
+            <span class="s2">"(no post-start target observations for the configured targets): "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">empty</span><span class="p">)</span><span class="si">}</span><span class="s2"> children, e.g. </span><span class="si">{</span><span class="n">empty</span><span class="p">[:</span><span class="n">_MAX_LISTED_PROCESSES</span><span class="p">]</span><span class="si">}</span><span class="s2">. "</span>
+            <span class="s2">"Use a larger window_fraction or align targets with the parent's "</span>
+            <span class="s2">"measurement rows."</span>
+        <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_reject_stateful_mid_run_children</span><span class="p">(</span>
+    <span class="n">reaction_module</span><span class="p">,</span>
+    <span class="n">store</span><span class="p">:</span> <span class="n">TrainingDataStore</span><span class="p">,</span>
+    <span class="n">process_names</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">action</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Reject a stateful module on children that start after their parent.</span>
+
+<span class="sd">    An augmentation window child starts mid-run, where a latent state carries</span>
+<span class="sd">    no history unless the module's ``initial_latent`` reconstructs it — which</span>
+<span class="sd">    is what :func:`~hybrax.train.supports_mid_run_latent` declares. Without</span>
+<span class="sd">    that marker a stateful (``n_latent &gt; 0``) module would silently start such</span>
+<span class="sd">    a child from the default zeros, so say so instead. The resolved class</span>
+<span class="sd">    method is checked, so an inherited marked implementation stays supported</span>
+<span class="sd">    and an unmarked override loses the support.</span>
+
+<span class="sd">    Compare each process's ``time_axis.start`` from</span>
+<span class="sd">    ``controls_store.linear_grid[:, 0]`` through</span>
+<span class="sd">    :func:`~hybrax.train.augmentation.starts_after`, the same predicate</span>
+<span class="sd">    augmentation uses, so measurement roundoff at the parent's start cannot</span>
+<span class="sd">    trigger a false rejection on full-run children.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">reaction_module</span><span class="o">.</span><span class="n">n_latent</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">_supports_mid_run_latent_start</span><span class="p">(</span><span class="n">reaction_module</span><span class="p">):</span>
+        <span class="k">return</span>
+    <span class="n">parent_of</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">store</span><span class="o">.</span><span class="n">process_order</span><span class="p">,</span> <span class="n">store</span><span class="o">.</span><span class="n">augmentation_parents</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+    <span class="n">starts</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span>
+        <span class="nb">zip</span><span class="p">(</span>
+            <span class="n">store</span><span class="o">.</span><span class="n">process_order</span><span class="p">,</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">store</span><span class="o">.</span><span class="n">controls_store</span><span class="o">.</span><span class="n">linear_grid</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]),</span>
+            <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="p">)</span>
+    <span class="n">mid_run</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">process_names</span><span class="p">:</span>
+        <span class="n">parent</span> <span class="o">=</span> <span class="n">parent_of</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">parent</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">parent</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">starts</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"augmented child </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> references parent </span><span class="si">{</span><span class="n">parent</span><span class="si">!r}</span><span class="s2">, which is "</span>
+                <span class="s2">"not in this data, so it cannot be checked for a mid-run start"</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="n">starts_after</span><span class="p">(</span><span class="n">starts</span><span class="p">[</span><span class="n">name</span><span class="p">],</span> <span class="n">starts</span><span class="p">[</span><span class="n">parent</span><span class="p">]):</span>
+            <span class="n">mid_run</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">mid_run</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Stateful reaction modules (n_latent &gt; 0) cannot </span><span class="si">{</span><span class="n">action</span><span class="si">}</span><span class="s2"> augmented "</span>
+            <span class="s2">"children that start after their parent (prepare.augmentation with "</span>
+            <span class="s2">"window_fraction &lt; 1 or points='measurements'): their latent state "</span>
+            <span class="s2">"would start without the earlier history. Override initial_latent(t0, "</span>
+            <span class="s2">"inputs) to reconstruct it and mark it with @supports_mid_run_latent "</span>
+            <span class="sa">f</span><span class="s2">"to allow this. </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">mid_run</span><span class="p">)</span><span class="si">}</span><span class="s2"> mid-run children, e.g. "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">mid_run</span><span class="p">[:</span><span class="n">_MAX_LISTED_PROCESSES</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
         <span class="p">)</span>
 
 
@@ -1727,6 +1822,12 @@ overview of what Hybrax can do, see the
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"solver_rtol must be positive"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">config</span><span class="o">.</span><span class="n">solver_atol</span> <span class="o">&lt;=</span> <span class="mf">0.0</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"solver_atol must be positive"</span><span class="p">)</span>
+    <span class="c1"># The batched path checks each group it is handed; check the whole scope</span>
+    <span class="c1"># here too, so a mid-run loss-only child fails before the exported</span>
+    <span class="c1"># processes are solved.</span>
+    <span class="n">_reject_stateful_mid_run_children</span><span class="p">(</span>
+        <span class="n">trained_wrapper</span><span class="o">.</span><span class="n">reaction_module</span><span class="p">,</span> <span class="n">store</span><span class="p">,</span> <span class="n">eval_processes</span><span class="p">,</span> <span class="n">action</span><span class="o">=</span><span class="s2">"evaluate"</span>
+    <span class="p">)</span>
 
     <span class="n">prediction_processes</span> <span class="o">=</span> <span class="p">(</span>
         <span class="n">eval_processes</span>
@@ -1881,6 +1982,13 @@ overview of what Hybrax can do, see the
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
                 <span class="s2">"holdout_prediction_processes must be a subset of holdout_processes"</span>
             <span class="p">)</span>
+    <span class="c1"># Holdout processes are solved too, so they are covered by the same guard.</span>
+    <span class="n">_reject_stateful_mid_run_children</span><span class="p">(</span>
+        <span class="n">reaction_module</span><span class="p">,</span>
+        <span class="n">store</span><span class="p">,</span>
+        <span class="n">selected_processes</span> <span class="o">+</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">cfg</span><span class="o">.</span><span class="n">holdout_processes</span> <span class="ow">or</span> <span class="p">()),</span>
+        <span class="n">action</span><span class="o">=</span><span class="s2">"train on"</span><span class="p">,</span>
+    <span class="p">)</span>
 
     <span class="n">policy</span> <span class="o">=</span> <span class="n">CheckpointConfig</span><span class="p">(</span>
         <span class="n">every</span><span class="o">=</span><span class="n">cfg</span><span class="o">.</span><span class="n">checkpoint_every</span><span class="p">,</span>
@@ -2071,7 +2179,12 @@ overview of what Hybrax can do, see the
             <span class="nb">int</span><span class="p">(</span><span class="n">effective_batch_size</span><span class="p">),</span>
         <span class="p">)</span>
         <span class="n">pool</span> <span class="o">=</span> <span class="n">GradientWorkerPool</span><span class="p">(</span>
-            <span class="n">n_workers</span><span class="p">,</span> <span class="n">_build_worker_gradient</span><span class="p">,</span> <span class="n">gradient_context</span><span class="p">,</span> <span class="n">trainable_params</span>
+            <span class="n">n_workers</span><span class="p">,</span>
+            <span class="n">_build_worker_gradient</span><span class="p">,</span>
+            <span class="n">gradient_context</span><span class="p">,</span>
+            <span class="n">trainable_params</span><span class="p">,</span>
+            <span class="c1"># Compile at start-up (once, in the parent), not on a first job.</span>
+            <span class="n">warmup_index</span><span class="o">=</span><span class="n">store</span><span class="o">.</span><span class="n">process_order</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">selected_processes</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span>
         <span class="p">)</span>
         <span class="n">step_fn</span> <span class="o">=</span> <span class="n">_make_pool_step</span><span class="p">(</span><span class="n">pool</span><span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
@@ -2519,7 +2632,6 @@ overview of what Hybrax can do, see the
     <span class="o">*</span><span class="p">,</span>
     <span class="n">store</span><span class="p">:</span> <span class="n">TrainingDataStore</span><span class="p">,</span>
     <span class="n">scales</span><span class="p">:</span> <span class="n">EstimatedScales</span><span class="p">,</span>
-    <span class="n">augmentation_parents</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span>
     <span class="n">training_parent_collection</span><span class="p">:</span> <span class="n">BioProcessCollection</span><span class="p">,</span>
     <span class="n">config</span><span class="p">:</span> <span class="n">TrainHarnessConfig</span><span class="p">,</span>
     <span class="n">custom_module</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
@@ -2528,6 +2640,7 @@ overview of what Hybrax can do, see the
 <span class="w">    </span><span class="sd">"""Build every hook-visible object from one selected training-parent set."""</span>
     <span class="n">_log_train_hooks</span><span class="p">(</span><span class="n">custom_module</span><span class="p">)</span>
     <span class="n">process_order</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">store</span><span class="o">.</span><span class="n">process_order</span><span class="p">)</span>
+    <span class="n">augmentation_parents</span> <span class="o">=</span> <span class="n">store</span><span class="o">.</span><span class="n">augmentation_parents</span>
     <span class="n">selected_processes</span> <span class="o">=</span> <span class="n">_ensure_process_names</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">config</span><span class="o">.</span><span class="n">process_names</span><span class="p">)</span>
     <span class="n">parent_process_names</span> <span class="o">=</span> <span class="n">original_parent_processes</span><span class="p">(</span>
         <span class="n">process_order</span><span class="p">,</span> <span class="n">augmentation_parents</span>
@@ -2562,6 +2675,15 @@ overview of what Hybrax can do, see the
         <span class="n">build_loss</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="k">assert</span> <span class="n">loss_module</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+    <span class="n">_reject_empty_window_children</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">selected_processes</span><span class="p">)</span>
+    <span class="c1"># Fail here as well as in train_collection, before the optimizer is built,</span>
+    <span class="c1"># and before a dry run reports a config that could not have trained.</span>
+    <span class="n">_reject_stateful_mid_run_children</span><span class="p">(</span>
+        <span class="n">reaction_module</span><span class="p">,</span>
+        <span class="n">store</span><span class="p">,</span>
+        <span class="n">selected_processes</span> <span class="o">+</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">train_cfg</span><span class="o">.</span><span class="n">holdout_processes</span> <span class="ow">or</span> <span class="p">()),</span>
+        <span class="n">action</span><span class="o">=</span><span class="s2">"train on"</span><span class="p">,</span>
+    <span class="p">)</span>
     <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">total_updates</span> <span class="o">=</span> <span class="n">derive_update_budget</span><span class="p">(</span>
         <span class="n">train_cfg</span><span class="p">,</span> <span class="n">selected_process_count</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">selected_processes</span><span class="p">)</span>
     <span class="p">)</span>
@@ -2596,7 +2718,6 @@ overview of what Hybrax can do, see the
     <span class="k">return</span> <span class="n">_prepare_training_from_selected_parents</span><span class="p">(</span>
         <span class="n">store</span><span class="o">=</span><span class="n">artifact</span><span class="o">.</span><span class="n">training_data</span><span class="p">,</span>
         <span class="n">scales</span><span class="o">=</span><span class="n">artifact</span><span class="o">.</span><span class="n">scales</span><span class="p">,</span>
-        <span class="n">augmentation_parents</span><span class="o">=</span><span class="n">artifact</span><span class="o">.</span><span class="n">augmentation_parents</span><span class="p">,</span>
         <span class="n">training_parent_collection</span><span class="o">=</span><span class="n">artifact</span><span class="o">.</span><span class="n">training_parent_collection</span><span class="p">,</span>
         <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span>
         <span class="n">custom_module</span><span class="o">=</span><span class="n">custom_module</span><span class="p">,</span>
@@ -2682,7 +2803,6 @@ overview of what Hybrax can do, see the
             <span class="n">runtime_data</span><span class="o">=</span><span class="n">scale_data</span><span class="p">,</span>
             <span class="n">custom_cfg</span><span class="o">=</span><span class="n">custom_cfg</span><span class="p">,</span>
         <span class="p">),</span>
-        <span class="n">augmentation_parents</span><span class="o">=</span><span class="n">producer_data</span><span class="o">.</span><span class="n">augmentation_parents</span><span class="p">,</span>
         <span class="n">training_parent_collection</span><span class="o">=</span><span class="n">scale_data</span><span class="o">.</span><span class="n">training_parent_collection</span><span class="p">,</span>
         <span class="n">config</span><span class="o">=</span><span class="n">train_cfg</span><span class="p">,</span>
         <span class="n">custom_module</span><span class="o">=</span><span class="n">custom_module</span><span class="p">,</span>

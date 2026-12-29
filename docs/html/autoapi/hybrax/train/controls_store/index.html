@@ -296,6 +296,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul class="current">
 <li class="toctree-l1 has-children"><a class="reference internal" href="../../format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -335,6 +336,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../preflight/index.html">hybrax.train.preflight</a></li>
@@ -451,6 +453,9 @@ jumps applied by the callbacks solve (<code class="docutils literal notranslate"
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.controls_store.derive_control_partition" title="hybrax.train.controls_store.derive_control_partition"><code class="xref py py-obj docutils literal notranslate"><span class="pre">derive_control_partition</span></code></a>(collection)</p></td>
 <td><p>Derive the canonical control layout from a collection's processes alone.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.controls_store.split_linear_columns" title="hybrax.train.controls_store.split_linear_columns"><code class="xref py py-obj docutils literal notranslate"><span class="pre">split_linear_columns</span></code></a>(controls)</p></td>
+<td><p>Hold the linear tables of a one-process batch as tuples of columns.</p></td>
 </tr>
 </tbody>
 </table>
@@ -710,12 +715,15 @@ per-axis <code class="code docutils literal notranslate"><span class="pre">eval_
 process) or <code class="code docutils literal notranslate"><span class="pre">BatchControls</span></code> (batched training).</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="hybrax.train.controls_store.ControlsStore.from_collection">
-<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_collection</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">collection</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/controls_store.html#ControlsStore.from_collection"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.controls_store.ControlsStore.from_collection" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_collection</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">collection</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">measured_times_by_process</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/controls_store.html#ControlsStore.from_collection"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.controls_store.ControlsStore.from_collection" title="Link to this definition">¶</a></dt>
 <dd><p>Build a JAX-backed runtime store from a prepared
 <a class="reference internal" href="../../format/dataclasses/index.html#hybrax.format.dataclasses.BioProcessCollection" title="hybrax.format.dataclasses.BioProcessCollection"><code class="xref py py-class docutils literal notranslate"><span class="pre">BioProcessCollection</span></code></a>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>collection</strong> (<a class="reference internal" href="../../format/dataclasses/index.html#hybrax.format.dataclasses.BioProcessCollection" title="hybrax.format.dataclasses.BioProcessCollection"><em>hybrax.format.dataclasses.BioProcessCollection</em></a>)</p>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>collection</strong> (<a class="reference internal" href="../../format/dataclasses/index.html#hybrax.format.dataclasses.BioProcessCollection" title="hybrax.format.dataclasses.BioProcessCollection"><em>hybrax.format.dataclasses.BioProcessCollection</em></a>)</p></li>
+<li><p><strong>measured_times_by_process</strong> (<em>collections.abc.Mapping</em><em>[</em><em>str</em><em>, </em><em>numpy.ndarray</em><em>] </em><em>| </em><em>None</em>)</p></li>
+</ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p><a class="reference internal" href="#hybrax.train.controls_store.ControlsStore" title="hybrax.train.controls_store.ControlsStore">ControlsStore</a></p>
@@ -767,7 +775,7 @@ process) or <code class="code docutils literal notranslate"><span class="pre">Ba
 
 <dl class="py method">
 <dt class="sig sig-object py" id="hybrax.train.controls_store.ControlsStore.select_processes">
-<span class="sig-name descname"><span class="pre">select_processes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">process_names</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">collection</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">modeled_rmc_names</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/controls_store.html#ControlsStore.select_processes"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.controls_store.ControlsStore.select_processes" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">select_processes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">process_names</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">collection</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">modeled_rmc_names</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">measured_times_by_process</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/controls_store.html#ControlsStore.select_processes"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.controls_store.ControlsStore.select_processes" title="Link to this definition">¶</a></dt>
 <dd><p>Return a closed row-selected store without rebuilding controls.</p>
 <p><code class="docutils literal notranslate"><span class="pre">modeled_rmc_names</span></code> reuses a caller’s already-validated canonical RHS
 layout. Direct callers may omit it and retain the standalone fallback.</p>
@@ -777,6 +785,7 @@ layout. Direct callers may omit it and retain the standalone fallback.</p>
 <li><p><strong>process_names</strong> (<em>tuple</em><em>[</em><em>str</em><em>, </em><em>...</em><em>]</em>)</p></li>
 <li><p><strong>collection</strong> (<a class="reference internal" href="../../format/dataclasses/index.html#hybrax.format.dataclasses.BioProcessCollection" title="hybrax.format.dataclasses.BioProcessCollection"><em>hybrax.format.dataclasses.BioProcessCollection</em></a>)</p></li>
 <li><p><strong>modeled_rmc_names</strong> (<em>tuple</em><em>[</em><em>str</em><em>, </em><em>...</em><em>] </em><em>| </em><em>None</em>)</p></li>
+<li><p><strong>measured_times_by_process</strong> (<em>collections.abc.Mapping</em><em>[</em><em>str</em><em>, </em><em>numpy.ndarray</em><em>] </em><em>| </em><em>None</em>)</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
@@ -1271,6 +1280,23 @@ parent collection, because <code class="code docutils literal notranslate"><span
 </dl>
 </dd></dl>
 
+<dl class="py function">
+<dt class="sig sig-object py" id="hybrax.train.controls_store.split_linear_columns">
+<span class="sig-prename descclassname"><span class="pre">hybrax.train.controls_store.</span></span><span class="sig-name descname"><span class="pre">split_linear_columns</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">controls</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/controls_store.html#split_linear_columns"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.controls_store.split_linear_columns" title="Link to this definition">¶</a></dt>
+<dd><p>Hold the linear tables of a one-process batch as tuples of columns.</p>
+<p>XLA:CPU runs a compiled loop body kernel by kernel without scheduling cost
+only while every buffer it touches is below 64 KiB. One dense control table
+above that made each RHS gradient about 1.4x slower.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>controls</strong> (<a class="reference internal" href="#hybrax.train.controls_store.BatchControls" title="hybrax.train.controls_store.BatchControls"><em>BatchControls</em></a>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="#hybrax.train.controls_store.BatchControls" title="hybrax.train.controls_store.BatchControls">BatchControls</a></p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py data">
 <dt class="sig sig-object py" id="hybrax.train.controls_store.BATCH_ROW_FIELDS">
 <span class="sig-prename descclassname"><span class="pre">hybrax.train.controls_store.</span></span><span class="sig-name descname"><span class="pre">BATCH_ROW_FIELDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('spline_breaks',</span> <span class="pre">'spline_coeffs',</span> <span class="pre">'linear_grid',</span> <span class="pre">'control_values',</span> <span class="pre">'control_derivatives',...</span></span><a class="headerlink" href="#hybrax.train.controls_store.BATCH_ROW_FIELDS" title="Link to this definition">¶</a></dt>
@@ -1457,6 +1483,7 @@ parent collection, because <code class="code docutils literal notranslate"><span
 </ul>
 </li>
 <li><a class="reference internal" href="#hybrax.train.controls_store.derive_control_partition"><code class="docutils literal notranslate"><span class="pre">derive_control_partition()</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.controls_store.split_linear_columns"><code class="docutils literal notranslate"><span class="pre">split_linear_columns()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.controls_store.BATCH_ROW_FIELDS"><code class="docutils literal notranslate"><span class="pre">BATCH_ROW_FIELDS</span></code></a></li>
 </ul>
 </li>

@@ -296,6 +296,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../autoapi/hybrax/format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -335,6 +336,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/preflight/index.html">hybrax.train.preflight</a></li>
@@ -459,7 +461,7 @@ means that <code class="docutils literal notranslate"><span class="pre">hybrax.t
 <h2>Training It<a class="headerlink" href="#training-it" title="Link to this heading">¶</a></h2>
 <div class="cell tag_remove-input docutils container">
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>INFO __main__: training complete: first_mean_loss=0.231356 last_mean_loss=0.00144245 delta=-0.229913
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>INFO __main__: training complete: first_mean_loss=0.247881 last_mean_loss=0.00154555 delta=-0.246336
 run directory: ./docs/source/_data/out/runs/gallery_stateful/run
 </pre></div>
 </div>
@@ -467,7 +469,7 @@ run directory: ./docs/source/_data/out/runs/gallery_stateful/run
 </div>
 <div class="cell tag_remove-input docutils container">
 <div class="cell_output docutils container">
-<img alt="../_images/d99d12815ffea640d829f356783ba27109f150abb24d471945dd758e7176562b.png" src="../_images/d99d12815ffea640d829f356783ba27109f150abb24d471945dd758e7176562b.png" />
+<img alt="../_images/5058aa568aabf4eb72ffb0361b894b1d226c470da700f613da19f836f5702984.png" src="../_images/5058aa568aabf4eb72ffb0361b894b1d226c470da700f613da19f836f5702984.png" />
 </div>
 </div>
 </section>
@@ -544,6 +546,12 @@ to reach for this.</p>
 <h2>Gotchas<a class="headerlink" href="#gotchas" title="Link to this heading">¶</a></h2>
 <ul class="simple">
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">allow_stateful_models:</span> <span class="pre">true</span></code> is required</strong>, or training raises before it starts.</p></li>
+<li><p><strong>Augmented children must start with their parent, unless the module can start
+mid-run.</strong> A child from an augmentation window that starts mid-run would start its
+latent state without the history before the window, so training rejects it (see
+<a class="reference internal" href="../train/prepare.html#window-children"><span class="std std-ref">window children</span></a>) unless the module’s
+<code class="docutils literal notranslate"><span class="pre">initial_latent(t0,</span> <span class="pre">inputs)</span></code> reconstructs that start state and is marked with
+<code class="docutils literal notranslate"><span class="pre">&#64;supports_mid_run_latent</span></code>.</p></li>
 <li><p><strong>The built-in reads from the current latent, not the target.</strong> Custom recurrent
 modules should do the same: using <code class="docutils literal notranslate"><span class="pre">h_new</span></code> instead of <code class="docutils literal notranslate"><span class="pre">h</span></code> in the rate head quietly
 changes the model’s causal structure.</p></li>

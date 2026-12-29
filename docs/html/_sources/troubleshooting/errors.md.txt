@@ -79,6 +79,7 @@ layout; a cycle in `algebraic` cannot be evaluated.
 | feed medium / feed units | A feed has no feed medium, or a feed component's unit differs from the reactor's | Add the feed medium; use the reactor's unit string |
 | measurement / sampling alignment | A measurement is timestamped just *after* its own sample draw | Usually rounding in the export; move it to the sample time |
 | missing derivative | A dynamic state has no `derivatives` entry | Add one; write `"0"` if it has no reaction dynamics |
+| name collision | One name in two groups, e.g. a reactor component and a process variable both called `glucose` | Rename one of them |
 | additive unit mismatch | `biomass - product` with different units | Make units consistent: they are strings, never converted |
 
 `validate_process` **does** raise `TypeError` if handed something that is not a
@@ -123,13 +124,30 @@ thought.
 **Fix.** `{"train": {"allow_stateful_models": true}}`. The opt-in exists because a latent
 state changes what the model *is*, not just its size.
 
+### `Stateful reaction modules (n_latent > 0) cannot train on augmented children that start after their parent`
+
+**Why.** An augmentation window child starts part-way through its parent's run, where a
+latent state has no history to carry over. The default `initial_latent` would start it
+from zeros, as if the run began there.
+
+**Fix.** Either keep such children out of the selection (`points: "spline"` and
+`children` groups without `window_fraction`, or a `data.processes` without them), or give
+the module an `initial_latent(t0, inputs)` that reconstructs the start state — from a
+[constant](../format/data_model.md#constants) such as `g0`, or from an encoder over `t0`
+and the inputs — and mark it with `@supports_mid_run_latent` from `hybrax.train`. The
+same check runs for forward evaluation and prediction.
+
 ### `TypeError` from a hook return value
 
-**Why.** `estimate_all_scales`, `build_reaction_module` and `build_loss_module` are
-type-checked.
+**Why.** `transform_process_collection`, `transform_augmented_child`,
+`transform_augmented_process_collection`, `estimate_all_scales`,
+`build_reaction_module`, `build_loss_module` and `build_solver` are type-checked.
 
-**Fix.** Return `EstimatedScales`, a `RateModule` and a `UserLossModule`
-respectively. The other four hooks are not checked.
+**Fix.** Return a `BioProcessCollection` from both collection hooks, the child from
+`transform_augmented_child`, and
+`EstimatedScales`, a `RateModule`, a `UserLossModule` and a `diffrax.AbstractSolver`
+instance from the others. See the
+[Customization](../train/hooks_cheatsheet.md) page for all hooks.
 
 ### `ReactionOutputs.__init__() missing 1 required positional argument: 'SCL_modeled_Inflows_rates'`
 

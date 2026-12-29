@@ -1,0 +1,69 @@
+hybrax.format.crop
+==================
+
+.. py:module:: hybrax.format.crop
+
+.. autoapi-nested-parse::
+
+   Restrict a process to a time window.
+
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   hybrax.format.crop.crop_process
+
+
+Module Contents
+---------------
+
+.. py:function:: crop_process(process, start, end)
+
+   Return a copy of `process` restricted to the time window `[start, end]`.
+
+   The copy keeps absolute time: its `time_axis` runs from `start` to `end`.
+   Solving the copy from the original's true pre-event state at `start`
+   reproduces the original process on the window (when controls are
+   spline-backed and dynamics do not depend on cumulative-flow offsets, since
+   cumulative flows restart at 0). Use it to build shorter training processes
+   (for example window children in `hybrax.train` augmentation) or to look at
+   part of a run.
+
+   - Every `TimeSeries` of the reactor components, process variables, volume
+     changes and measured total volume is cut to the window. A spline keeps
+     its pieces between `start` and `end`, starting with the piece right of a
+     jump at `start` and ending with the piece left of a jump at `end`. Jump
+     and kink times at the endpoints are dropped, as they are no longer
+     interior. Samples outside the window are dropped, and a series with
+     samples gets a sample at `start` and at `end` if it has none there,
+     evaluated from its spline or, without a spline, by linear interpolation.
+   - Continuous volume changes are cumulative, so they are rebased to exactly
+     0 at `start`: the first sample and the spline's value at `start`. For
+     spline-backed continuous flows, noisy raw samples that dip to the wrong
+     side of 0 after rebasing are clipped to 0.
+   - When a synthesized boundary sample comes from a spline or interpolation
+     on a bounded component, process variable, or total volume, it is clipped
+     to those bounds.
+   - Discrete volume changes keep their events in `[start, end)`. Samples
+     (discrete Outflows) also keep events at `end`, and boluses (discrete
+     Inflows) at `end` are dropped. `other_discrete_events` keeps the events
+     in `[start, end]`.
+   - `volume.initial_volume` becomes the volume just before any event at
+     `start`: the original initial volume, plus the continuous volume changes
+     between the original start and `start`, plus the discrete changes before
+     `start`. An event at `start` stays in the copy and applies there.
+   - `pseudobatch_concentration` and `pseudobatch_transform` become `None`.
+     They depend on the feeds since the original start; rebuild them on the
+     copy if needed.
+   - Static process variables, feed media, retention, `reaction_ode` and
+     `metadata` are copied unchanged.
+
+   :raises ValueError: If `[start, end]` is not a non-empty window inside the
+       process's time axis (within timestamp bounds tolerance), or if
+       `[start, end]` extends outside a controlled variable or controlled
+       continuous volume change's support.
+
+

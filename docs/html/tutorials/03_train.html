@@ -296,6 +296,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../autoapi/hybrax/format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -335,6 +336,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/preflight/index.html">hybrax.train.preflight</a></li>
@@ -417,7 +419,7 @@ everything the model does is visible in three specific rates.</p>
 </div>
 <div class="cell tag_remove-input docutils container">
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>INFO hybrax.train.prepare: prepare hooks default: transform_process_collection, augment_state_values
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>INFO hybrax.train.prepare: prepare hooks default: transform_process_collection, augment_state_values, transform_augmented_child, transform_augmented_process_collection
 INFO hybrax.format.serialization: Saved to ./prepared/prepared.json
 </pre></div>
 </div>
@@ -451,7 +453,7 @@ identical, reproducible starting point.</p>
 final one.</p>
 <div class="cell tag_remove-input docutils container">
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>INFO __main__: training complete: first_mean_loss=38.6222 last_mean_loss=0.0552837 delta=-38.5669
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>INFO __main__: training complete: first_mean_loss=41.3809 last_mean_loss=0.0592364 delta=-41.3217
 </pre></div>
 </div>
 </div>
@@ -507,9 +509,9 @@ epoch):</p>
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>columns: step, total_updates, epoch, batch_in_epoch, samples_seen, mean_loss, per_target_loss, per_process_loss, target_names, process_names, step_dt, holdout_loss, holdout_label, holdout_per_target_loss, holdout_per_process_loss, holdout_process_names, epoch_mean_loss, epoch_time_seconds, grad_norm, n_failed_samples, failed_processes, failed_holdout_processes
 
-{'epoch': 1, 'mean_loss': 38.62217501, 'grad_norm': 11.24562125}
-{'epoch': 151, 'mean_loss': 0.1700058854, 'grad_norm': 2.323699028}
-{'epoch': 300, 'mean_loss': 0.05528367889, 'grad_norm': 0.7928153863}
+{'epoch': 1, 'mean_loss': 41.38090179, 'grad_norm': 12.04887991}
+{'epoch': 151, 'mean_loss': 0.1823787202, 'grad_norm': 2.490882211}
+{'epoch': 300, 'mean_loss': 0.05923643836, 'grad_norm': 0.8489829676}
 </pre></div>
 </div>
 </div>
@@ -517,14 +519,14 @@ epoch):</p>
 <p>And the loss curve:</p>
 <div class="cell tag_remove-input docutils container">
 <div class="cell_output docutils container">
-<img alt="../_images/49166ccf065b2efd0e9d261c1a8eb5370bfea97837ad190ab8b75432af5fdd37.png" src="../_images/49166ccf065b2efd0e9d261c1a8eb5370bfea97837ad190ab8b75432af5fdd37.png" />
+<img alt="../_images/7c3ad5e36997eb16c53bc0dc3f88537aaed8d70fc741155c583894b22329d0ea.png" src="../_images/7c3ad5e36997eb16c53bc0dc3f88537aaed8d70fc741155c583894b22329d0ea.png" />
 </div>
 </div>
 <p>Then the fit itself: measurements against the integrated trajectory on the left,
 the inferred rates on the right:</p>
 <div class="cell tag_remove-input docutils container">
 <div class="cell_output docutils container">
-<img alt="../_images/0dab40b91cc3bada3c716521b3b511955a16979b64a0aec851650324837dbb76.png" src="../_images/0dab40b91cc3bada3c716521b3b511955a16979b64a0aec851650324837dbb76.png" />
+<img alt="../_images/3d1dc6a87aa58ab5986c8353e27c2cf0495a4a6670e13ec8ea141e97f1abcc66.png" src="../_images/3d1dc6a87aa58ab5986c8353e27c2cf0495a4a6670e13ec8ea141e97f1abcc66.png" />
 </div>
 </div>
 <section id="what-to-look-at-in-order">

@@ -296,6 +296,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul class="current">
 <li class="toctree-l1 has-children"><a class="reference internal" href="../../format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -335,6 +336,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../preflight/index.html">hybrax.train.preflight</a></li>
@@ -395,10 +397,25 @@ overview of what Hybrax can do, see the
 <p>Synthetic sibling-process generation from
 <a class="reference internal" href="../run_config/index.html#hybrax.train.run_config.AugmentationConfig" title="hybrax.train.run_config.AugmentationConfig"><code class="xref py py-class docutils literal notranslate"><span class="pre">AugmentationConfig</span></code></a>.</p>
 <p>Resamples each real (parent) process’s fitted state splines onto a new,
-randomly jittered time grid, optionally adds Gaussian noise, and stores the
-result as new <a class="reference internal" href="../../format/dataclasses/index.html#hybrax.format.dataclasses.AugmentedBioProcess" title="hybrax.format.dataclasses.AugmentedBioProcess"><code class="xref py py-class docutils literal notranslate"><span class="pre">AugmentedBioProcess</span></code></a> entries
-in the collection. See <code class="docutils literal notranslate"><span class="pre">AugmentationConfig</span></code> for the full parameter
-semantics (seed, grid spacing, noise, initial-value handling).</p>
+randomly jittered time grid, or keeps its real measurement times, optionally
+adds Gaussian noise, and stores the result as new
+<a class="reference internal" href="../../format/dataclasses/index.html#hybrax.format.dataclasses.AugmentedBioProcess" title="hybrax.format.dataclasses.AugmentedBioProcess"><code class="xref py py-class docutils literal notranslate"><span class="pre">AugmentedBioProcess</span></code></a> entries in the
+collection. A child can cover only a window of its parent’s run; it is then
+cut from the parent with <code class="xref py py-func docutils literal notranslate"><span class="pre">hybrax.format.crop_process()</span></code>. See
+<code class="docutils literal notranslate"><span class="pre">AugmentationConfig</span></code> for the full parameter semantics (seed, points,
+windows, grid spacing, noise, initial-state handling).</p>
+<section id="attributes">
+<h2>Attributes<a class="headerlink" href="#attributes" title="Link to this heading">¶</a></h2>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.augmentation.logger" title="hybrax.train.augmentation.logger"><code class="xref py py-obj docutils literal notranslate"><span class="pre">logger</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
 <section id="functions">
 <h2>Functions<a class="headerlink" href="#functions" title="Link to this heading">¶</a></h2>
 <div class="table-wrapper autosummary longtable docutils container">
@@ -406,6 +423,18 @@ semantics (seed, grid spacing, noise, initial-value handling).</p>
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.augmentation.augment_process_collection" title="hybrax.train.augmentation.augment_process_collection"><code class="xref py py-obj docutils literal notranslate"><span class="pre">augment_process_collection</span></code></a>(collection, run_config[, ...])</p></td>
 <td><p>Generate augmented children for every parent process and add them to</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.augmentation.modeled_state_names" title="hybrax.train.augmentation.modeled_state_names"><code class="xref py py-obj docutils literal notranslate"><span class="pre">modeled_state_names</span></code></a>(process)</p></td>
+<td><p>Return the process's modeled states, which are the ones noise can cover.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.augmentation.noise_sigma" title="hybrax.train.augmentation.noise_sigma"><code class="xref py py-obj docutils literal notranslate"><span class="pre">noise_sigma</span></code></a>(noise_std, state_name, values)</p></td>
+<td><p>Return the standard deviation of a state's noise at each of its <code class="docutils literal notranslate"><span class="pre">values</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.augmentation.starts_after" title="hybrax.train.augmentation.starts_after"><code class="xref py py-obj docutils literal notranslate"><span class="pre">starts_after</span></code></a>(child_start, parent_start)</p></td>
+<td><p>Whether a child really starts later than its parent's run.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.augmentation.state_unit" title="hybrax.train.augmentation.state_unit"><code class="xref py py-obj docutils literal notranslate"><span class="pre">state_unit</span></code></a>(process, state_name)</p></td>
+<td><p></p></td>
 </tr>
 </tbody>
 </table>
@@ -415,20 +444,23 @@ semantics (seed, grid spacing, noise, initial-value handling).</p>
 <h2>Module Contents<a class="headerlink" href="#module-contents" title="Link to this heading">¶</a></h2>
 <dl class="py function">
 <dt class="sig sig-object py" id="hybrax.train.augmentation.augment_process_collection">
-<span class="sig-prename descclassname"><span class="pre">hybrax.train.augmentation.</span></span><span class="sig-name descname"><span class="pre">augment_process_collection</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">collection</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">run_config</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">augment_state_values</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/augmentation.html#augment_process_collection"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.augmentation.augment_process_collection" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">hybrax.train.augmentation.</span></span><span class="sig-name descname"><span class="pre">augment_process_collection</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">collection</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">run_config</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">augment_state_values</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">transform_augmented_child</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/augmentation.html#augment_process_collection"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.augmentation.augment_process_collection" title="Link to this definition">¶</a></dt>
 <dd><p>Generate augmented children for every parent process and add them to
 <code class="docutils literal notranslate"><span class="pre">collection</span></code>.</p>
 <p>No-op (returns <code class="docutils literal notranslate"><span class="pre">collection</span></code> unchanged) when <code class="docutils literal notranslate"><span class="pre">run_config.prepare.augmentation</span></code>
-is unset. Otherwise, for each real (non-augmented) process, generates
-<code class="docutils literal notranslate"><span class="pre">augmentation.n_children_per_process</span></code> synthetic children: each gets its
-own randomly jittered time grid, and every modeled state named in
-<code class="docutils literal notranslate"><span class="pre">augmentation.noise_std</span></code> is resampled from the parent’s fitted spline
-onto that grid with Gaussian noise added. Other modeled states with fitted
-splines are resampled onto the child’s grid without noise; other states are
-copied from the parent unchanged. Resampled reactor-medium values are
-clipped to be non-negative before the optional custom hook, whose results
-are not clipped again. Mutates <code class="code docutils literal notranslate"><span class="pre">collection.processes</span></code> in place with
-the new children and also returns <code class="docutils literal notranslate"><span class="pre">collection</span></code>.</p>
+is unset. Otherwise, for each real (non-augmented) process, generates the
+synthetic children <code class="docutils literal notranslate"><span class="pre">augmentation.children</span></code> sets for it. With
+<code class="docutils literal notranslate"><span class="pre">points=&quot;spline&quot;</span></code>, each child gets its own randomly jittered time grid,
+and every modeled state with a fitted spline is resampled from it onto
+that grid. With <code class="docutils literal notranslate"><span class="pre">points=&quot;measurements&quot;</span></code>, each child keeps the parent’s
+measurements in its window. These values get Gaussian noise with the levels
+of <code class="docutils literal notranslate"><span class="pre">augmentation.noise_std</span></code>; the remaining modeled states are copied from
+the parent unchanged. A child with a window shorter than the parent’s run is
+cut from the parent with <code class="xref py py-func docutils literal notranslate"><span class="pre">hybrax.format.crop_process()</span></code> before its state
+values are set. Reactor-medium values are clipped to be non-negative before
+the optional custom hook, whose results are not clipped again.
+Mutates <code class="code docutils literal notranslate"><span class="pre">collection.processes</span></code> in place with the new children and also
+returns <code class="docutils literal notranslate"><span class="pre">collection</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -437,29 +469,113 @@ process in it is a candidate parent.</p></li>
 <li><p><strong>run_config</strong> (<a class="reference internal" href="../run_config/index.html#hybrax.train.run_config.RunConfig" title="hybrax.train.run_config.RunConfig"><em>hybrax.train.run_config.RunConfig</em></a>) – Run configuration; only <code class="docutils literal notranslate"><span class="pre">run_config.prepare.augmentation</span></code>
 is read.</p></li>
 <li><p><strong>augment_state_values</strong> (<em>Any</em>) – Optional <code class="docutils literal notranslate"><span class="pre">augment_state_values</span></code> custom hook.
-When given, called once per augmented state per child to override
-the noised values before they are stored; must return an array of
-the same shape with only finite values.</p></li>
+When given, called once per child for every state whose values
+augmentation sets, also those without noise, to override the values
+before they are stored; must return an array of the same shape with
+only finite values.</p></li>
+<li><p><strong>transform_augmented_child</strong> (<em>Any</em>) – Optional <code class="docutils literal notranslate"><span class="pre">transform_augmented_child</span></code> custom
+hook. When given, called once per generated child — full-run,
+window and measurement children alike — after every state value is
+set and before the child enters the collection; must return the
+child (an <code class="docutils literal notranslate"><span class="pre">AugmentedBioProcess</span></code> with the same <code class="docutils literal notranslate"><span class="pre">parent_process</span></code>).</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p><code class="docutils literal notranslate"><span class="pre">collection</span></code>, with the generated children added.</p>
 </dd>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>ValueError</strong> – If a generated child name collides with an existing
-process, a requested state cannot be augmented (controlled PV,
-unmodeled, or spline-less), the degenerate case <code class="docutils literal notranslate"><span class="pre">t0</span> <span class="pre">==</span> <span class="pre">t_end</span></code>,
-the requested grid spacing cannot be represented, no acceptable
-child grid is found within the attempt limit, a <code class="code docutils literal notranslate"><span class="pre">measured</span></code> initial
-value has no observation at the process start, or a custom
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>ValueError</strong> – If <code class="docutils literal notranslate"><span class="pre">augmentation.children</span></code> names a process that is not a
+parent, a generated child name collides with an existing
+process, the noise settings name a state that is not modeled, do
+not cover every state or apply one additive level to different
+units, a noised state is constant or lacks a spline it needs, a
+modeled state has no value where a child can start, the
+degenerate case <code class="docutils literal notranslate"><span class="pre">t0</span> <span class="pre">==</span> <span class="pre">t_end</span></code>, the
+requested grid spacing cannot be represented, no acceptable
+child grid is found within the attempt limit, no measurement
+window can start (<code class="docutils literal notranslate"><span class="pre">points=&quot;measurements&quot;</span></code>), a custom
 <code class="docutils literal notranslate"><span class="pre">augment_state_values</span></code> hook returns a mismatched shape or
-non-finite values.</p>
+non-finite values, or a custom <code class="docutils literal notranslate"><span class="pre">transform_augmented_child</span></code> hook
+returns a child of another parent.</p></li>
+<li><p><strong>TypeError</strong> – If a custom <code class="docutils literal notranslate"><span class="pre">transform_augmented_child</span></code> hook does not
+return an <code class="docutils literal notranslate"><span class="pre">AugmentedBioProcess</span></code>.</p></li>
+</ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p><a class="reference internal" href="../../format/dataclasses/index.html#hybrax.format.dataclasses.BioProcessCollection" title="hybrax.format.dataclasses.BioProcessCollection">hybrax.format.dataclasses.BioProcessCollection</a></p>
 </dd>
 </dl>
 </dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="hybrax.train.augmentation.modeled_state_names">
+<span class="sig-prename descclassname"><span class="pre">hybrax.train.augmentation.</span></span><span class="sig-name descname"><span class="pre">modeled_state_names</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">process</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/augmentation.html#modeled_state_names"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.augmentation.modeled_state_names" title="Link to this definition">¶</a></dt>
+<dd><p>Return the process’s modeled states, which are the ones noise can cover.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>tuple[str, …]</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="hybrax.train.augmentation.noise_sigma">
+<span class="sig-prename descclassname"><span class="pre">hybrax.train.augmentation.</span></span><span class="sig-name descname"><span class="pre">noise_sigma</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">noise_std</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">state_name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">values</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/augmentation.html#noise_sigma"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.augmentation.noise_sigma" title="Link to this definition">¶</a></dt>
+<dd><p>Return the standard deviation of a state’s noise at each of its <code class="docutils literal notranslate"><span class="pre">values</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>noise_std</strong> (<a class="reference internal" href="../run_config/index.html#hybrax.train.run_config.NoiseStd" title="hybrax.train.run_config.NoiseStd"><em>hybrax.train.run_config.NoiseStd</em></a>)</p></li>
+<li><p><strong>state_name</strong> (<em>str</em>)</p></li>
+<li><p><strong>values</strong> (<em>numpy.ndarray</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>numpy.ndarray</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="hybrax.train.augmentation.starts_after">
+<span class="sig-prename descclassname"><span class="pre">hybrax.train.augmentation.</span></span><span class="sig-name descname"><span class="pre">starts_after</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">child_start</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">parent_start</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/augmentation.html#starts_after"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.augmentation.starts_after" title="Link to this definition">¶</a></dt>
+<dd><p>Whether a child really starts later than its parent’s run.</p>
+<p>The single definition of a mid-run child, shared by this module’s INFO
+notice and the training/evaluation guard in <code class="docutils literal notranslate"><span class="pre">harness.py</span></code>: a start within
+<code class="docutils literal notranslate"><span class="pre">_TIME_ATOL</span></code> of the parent’s is the parent’s start, not a window into the
+run. Measurement timestamps a few ULP off a process’s <code class="docutils literal notranslate"><span class="pre">time_axis.start</span></code>
+are ordinary, and a child cut at one of them has no history to miss.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>child_start</strong> (<em>float</em>)</p></li>
+<li><p><strong>parent_start</strong> (<em>float</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>bool</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="hybrax.train.augmentation.state_unit">
+<span class="sig-prename descclassname"><span class="pre">hybrax.train.augmentation.</span></span><span class="sig-name descname"><span class="pre">state_unit</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">process</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">state_name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/augmentation.html#state_unit"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.augmentation.state_unit" title="Link to this definition">¶</a></dt>
+<dd><dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>state_name</strong> (<em>str</em>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>str</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="hybrax.train.augmentation.logger">
+<span class="sig-prename descclassname"><span class="pre">hybrax.train.augmentation.</span></span><span class="sig-name descname"><span class="pre">logger</span></span><a class="headerlink" href="#hybrax.train.augmentation.logger" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
 
 </section>
 </section>
@@ -520,9 +636,15 @@ non-finite values.</p>
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">hybrax.train.augmentation</a><ul>
+<li><a class="reference internal" href="#attributes">Attributes</a></li>
 <li><a class="reference internal" href="#functions">Functions</a></li>
 <li><a class="reference internal" href="#module-contents">Module Contents</a><ul>
 <li><a class="reference internal" href="#hybrax.train.augmentation.augment_process_collection"><code class="docutils literal notranslate"><span class="pre">augment_process_collection()</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.augmentation.modeled_state_names"><code class="docutils literal notranslate"><span class="pre">modeled_state_names()</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.augmentation.noise_sigma"><code class="docutils literal notranslate"><span class="pre">noise_sigma()</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.augmentation.starts_after"><code class="docutils literal notranslate"><span class="pre">starts_after()</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.augmentation.state_unit"><code class="docutils literal notranslate"><span class="pre">state_unit()</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.augmentation.logger"><code class="docutils literal notranslate"><span class="pre">logger</span></code></a></li>
 </ul>
 </li>
 </ul>

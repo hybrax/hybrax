@@ -295,6 +295,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../../../autoapi/hybrax/format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -334,6 +335,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/preflight/index.html">hybrax.train.preflight</a></li>
@@ -434,8 +436,9 @@ overview of what Hybrax can do, see the
 <span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.json_io</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_json</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.serialization</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">NumpyEncoder</span><span class="p">,</span>
+    <span class="n">_collection_header</span><span class="p">,</span>
     <span class="n">_open_json_file</span><span class="p">,</span>
-    <span class="n">_process_collection_to_dict</span><span class="p">,</span>
+    <span class="n">_process_to_dict</span><span class="p">,</span>
     <span class="n">_resolve_existing_json_path</span><span class="p">,</span>
     <span class="n">load_process_collection</span><span class="p">,</span>
 <span class="p">)</span>
@@ -607,12 +610,31 @@ overview of what Hybrax can do, see the
 <span class="sd">    formatting / timestamp differences across machines and re-prepares do not</span>
 <span class="sd">    change it.</span>
 <span class="sd">    """</span>
-    <span class="n">as_dict</span> <span class="o">=</span> <span class="n">_strip_provenance</span><span class="p">(</span><span class="n">_process_collection_to_dict</span><span class="p">(</span><span class="n">collection</span><span class="p">))</span>
-    <span class="n">canonical</span> <span class="o">=</span> <span class="n">dumps_json</span><span class="p">(</span>
-        <span class="n">as_dict</span><span class="p">,</span> <span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">separators</span><span class="o">=</span><span class="p">(</span><span class="s2">","</span><span class="p">,</span> <span class="s2">":"</span><span class="p">),</span> <span class="bp">cls</span><span class="o">=</span><span class="n">NumpyEncoder</span>
-    <span class="p">)</span>
-    <span class="n">digest</span> <span class="o">=</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">canonical</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">))</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
-    <span class="k">return</span> <span class="sa">f</span><span class="s2">"sha256:</span><span class="si">{</span><span class="n">digest</span><span class="si">}</span><span class="s2">"</span></div>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">encode</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bytes</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">dumps_json</span><span class="p">(</span>
+            <span class="n">value</span><span class="p">,</span> <span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">separators</span><span class="o">=</span><span class="p">(</span><span class="s2">","</span><span class="p">,</span> <span class="s2">":"</span><span class="p">),</span> <span class="bp">cls</span><span class="o">=</span><span class="n">NumpyEncoder</span>
+        <span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">()</span>
+
+    <span class="c1"># Feed the exact sorted JSON bytes into SHA-256 one process at a time.</span>
+    <span class="n">header</span> <span class="o">=</span> <span class="n">_strip_provenance</span><span class="p">(</span><span class="n">_collection_header</span><span class="p">(</span><span class="n">collection</span><span class="p">))</span>
+    <span class="n">digest</span> <span class="o">=</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="sa">b</span><span class="s2">"{"</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">key</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="nb">sorted</span><span class="p">([</span><span class="o">*</span><span class="n">header</span><span class="p">,</span> <span class="s2">"processes"</span><span class="p">])):</span>
+        <span class="k">if</span> <span class="n">i</span><span class="p">:</span>
+            <span class="n">digest</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="sa">b</span><span class="s2">","</span><span class="p">)</span>
+        <span class="n">digest</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">encode</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="o">+</span> <span class="sa">b</span><span class="s2">":"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">key</span> <span class="o">!=</span> <span class="s2">"processes"</span><span class="p">:</span>
+            <span class="n">digest</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">encode</span><span class="p">(</span><span class="n">header</span><span class="p">[</span><span class="n">key</span><span class="p">]))</span>
+            <span class="k">continue</span>
+        <span class="n">digest</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="sa">b</span><span class="s2">"{"</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">j</span><span class="p">,</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">collection</span><span class="o">.</span><span class="n">processes</span><span class="p">)):</span>
+            <span class="k">if</span> <span class="n">j</span><span class="p">:</span>
+                <span class="n">digest</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="sa">b</span><span class="s2">","</span><span class="p">)</span>
+            <span class="n">digest</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">encode</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="o">+</span> <span class="sa">b</span><span class="s2">":"</span><span class="p">)</span>
+            <span class="n">digest</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">encode</span><span class="p">(</span><span class="n">_process_to_dict</span><span class="p">(</span><span class="n">collection</span><span class="o">.</span><span class="n">processes</span><span class="p">[</span><span class="n">name</span><span class="p">])))</span>
+        <span class="n">digest</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="sa">b</span><span class="s2">"}"</span><span class="p">)</span>
+    <span class="n">digest</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="sa">b</span><span class="s2">"}"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"sha256:</span><span class="si">{</span><span class="n">digest</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span></div>
 
 
 
@@ -720,21 +742,27 @@ overview of what Hybrax can do, see the
 <span class="k">def</span><span class="w"> </span><span class="nf">_drop_legacy_keys</span><span class="p">(</span><span class="n">config</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Remove keys of older Hybrax versions from a saved config.</span>
 
-<span class="sd">    Runs saved before the ``parallel`` section record ``train.workers`` and</span>
-<span class="sd">    ``loo.parallel_folds``/``workers_per_fold``/``cpus_per_fold``; older runs also</span>
-<span class="sd">    record ``train.batch_seed``. None of them changes how the saved model is</span>
+<span class="sd">    Runs saved before the ``parallel`` section record ``train.devices`` or</span>
+<span class="sd">    ``train.workers``, and ``loo.parallel_folds``/``devices_per_fold``/</span>
+<span class="sd">    ``workers_per_fold``/``cpus_per_fold``; older runs also record</span>
+<span class="sd">    ``train.batch_seed``. None of them changes how the saved model is</span>
 <span class="sd">    rebuilt (they set execution or the batch order), so loading ignores them.</span>
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">config</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">config</span>  <span class="c1"># RunConfig validation reports it</span>
     <span class="n">config</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">config</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"train"</span><span class="p">),</span> <span class="nb">dict</span><span class="p">):</span>
-        <span class="n">legacy_train</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"workers"</span><span class="p">,</span> <span class="s2">"batch_seed"</span><span class="p">}</span>
+        <span class="n">legacy_train</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"devices"</span><span class="p">,</span> <span class="s2">"workers"</span><span class="p">,</span> <span class="s2">"batch_seed"</span><span class="p">}</span>
         <span class="n">config</span><span class="p">[</span><span class="s2">"train"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
             <span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">config</span><span class="p">[</span><span class="s2">"train"</span><span class="p">]</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">legacy_train</span>
         <span class="p">}</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"loo"</span><span class="p">),</span> <span class="nb">dict</span><span class="p">):</span>
-        <span class="n">legacy</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"parallel_folds"</span><span class="p">,</span> <span class="s2">"workers_per_fold"</span><span class="p">,</span> <span class="s2">"cpus_per_fold"</span><span class="p">}</span>
+        <span class="n">legacy</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"parallel_folds"</span><span class="p">,</span>
+            <span class="s2">"devices_per_fold"</span><span class="p">,</span>
+            <span class="s2">"workers_per_fold"</span><span class="p">,</span>
+            <span class="s2">"cpus_per_fold"</span><span class="p">,</span>
+        <span class="p">}</span>
         <span class="n">config</span><span class="p">[</span><span class="s2">"loo"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">config</span><span class="p">[</span><span class="s2">"loo"</span><span class="p">]</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">legacy</span><span class="p">}</span>
     <span class="k">return</span> <span class="n">config</span>
 

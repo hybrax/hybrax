@@ -296,6 +296,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../autoapi/hybrax/format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -335,6 +336,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/preflight/index.html">hybrax.train.preflight</a></li>
@@ -725,7 +727,7 @@ hybrax<span class="w"> </span>train<span class="w"> </span>--config<span class="
 </div>
 <div class="cell tag_remove-input docutils container">
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>INFO __main__: training complete: first_mean_loss=0.0877369 last_mean_loss=0.00537855 delta=-0.0823584
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>INFO __main__: training complete: first_mean_loss=0.102364 last_mean_loss=0.00622914 delta=-0.0961348
 Run directory: docs/source/_data/out/runs/gallery_optfed_ffnn/run/
 </pre></div>
 </div>
@@ -743,11 +745,11 @@ the lowest predicted concentration, which shows whether any prediction dips
 below zero.</p>
 <div class="cell tag_remove-input docutils container">
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Selected checkpoint: step_00500
-biomass    R2 = 0.9205
-glycerol   R2 = 0.9921
-product    R2 = 0.8437
-P_X        R2 = 0.7256
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Selected checkpoint: step_00490
+biomass    R2 = 0.9135
+glycerol   R2 = 0.9872
+product    R2 = 0.8463
+P_X        R2 = 0.7223
 Lowest predicted concentration: 0 g/kg
 </pre></div>
 </div>
@@ -803,12 +805,12 @@ its eleven parameters and reaches similar results.</p>
     </tr>
     <tr>
       <th id="T_optfed_neural_comparison_level0_row1" class="row_heading level0 row1" >Neural kinetics</th>
-      <td id="T_optfed_neural_comparison_row1_col0" class="data row1 col0" >0.902</td>
-      <td id="T_optfed_neural_comparison_row1_col1" class="data row1 col1" >0.0729</td>
-      <td id="T_optfed_neural_comparison_row1_col2" class="data row1 col2" >0.921</td>
-      <td id="T_optfed_neural_comparison_row1_col3" class="data row1 col3" >0.844</td>
-      <td id="T_optfed_neural_comparison_row1_col4" class="data row1 col4" >0.726</td>
-      <td id="T_optfed_neural_comparison_row1_col5" class="data row1 col5" >0.155</td>
+      <td id="T_optfed_neural_comparison_row1_col0" class="data row1 col0" >0.901</td>
+      <td id="T_optfed_neural_comparison_row1_col1" class="data row1 col1" >0.0735</td>
+      <td id="T_optfed_neural_comparison_row1_col2" class="data row1 col2" >0.913</td>
+      <td id="T_optfed_neural_comparison_row1_col3" class="data row1 col3" >0.846</td>
+      <td id="T_optfed_neural_comparison_row1_col4" class="data row1 col4" >0.722</td>
+      <td id="T_optfed_neural_comparison_row1_col5" class="data row1 col5" >0.156</td>
     </tr>
   </tbody>
 </table>
@@ -831,7 +833,7 @@ measurements. Original OptFed curves are semi-transparent solid lines; the
 network’s curves are dashed.</p>
 <div class="cell tag_remove-input docutils container">
 <div class="cell_output docutils container">
-<img alt="../_images/776b3eec3fd7b50abd9c4591abc18bf9f78add63c16e21ceb783d4bec45df899.png" src="../_images/776b3eec3fd7b50abd9c4591abc18bf9f78add63c16e21ceb783d4bec45df899.png" />
+<img alt="../_images/158646af31f621cf0cc298116335f3209e284b569fdef5984270116a23707c06.png" src="../_images/158646af31f621cf0cc298116335f3209e284b569fdef5984270116a23707c06.png" />
 </div>
 </div>
 </section>

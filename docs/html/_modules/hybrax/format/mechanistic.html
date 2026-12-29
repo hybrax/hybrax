@@ -295,6 +295,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../../../autoapi/hybrax/format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -334,6 +335,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/preflight/index.html">hybrax.train.preflight</a></li>
@@ -419,6 +421,8 @@ overview of what Hybrax can do, see the
     <span class="n">StaticVariable</span><span class="p">,</span>
     <span class="n">TimeSeries</span><span class="p">,</span>
     <span class="n">_check_outflow_retention</span><span class="p">,</span>
+    <span class="n">_ordering_name_collisions</span><span class="p">,</span>
+    <span class="n">_ordering_name_groups</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.splines</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">_MIN_REACTOR_VOLUME</span><span class="p">,</span>
@@ -684,16 +688,9 @@ overview of what Hybrax can do, see the
 <span class="sd">    - All names across every group must be unique (no shared names between</span>
 <span class="sd">      states, rates, algebraic, controlled PVs, Inflows, Outflows).</span>
 <span class="sd">    """</span>
-    <span class="c1"># ---- Reactor components (RMCs), alphabetical</span>
-    <span class="n">name_modeled_RMCs</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">process</span><span class="o">.</span><span class="n">reactor_medium</span><span class="o">.</span><span class="n">components</span><span class="o">.</span><span class="n">keys</span><span class="p">()))</span>
-
-    <span class="c1"># ---- Process variables: partition into controlled vs modeled, alphabetical</span>
-    <span class="n">name_modeled_PVs</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
-        <span class="nb">sorted</span><span class="p">(</span><span class="n">n</span> <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">pv</span> <span class="ow">in</span> <span class="n">process</span><span class="o">.</span><span class="n">process_variables</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">pv</span><span class="o">.</span><span class="n">is_controlled</span><span class="p">)</span>
-    <span class="p">)</span>
-    <span class="n">name_controlled_PVs</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
-        <span class="nb">sorted</span><span class="p">(</span><span class="n">n</span> <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">pv</span> <span class="ow">in</span> <span class="n">process</span><span class="o">.</span><span class="n">process_variables</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">pv</span><span class="o">.</span><span class="n">is_controlled</span><span class="p">)</span>
-    <span class="p">)</span>
+    <span class="n">groups</span> <span class="o">=</span> <span class="n">_ordering_name_groups</span><span class="p">(</span><span class="n">process</span><span class="p">)</span>
+    <span class="n">name_modeled_RMCs</span> <span class="o">=</span> <span class="n">groups</span><span class="p">[</span><span class="s2">"name_modeled_RMCs"</span><span class="p">]</span>
+    <span class="n">name_modeled_PVs</span> <span class="o">=</span> <span class="n">groups</span><span class="p">[</span><span class="s2">"name_modeled_PVs"</span><span class="p">]</span>
 
     <span class="c1"># Static PVs must be is_controlled=True; modeled PVs must carry a TimeSeries.</span>
     <span class="k">for</span> <span class="n">pv_name</span> <span class="ow">in</span> <span class="n">name_modeled_PVs</span><span class="p">:</span>
@@ -706,39 +703,9 @@ overview of what Hybrax can do, see the
                 <span class="s2">"in name_controlled_PVs, not name_modeled_PVs."</span>
             <span class="p">)</span>
 
-    <span class="c1"># ---- Volume changes: Inflow/Outflow × controlled/modeled, alphabetical</span>
-    <span class="n">name_modeled_Inflows</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
-        <span class="nb">sorted</span><span class="p">(</span>
-            <span class="n">n</span>
-            <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">vc</span> <span class="ow">in</span> <span class="n">process</span><span class="o">.</span><span class="n">volume</span><span class="o">.</span><span class="n">volume_changes</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-            <span class="k">if</span> <span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">vc</span><span class="p">,</span> <span class="n">Inflow</span><span class="p">)</span> <span class="ow">and</span> <span class="n">vc</span><span class="o">.</span><span class="n">is_continuous</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">vc</span><span class="o">.</span><span class="n">is_controlled</span><span class="p">)</span>
-        <span class="p">)</span>
-    <span class="p">)</span>
-    <span class="n">name_controlled_Inflows</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
-        <span class="nb">sorted</span><span class="p">(</span>
-            <span class="n">n</span>
-            <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">vc</span> <span class="ow">in</span> <span class="n">process</span><span class="o">.</span><span class="n">volume</span><span class="o">.</span><span class="n">volume_changes</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">vc</span><span class="p">,</span> <span class="n">Inflow</span><span class="p">)</span> <span class="ow">and</span> <span class="n">vc</span><span class="o">.</span><span class="n">is_continuous</span> <span class="ow">and</span> <span class="n">vc</span><span class="o">.</span><span class="n">is_controlled</span>
-        <span class="p">)</span>
-    <span class="p">)</span>
-    <span class="n">name_modeled_Outflows</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
-        <span class="nb">sorted</span><span class="p">(</span>
-            <span class="n">n</span>
-            <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">vc</span> <span class="ow">in</span> <span class="n">process</span><span class="o">.</span><span class="n">volume</span><span class="o">.</span><span class="n">volume_changes</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-            <span class="k">if</span> <span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">vc</span><span class="p">,</span> <span class="n">Outflow</span><span class="p">)</span> <span class="ow">and</span> <span class="n">vc</span><span class="o">.</span><span class="n">is_continuous</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">vc</span><span class="o">.</span><span class="n">is_controlled</span><span class="p">)</span>
-        <span class="p">)</span>
-    <span class="p">)</span>
-    <span class="n">name_controlled_Outflows</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
-        <span class="nb">sorted</span><span class="p">(</span>
-            <span class="n">n</span>
-            <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">vc</span> <span class="ow">in</span> <span class="n">process</span><span class="o">.</span><span class="n">volume</span><span class="o">.</span><span class="n">volume_changes</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">vc</span><span class="p">,</span> <span class="n">Outflow</span><span class="p">)</span> <span class="ow">and</span> <span class="n">vc</span><span class="o">.</span><span class="n">is_continuous</span> <span class="ow">and</span> <span class="n">vc</span><span class="o">.</span><span class="n">is_controlled</span>
-        <span class="p">)</span>
-    <span class="p">)</span>
-
     <span class="c1"># Inflow feed-medium validation (across modeled and controlled)</span>
     <span class="n">rmc_set</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">name_modeled_RMCs</span><span class="p">)</span>
-    <span class="k">for</span> <span class="n">vc_name</span> <span class="ow">in</span> <span class="n">name_modeled_Inflows</span> <span class="o">+</span> <span class="n">name_controlled_Inflows</span><span class="p">:</span>
+    <span class="k">for</span> <span class="n">vc_name</span> <span class="ow">in</span> <span class="n">groups</span><span class="p">[</span><span class="s2">"name_modeled_Inflows"</span><span class="p">]</span> <span class="o">+</span> <span class="n">groups</span><span class="p">[</span><span class="s2">"name_controlled_Inflows"</span><span class="p">]:</span>
         <span class="n">vc</span> <span class="o">=</span> <span class="n">process</span><span class="o">.</span><span class="n">volume</span><span class="o">.</span><span class="n">volume_changes</span><span class="p">[</span><span class="n">vc_name</span><span class="p">]</span>
         <span class="k">if</span> <span class="n">vc</span><span class="o">.</span><span class="n">feed_medium</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Inflow </span><span class="si">{</span><span class="n">vc_name</span><span class="si">!r}</span><span class="s2"> has no feed_medium defined."</span><span class="p">)</span>
@@ -763,63 +730,31 @@ overview of what Hybrax can do, see the
     <span class="k">if</span> <span class="n">retention_errors</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">retention_errors</span><span class="p">))</span>
 
-    <span class="c1"># ---- Reaction ODE: rates (insertion order) and algebraic (topo-sorted)</span>
+    <span class="c1"># ---- Name collisions, checked before parsing so ambiguous symbols fail here</span>
+    <span class="n">collisions</span> <span class="o">=</span> <span class="n">_ordering_name_collisions</span><span class="p">(</span><span class="n">groups</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">collisions</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="s2">"Name collisions across ProcessOrdering groups:</span><span class="se">\n</span><span class="s2">  - "</span>
+            <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">  - "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">collisions</span><span class="p">)</span>
+        <span class="p">)</span>
+
+    <span class="c1"># ---- Reaction ODE: algebraic names topo-sorted by their dependencies</span>
     <span class="n">bo</span> <span class="o">=</span> <span class="n">process</span><span class="o">.</span><span class="n">reaction_ode</span>
-    <span class="k">if</span> <span class="n">bo</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">name_modeled_rates</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
-        <span class="n">name_modeled_algebraic</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
-    <span class="k">else</span><span class="p">:</span>
-        <span class="n">name_modeled_rates</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">bo</span><span class="o">.</span><span class="n">rates</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span>
+    <span class="k">if</span> <span class="n">bo</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="c1"># Need parsed algebraic expressions for topo-sort. Build a minimal</span>
         <span class="c1"># allowed-symbol set that lets sympify recognise every name. The</span>
         <span class="c1"># full validation is done by validate_reaction_ode.</span>
         <span class="n">allowed</span> <span class="o">=</span> <span class="p">(</span>
             <span class="nb">set</span><span class="p">(</span><span class="n">name_modeled_RMCs</span><span class="p">)</span>
             <span class="o">|</span> <span class="nb">set</span><span class="p">(</span><span class="n">name_modeled_PVs</span><span class="p">)</span>
-            <span class="o">|</span> <span class="nb">set</span><span class="p">(</span><span class="n">name_controlled_PVs</span><span class="p">)</span>
+            <span class="o">|</span> <span class="nb">set</span><span class="p">(</span><span class="n">groups</span><span class="p">[</span><span class="s2">"name_controlled_PVs"</span><span class="p">])</span>
             <span class="o">|</span> <span class="nb">set</span><span class="p">(</span><span class="n">bo</span><span class="o">.</span><span class="n">algebraic</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span>
-            <span class="o">|</span> <span class="nb">set</span><span class="p">(</span><span class="n">name_modeled_rates</span><span class="p">)</span>
+            <span class="o">|</span> <span class="nb">set</span><span class="p">(</span><span class="n">bo</span><span class="o">.</span><span class="n">rates</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span>
         <span class="p">)</span>
         <span class="n">algebraic_exprs</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_parse_reaction_ode_expressions</span><span class="p">(</span><span class="n">bo</span><span class="p">,</span> <span class="n">allowed</span><span class="p">)</span>
-        <span class="n">name_modeled_algebraic</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">_topo_sort_algebraic</span><span class="p">(</span><span class="n">algebraic_exprs</span><span class="p">))</span>
+        <span class="n">groups</span><span class="p">[</span><span class="s2">"name_modeled_algebraic"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">_topo_sort_algebraic</span><span class="p">(</span><span class="n">algebraic_exprs</span><span class="p">))</span>
 
-    <span class="c1"># ---- Cross-group name-collision check</span>
-    <span class="n">groups</span> <span class="o">=</span> <span class="p">{</span>
-        <span class="s2">"name_modeled_RMCs"</span><span class="p">:</span> <span class="n">name_modeled_RMCs</span><span class="p">,</span>
-        <span class="s2">"name_modeled_PVs"</span><span class="p">:</span> <span class="n">name_modeled_PVs</span><span class="p">,</span>
-        <span class="s2">"name_controlled_PVs"</span><span class="p">:</span> <span class="n">name_controlled_PVs</span><span class="p">,</span>
-        <span class="s2">"name_modeled_Inflows"</span><span class="p">:</span> <span class="n">name_modeled_Inflows</span><span class="p">,</span>
-        <span class="s2">"name_controlled_Inflows"</span><span class="p">:</span> <span class="n">name_controlled_Inflows</span><span class="p">,</span>
-        <span class="s2">"name_modeled_Outflows"</span><span class="p">:</span> <span class="n">name_modeled_Outflows</span><span class="p">,</span>
-        <span class="s2">"name_controlled_Outflows"</span><span class="p">:</span> <span class="n">name_controlled_Outflows</span><span class="p">,</span>
-        <span class="s2">"name_modeled_rates"</span><span class="p">:</span> <span class="n">name_modeled_rates</span><span class="p">,</span>
-        <span class="s2">"name_modeled_algebraic"</span><span class="p">:</span> <span class="n">name_modeled_algebraic</span><span class="p">,</span>
-    <span class="p">}</span>
-    <span class="n">seen</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-    <span class="n">duplicates</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-    <span class="k">for</span> <span class="n">group_name</span><span class="p">,</span> <span class="n">names</span> <span class="ow">in</span> <span class="n">groups</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-        <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">names</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
-                <span class="n">duplicates</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">n</span><span class="si">!r}</span><span class="s2"> appears in both </span><span class="si">{</span><span class="n">seen</span><span class="p">[</span><span class="n">n</span><span class="p">]</span><span class="si">}</span><span class="s2"> and </span><span class="si">{</span><span class="n">group_name</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-            <span class="k">else</span><span class="p">:</span>
-                <span class="n">seen</span><span class="p">[</span><span class="n">n</span><span class="p">]</span> <span class="o">=</span> <span class="n">group_name</span>
-    <span class="k">if</span> <span class="n">duplicates</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-            <span class="s2">"Name collisions across ProcessOrdering groups:</span><span class="se">\n</span><span class="s2">  - "</span>
-            <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">  - "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">duplicates</span><span class="p">)</span>
-        <span class="p">)</span>
-
-    <span class="k">return</span> <span class="n">ProcessOrdering</span><span class="p">(</span>
-        <span class="n">name_modeled_rates</span><span class="o">=</span><span class="n">name_modeled_rates</span><span class="p">,</span>
-        <span class="n">name_modeled_algebraic</span><span class="o">=</span><span class="n">name_modeled_algebraic</span><span class="p">,</span>
-        <span class="n">name_modeled_RMCs</span><span class="o">=</span><span class="n">name_modeled_RMCs</span><span class="p">,</span>
-        <span class="n">name_modeled_PVs</span><span class="o">=</span><span class="n">name_modeled_PVs</span><span class="p">,</span>
-        <span class="n">name_modeled_Inflows</span><span class="o">=</span><span class="n">name_modeled_Inflows</span><span class="p">,</span>
-        <span class="n">name_modeled_Outflows</span><span class="o">=</span><span class="n">name_modeled_Outflows</span><span class="p">,</span>
-        <span class="n">name_controlled_PVs</span><span class="o">=</span><span class="n">name_controlled_PVs</span><span class="p">,</span>
-        <span class="n">name_controlled_Inflows</span><span class="o">=</span><span class="n">name_controlled_Inflows</span><span class="p">,</span>
-        <span class="n">name_controlled_Outflows</span><span class="o">=</span><span class="n">name_controlled_Outflows</span><span class="p">,</span>
-    <span class="p">)</span></div>
+    <span class="k">return</span> <span class="n">ProcessOrdering</span><span class="p">(</span><span class="o">**</span><span class="n">groups</span><span class="p">)</span></div>
 
 
 
@@ -1284,17 +1219,23 @@ overview of what Hybrax can do, see the
 <span class="sd">    its Inflow's ``feed_medium``.</span>
 <span class="sd">    """</span>
     <span class="n">events</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="c1"># Every bolus of one Inflow uses the same static feed medium.</span>
+    <span class="n">feed_compositions</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="k">for</span> <span class="n">t</span><span class="p">,</span> <span class="n">kind</span><span class="p">,</span> <span class="n">dV</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">change</span> <span class="ow">in</span> <span class="n">_discrete_volume_changes</span><span class="p">(</span><span class="n">process</span><span class="p">):</span>
         <span class="n">Cin</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"bolus"</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">change</span><span class="o">.</span><span class="n">feed_medium</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">"Inflow </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> has a positive discrete (bolus) "</span>
-                    <span class="s2">"event but no feed_medium defined. There's no "</span>
-                    <span class="s2">"reasonable way to fabricate an entire medium's "</span>
-                    <span class="s2">"identity from nothing. Define feed_medium explicitly."</span>
-                <span class="p">)</span>
-            <span class="n">Cin</span> <span class="o">=</span> <span class="n">_build_cin</span><span class="p">(</span><span class="n">process</span><span class="p">,</span> <span class="p">(</span><span class="n">name</span><span class="p">,),</span> <span class="n">ordering</span><span class="o">.</span><span class="n">name_modeled_RMCs</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+            <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">feed_compositions</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">change</span><span class="o">.</span><span class="n">feed_medium</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"Inflow </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> has a positive discrete (bolus) "</span>
+                        <span class="s2">"event but no feed_medium defined. There's no "</span>
+                        <span class="s2">"reasonable way to fabricate an entire medium's "</span>
+                        <span class="s2">"identity from nothing. Define feed_medium explicitly."</span>
+                    <span class="p">)</span>
+                <span class="n">feed_compositions</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">_build_cin</span><span class="p">(</span>
+                    <span class="n">process</span><span class="p">,</span> <span class="p">(</span><span class="n">name</span><span class="p">,),</span> <span class="n">ordering</span><span class="o">.</span><span class="n">name_modeled_RMCs</span>
+                <span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+            <span class="n">Cin</span> <span class="o">=</span> <span class="n">feed_compositions</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
         <span class="n">events</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"t"</span><span class="p">:</span> <span class="n">t</span><span class="p">,</span> <span class="s2">"kind"</span><span class="p">:</span> <span class="n">kind</span><span class="p">,</span> <span class="s2">"dV"</span><span class="p">:</span> <span class="n">dV</span><span class="p">,</span> <span class="s2">"Cin"</span><span class="p">:</span> <span class="n">Cin</span><span class="p">,</span> <span class="s2">"source"</span><span class="p">:</span> <span class="n">name</span><span class="p">})</span>
 
     <span class="n">events</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">e</span><span class="p">:</span> <span class="p">(</span><span class="n">e</span><span class="p">[</span><span class="s2">"t"</span><span class="p">],</span> <span class="mi">0</span> <span class="k">if</span> <span class="n">e</span><span class="p">[</span><span class="s2">"kind"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"sample"</span> <span class="k">else</span> <span class="mi">1</span><span class="p">))</span>

@@ -5,7 +5,7 @@ hybrax.train.augmentation_plot
 
 .. autoapi-nested-parse::
 
-   Preview plot of augmented children against their parent's fitted spline.
+   Preview plot of augmented children against their parent's data and spline.
 
 
 
@@ -30,7 +30,10 @@ Module Contents
 
 .. py:function:: render_augmentation_plot(collection, augmentation, output_path)
 
-   Plot parent spline fit quality, data, and augmented observations.
+   Plot the data and augmented observations of every modeled time series.
+
+   A state with a fitted spline also gets its curve and, if it is noised, the
+   95% interval of the noise around it.
 
 
 .. py:data:: AUGMENTATION_PLOT_FILENAME

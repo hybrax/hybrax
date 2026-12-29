@@ -139,6 +139,40 @@ process ordering is built: a state with no time axis cannot be integrated. Eithe
 it controlled, or give it real dynamics.
 :::
 
+### Constants
+
+A quantity that is known and does not change during a run is a *constant*: a controlled
+process variable holding a `StaticVariable`. `ProcessVariable.constant` is the shorthand,
+and `process.constants` lists the ones a process carries:
+
+```{code-cell} ipython3
+g0 = hxf.ProcessVariable.constant("g0", 0.0, "-")   # dimensionless
+print(g0.is_controlled, g0.values)
+```
+
+Typical constants are an inoculum property, a setpoint held throughout the run, or a
+value derived from the run's history before its start, such as the generations a culture
+had already completed. Use `"-"` as the unit for a dimensionless quantity.
+
+A constant is an ordinary controlled process variable: it is stored, validated,
+serialized and scaled like any other, it appears in a process ordering's
+`name_controlled_PVs`, and a `hybrax.train` reaction module reads it with
+`inputs.raw("g0")` or `inputs.scaled("g0")`. The default `input_features` of the built-in
+ANN modules already includes every controlled PV; see
+[The Reaction Module](../train/reaction_module.md#customize-built-in-ann-inputs) for
+selecting a subset and for the `input_size` that goes with it.
+
+`process.constants` is a filtered view built on each access. The variables in it are the
+process's own objects, so changing one changes the process, but adding an entry to the
+returned dict does not — put it in `process_variables` instead.
+
+[Cropping a process](volume_feeds_events.md#cropping-a-process-to-a-window) copies every
+constant unchanged, so a window of a run keeps the whole run's values. A constant whose
+value depends on where the window starts has to be recomputed; in `hybrax.train`
+augmentation that is what the
+[`transform_augmented_child`](../train/prepare.md#hook-transform_augmented_child) hook is
+for.
+
 ## Bounds
 
 Every component, process variable and volume can carry `bounds=(lo, hi)`, with `None`

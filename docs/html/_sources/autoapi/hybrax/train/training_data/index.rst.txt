@@ -256,6 +256,10 @@ Module Contents
       :type:  jax.Array
 
 
+   .. py:attribute:: augmentation_parents
+      :type:  tuple[str | None, ...]
+
+
    .. py:attribute:: controls_store
       :type:  hybrax.train.controls_store.ControlsStore
 

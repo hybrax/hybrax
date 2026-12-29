@@ -20,8 +20,13 @@ Attributes
 
 .. autoapisummary::
 
-   hybrax.train.run_config.InitialValueSource
+   hybrax.train.run_config.ALL_OTHERS
+   hybrax.train.run_config.AugmentationPoints
+   hybrax.train.run_config.ChildGroups
+   hybrax.train.run_config.NoiseLevel
    hybrax.train.run_config.PredictionScope
+   hybrax.train.run_config.WindowFraction
+   hybrax.train.run_config.WindowFractionSpec
 
 
 Classes
@@ -31,6 +36,7 @@ Classes
 
    hybrax.train.run_config.AugmentationConfig
    hybrax.train.run_config.CheckpointConfig
+   hybrax.train.run_config.ChildGroup
    hybrax.train.run_config.ConfigBase
    hybrax.train.run_config.DataConfig
    hybrax.train.run_config.DefaultCustomConfig
@@ -42,12 +48,14 @@ Classes
    hybrax.train.run_config.LoggingConfig
    hybrax.train.run_config.LooConfig
    hybrax.train.run_config.ModelRef
+   hybrax.train.run_config.NoiseStd
    hybrax.train.run_config.OutputConfig
    hybrax.train.run_config.ParallelConfig
    hybrax.train.run_config.PrepareConfig
    hybrax.train.run_config.RunConfig
    hybrax.train.run_config.SolverConfig
    hybrax.train.run_config.TrainConfig
+   hybrax.train.run_config.WindowFractionRange
 
 
 Functions
@@ -78,32 +86,98 @@ Module Contents
 
    Synthetic sibling-process generation for ``prepare.augmentation``.
 
-   Generates ``n_children_per_process`` synthetic children per real
-   (parent) process. ``seed`` seeds the augmentation RNG independently of
-   ``train.seed``. ``n_time_points`` (>= 2) is how many points each child
-   is resampled onto, from the parent's fitted spline.
+   ``children`` says which synthetic children to generate from each real
+   (parent) process, as a list of :class:`ChildGroup`. A plain list applies
+   to every parent. A dict gives parents their own lists by name, and its
+   ``"*"`` entry applies to every parent it does not name::
+
+       {"*": [{"n": 10, "window_fraction": 0.2}, {"n": 5}],
+        "short_run": [{"n": 15}]}
+
+   A named parent uses only its own list. An empty list, or a missing
+   ``"*"``, leaves the parents concerned without children. Names are those
+   after ``prepare.process_rename_map`` and ``transform_process_collection``;
+   one that matches no parent is an error. Children are numbered through
+   their parent's groups in order. ``seed`` seeds the augmentation RNG
+   independently of ``train.seed``.
+
+   ``points`` (default ``"spline"``) chooses where a child's state values
+   come from. ``"spline"`` resamples the parent's fitted splines onto
+   ``n_time_points`` (>= 2, required) new, randomly jittered points.
    ``min_spacing_fraction`` (default 0.1, in ``(0, 1]``) sets a floor on
-   the spacing between consecutive points in that resampled grid, as a
-   fraction of the uniform spacing; the remaining duration is distributed
-   as random jitter between the interior points, and ``1.0`` forces
-   exactly uniform spacing. `noise_std` (required, non-empty) maps each
-   modeled state name to the standard deviation of the Gaussian noise
-   added to its resampled trajectory. Every name must be a modeled (not
-   controlled) state with a fitted spline. Only named states receive
-   noise; other modeled states with fitted splines are resampled without
-   noise, and all remaining states are copied unchanged.
-   ``initial_value_source`` (default ``"measured"``) decides how each
-   noised state's value at the process start is set: `"measured"` pins it
-   to the parent's actual measurement there (raising if there is none),
-   `"spline"` pins it to the parent's fitted spline value there, and
-   `"augmented"` leaves it noised like every other point; it can be one
-   value applied to every state in `noise_std`, or a per-state dict whose
-   keys must exactly match `noise_std`'s.
+   the spacing between consecutive points in that grid, as a fraction of the
+   uniform spacing; the remaining duration is distributed as random jitter
+   between the interior points, and ``1.0`` forces exactly uniform spacing.
+   ``"measurements"`` keeps the parent's real measurement times instead and
+   must leave ``n_time_points`` unset.
+
+   A group's ``window_fraction`` below ``1.0`` makes its children cover only
+   a window of their parent's run. Such a child is cut from the parent with
+   :func:`hybrax.format.crop_process`, so it keeps absolute time and starts
+   from the parent's state at the window start. With
+   ``points="spline"``, the window start is drawn uniformly so that the
+   window lies inside the parent's time axis. With
+   ``points="measurements"``, it is drawn uniformly from the parent's
+   measurement times at which every noised state is measured, up
+   to the first one whose window reaches the last measurement. The window
+   then keeps the parent's measurement times inside it, or reaches to the
+   next one if it would otherwise contain no measurement after its start.
+
+   ``noise_std`` (required) sets the noise on each modeled state; see
+   :class:`NoiseStd`. It must cover every modeled state, by name or with
+   ``"*"``, in at least one of its two mappings, so that no state is left
+   without noise by accident. A state whose levels are 0 is not noised: it is
+   resampled or cut like the others, without noise.
+
+   A child needs a value for every modeled state at its start. With
+   ``points="spline"``, a noised state needs a fitted spline, and so does
+   every modeled state of a parent with window children. With
+   ``points="measurements"``, a state needs one only if it is not measured at
+   every time where a child can start. Constant states (a ``StaticVariable``)
+   are copied unchanged and cannot be noised.
+
+   ``add_noise_to_initial_state`` (default ``True``) decides whether a noised
+   state's value at the child's start is noised too, like every other point.
+   ``False`` keeps the value ``points`` gives it there: the parent's spline
+   value, or its measurement with ``points="measurements"``.
+   It is one bool for every noised state, or a dict that covers each of them
+   by name or with ``"*"``.
+
+   The states are only known once the data is loaded, so prepare checks the
+   state names in these settings, not the config.
 
 
-   .. py:attribute:: initial_value_source
-      :type:  InitialValueSource | dict[str, InitialValueSource]
-      :value: 'measured'
+   .. py:method:: adds_noise_to_initial_state(state_name)
+
+      Whether a noised state's value at a child's start is noised too.
+
+
+
+   .. py:method:: child_window_fractions(parent_name)
+
+      Return the ``window_fraction`` of each child of ``parent_name``.
+
+
+
+   .. py:method:: windows_active(parent_name)
+
+      Whether any child of ``parent_name`` can differ from a full-run
+      spline resample.
+
+      True for ``points="measurements"`` or any ``window_fraction`` other
+      than the fixed default ``1.0``.
+
+
+
+   .. py:attribute:: add_noise_to_initial_state
+      :type:  bool | dict[str, bool]
+      :value: True
+
+
+
+   .. py:attribute:: children
+      :type:  ChildGroups | dict[str, ChildGroups]
+      :value: None
 
 
 
@@ -113,21 +187,19 @@ Module Contents
 
 
 
-   .. py:attribute:: n_children_per_process
-      :type:  int
-      :value: None
-
-
-
    .. py:attribute:: n_time_points
-      :type:  int
+      :type:  int | None
       :value: None
 
 
 
    .. py:attribute:: noise_std
-      :type:  dict[str, float]
-      :value: None
+      :type:  NoiseStd
+
+
+   .. py:attribute:: points
+      :type:  AugmentationPoints
+      :value: 'spline'
 
 
 
@@ -193,6 +265,31 @@ Module Contents
    .. py:attribute:: select_by
       :type:  Literal['holdout_loss', 'train_loss', 'epoch_mean_loss'] | None
       :value: None
+
+
+
+.. py:class:: ChildGroup(/, **data)
+
+   Bases: :py:obj:`ConfigBase`
+
+
+   ``n`` augmented children of one parent that share a window length.
+
+   ``window_fraction`` (default ``1.0``, the whole run) is the part of the
+   parent's run each child covers, as a fraction of its duration: a float in
+   ``(0, 1]``, or a ``{min, max}`` range that each child draws its own
+   fraction from. See :class:`AugmentationConfig` for how windows are placed.
+
+
+   .. py:attribute:: n
+      :type:  int
+      :value: None
+
+
+
+   .. py:attribute:: window_fraction
+      :type:  WindowFractionSpec
+      :value: 1.0
 
 
 
@@ -512,6 +609,45 @@ Module Contents
       :type:  pathlib.Path
 
 
+.. py:class:: NoiseStd(/, **data)
+
+   Bases: :py:obj:`ConfigBase`
+
+
+   Standard deviation of the Gaussian noise on each modeled state.
+
+   ``multiplicative`` is relative to the value (``0.05`` is 5% of it),
+   ``additive`` is absolute, in the state's units. Each maps state names to
+   levels, where ``"*"`` stands for every modeled state the mapping does not
+   name; a plain number is short for ``{"*": number}``. A state's noise has
+   the standard deviation ``sqrt((multiplicative * value)**2 + additive**2)``,
+   with 0 for a level that does not cover it.
+
+
+   .. py:method:: is_noised(state_name)
+
+      Whether a state gets any noise; one with only 0 levels does not.
+
+
+
+   .. py:method:: levels(state_name)
+
+      Return the ``(multiplicative, additive)`` levels of a state.
+
+
+
+   .. py:attribute:: additive
+      :type:  dict[str, NoiseLevel]
+      :value: None
+
+
+
+   .. py:attribute:: multiplicative
+      :type:  dict[str, NoiseLevel]
+      :value: None
+
+
+
 .. py:class:: OutputConfig(/, **data)
 
    Bases: :py:obj:`ConfigBase`
@@ -603,9 +739,9 @@ Module Contents
    controls into the same inflow/outflow/process-variable layout; disable
    it to allow processes with heterogeneous control layouts in the same
    prepare run. ``process_rename_map`` (default empty) renames processes
-   by key, applied by the default ``transform_process_collection`` hook —
-   a custom hook of that name in ``custom.py`` overrides this default
-   entirely. ``diagnostics`` (default ``True``) emits per-process control
+   by key; prepare applies it before the ``transform_process_collection``
+   hook, whether that hook is the default or defined in ``custom.py``.
+   ``diagnostics`` (default ``True``) emits per-process control
    diagnostic plots (raw data vs. the stored control spline) into
    ``<output-dir>/prepare_diagnostics/`` at the end of prepare.
 
@@ -901,6 +1037,29 @@ Module Contents
 
 
 
+.. py:class:: WindowFractionRange(/, **data)
+
+   Bases: :py:obj:`ConfigBase`
+
+
+   A range of augmentation window fractions, drawn uniformly per child.
+
+   Used in ``ChildGroup.window_fraction``: each child gets its own fraction
+   ``f ~ Uniform[min, max]``, with ``0 < min <= max <= 1``.
+
+
+   .. py:attribute:: max
+      :type:  float
+      :value: None
+
+
+
+   .. py:attribute:: min
+      :type:  float
+      :value: None
+
+
+
 .. py:function:: apply_xla_threads(parallel)
 
    Set ``PJRT_NPROC`` from ``parallel.xla_threads`` unless already set.
@@ -1005,7 +1164,19 @@ Module Contents
    against the member's config, as for a plain run with that seed.
 
 
-.. py:data:: InitialValueSource
+.. py:data:: ALL_OTHERS
+   :value: '*'
+
+
+.. py:data:: AugmentationPoints
+
+.. py:data:: ChildGroups
+
+.. py:data:: NoiseLevel
 
 .. py:data:: PredictionScope
+
+.. py:data:: WindowFraction
+
+.. py:data:: WindowFractionSpec
 

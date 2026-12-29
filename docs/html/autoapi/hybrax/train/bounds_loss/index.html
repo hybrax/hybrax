@@ -296,6 +296,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul class="current">
 <li class="toctree-l1 has-children"><a class="reference internal" href="../../format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -335,6 +336,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../preflight/index.html">hybrax.train.preflight</a></li>
@@ -418,7 +420,7 @@ measurement loss.</p>
 <table class="autosummary longtable docutils align-default">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.bounds_loss.BoundsViolationLossModule" title="hybrax.train.bounds_loss.BoundsViolationLossModule"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BoundsViolationLossModule</span></code></a></p></td>
-<td><p>Default measurement MSE plus hybrax.format state and rate bound penalties.</p></td>
+<td><p>Default measurement loss plus hybrax.format state and rate bound penalties.</p></td>
 </tr>
 </tbody>
 </table>
@@ -443,19 +445,55 @@ measurement loss.</p>
 <h2>Module Contents<a class="headerlink" href="#module-contents" title="Link to this heading">¶</a></h2>
 <dl class="py class">
 <dt class="sig sig-object py" id="hybrax.train.bounds_loss.BoundsViolationLossModule">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">hybrax.train.bounds_loss.</span></span><span class="sig-name descname"><span class="pre">BoundsViolationLossModule</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">target_names</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bound_records</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">weight</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dense_grid_n</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/bounds_loss.html#BoundsViolationLossModule"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.bounds_loss.BoundsViolationLossModule" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">hybrax.train.bounds_loss.</span></span><span class="sig-name descname"><span class="pre">BoundsViolationLossModule</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">target_names</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bound_records</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">weight</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dense_grid_n</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">penalty</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">jnp.square</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bound_penalty</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">jnp.square</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/bounds_loss.html#BoundsViolationLossModule"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.bounds_loss.BoundsViolationLossModule" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <a class="reference internal" href="../defaults/index.html#hybrax.train.defaults.DefaultLossModule" title="hybrax.train.defaults.DefaultLossModule"><code class="xref py py-obj docutils literal notranslate"><span class="pre">hybrax.train.defaults.DefaultLossModule</span></code></a></p>
-<p>Default measurement MSE plus hybrax.format state and rate bound penalties.</p>
+<p>Default measurement loss plus hybrax.format state and rate bound penalties.</p>
 <p>Violations are measured in RAW physical space and normalized by the matching
 offset-free derivative scale. By default they are evaluated on real
 measurement-grid rows; <code class="docutils literal notranslate"><span class="pre">dense_grid_n</span></code> opts into the deduplicated union of
 measurement and dense-grid rows. Each finite bound side becomes one named
 loss term.</p>
+<p><code class="docutils literal notranslate"><span class="pre">penalty</span></code> shapes the measurement terms and <code class="docutils literal notranslate"><span class="pre">bound_penalty</span></code> the bound terms.
+Both default to <code class="docutils literal notranslate"><span class="pre">jnp.square</span></code>. MAE plus squared violations of every declared
+bound:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">BoundsViolationLossModule</span><span class="o">.</span><span class="n">from_collection</span><span class="p">(</span>
+    <span class="n">training_parent_collection</span><span class="p">,</span>
+    <span class="n">target_names</span><span class="o">=</span><span class="n">target_names</span><span class="p">,</span>
+    <span class="n">weight</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span>
+    <span class="n">penalty</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">abs</span><span class="p">,</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p>To penalize only some bounds, filter the records from
+<a class="reference internal" href="#hybrax.train.bounds_loss.bound_records_from_collection" title="hybrax.train.bounds_loss.bound_records_from_collection"><code class="xref py py-func docutils literal notranslate"><span class="pre">bound_records_from_collection()</span></code></a> and pass them to the constructor.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>bound_records</strong> (<em>tuple</em><em>[</em><a class="reference internal" href="#hybrax.train.bounds_loss.BoundRecord" title="hybrax.train.bounds_loss.BoundRecord"><em>BoundRecord</em></a><em>, </em><em>...</em><em>]</em>)</p>
 </dd>
 </dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="hybrax.train.bounds_loss.BoundsViolationLossModule.from_collection">
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_collection</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">collection</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/bounds_loss.html#BoundsViolationLossModule.from_collection"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.bounds_loss.BoundsViolationLossModule.from_collection" title="Link to this definition">¶</a></dt>
+<dd><p>Build the loss with every bound declared in <code class="docutils literal notranslate"><span class="pre">collection</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>collection</strong> (<a class="reference internal" href="../../format/dataclasses/index.html#hybrax.format.dataclasses.BioProcessCollection" title="hybrax.format.dataclasses.BioProcessCollection"><em>hybrax.format.dataclasses.BioProcessCollection</em></a>) – The <code class="docutils literal notranslate"><span class="pre">training_parent_collection</span></code> that the
+<code class="docutils literal notranslate"><span class="pre">build_loss_module</span></code> hook receives.</p></li>
+<li><p><strong>**kwargs</strong> – Constructor arguments other than <code class="docutils literal notranslate"><span class="pre">bound_records</span></code>.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>Self</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="hybrax.train.bounds_loss.BoundsViolationLossModule.bound_penalty">
+<span class="sig-name descname"><span class="pre">bound_penalty</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">collections.abc.Callable</span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><span class="pre">jax.Array</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">jax.Array</span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#hybrax.train.bounds_loss.BoundsViolationLossModule.bound_penalty" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
 <dl class="py attribute">
 <dt class="sig sig-object py" id="hybrax.train.bounds_loss.BoundsViolationLossModule.bound_records">
 <span class="sig-name descname"><span class="pre">bound_records</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">float</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">float</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#hybrax.train.bounds_loss.BoundsViolationLossModule.bound_records" title="Link to this definition">¶</a></dt>
@@ -598,6 +636,8 @@ loss term.</p>
 <li><a class="reference internal" href="#functions">Functions</a></li>
 <li><a class="reference internal" href="#module-contents">Module Contents</a><ul>
 <li><a class="reference internal" href="#hybrax.train.bounds_loss.BoundsViolationLossModule"><code class="docutils literal notranslate"><span class="pre">BoundsViolationLossModule</span></code></a><ul>
+<li><a class="reference internal" href="#hybrax.train.bounds_loss.BoundsViolationLossModule.from_collection"><code class="docutils literal notranslate"><span class="pre">BoundsViolationLossModule.from_collection()</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.bounds_loss.BoundsViolationLossModule.bound_penalty"><code class="docutils literal notranslate"><span class="pre">BoundsViolationLossModule.bound_penalty</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.bounds_loss.BoundsViolationLossModule.bound_records"><code class="docutils literal notranslate"><span class="pre">BoundsViolationLossModule.bound_records</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.bounds_loss.BoundsViolationLossModule.dense_grid_n"><code class="docutils literal notranslate"><span class="pre">BoundsViolationLossModule.dense_grid_n</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.bounds_loss.BoundsViolationLossModule.loss_names"><code class="docutils literal notranslate"><span class="pre">BoundsViolationLossModule.loss_names</span></code></a></li>

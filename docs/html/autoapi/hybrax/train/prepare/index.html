@@ -296,6 +296,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul class="current">
 <li class="toctree-l1 has-children"><a class="reference internal" href="../../format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -335,6 +336,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../preflight/index.html">hybrax.train.preflight</a></li>
@@ -446,17 +448,20 @@ file holding one.</p>
 <span class="sig-prename descclassname"><span class="pre">hybrax.train.prepare.</span></span><span class="sig-name descname"><span class="pre">prepare_artifact</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">loaded_config</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">output_dir</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/prepare.html#prepare_artifact"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.prepare.prepare_artifact" title="Link to this definition">¶</a></dt>
 <dd><p>Run the full <code class="docutils literal notranslate"><span class="pre">prepare</span></code> pipeline and write <code class="docutils literal notranslate"><span class="pre">output_dir/prepared.json</span></code>.</p>
 <p>Loads the raw collection at <code class="docutils literal notranslate"><span class="pre">config.prepare.raw_input</span></code>, validates it,
-applies the <code class="docutils literal notranslate"><span class="pre">transform_process_collection</span></code> hook (default: identity),
-generates augmented children via
-<a class="reference internal" href="../augmentation/index.html#hybrax.train.augmentation.augment_process_collection" title="hybrax.train.augmentation.augment_process_collection"><code class="xref py py-func docutils literal notranslate"><span class="pre">augment_process_collection()</span></code></a>,
-re-validates the result under strict training semantics, extracts and
-validates each process’s control sources, and assembles the
-<code class="code docutils literal notranslate"><span class="pre">hybrax.train</span></code> metadata block (provenance, semantics diffs vs. the raw
-input, per-process control names, a stable <code class="docutils literal notranslate"><span class="pre">content_hash</span></code>). Writes the
-prepared collection to <code class="docutils literal notranslate"><span class="pre">prepared.json</span></code>, a standalone
-<code class="docutils literal notranslate"><span class="pre">prepare_config.json</span></code> record of the run, and (unless disabled) a
-per-process control diagnostics plot and, if augmentation ran, an
-augmentation preview plot.</p>
+applies <code class="docutils literal notranslate"><span class="pre">prepare.process_rename_map</span></code>, then the
+<code class="docutils literal notranslate"><span class="pre">transform_process_collection</span></code> hook (default: no-op), generates
+augmented children via
+<a class="reference internal" href="../augmentation/index.html#hybrax.train.augmentation.augment_process_collection" title="hybrax.train.augmentation.augment_process_collection"><code class="xref py py-func docutils literal notranslate"><span class="pre">augment_process_collection()</span></code></a> (passing the
+optional per-child <code class="docutils literal notranslate"><span class="pre">transform_augmented_child</span></code> hook), applies the
+optional <code class="docutils literal notranslate"><span class="pre">transform_augmented_process_collection</span></code> hook (whether or not
+augmentation is configured), re-validates the result under strict
+training semantics, extracts and validates each process’s control sources,
+and assembles the <code class="code docutils literal notranslate"><span class="pre">hybrax.train</span></code> metadata block (provenance, semantics
+diffs vs. the raw input, per-process control names, a stable
+<code class="docutils literal notranslate"><span class="pre">content_hash</span></code>). Writes the prepared collection to <code class="docutils literal notranslate"><span class="pre">prepared.json</span></code>, a
+standalone <code class="docutils literal notranslate"><span class="pre">prepare_config.json</span></code> record of the run, and (unless
+disabled) a per-process control diagnostics plot and, if augmentation ran
+and children remain, an augmentation preview plot.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -473,10 +478,16 @@ files are written into. The CLI owns all <code class="docutils literal notransla
 (the same object written to <code class="docutils literal notranslate"><span class="pre">prepared.json</span></code>).</p>
 </dd>
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>ValueError</strong> – If <code class="docutils literal notranslate"><span class="pre">loaded_config.config.prepare</span></code> is unset, a
-transform/augmentation hook produces an ambiguous rename, or the
-prepared collection fails required-control or augmented-parent
-validation.</p>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>ValueError</strong> – If <code class="docutils literal notranslate"><span class="pre">loaded_config.config.prepare</span></code> is unset, the rename
+map or a transform/augmentation hook produces a duplicate or
+ambiguous rename, or the prepared collection fails
+required-control or augmented-parent validation.</p></li>
+<li><p><strong>TypeError</strong> – If <code class="docutils literal notranslate"><span class="pre">transform_process_collection</span></code> or
+<code class="docutils literal notranslate"><span class="pre">transform_augmented_process_collection</span></code> does not return a
+<code class="docutils literal notranslate"><span class="pre">BioProcessCollection</span></code>, or <code class="docutils literal notranslate"><span class="pre">transform_augmented_child</span></code> does not
+return an <code class="docutils literal notranslate"><span class="pre">AugmentedBioProcess</span></code>.</p></li>
+</ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p><a class="reference internal" href="../../format/dataclasses/index.html#hybrax.format.dataclasses.BioProcessCollection" title="hybrax.format.dataclasses.BioProcessCollection">hybrax.format.dataclasses.BioProcessCollection</a></p>

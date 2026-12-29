@@ -295,6 +295,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../../../autoapi/hybrax/format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -334,6 +335,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/preflight/index.html">hybrax.train.preflight</a></li>
@@ -411,7 +413,7 @@ overview of what Hybrax can do, see the
 <span class="kn">import</span><span class="w"> </span><span class="nn">itertools</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mapping</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">copy</span><span class="w"> </span><span class="kn">import</span> <span class="n">deepcopy</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">replace</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
@@ -486,10 +488,11 @@ overview of what Hybrax can do, see the
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_output_window_bounds</span><span class="p">(</span>
     <span class="n">collection</span><span class="p">:</span> <span class="n">BioProcessCollection</span><span class="p">,</span>
-    <span class="n">process_order</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+    <span class="n">process_order</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">modeled_rmc_names_by_process</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">event_metadata_by_process</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">measured_times_by_process</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Collection-wide constants that size the solver's per-segment output window.</span>
 
@@ -526,7 +529,11 @@ overview of what Hybrax can do, see the
     <span class="n">spans</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">process_name</span> <span class="ow">in</span> <span class="n">process_order</span><span class="p">:</span>
         <span class="n">process</span> <span class="o">=</span> <span class="n">collection</span><span class="o">.</span><span class="n">processes</span><span class="p">[</span><span class="n">process_name</span><span class="p">]</span>
-        <span class="n">measured</span> <span class="o">=</span> <span class="n">_offline_measurement_times</span><span class="p">(</span><span class="n">process</span><span class="p">)</span>
+        <span class="n">measured</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">_offline_measurement_times</span><span class="p">(</span><span class="n">process</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">measured_times_by_process</span> <span class="ow">is</span> <span class="kc">None</span>
+            <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">measured_times_by_process</span><span class="p">[</span><span class="n">process_name</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+        <span class="p">)</span>
         <span class="k">if</span> <span class="n">measured</span><span class="o">.</span><span class="n">size</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
             <span class="k">continue</span>
         <span class="n">t0</span><span class="p">,</span> <span class="n">t1</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">measured</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="nb">float</span><span class="p">(</span><span class="n">measured</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
@@ -799,14 +806,69 @@ overview of what Hybrax can do, see the
     <span class="k">return</span> <span class="n">jax</span><span class="o">.</span><span class="n">vmap</span><span class="p">(</span><span class="n">_interp_column</span><span class="p">,</span> <span class="n">in_axes</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">out_axes</span><span class="o">=</span><span class="mi">1</span><span class="p">)(</span><span class="n">values</span><span class="p">)</span>
 
 
+<div class="viewcode-block" id="split_linear_columns">
+<a class="viewcode-back" href="../../../autoapi/hybrax/train/controls_store/index.html#hybrax.train.controls_store.split_linear_columns">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">split_linear_columns</span><span class="p">(</span><span class="n">controls</span><span class="p">:</span> <span class="n">BatchControls</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">BatchControls</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Hold the linear tables of a one-process batch as tuples of columns.</span>
+
+<span class="sd">    XLA:CPU runs a compiled loop body kernel by kernel without scheduling cost</span>
+<span class="sd">    only while every buffer it touches is below 64 KiB. One dense control table</span>
+<span class="sd">    above that made each RHS gradient about 1.4x slower.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">controls</span><span class="o">.</span><span class="n">linear_grid</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="mi">2</span> <span class="ow">or</span> <span class="n">controls</span><span class="o">.</span><span class="n">continuity_side</span> <span class="o">!=</span> <span class="s2">"right"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">controls</span>
+    <span class="n">split</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">table</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">table</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">k</span><span class="p">]</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">table</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]))</span>
+    <span class="k">return</span> <span class="n">replace</span><span class="p">(</span>
+        <span class="n">controls</span><span class="p">,</span>
+        <span class="n">control_values</span><span class="o">=</span><span class="n">split</span><span class="p">(</span><span class="n">controls</span><span class="o">.</span><span class="n">control_values</span><span class="p">),</span>
+        <span class="n">control_derivatives</span><span class="o">=</span><span class="n">split</span><span class="p">(</span><span class="n">controls</span><span class="o">.</span><span class="n">control_derivatives</span><span class="p">),</span>
+    <span class="p">)</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_take_rows</span><span class="p">(</span><span class="n">table</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">jax</span><span class="o">.</span><span class="n">Array</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="n">indices</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Rows of a ``[n_grid, n_columns]`` table, dense or a tuple of its columns."""</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">table</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">jnp</span><span class="o">.</span><span class="n">stack</span><span class="p">([</span><span class="n">column</span><span class="p">[</span><span class="n">indices</span><span class="p">]</span> <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">table</span><span class="p">],</span> <span class="n">axis</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">table</span><span class="p">[</span><span class="n">indices</span><span class="p">]</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_eval_linear_columns</span><span class="p">(</span>
     <span class="n">ts</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span><span class="p">,</span>
     <span class="n">grid</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span><span class="p">,</span>
-    <span class="n">values</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span><span class="p">,</span>
-    <span class="n">interval_slopes</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span><span class="p">,</span>
+    <span class="n">values</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">jax</span><span class="o">.</span><span class="n">Array</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span>
+    <span class="n">interval_slopes</span><span class="p">:</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">jax</span><span class="o">.</span><span class="n">Array</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span>
     <span class="n">side</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">jax</span><span class="o">.</span><span class="n">Array</span><span class="p">,</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""Evaluate piecewise-linear values and exact per-interval slopes."""</span>
+<span class="w">    </span><span class="sd">"""Evaluate piecewise-linear values and exact per-interval slopes.</span>
+
+<span class="sd">    Tables split by ``split_linear_columns`` always take the shared-search path.</span>
+<span class="sd">    """</span>
+    <span class="n">values_dtype</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">result_type</span><span class="p">(</span><span class="o">*</span><span class="n">jax</span><span class="o">.</span><span class="n">tree</span><span class="o">.</span><span class="n">leaves</span><span class="p">(</span><span class="n">values</span><span class="p">))</span>
+    <span class="n">same_float</span> <span class="o">=</span> <span class="n">ts</span><span class="o">.</span><span class="n">dtype</span> <span class="o">==</span> <span class="n">grid</span><span class="o">.</span><span class="n">dtype</span> <span class="o">==</span> <span class="n">values_dtype</span> <span class="ow">and</span> <span class="n">grid</span><span class="o">.</span><span class="n">dtype</span> <span class="ow">in</span> <span class="p">(</span>
+        <span class="n">jnp</span><span class="o">.</span><span class="n">float32</span><span class="p">,</span>
+        <span class="n">jnp</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span><span class="n">side</span> <span class="o">==</span> <span class="s2">"right"</span> <span class="ow">and</span> <span class="n">same_float</span><span class="p">):</span>
+        <span class="c1"># jnp.interp also searches with side="right", and its upper index is the</span>
+        <span class="c1"># slope interval's index + 1: one search serves both. jnp.interp's</span>
+        <span class="c1"># formula, applied to whole gathered rows instead of column by column.</span>
+        <span class="n">upper</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span><span class="n">grid</span><span class="p">,</span> <span class="n">ts</span><span class="p">,</span> <span class="n">side</span><span class="o">=</span><span class="s2">"right"</span><span class="p">),</span> <span class="mi">1</span><span class="p">,</span> <span class="n">grid</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="n">lower</span> <span class="o">=</span> <span class="n">upper</span> <span class="o">-</span> <span class="mi">1</span>
+        <span class="n">lo</span><span class="p">,</span> <span class="n">hi</span> <span class="o">=</span> <span class="n">_take_rows</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">lower</span><span class="p">),</span> <span class="n">_take_rows</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">upper</span><span class="p">)</span>
+        <span class="n">dx</span> <span class="o">=</span> <span class="p">(</span><span class="n">grid</span><span class="p">[</span><span class="n">upper</span><span class="p">]</span> <span class="o">-</span> <span class="n">grid</span><span class="p">[</span><span class="n">lower</span><span class="p">])[:,</span> <span class="kc">None</span><span class="p">]</span>
+        <span class="n">delta</span> <span class="o">=</span> <span class="p">(</span><span class="n">ts</span> <span class="o">-</span> <span class="n">grid</span><span class="p">[</span><span class="n">lower</span><span class="p">])[:,</span> <span class="kc">None</span><span class="p">]</span>
+        <span class="n">dx0</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">dx</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">np</span><span class="o">.</span><span class="n">spacing</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">finfo</span><span class="p">(</span><span class="n">grid</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span><span class="o">.</span><span class="n">eps</span><span class="p">)</span>
+        <span class="n">interpolated</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">where</span><span class="p">(</span>
+            <span class="n">dx0</span><span class="p">,</span> <span class="n">lo</span><span class="p">,</span> <span class="n">lo</span> <span class="o">+</span> <span class="p">(</span><span class="n">delta</span> <span class="o">/</span> <span class="n">jnp</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">dx0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">dx</span><span class="p">))</span> <span class="o">*</span> <span class="p">(</span><span class="n">hi</span> <span class="o">-</span> <span class="n">lo</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="n">interpolated</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">where</span><span class="p">(</span>
+            <span class="n">ts</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">grid</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">_take_rows</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">interpolated</span>
+        <span class="p">)</span>
+        <span class="n">interpolated</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">where</span><span class="p">(</span>
+            <span class="n">ts</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">grid</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">_take_rows</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">),</span> <span class="n">interpolated</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">interpolated</span><span class="p">,</span> <span class="n">_take_rows</span><span class="p">(</span><span class="n">interval_slopes</span><span class="p">,</span> <span class="n">lower</span><span class="p">)</span>
     <span class="n">indices</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span>
         <span class="n">jnp</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span><span class="n">grid</span><span class="p">,</span> <span class="n">ts</span><span class="p">,</span> <span class="n">side</span><span class="o">=</span><span class="n">side</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span>
         <span class="mi">0</span><span class="p">,</span>
@@ -848,14 +910,16 @@ overview of what Hybrax can do, see the
     <span class="n">continuity_side</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
     <span class="n">n_controls</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">jax</span><span class="o">.</span><span class="n">Array</span><span class="p">,</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span><span class="p">]:</span>
-    <span class="n">values</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">ts</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">n_controls</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">linear_grid</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
-    <span class="n">derivatives</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">values</span><span class="p">)</span>
+    <span class="c1"># spline_indices and linear_indices partition range(n_controls): concatenate</span>
+    <span class="c1"># both groups and reorder them with static column slices, which fuse (also</span>
+    <span class="c1"># under vmap) where a scatter into zeros or a column gather does not.</span>
+    <span class="n">values</span><span class="p">,</span> <span class="n">derivatives</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[]</span>
     <span class="k">if</span> <span class="n">spline_indices</span><span class="p">:</span>
         <span class="n">spline_values</span><span class="p">,</span> <span class="n">spline_derivatives</span> <span class="o">=</span> <span class="n">_eval_spline_columns</span><span class="p">(</span>
             <span class="n">ts</span><span class="p">,</span> <span class="n">spline_breaks</span><span class="p">,</span> <span class="n">spline_coeffs</span><span class="p">,</span> <span class="n">continuity_side</span>
         <span class="p">)</span>
-        <span class="n">values</span> <span class="o">=</span> <span class="n">values</span><span class="o">.</span><span class="n">at</span><span class="p">[:,</span> <span class="n">spline_indices</span><span class="p">]</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">spline_values</span><span class="p">)</span>
-        <span class="n">derivatives</span> <span class="o">=</span> <span class="n">derivatives</span><span class="o">.</span><span class="n">at</span><span class="p">[:,</span> <span class="n">spline_indices</span><span class="p">]</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">spline_derivatives</span><span class="p">)</span>
+        <span class="n">values</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">spline_values</span><span class="p">)</span>
+        <span class="n">derivatives</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">spline_derivatives</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">linear_indices</span><span class="p">:</span>
         <span class="n">linear_values</span><span class="p">,</span> <span class="n">linear_derivatives</span> <span class="o">=</span> <span class="n">_eval_linear_columns</span><span class="p">(</span>
             <span class="n">ts</span><span class="p">,</span>
@@ -864,9 +928,18 @@ overview of what Hybrax can do, see the
             <span class="n">control_derivatives</span><span class="p">,</span>
             <span class="n">continuity_side</span><span class="p">,</span>
         <span class="p">)</span>
-        <span class="n">values</span> <span class="o">=</span> <span class="n">values</span><span class="o">.</span><span class="n">at</span><span class="p">[:,</span> <span class="n">linear_indices</span><span class="p">]</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">linear_values</span><span class="p">)</span>
-        <span class="n">derivatives</span> <span class="o">=</span> <span class="n">derivatives</span><span class="o">.</span><span class="n">at</span><span class="p">[:,</span> <span class="n">linear_indices</span><span class="p">]</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">linear_derivatives</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">values</span><span class="p">,</span> <span class="n">derivatives</span>
+        <span class="n">values</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">linear_values</span><span class="p">)</span>
+        <span class="n">derivatives</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">linear_derivatives</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">values</span><span class="p">:</span>
+        <span class="n">empty</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">ts</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">n_controls</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">linear_grid</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">empty</span><span class="p">,</span> <span class="n">empty</span>
+    <span class="n">order</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">spline_indices</span> <span class="o">+</span> <span class="n">linear_indices</span><span class="p">)</span>
+    <span class="n">values</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">derivatives</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="n">derivatives</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="n">jnp</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">values</span><span class="p">[:,</span> <span class="n">k</span> <span class="p">:</span> <span class="n">k</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">order</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span>
+        <span class="n">jnp</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">derivatives</span><span class="p">[:,</span> <span class="n">k</span> <span class="p">:</span> <span class="n">k</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">order</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span>
+    <span class="p">)</span>
 
 
 <div class="viewcode-block" id="PerProcessControls">
@@ -1176,8 +1249,8 @@ overview of what Hybrax can do, see the
             <span class="bp">self</span><span class="o">.</span><span class="n">spline_breaks</span><span class="p">[</span><span class="n">row_idx</span><span class="p">],</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">spline_coeffs</span><span class="p">[</span><span class="n">row_idx</span><span class="p">],</span>
             <span class="n">grid</span><span class="p">,</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">control_values</span><span class="p">[</span><span class="n">row_idx</span><span class="p">],</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">control_derivatives</span><span class="p">[</span><span class="n">row_idx</span><span class="p">],</span>
+            <span class="n">jax</span><span class="o">.</span><span class="n">tree</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="k">lambda</span> <span class="n">table</span><span class="p">:</span> <span class="n">table</span><span class="p">[</span><span class="n">row_idx</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">control_values</span><span class="p">),</span>
+            <span class="n">jax</span><span class="o">.</span><span class="n">tree</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="k">lambda</span> <span class="n">table</span><span class="p">:</span> <span class="n">table</span><span class="p">[</span><span class="n">row_idx</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">control_derivatives</span><span class="p">),</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">spline_indices</span><span class="p">,</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">linear_indices</span><span class="p">,</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">continuity_side</span><span class="p">,</span>
@@ -1459,6 +1532,8 @@ overview of what Hybrax can do, see the
     <span class="k">def</span><span class="w"> </span><span class="nf">from_collection</span><span class="p">(</span>
         <span class="bp">cls</span><span class="p">,</span>
         <span class="n">collection</span><span class="p">:</span> <span class="n">BioProcessCollection</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">measured_times_by_process</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ControlsStore</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Build a JAX-backed runtime store from a prepared</span>
 <span class="sd">        :class:`~hybrax.format.dataclasses.BioProcessCollection`.</span>
@@ -1636,6 +1711,7 @@ overview of what Hybrax can do, see the
             <span class="n">collection</span><span class="p">,</span>
             <span class="n">process_order</span><span class="p">,</span>
             <span class="n">event_metadata_by_process</span><span class="o">=</span><span class="n">event_metadata_by_process</span><span class="p">,</span>
+            <span class="n">measured_times_by_process</span><span class="o">=</span><span class="n">measured_times_by_process</span><span class="p">,</span>
         <span class="p">)</span>
 
         <span class="n">shape_metadata</span> <span class="o">=</span> <span class="p">{</span>
@@ -1702,6 +1778,7 @@ overview of what Hybrax can do, see the
         <span class="n">collection</span><span class="p">:</span> <span class="n">BioProcessCollection</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">modeled_rmc_names</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">measured_times_by_process</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ControlsStore</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Return a closed row-selected store without rebuilding controls.</span>
 
@@ -1713,15 +1790,14 @@ overview of what Hybrax can do, see the
         <span class="k">if</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">collection</span><span class="o">.</span><span class="n">processes</span><span class="p">)</span> <span class="o">!=</span> <span class="n">process_names</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"selected collection order must match process_names"</span><span class="p">)</span>
         <span class="k">try</span><span class="p">:</span>
-            <span class="n">indices</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
-                <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">process_order</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">process_names</span><span class="p">],</span>
-                <span class="n">dtype</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">int32</span><span class="p">,</span>
-            <span class="p">)</span>
+            <span class="n">indices</span> <span class="o">=</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">process_order</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">process_names</span><span class="p">]</span>
         <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"unknown selected process: </span><span class="si">{</span><span class="n">error</span><span class="o">.</span><span class="n">args</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
 
-        <span class="k">def</span><span class="w"> </span><span class="nf">rows</span><span class="p">(</span><span class="n">array</span><span class="p">):</span>
-            <span class="k">return</span> <span class="n">array</span><span class="p">[</span><span class="n">indices</span><span class="p">]</span>
+        <span class="k">def</span><span class="w"> </span><span class="nf">rows</span><span class="p">(</span><span class="n">array</span><span class="p">,</span> <span class="n">width</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+            <span class="c1"># On the host: JAX would compile one gather and one slice per shape.</span>
+            <span class="n">selected</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">array</span><span class="p">)[</span><span class="n">indices</span><span class="p">]</span>
+            <span class="k">return</span> <span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">selected</span> <span class="k">if</span> <span class="n">width</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">selected</span><span class="p">[:,</span> <span class="p">:</span><span class="n">width</span><span class="p">])</span>
 
         <span class="n">spline_breaks</span> <span class="o">=</span> <span class="n">rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">spline_breaks</span><span class="p">)</span>
         <span class="n">grid_lengths</span> <span class="o">=</span> <span class="n">rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">grid_lengths</span><span class="p">)</span>
@@ -1746,6 +1822,7 @@ overview of what Hybrax can do, see the
                 <span class="k">if</span> <span class="n">modeled_rmc_names</span> <span class="ow">is</span> <span class="kc">None</span>
                 <span class="k">else</span> <span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">process_names</span><span class="p">,</span> <span class="n">modeled_rmc_names</span><span class="p">)</span>
             <span class="p">),</span>
+            <span class="n">measured_times_by_process</span><span class="o">=</span><span class="n">measured_times_by_process</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="n">shape_metadata</span> <span class="o">=</span> <span class="p">{</span>
             <span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">shape_metadata</span><span class="p">,</span>
@@ -1765,22 +1842,22 @@ overview of what Hybrax can do, see the
             <span class="n">spline_indices</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">spline_indices</span><span class="p">,</span>
             <span class="n">linear_indices</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">linear_indices</span><span class="p">,</span>
             <span class="n">continuity_side</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">continuity_side</span><span class="p">,</span>
-            <span class="n">spline_breaks</span><span class="o">=</span><span class="n">spline_breaks</span><span class="p">[:,</span> <span class="p">:</span><span class="n">max_spline_breaks</span><span class="p">],</span>
-            <span class="n">spline_coeffs</span><span class="o">=</span><span class="n">rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">spline_coeffs</span><span class="p">)[:,</span> <span class="p">:</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">max_spline_breaks</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)],</span>
-            <span class="n">linear_grid</span><span class="o">=</span><span class="n">rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">linear_grid</span><span class="p">)[:,</span> <span class="p">:</span><span class="n">max_grid_length</span><span class="p">],</span>
-            <span class="n">control_values</span><span class="o">=</span><span class="n">rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">control_values</span><span class="p">)[:,</span> <span class="p">:</span><span class="n">max_grid_length</span><span class="p">],</span>
-            <span class="n">control_derivatives</span><span class="o">=</span><span class="n">rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">control_derivatives</span><span class="p">)[:,</span> <span class="p">:</span><span class="n">max_grid_length</span><span class="p">],</span>
-            <span class="n">jump_ts</span><span class="o">=</span><span class="n">rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">jump_ts</span><span class="p">)[:,</span> <span class="p">:</span><span class="n">max_jump_ts_length</span><span class="p">],</span>
+            <span class="n">spline_breaks</span><span class="o">=</span><span class="n">rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">spline_breaks</span><span class="p">,</span> <span class="n">max_spline_breaks</span><span class="p">),</span>
+            <span class="n">spline_coeffs</span><span class="o">=</span><span class="n">rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">spline_coeffs</span><span class="p">,</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">max_spline_breaks</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)),</span>
+            <span class="n">linear_grid</span><span class="o">=</span><span class="n">rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">linear_grid</span><span class="p">,</span> <span class="n">max_grid_length</span><span class="p">),</span>
+            <span class="n">control_values</span><span class="o">=</span><span class="n">rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">control_values</span><span class="p">,</span> <span class="n">max_grid_length</span><span class="p">),</span>
+            <span class="n">control_derivatives</span><span class="o">=</span><span class="n">rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">control_derivatives</span><span class="p">,</span> <span class="n">max_grid_length</span><span class="p">),</span>
+            <span class="n">jump_ts</span><span class="o">=</span><span class="n">rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">jump_ts</span><span class="p">,</span> <span class="n">max_jump_ts_length</span><span class="p">),</span>
             <span class="n">grid_lengths</span><span class="o">=</span><span class="n">grid_lengths</span><span class="p">,</span>
             <span class="n">jump_ts_lengths</span><span class="o">=</span><span class="n">jump_ts_lengths</span><span class="p">,</span>
             <span class="n">min_V</span><span class="o">=</span><span class="n">rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">min_V</span><span class="p">),</span>
-            <span class="n">sample_event_times</span><span class="o">=</span><span class="n">rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sample_event_times</span><span class="p">)[:,</span> <span class="p">:</span><span class="n">max_sample_events</span><span class="p">],</span>
-            <span class="n">sample_event_volumes</span><span class="o">=</span><span class="n">rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sample_event_volumes</span><span class="p">)[:,</span> <span class="p">:</span><span class="n">max_sample_events</span><span class="p">],</span>
-            <span class="n">sample_event_mask</span><span class="o">=</span><span class="n">sample_event_mask</span><span class="p">[:,</span> <span class="p">:</span><span class="n">max_sample_events</span><span class="p">],</span>
-            <span class="n">bolus_event_times</span><span class="o">=</span><span class="n">rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">bolus_event_times</span><span class="p">)[:,</span> <span class="p">:</span><span class="n">max_bolus_events</span><span class="p">],</span>
-            <span class="n">bolus_event_volumes</span><span class="o">=</span><span class="n">rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">bolus_event_volumes</span><span class="p">)[:,</span> <span class="p">:</span><span class="n">max_bolus_events</span><span class="p">],</span>
-            <span class="n">bolus_event_Cin</span><span class="o">=</span><span class="n">rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">bolus_event_Cin</span><span class="p">)[:,</span> <span class="p">:</span><span class="n">max_bolus_events</span><span class="p">],</span>
-            <span class="n">bolus_event_mask</span><span class="o">=</span><span class="n">bolus_event_mask</span><span class="p">[:,</span> <span class="p">:</span><span class="n">max_bolus_events</span><span class="p">],</span>
+            <span class="n">sample_event_times</span><span class="o">=</span><span class="n">rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sample_event_times</span><span class="p">,</span> <span class="n">max_sample_events</span><span class="p">),</span>
+            <span class="n">sample_event_volumes</span><span class="o">=</span><span class="n">rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sample_event_volumes</span><span class="p">,</span> <span class="n">max_sample_events</span><span class="p">),</span>
+            <span class="n">sample_event_mask</span><span class="o">=</span><span class="n">rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sample_event_mask</span><span class="p">,</span> <span class="n">max_sample_events</span><span class="p">),</span>
+            <span class="n">bolus_event_times</span><span class="o">=</span><span class="n">rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">bolus_event_times</span><span class="p">,</span> <span class="n">max_bolus_events</span><span class="p">),</span>
+            <span class="n">bolus_event_volumes</span><span class="o">=</span><span class="n">rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">bolus_event_volumes</span><span class="p">,</span> <span class="n">max_bolus_events</span><span class="p">),</span>
+            <span class="n">bolus_event_Cin</span><span class="o">=</span><span class="n">rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">bolus_event_Cin</span><span class="p">,</span> <span class="n">max_bolus_events</span><span class="p">),</span>
+            <span class="n">bolus_event_mask</span><span class="o">=</span><span class="n">rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">bolus_event_mask</span><span class="p">,</span> <span class="n">max_bolus_events</span><span class="p">),</span>
             <span class="n">max_event_gap_fraction</span><span class="o">=</span><span class="n">gap_fraction</span><span class="p">,</span>
             <span class="n">max_measurements_per_event_gap</span><span class="o">=</span><span class="n">measurements_per_gap</span><span class="p">,</span>
             <span class="c1"># Copied: the selection is handed to user hooks (``runtime_data``), and a</span>

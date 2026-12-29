@@ -98,13 +98,9 @@ Module Contents
    One fold's loaded runtime inputs.
 
    ``training_parent_collection`` is already filtered to the parents represented
-   by ``fold.train``; ``augmentation_parents`` is the canonical full mapping, kept
-   so consumers can re-derive that selection independently instead of trusting
+   by ``fold.train``. ``training_data.augmentation_parents`` is the canonical
+   full mapping, so consumers can re-derive that selection instead of trusting
    the filtered collection's own keys.
-
-
-   .. py:attribute:: augmentation_parents
-      :type:  tuple[str | None, ...]
 
 
    .. py:attribute:: fold
@@ -180,7 +176,7 @@ Module Contents
    Validate artifact declarations without opening any numeric array file.
 
 
-.. py:function:: write_runtime_artifact(path, *, training_data, parent_collection, augmentation_parents, folds, rhs_names, identity_inputs = None)
+.. py:function:: write_runtime_artifact(path, *, training_data, parent_collection, folds, rhs_names, identity_inputs = None)
 
    Atomically write shared runtime data and independently loadable scales.
 

@@ -296,6 +296,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../autoapi/hybrax/format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -335,6 +336,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/preflight/index.html">hybrax.train.preflight</a></li>
@@ -481,7 +483,11 @@ layout; a cycle in <code class="docutils literal notranslate"><span class="pre">
 <td><p>A dynamic state has no <code class="docutils literal notranslate"><span class="pre">derivatives</span></code> entry</p></td>
 <td><p>Add one; write <code class="docutils literal notranslate"><span class="pre">&quot;0&quot;</span></code> if it has no reaction dynamics</p></td>
 </tr>
-<tr class="row-even"><td><p>additive unit mismatch</p></td>
+<tr class="row-even"><td><p>name collision</p></td>
+<td><p>One name in two groups, e.g. a reactor component and a process variable both called <code class="docutils literal notranslate"><span class="pre">glucose</span></code></p></td>
+<td><p>Rename one of them</p></td>
+</tr>
+<tr class="row-odd"><td><p>additive unit mismatch</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">biomass</span> <span class="pre">-</span> <span class="pre">product</span></code> with different units</p></td>
 <td><p>Make units consistent: they are strings, never converted</p></td>
 </tr>
@@ -526,12 +532,28 @@ thought.</p>
 <p><strong>Fix.</strong> <code class="docutils literal notranslate"><span class="pre">{&quot;train&quot;:</span> <span class="pre">{&quot;allow_stateful_models&quot;:</span> <span class="pre">true}}</span></code>. The opt-in exists because a latent
 state changes what the model <em>is</em>, not just its size.</p>
 </section>
+<section id="stateful-reaction-modules-n-latent-0-cannot-train-on-augmented-children-that-start-after-their-parent">
+<h3><code class="docutils literal notranslate"><span class="pre">Stateful</span> <span class="pre">reaction</span> <span class="pre">modules</span> <span class="pre">(n_latent</span> <span class="pre">&gt;</span> <span class="pre">0)</span> <span class="pre">cannot</span> <span class="pre">train</span> <span class="pre">on</span> <span class="pre">augmented</span> <span class="pre">children</span> <span class="pre">that</span> <span class="pre">start</span> <span class="pre">after</span> <span class="pre">their</span> <span class="pre">parent</span></code><a class="headerlink" href="#stateful-reaction-modules-n-latent-0-cannot-train-on-augmented-children-that-start-after-their-parent" title="Link to this heading">¶</a></h3>
+<p><strong>Why.</strong> An augmentation window child starts part-way through its parent’s run, where a
+latent state has no history to carry over. The default <code class="docutils literal notranslate"><span class="pre">initial_latent</span></code> would start it
+from zeros, as if the run began there.</p>
+<p><strong>Fix.</strong> Either keep such children out of the selection (<code class="docutils literal notranslate"><span class="pre">points:</span> <span class="pre">&quot;spline&quot;</span></code> and
+<code class="docutils literal notranslate"><span class="pre">children</span></code> groups without <code class="docutils literal notranslate"><span class="pre">window_fraction</span></code>, or a <code class="docutils literal notranslate"><span class="pre">data.processes</span></code> without them), or give
+the module an <code class="docutils literal notranslate"><span class="pre">initial_latent(t0,</span> <span class="pre">inputs)</span></code> that reconstructs the start state — from a
+<a class="reference internal" href="../format/data_model.html#constants"><span class="std std-ref">constant</span></a> such as <code class="docutils literal notranslate"><span class="pre">g0</span></code>, or from an encoder over <code class="docutils literal notranslate"><span class="pre">t0</span></code>
+and the inputs — and mark it with <code class="docutils literal notranslate"><span class="pre">&#64;supports_mid_run_latent</span></code> from <code class="docutils literal notranslate"><span class="pre">hybrax.train</span></code>. The
+same check runs for forward evaluation and prediction.</p>
+</section>
 <section id="typeerror-from-a-hook-return-value">
 <h3><code class="docutils literal notranslate"><span class="pre">TypeError</span></code> from a hook return value<a class="headerlink" href="#typeerror-from-a-hook-return-value" title="Link to this heading">¶</a></h3>
-<p><strong>Why.</strong> <code class="docutils literal notranslate"><span class="pre">estimate_all_scales</span></code>, <code class="docutils literal notranslate"><span class="pre">build_reaction_module</span></code> and <code class="docutils literal notranslate"><span class="pre">build_loss_module</span></code> are
-type-checked.</p>
-<p><strong>Fix.</strong> Return <code class="docutils literal notranslate"><span class="pre">EstimatedScales</span></code>, a <code class="docutils literal notranslate"><span class="pre">RateModule</span></code> and a <code class="docutils literal notranslate"><span class="pre">UserLossModule</span></code>
-respectively. The other four hooks are not checked.</p>
+<p><strong>Why.</strong> <code class="docutils literal notranslate"><span class="pre">transform_process_collection</span></code>, <code class="docutils literal notranslate"><span class="pre">transform_augmented_child</span></code>,
+<code class="docutils literal notranslate"><span class="pre">transform_augmented_process_collection</span></code>, <code class="docutils literal notranslate"><span class="pre">estimate_all_scales</span></code>,
+<code class="docutils literal notranslate"><span class="pre">build_reaction_module</span></code>, <code class="docutils literal notranslate"><span class="pre">build_loss_module</span></code> and <code class="docutils literal notranslate"><span class="pre">build_solver</span></code> are type-checked.</p>
+<p><strong>Fix.</strong> Return a <code class="docutils literal notranslate"><span class="pre">BioProcessCollection</span></code> from both collection hooks, the child from
+<code class="docutils literal notranslate"><span class="pre">transform_augmented_child</span></code>, and
+<code class="docutils literal notranslate"><span class="pre">EstimatedScales</span></code>, a <code class="docutils literal notranslate"><span class="pre">RateModule</span></code>, a <code class="docutils literal notranslate"><span class="pre">UserLossModule</span></code> and a <code class="docutils literal notranslate"><span class="pre">diffrax.AbstractSolver</span></code>
+instance from the others. See the
+<a class="reference internal" href="../train/hooks_cheatsheet.html"><span class="std std-doc">Customization</span></a> page for all hooks.</p>
 </section>
 <section id="reactionoutputs-init-missing-1-required-positional-argument-scl-modeled-inflows-rates">
 <h3><code class="docutils literal notranslate"><span class="pre">ReactionOutputs.__init__()</span> <span class="pre">missing</span> <span class="pre">1</span> <span class="pre">required</span> <span class="pre">positional</span> <span class="pre">argument:</span> <span class="pre">'SCL_modeled_Inflows_rates'</span></code><a class="headerlink" href="#reactionoutputs-init-missing-1-required-positional-argument-scl-modeled-inflows-rates" title="Link to this heading">¶</a></h3>
@@ -682,6 +704,7 @@ are on <code class="docutils literal notranslate"><span class="pre">hxf.serializ
 <li><a class="reference internal" href="#unknown-top-level-config-key-s"><code class="docutils literal notranslate"><span class="pre">unknown</span> <span class="pre">top-level</span> <span class="pre">config</span> <span class="pre">key(s):</span> <span class="pre">…</span></code></a></li>
 <li><a class="reference internal" href="#batch-size-greater-than-the-number-of-processes"><code class="docutils literal notranslate"><span class="pre">batch_size</span></code> greater than the number of processes</a></li>
 <li><a class="reference internal" href="#stateful-reaction-modules-n-latent-0-require-explicit-opt-in"><code class="docutils literal notranslate"><span class="pre">Stateful</span> <span class="pre">reaction</span> <span class="pre">modules</span> <span class="pre">(n_latent</span> <span class="pre">&gt;</span> <span class="pre">0)</span> <span class="pre">require</span> <span class="pre">explicit</span> <span class="pre">opt-in</span></code></a></li>
+<li><a class="reference internal" href="#stateful-reaction-modules-n-latent-0-cannot-train-on-augmented-children-that-start-after-their-parent"><code class="docutils literal notranslate"><span class="pre">Stateful</span> <span class="pre">reaction</span> <span class="pre">modules</span> <span class="pre">(n_latent</span> <span class="pre">&gt;</span> <span class="pre">0)</span> <span class="pre">cannot</span> <span class="pre">train</span> <span class="pre">on</span> <span class="pre">augmented</span> <span class="pre">children</span> <span class="pre">that</span> <span class="pre">start</span> <span class="pre">after</span> <span class="pre">their</span> <span class="pre">parent</span></code></a></li>
 <li><a class="reference internal" href="#typeerror-from-a-hook-return-value"><code class="docutils literal notranslate"><span class="pre">TypeError</span></code> from a hook return value</a></li>
 <li><a class="reference internal" href="#reactionoutputs-init-missing-1-required-positional-argument-scl-modeled-inflows-rates"><code class="docutils literal notranslate"><span class="pre">ReactionOutputs.__init__()</span> <span class="pre">missing</span> <span class="pre">1</span> <span class="pre">required</span> <span class="pre">positional</span> <span class="pre">argument:</span> <span class="pre">'SCL_modeled_Inflows_rates'</span></code></a></li>
 <li><a class="reference internal" href="#loss-names-does-not-match-the-returned-keys"><code class="docutils literal notranslate"><span class="pre">loss_names</span></code> does not match the returned keys</a></li>

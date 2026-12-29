@@ -296,6 +296,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul class="current">
 <li class="toctree-l1 has-children"><a class="reference internal" href="../../format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -335,6 +336,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../preflight/index.html">hybrax.train.preflight</a></li>
@@ -392,7 +394,7 @@ overview of what Hybrax can do, see the
         <article role="main" id="furo-main-content">
           <section id="module-hybrax.train.augmentation_plot">
 <span id="hybrax-train-augmentation-plot"></span><h1>hybrax.train.augmentation_plot<a class="headerlink" href="#module-hybrax.train.augmentation_plot" title="Link to this heading">¶</a></h1>
-<p>Preview plot of augmented children against their parent’s fitted spline.</p>
+<p>Preview plot of augmented children against their parent’s data and spline.</p>
 <section id="attributes">
 <h2>Attributes<a class="headerlink" href="#attributes" title="Link to this heading">¶</a></h2>
 <div class="table-wrapper autosummary longtable docutils container">
@@ -411,7 +413,7 @@ overview of what Hybrax can do, see the
 <table class="autosummary longtable docutils align-default">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.augmentation_plot.render_augmentation_plot" title="hybrax.train.augmentation_plot.render_augmentation_plot"><code class="xref py py-obj docutils literal notranslate"><span class="pre">render_augmentation_plot</span></code></a>(collection, augmentation, ...)</p></td>
-<td><p>Plot parent spline fit quality, data, and augmented observations.</p></td>
+<td><p>Plot the data and augmented observations of every modeled time series.</p></td>
 </tr>
 </tbody>
 </table>
@@ -422,7 +424,9 @@ overview of what Hybrax can do, see the
 <dl class="py function">
 <dt class="sig sig-object py" id="hybrax.train.augmentation_plot.render_augmentation_plot">
 <span class="sig-prename descclassname"><span class="pre">hybrax.train.augmentation_plot.</span></span><span class="sig-name descname"><span class="pre">render_augmentation_plot</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">collection</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">augmentation</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">output_path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/augmentation_plot.html#render_augmentation_plot"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.augmentation_plot.render_augmentation_plot" title="Link to this definition">¶</a></dt>
-<dd><p>Plot parent spline fit quality, data, and augmented observations.</p>
+<dd><p>Plot the data and augmented observations of every modeled time series.</p>
+<p>A state with a fitted spline also gets its curve and, if it is noised, the
+95% interval of the noise around it.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">

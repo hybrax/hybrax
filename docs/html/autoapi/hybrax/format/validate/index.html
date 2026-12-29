@@ -296,6 +296,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul class="current">
 <li class="toctree-l1 current has-children"><a class="reference internal" href="../index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" checked="" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="../crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../json_io/index.html">hybrax.format.json_io</a></li>
@@ -335,6 +336,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../train/loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../train/parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/preflight/index.html">hybrax.train.preflight</a></li>
@@ -813,7 +815,7 @@ where <code class="docutils literal notranslate"><span class="pre">volume.initia
 <li><p>Measurement/sampling timestamp alignment.</p></li>
 <li><p>Bounds tuple sanity.</p></li>
 <li><p>Measured data falls within its own declared <code class="docutils literal notranslate"><span class="pre">Bounds</span></code>.</p></li>
-<li><p>Reaction ODE structure.</p></li>
+<li><p>Reaction ODE structure, and no name in two <code class="docutils literal notranslate"><span class="pre">ProcessOrdering</span></code> groups.</p></li>
 </ul>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -847,9 +849,13 @@ when every individual check passes and <code class="docutils literal notranslate
 controlled process variable (input), an algebraic name, or a declared
 rate name.</p></li>
 <li><p>Algebraic-variable dependencies are acyclic.</p></li>
-<li><p>Rate names do not collide with state, algebraic, or controlled-PV names.</p></li>
 <li><p>All bounds tuples are sane (<code class="docutils literal notranslate"><span class="pre">lo</span> <span class="pre">&lt;=</span> <span class="pre">hi</span></code> when both set).</p></li>
 </ul>
+<p>Name uniqueness is checked even when <code class="docutils literal notranslate"><span class="pre">reaction_ode</span> <span class="pre">is</span> <span class="pre">None</span></code>: no name may
+appear in two <code class="xref py py-class docutils literal notranslate"><span class="pre">ProcessOrdering</span></code> groups (reactor components, modeled
+and controlled process variables, continuous Inflows/Outflows, rates,
+algebraic names). This is the check that
+<a class="reference internal" href="../mechanistic/index.html#hybrax.format.mechanistic.get_process_ordering" title="hybrax.format.mechanistic.get_process_ordering"><code class="xref py py-func docutils literal notranslate"><span class="pre">hybrax.format.mechanistic.get_process_ordering()</span></code></a> raises on.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>process</strong> (<a class="reference internal" href="../dataclasses/index.html#hybrax.format.dataclasses.BioProcess" title="hybrax.format.dataclasses.BioProcess"><em>hybrax.format.dataclasses.BioProcess</em></a>)</p>

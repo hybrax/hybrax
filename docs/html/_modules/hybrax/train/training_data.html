@@ -295,6 +295,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../../../autoapi/hybrax/format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -334,6 +335,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/preflight/index.html">hybrax.train.preflight</a></li>
@@ -406,6 +408,7 @@ overview of what Hybrax can do, see the
 <span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.serialization</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_process_collection</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.validate</span><span class="w"> </span><span class="kn">import</span> <span class="n">validate_reaction_ode_equivalence</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">.constants</span><span class="w"> </span><span class="kn">import</span> <span class="n">METADATA_NAMESPACE</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.controls_store</span><span class="w"> </span><span class="kn">import</span> <span class="n">BatchControls</span><span class="p">,</span> <span class="n">ControlsStore</span><span class="p">,</span> <span class="n">PerProcessControls</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.wrapper</span><span class="w"> </span><span class="kn">import</span> <span class="n">validate_rhs_ode_compatibility</span>
 
@@ -867,6 +870,12 @@ overview of what Hybrax can do, see the
 
     <span class="c1"># Stable process order across all stacked arrays.</span>
     <span class="n">process_order</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
+    <span class="c1"># Each process's ``parent_process`` (``None`` for a non-augmented one),</span>
+    <span class="c1"># aligned with ``process_order``. Static: it is provenance, never traced.</span>
+    <span class="c1"># Carried here so every consumer of a store — training, holdout and</span>
+    <span class="c1"># forward evaluation alike — can tell an augmented child from a parent</span>
+    <span class="c1"># without the collection it was built from.</span>
+    <span class="n">augmentation_parents</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="n">eqx</span><span class="o">.</span><span class="n">field</span><span class="p">(</span><span class="n">static</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="c1"># Measured-target names split by BioProcess group. Either or both may be</span>
     <span class="c1"># non-empty; ``name_measured`` returns the loss/target column labels.</span>
     <span class="n">name_measured_RMCs</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
@@ -918,6 +927,12 @@ overview of what Hybrax can do, see the
                 <span class="s2">"TrainingDataStore: at least one of name_measured_RMCs / "</span>
                 <span class="s2">"name_measured_PVs must be non-empty."</span>
             <span class="p">)</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">augmentation_parents</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">process_order</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"TrainingDataStore: augmentation_parents must align with "</span>
+                <span class="sa">f</span><span class="s2">"process_order (</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">augmentation_parents</span><span class="p">)</span><span class="si">}</span><span class="s2"> vs "</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">process_order</span><span class="p">)</span><span class="si">}</span><span class="s2">)"</span>
+            <span class="p">)</span>
 
 <div class="viewcode-block" id="TrainingDataStore.name_measured">
 <a class="viewcode-back" href="../../../autoapi/hybrax/train/training_data/index.html#hybrax.train.training_data.TrainingDataStore.name_measured">[docs]</a>
@@ -938,8 +953,9 @@ overview of what Hybrax can do, see the
         <span class="n">target_source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">TARGET_SOURCE_PROCESS_VARIABLES</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">TrainingDataStore</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Build training-data tensors from a prepared process collection."""</span>
-        <span class="n">controls_store</span> <span class="o">=</span> <span class="n">ControlsStore</span><span class="o">.</span><span class="n">from_collection</span><span class="p">(</span><span class="n">collection</span><span class="p">)</span>
-        <span class="n">process_order</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">controls_store</span><span class="o">.</span><span class="n">process_order</span><span class="p">)</span>
+        <span class="n">process_order</span> <span class="o">=</span> <span class="n">ControlsStore</span><span class="o">.</span><span class="n">_process_order</span><span class="p">(</span>
+            <span class="n">collection</span><span class="p">,</span> <span class="nb">dict</span><span class="p">(</span><span class="n">collection</span><span class="o">.</span><span class="n">metadata</span> <span class="ow">or</span> <span class="p">{}),</span> <span class="n">METADATA_NAMESPACE</span>
+        <span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">process_order</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"process collection is empty"</span><span class="p">)</span>
         <span class="n">rhs_odes</span> <span class="o">=</span> <span class="p">[</span><span class="n">build_rhs_ode</span><span class="p">(</span><span class="n">collection</span><span class="o">.</span><span class="n">processes</span><span class="p">[</span><span class="n">name</span><span class="p">])</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">process_order</span><span class="p">]</span>
@@ -1182,8 +1198,19 @@ overview of what Hybrax can do, see the
             <span class="n">y_measured</span><span class="p">[</span><span class="n">index</span><span class="p">,</span> <span class="p">:</span><span class="n">n_measured</span><span class="p">,</span> <span class="p">:]</span> <span class="o">=</span> <span class="n">ys</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
             <span class="n">mask_measured</span><span class="p">[</span><span class="n">index</span><span class="p">,</span> <span class="p">:</span><span class="n">n_measured</span><span class="p">,</span> <span class="p">:]</span> <span class="o">=</span> <span class="n">mk</span>
 
+        <span class="n">controls_store</span> <span class="o">=</span> <span class="n">ControlsStore</span><span class="o">.</span><span class="n">from_collection</span><span class="p">(</span>
+            <span class="n">collection</span><span class="p">,</span>
+            <span class="n">measured_times_by_process</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span>
+                <span class="nb">zip</span><span class="p">(</span><span class="n">process_order</span><span class="p">,</span> <span class="n">per_process_times</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="p">),</span>
+        <span class="p">)</span>
+
         <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span>
             <span class="n">process_order</span><span class="o">=</span><span class="n">process_order</span><span class="p">,</span>
+            <span class="n">augmentation_parents</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span>
+                <span class="nb">getattr</span><span class="p">(</span><span class="n">collection</span><span class="o">.</span><span class="n">processes</span><span class="p">[</span><span class="n">name</span><span class="p">],</span> <span class="s2">"parent_process"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">process_order</span>
+            <span class="p">),</span>
             <span class="n">name_measured_RMCs</span><span class="o">=</span><span class="n">name_measured_RMCs</span><span class="p">,</span>
             <span class="n">name_measured_PVs</span><span class="o">=</span><span class="n">name_measured_PVs</span><span class="p">,</span>
             <span class="n">name_modeled_Inflows</span><span class="o">=</span><span class="n">name_modeled_Inflows</span><span class="p">,</span>
@@ -1242,15 +1269,14 @@ overview of what Hybrax can do, see the
         <span class="k">if</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">collection</span><span class="o">.</span><span class="n">processes</span><span class="p">)</span> <span class="o">!=</span> <span class="n">process_names</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"selected collection order must match process_names"</span><span class="p">)</span>
         <span class="k">try</span><span class="p">:</span>
-            <span class="n">indices</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
-                <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">process_order</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">process_names</span><span class="p">],</span>
-                <span class="n">dtype</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">int32</span><span class="p">,</span>
-            <span class="p">)</span>
+            <span class="n">indices</span> <span class="o">=</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">process_order</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">process_names</span><span class="p">]</span>
         <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"unknown selected process: </span><span class="si">{</span><span class="n">error</span><span class="o">.</span><span class="n">args</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
 
-        <span class="k">def</span><span class="w"> </span><span class="nf">rows</span><span class="p">(</span><span class="n">array</span><span class="p">):</span>
-            <span class="k">return</span> <span class="n">array</span><span class="p">[</span><span class="n">indices</span><span class="p">]</span>
+        <span class="k">def</span><span class="w"> </span><span class="nf">rows</span><span class="p">(</span><span class="n">array</span><span class="p">,</span> <span class="n">width</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+            <span class="c1"># On the host: JAX would compile one gather and one slice per shape.</span>
+            <span class="n">selected</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">array</span><span class="p">)[</span><span class="n">indices</span><span class="p">]</span>
+            <span class="k">return</span> <span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">selected</span> <span class="k">if</span> <span class="n">width</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">selected</span><span class="p">[:,</span> <span class="p">:</span><span class="n">width</span><span class="p">])</span>
 
         <span class="n">controlled_cin</span> <span class="o">=</span> <span class="n">rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">Cin_controlled_Inflows</span><span class="p">)</span>
         <span class="n">modeled_cin</span> <span class="o">=</span> <span class="n">rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">Cin_modeled_Inflows</span><span class="p">)</span>
@@ -1265,8 +1291,22 @@ overview of what Hybrax can do, see the
             <span class="n">controlled_retention</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
             <span class="n">modeled_retention</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
         <span class="p">)</span>
+        <span class="n">selected_t_measured</span> <span class="o">=</span> <span class="n">rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">t_measured</span><span class="p">,</span> <span class="n">max_measurements</span><span class="p">)</span>
+        <span class="n">selected_n_measured_np</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">n_measured</span><span class="p">)</span>
+        <span class="n">selected_t_measured_np</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">selected_t_measured</span><span class="p">)</span>
+        <span class="n">measured_times_by_process</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="n">name</span><span class="p">:</span> <span class="n">selected_t_measured_np</span><span class="p">[</span><span class="n">i</span><span class="p">,</span> <span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">selected_n_measured_np</span><span class="p">[</span><span class="n">i</span><span class="p">])]</span>
+            <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">process_names</span><span class="p">)</span>
+        <span class="p">}</span>
+
+        <span class="n">parent_by_process</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span>
+            <span class="nb">zip</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">process_order</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">augmentation_parents</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="p">)</span>
         <span class="k">return</span> <span class="n">TrainingDataStore</span><span class="p">(</span>
             <span class="n">process_order</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">process_names</span><span class="p">),</span>
+            <span class="n">augmentation_parents</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span>
+                <span class="n">parent_by_process</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">process_names</span>
+            <span class="p">),</span>
             <span class="n">name_measured_RMCs</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name_measured_RMCs</span><span class="p">,</span>
             <span class="n">name_measured_PVs</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name_measured_PVs</span><span class="p">,</span>
             <span class="n">name_modeled_Inflows</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name_modeled_Inflows</span><span class="p">,</span>
@@ -1276,14 +1316,15 @@ overview of what Hybrax can do, see the
                 <span class="n">process_names</span><span class="p">,</span>
                 <span class="n">collection</span><span class="p">,</span>
                 <span class="n">modeled_rmc_names</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">rhs_ode</span><span class="o">.</span><span class="n">name_modeled_RMCs</span><span class="p">),</span>
+                <span class="n">measured_times_by_process</span><span class="o">=</span><span class="n">measured_times_by_process</span><span class="p">,</span>
             <span class="p">),</span>
             <span class="n">Cin_controlled_Inflows</span><span class="o">=</span><span class="n">controlled_cin</span><span class="p">,</span>
             <span class="n">Cin_modeled_Inflows</span><span class="o">=</span><span class="n">modeled_cin</span><span class="p">,</span>
             <span class="n">retention_controlled_Outflows</span><span class="o">=</span><span class="n">controlled_retention</span><span class="p">,</span>
             <span class="n">retention_modeled_Outflows</span><span class="o">=</span><span class="n">modeled_retention</span><span class="p">,</span>
-            <span class="n">t_measured</span><span class="o">=</span><span class="n">rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">t_measured</span><span class="p">)[:,</span> <span class="p">:</span><span class="n">max_measurements</span><span class="p">],</span>
-            <span class="n">y_measured</span><span class="o">=</span><span class="n">rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">y_measured</span><span class="p">)[:,</span> <span class="p">:</span><span class="n">max_measurements</span><span class="p">],</span>
-            <span class="n">mask_measured</span><span class="o">=</span><span class="n">rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">mask_measured</span><span class="p">)[:,</span> <span class="p">:</span><span class="n">max_measurements</span><span class="p">],</span>
+            <span class="n">t_measured</span><span class="o">=</span><span class="n">selected_t_measured</span><span class="p">,</span>
+            <span class="n">y_measured</span><span class="o">=</span><span class="n">rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">y_measured</span><span class="p">,</span> <span class="n">max_measurements</span><span class="p">),</span>
+            <span class="n">mask_measured</span><span class="o">=</span><span class="n">rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">mask_measured</span><span class="p">,</span> <span class="n">max_measurements</span><span class="p">),</span>
             <span class="n">n_measured</span><span class="o">=</span><span class="n">n_measured</span><span class="p">,</span>
             <span class="n">y0_measured</span><span class="o">=</span><span class="n">rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">y0_measured</span><span class="p">),</span>
         <span class="p">)</span></div>
@@ -1293,11 +1334,14 @@ overview of what Hybrax can do, see the
 <a class="viewcode-back" href="../../../autoapi/hybrax/train/training_data/index.html#hybrax.train.training_data.TrainingDataStore.validate_control_support">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">validate_control_support</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">process_names</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Validate measured solve spans for the processes about to be solved."""</span>
+        <span class="c1"># Validation reads endpoints on the host. Fetch the time metadata in</span>
+        <span class="c1"># bulk to avoid separate device indexing operations for every process.</span>
+        <span class="n">times</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">t_measured</span><span class="p">)</span>
+        <span class="n">lengths</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">n_measured</span><span class="p">)</span>
         <span class="n">spans</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="k">for</span> <span class="n">process_name</span> <span class="ow">in</span> <span class="n">process_names</span><span class="p">:</span>
             <span class="n">_</span><span class="p">,</span> <span class="n">process_index</span> <span class="o">=</span> <span class="n">_coerce_process_index</span><span class="p">(</span><span class="n">process_name</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">process_order</span><span class="p">)</span>
-            <span class="n">n_measured</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">n_measured</span><span class="p">[</span><span class="n">process_index</span><span class="p">]))</span>
-            <span class="n">active_ts</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">t_measured</span><span class="p">[</span><span class="n">process_index</span><span class="p">,</span> <span class="p">:</span><span class="n">n_measured</span><span class="p">])</span>
+            <span class="n">active_ts</span> <span class="o">=</span> <span class="n">times</span><span class="p">[</span><span class="n">process_index</span><span class="p">,</span> <span class="p">:</span> <span class="n">lengths</span><span class="p">[</span><span class="n">process_index</span><span class="p">]]</span>
             <span class="n">spans</span><span class="p">[</span><span class="n">process_name</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">active_ts</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="nb">float</span><span class="p">(</span><span class="n">active_ts</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]))</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">controls_store</span><span class="o">.</span><span class="n">validate_supports</span><span class="p">(</span><span class="n">spans</span><span class="p">)</span></div>
 

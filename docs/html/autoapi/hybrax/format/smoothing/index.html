@@ -296,6 +296,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul class="current">
 <li class="toctree-l1 current has-children"><a class="reference internal" href="../index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" checked="" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="../crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../json_io/index.html">hybrax.format.json_io</a></li>
@@ -335,6 +336,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../train/loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../train/parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/preflight/index.html">hybrax.train.preflight</a></li>
@@ -425,10 +427,15 @@ unconstrained pilot per piece between jumps and kinks, until the
 least-squares SSR meets <code class="code docutils literal notranslate"><span class="pre">s</span></code> or the knot cap is reached. New knots keep away
 from jumps and kinks, which bound the intervals they split. The last
 inserted batch is then bisected to the shortest prefix (in score order) that
-still meets <code class="code docutils literal notranslate"><span class="pre">s</span></code>.</p></li>
+still meets <code class="code docutils literal notranslate"><span class="pre">s</span></code>. Finally, knots are pruned in halving batches, least
+significant first (jump of the <code class="code docutils literal notranslate"><span class="pre">degree</span></code>-th derivative times the local knot
+width to that power), while the least-squares SSR stays at most 0.95 <code class="code docutils literal notranslate"><span class="pre">s</span></code>.</p></li>
 <li><p>Smoothing (unconstrained): solve the banded system <code class="code docutils literal notranslate"><span class="pre">(B'B</span> <span class="pre">+</span> <span class="pre">lam</span> <span class="pre">G)</span> <span class="pre">c</span> <span class="pre">=</span> <span class="pre">B'z</span></code>
 (bandwidth at most 3) and root-find <code class="code docutils literal notranslate"><span class="pre">log</span> <span class="pre">lam</span></code> so that the SSR hits the budget
-(Reinsch). Every solve is O(n).</p></li>
+(Reinsch). Every solve is O(n). On dense layouts a large <code class="code docutils literal notranslate"><span class="pre">s</span></code> needs a <code class="code docutils literal notranslate"><span class="pre">lam</span></code>
+where these normal equations lose accuracy; the root-find then continues
+with the equivalent sparse augmented least-squares system, which is far
+better conditioned.</p></li>
 <li><p>Smoothing (monotone): Clarabel QP with ordered B-spline coefficients within
 each segment between jumps. Before any spline solve, isotonic regression per
 monotone segment gives the least SSR of any monotone curve; a budget below it

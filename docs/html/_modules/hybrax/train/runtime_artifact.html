@@ -295,6 +295,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../../../autoapi/hybrax/format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -334,6 +335,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/preflight/index.html">hybrax.train.preflight</a></li>
@@ -408,6 +410,7 @@ overview of what Hybrax can do, see the
 <span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">AugmentedBioProcess</span><span class="p">,</span> <span class="n">BioProcessCollection</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.mechanistic</span><span class="w"> </span><span class="kn">import</span> <span class="n">RhsOde</span><span class="p">,</span> <span class="n">build_rhs_ode</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.serialization</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_process_collection</span><span class="p">,</span> <span class="n">save_process_collection</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.time_series.spline_ops</span><span class="w"> </span><span class="kn">import</span> <span class="n">break_tolerances</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.validate</span><span class="w"> </span><span class="kn">import</span> <span class="n">validate_reaction_ode_equivalence</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">.controls_store</span><span class="w"> </span><span class="kn">import</span> <span class="n">ControlsStore</span><span class="p">,</span> <span class="n">derive_control_partition</span>
@@ -515,8 +518,8 @@ overview of what Hybrax can do, see the
 <span class="w">    </span><span class="sd">"""One fold's loaded runtime inputs.</span>
 
 <span class="sd">    ``training_parent_collection`` is already filtered to the parents represented</span>
-<span class="sd">    by ``fold.train``; ``augmentation_parents`` is the canonical full mapping, kept</span>
-<span class="sd">    so consumers can re-derive that selection independently instead of trusting</span>
+<span class="sd">    by ``fold.train``. ``training_data.augmentation_parents`` is the canonical</span>
+<span class="sd">    full mapping, so consumers can re-derive that selection instead of trusting</span>
 <span class="sd">    the filtered collection's own keys.</span>
 <span class="sd">    """</span>
 
@@ -524,8 +527,7 @@ overview of what Hybrax can do, see the
     <span class="n">training_data</span><span class="p">:</span> <span class="n">TrainingDataStore</span>
     <span class="n">scales</span><span class="p">:</span> <span class="n">EstimatedScales</span>
     <span class="n">fold</span><span class="p">:</span> <span class="n">RuntimeArtifactFold</span>
-    <span class="n">training_parent_collection</span><span class="p">:</span> <span class="n">BioProcessCollection</span>
-    <span class="n">augmentation_parents</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span></div>
+    <span class="n">training_parent_collection</span><span class="p">:</span> <span class="n">BioProcessCollection</span></div>
 
 
 
@@ -667,13 +669,12 @@ overview of what Hybrax can do, see the
 <span class="k">def</span><span class="w"> </span><span class="nf">_base_metadata</span><span class="p">(</span>
     <span class="n">store</span><span class="p">:</span> <span class="n">TrainingDataStore</span><span class="p">,</span>
     <span class="n">rhs_names</span><span class="p">:</span> <span class="n">RhsNames</span><span class="p">,</span>
-    <span class="n">augmentation_parents</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span>
     <span class="n">identity_inputs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
     <span class="n">controls</span> <span class="o">=</span> <span class="n">store</span><span class="o">.</span><span class="n">controls_store</span>
     <span class="k">return</span> <span class="p">{</span>
         <span class="s2">"identity_inputs"</span><span class="p">:</span> <span class="n">_json_value</span><span class="p">(</span><span class="n">identity_inputs</span><span class="p">),</span>
-        <span class="s2">"augmentation_parents"</span><span class="p">:</span> <span class="n">_json_value</span><span class="p">(</span><span class="n">augmentation_parents</span><span class="p">),</span>
+        <span class="s2">"augmentation_parents"</span><span class="p">:</span> <span class="n">_json_value</span><span class="p">(</span><span class="n">store</span><span class="o">.</span><span class="n">augmentation_parents</span><span class="p">),</span>
         <span class="s2">"rhs"</span><span class="p">:</span> <span class="n">_rhs_names_payload</span><span class="p">(</span><span class="n">rhs_names</span><span class="p">),</span>
         <span class="s2">"store"</span><span class="p">:</span> <span class="n">_json_value</span><span class="p">(</span>
             <span class="p">{</span>
@@ -743,15 +744,11 @@ overview of what Hybrax can do, see the
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"fold train/test sets leak an augmentation group"</span><span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_validate_shared_payload</span><span class="p">(</span>
-    <span class="n">store</span><span class="p">:</span> <span class="n">TrainingDataStore</span><span class="p">,</span>
-    <span class="n">rhs_names</span><span class="p">:</span> <span class="n">RhsNames</span><span class="p">,</span>
-    <span class="n">augmentation_parents</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_validate_shared_payload</span><span class="p">(</span><span class="n">store</span><span class="p">:</span> <span class="n">TrainingDataStore</span><span class="p">,</span> <span class="n">rhs_names</span><span class="p">:</span> <span class="n">RhsNames</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
     <span class="n">_validate_rhs_names</span><span class="p">(</span><span class="n">rhs_names</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">RhsNames</span><span class="o">.</span><span class="n">from_rhs_ode</span><span class="p">(</span><span class="n">store</span><span class="o">.</span><span class="n">rhs_ode</span><span class="p">)</span> <span class="o">!=</span> <span class="n">rhs_names</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"RhsOde names differ from the training store"</span><span class="p">)</span>
-    <span class="n">base</span> <span class="o">=</span> <span class="n">_base_metadata</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">rhs_names</span><span class="p">,</span> <span class="n">augmentation_parents</span><span class="p">,</span> <span class="p">{})</span>
+    <span class="n">base</span> <span class="o">=</span> <span class="n">_base_metadata</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">rhs_names</span><span class="p">,</span> <span class="p">{})</span>
     <span class="n">_validate_base_metadata</span><span class="p">(</span><span class="n">base</span><span class="p">)</span>
     <span class="n">_validate_semantic_arrays</span><span class="p">(</span>
         <span class="n">base</span><span class="p">,</span>
@@ -798,7 +795,6 @@ overview of what Hybrax can do, see the
     <span class="o">*</span><span class="p">,</span>
     <span class="n">training_data</span><span class="p">:</span> <span class="n">TrainingDataStore</span><span class="p">,</span>
     <span class="n">parent_collection</span><span class="p">:</span> <span class="n">BioProcessCollection</span><span class="p">,</span>
-    <span class="n">augmentation_parents</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span>
     <span class="n">folds</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">RuntimeArtifactFold</span><span class="p">,</span> <span class="n">EstimatedScales</span><span class="p">],</span> <span class="o">...</span><span class="p">],</span>
     <span class="n">rhs_names</span><span class="p">:</span> <span class="n">RhsNames</span><span class="p">,</span>
     <span class="n">identity_inputs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -823,8 +819,10 @@ overview of what Hybrax can do, see the
     <span class="p">):</span>
         <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">"identity_inputs must contain string keys and values"</span><span class="p">)</span>
     <span class="n">process_order</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">training_data</span><span class="o">.</span><span class="n">process_order</span><span class="p">)</span>
-    <span class="n">augmentation_parents</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">augmentation_parents</span><span class="p">)</span>
-    <span class="n">_validate_shared_payload</span><span class="p">(</span><span class="n">training_data</span><span class="p">,</span> <span class="n">rhs_names</span><span class="p">,</span> <span class="n">augmentation_parents</span><span class="p">)</span>
+    <span class="c1"># The store owns provenance; the manifest records exactly what it holds, so</span>
+    <span class="c1"># a fold cannot be written against a mapping the data disagrees with.</span>
+    <span class="n">augmentation_parents</span> <span class="o">=</span> <span class="n">training_data</span><span class="o">.</span><span class="n">augmentation_parents</span>
+    <span class="n">_validate_shared_payload</span><span class="p">(</span><span class="n">training_data</span><span class="p">,</span> <span class="n">rhs_names</span><span class="p">)</span>
     <span class="n">expected_parent_names</span> <span class="o">=</span> <span class="n">original_parent_processes</span><span class="p">(</span>
         <span class="n">process_order</span><span class="p">,</span> <span class="n">augmentation_parents</span>
     <span class="p">)</span>
@@ -874,9 +872,7 @@ overview of what Hybrax can do, see the
                 <span class="p">}</span>
             <span class="p">)</span>
             <span class="n">fold_records</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"fold"</span><span class="p">:</span> <span class="n">_json_value</span><span class="p">(</span><span class="n">fold</span><span class="o">.</span><span class="vm">__dict__</span><span class="p">),</span> <span class="s2">"scales"</span><span class="p">:</span> <span class="n">scales</span><span class="p">})</span>
-        <span class="n">base</span> <span class="o">=</span> <span class="n">_base_metadata</span><span class="p">(</span>
-            <span class="n">training_data</span><span class="p">,</span> <span class="n">rhs_names</span><span class="p">,</span> <span class="n">augmentation_parents</span><span class="p">,</span> <span class="n">identity_inputs</span>
-        <span class="p">)</span>
+        <span class="n">base</span> <span class="o">=</span> <span class="n">_base_metadata</span><span class="p">(</span><span class="n">training_data</span><span class="p">,</span> <span class="n">rhs_names</span><span class="p">,</span> <span class="n">identity_inputs</span><span class="p">)</span>
         <span class="n">parent_collection_path</span> <span class="o">=</span> <span class="n">temporary</span> <span class="o">/</span> <span class="s2">"training-parents.json"</span>
         <span class="n">save_process_collection</span><span class="p">(</span><span class="n">parent_collection</span><span class="p">,</span> <span class="n">parent_collection_path</span><span class="p">)</span>
         <span class="n">parent_collection_record</span> <span class="o">=</span> <span class="p">{</span>
@@ -1416,15 +1412,20 @@ overview of what Hybrax can do, see the
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_polynomials_have_wrong_sign</span><span class="p">(</span>
-    <span class="n">coeffs</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">widths</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">positive</span><span class="p">:</span> <span class="nb">bool</span>
+    <span class="n">coeffs</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">widths</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">positive</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+    <span class="n">tolerance</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Check cubic pieces at endpoints and stationary points in batches."""</span>
     <span class="n">coeffs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">coeffs</span><span class="p">)</span>
     <span class="n">widths</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">broadcast_to</span><span class="p">(</span><span class="n">widths</span><span class="p">,</span> <span class="n">coeffs</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>
     <span class="n">pieces</span> <span class="o">=</span> <span class="n">coeffs</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">coeffs</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+    <span class="n">tol</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">broadcast_to</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">tolerance</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span> <span class="n">pieces</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">wrong</span><span class="p">(</span><span class="n">values</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">values</span> <span class="o">&lt;</span> <span class="mi">0</span> <span class="k">if</span> <span class="n">positive</span> <span class="k">else</span> <span class="n">values</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">))</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">wrong</span><span class="p">(</span><span class="n">values</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">row_tol</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">values</span> <span class="o">&lt;</span> <span class="o">-</span><span class="n">row_tol</span> <span class="k">if</span> <span class="n">positive</span> <span class="k">else</span> <span class="n">values</span> <span class="o">&gt;</span> <span class="n">row_tol</span><span class="p">))</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">evaluate</span><span class="p">(</span><span class="n">rows</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
         <span class="n">out</span> <span class="o">=</span> <span class="n">rows</span><span class="p">[:,</span> <span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
@@ -1434,14 +1435,16 @@ overview of what Hybrax can do, see the
 
     <span class="c1"># Endpoints in float64, as polyval does with Python floats; float32</span>
     <span class="c1"># cancellation could otherwise round a negative endpoint to zero.</span>
-    <span class="k">if</span> <span class="n">wrong</span><span class="p">(</span><span class="n">pieces</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">])</span> <span class="ow">or</span> <span class="n">wrong</span><span class="p">(</span><span class="n">evaluate</span><span class="p">(</span><span class="n">pieces</span><span class="p">,</span> <span class="n">widths</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">))):</span>
+    <span class="k">if</span> <span class="n">wrong</span><span class="p">(</span><span class="n">pieces</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">tol</span><span class="p">)</span> <span class="ow">or</span> <span class="n">wrong</span><span class="p">(</span>
+        <span class="n">evaluate</span><span class="p">(</span><span class="n">pieces</span><span class="p">,</span> <span class="n">widths</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)),</span> <span class="n">tol</span>
+    <span class="p">):</span>
         <span class="k">return</span> <span class="kc">True</span>
 
     <span class="c1"># polyroots trims trailing zeros before building a companion matrix.</span>
     <span class="c1"># Partition by degree so batched eigvals uses the same matrix for each row.</span>
     <span class="k">for</span> <span class="n">order</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">pieces</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="mi">1</span><span class="p">):</span>
         <span class="n">indices</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span>
-            <span class="p">(</span><span class="n">pieces</span><span class="p">[:,</span> <span class="n">order</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">pieces</span><span class="p">[:,</span> <span class="n">order</span> <span class="o">+</span> <span class="mi">2</span> <span class="p">:]</span> <span class="o">==</span> <span class="mi">0</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+            <span class="p">(</span><span class="n">pieces</span><span class="p">[:,</span> <span class="n">order</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">pieces</span><span class="p">[:,</span> <span class="n">order</span> <span class="o">+</span> <span class="mi">2</span> <span class="p">:]</span> <span class="o">==</span> <span class="mi">0</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span>
         <span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">len</span><span class="p">(</span><span class="n">indices</span><span class="p">):</span>
             <span class="k">continue</span>
@@ -1466,9 +1469,39 @@ overview of what Hybrax can do, see the
                 <span class="c1"># Evaluate at float64 roots, as polyval does with Python floats.</span>
                 <span class="n">roots_here</span> <span class="o">=</span> <span class="n">roots</span><span class="p">[</span><span class="n">selected</span><span class="p">,</span> <span class="n">root_column</span><span class="p">]</span><span class="o">.</span><span class="n">real</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
                 <span class="n">values</span> <span class="o">=</span> <span class="n">evaluate</span><span class="p">(</span><span class="n">pieces</span><span class="p">[</span><span class="n">rows</span><span class="p">],</span> <span class="n">roots_here</span><span class="p">)</span>
-                <span class="k">if</span> <span class="n">wrong</span><span class="p">(</span><span class="n">values</span><span class="p">):</span>
+                <span class="k">if</span> <span class="n">wrong</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">tol</span><span class="p">[</span><span class="n">rows</span><span class="p">]):</span>
                     <span class="k">return</span> <span class="kc">True</span>
     <span class="k">return</span> <span class="kc">False</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_spline_sign_tolerances</span><span class="p">(</span>
+    <span class="n">breaks</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">coeffs</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">active</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="nb">float</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Per-piece value and slope tolerances matching ``format/validate.py``.</span>
+
+<span class="sd">    Float64 splines reuse :func:`break_tolerances` per process so any spline</span>
+<span class="sd">    accepted by format validation (including rebased crops whose derivative</span>
+<span class="sd">    touches zero) passes runtime validation. Float32 keeps exact 0.0.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">coeffs</span><span class="o">.</span><span class="n">dtype</span> <span class="o">!=</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">active</span><span class="p">):</span>
+        <span class="k">return</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span>
+    <span class="n">val_tols</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">slope_tols</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">breaks</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]):</span>
+        <span class="n">row_active</span> <span class="o">=</span> <span class="n">active</span><span class="p">[</span><span class="n">row</span><span class="p">]</span>
+        <span class="n">count</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">row_active</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">count</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="n">row_breaks</span> <span class="o">=</span> <span class="n">breaks</span><span class="p">[</span><span class="n">row</span><span class="p">,</span> <span class="p">:</span> <span class="n">count</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span>
+        <span class="n">row_coeffs</span> <span class="o">=</span> <span class="n">coeffs</span><span class="p">[</span><span class="n">row</span><span class="p">,</span> <span class="n">row_active</span><span class="p">]</span>
+        <span class="n">vtol</span><span class="p">,</span> <span class="n">stol</span> <span class="o">=</span> <span class="n">break_tolerances</span><span class="p">(</span><span class="n">row_breaks</span><span class="p">,</span> <span class="n">row_coeffs</span><span class="p">)</span>
+        <span class="n">val_tols</span><span class="o">.</span><span class="n">extend</span><span class="p">([</span><span class="n">vtol</span><span class="p">]</span> <span class="o">*</span> <span class="n">count</span><span class="p">)</span>
+        <span class="n">slope_tols</span><span class="o">.</span><span class="n">extend</span><span class="p">([</span><span class="n">stol</span><span class="p">]</span> <span class="o">*</span> <span class="n">count</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">val_tols</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
+        <span class="n">slope_tols</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span>
+    <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_validate_flow_control_signs</span><span class="p">(</span>
@@ -1505,9 +1538,20 @@ overview of what Hybrax can do, see the
         <span class="n">derivatives</span> <span class="o">=</span> <span class="n">polynomials</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">:]</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span>
             <span class="mi">1</span><span class="p">,</span> <span class="n">polynomials</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">polynomials</span><span class="o">.</span><span class="n">dtype</span>
         <span class="p">)</span>
+        <span class="n">val_tol</span><span class="p">,</span> <span class="n">slope_tol</span> <span class="o">=</span> <span class="n">_spline_sign_tolerances</span><span class="p">(</span>
+            <span class="n">breaks</span><span class="p">,</span> <span class="n">coeffs</span><span class="p">[:,</span> <span class="p">:,</span> <span class="n">column</span><span class="p">,</span> <span class="p">:],</span> <span class="n">active</span>
+        <span class="p">)</span>
         <span class="k">if</span> <span class="n">_polynomials_have_wrong_sign</span><span class="p">(</span>
-            <span class="n">polynomials</span><span class="p">,</span> <span class="n">piece_widths</span><span class="p">,</span> <span class="n">positive</span><span class="o">=</span><span class="n">positive</span>
-        <span class="p">)</span> <span class="ow">or</span> <span class="n">_polynomials_have_wrong_sign</span><span class="p">(</span><span class="n">derivatives</span><span class="p">,</span> <span class="n">piece_widths</span><span class="p">,</span> <span class="n">positive</span><span class="o">=</span><span class="n">positive</span><span class="p">):</span>
+            <span class="n">polynomials</span><span class="p">,</span>
+            <span class="n">piece_widths</span><span class="p">,</span>
+            <span class="n">positive</span><span class="o">=</span><span class="n">positive</span><span class="p">,</span>
+            <span class="n">tolerance</span><span class="o">=</span><span class="n">val_tol</span><span class="p">,</span>
+        <span class="p">)</span> <span class="ow">or</span> <span class="n">_polynomials_have_wrong_sign</span><span class="p">(</span>
+            <span class="n">derivatives</span><span class="p">,</span>
+            <span class="n">piece_widths</span><span class="p">,</span>
+            <span class="n">positive</span><span class="o">=</span><span class="n">positive</span><span class="p">,</span>
+            <span class="n">tolerance</span><span class="o">=</span><span class="n">slope_tol</span><span class="p">,</span>
+        <span class="p">):</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"runtime controls contain sign-invalid flows"</span><span class="p">)</span>
 
 
@@ -1970,6 +2014,7 @@ overview of what Hybrax can do, see the
     <span class="n">store_metadata</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">base</span><span class="p">[</span><span class="s2">"store"</span><span class="p">]</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
     <span class="n">store</span> <span class="o">=</span> <span class="n">TrainingDataStore</span><span class="p">(</span>
         <span class="o">**</span><span class="n">store_metadata</span><span class="p">,</span>
+        <span class="n">augmentation_parents</span><span class="o">=</span><span class="n">augmentation_parents</span><span class="p">,</span>
         <span class="n">controls_store</span><span class="o">=</span><span class="n">controls</span><span class="p">,</span>
         <span class="n">rhs_ode</span><span class="o">=</span><span class="n">_reconstruct_rhs_ode</span><span class="p">(</span>
             <span class="n">training_parent_collection</span><span class="p">,</span>
@@ -1995,7 +2040,6 @@ overview of what Hybrax can do, see the
         <span class="n">EstimatedScales</span><span class="p">(</span><span class="o">**</span><span class="n">scales</span><span class="p">),</span>
         <span class="n">fold</span><span class="p">,</span>
         <span class="n">training_parent_collection</span><span class="p">,</span>
-        <span class="n">augmentation_parents</span><span class="p">,</span>
     <span class="p">)</span></div>
 
 

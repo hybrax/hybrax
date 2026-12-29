@@ -102,9 +102,17 @@ Module Contents
 
 
 
-   .. py:method:: initial_physical_state_from_raw(RAW_state)
+   .. py:method:: initial_physical_state_from_raw(t0, RAW_state)
 
-      Append the module's RAW latent initial state to the physical state.
+      Append the module's RAW initial latent state to the physical state.
+
+      ``RAW_state`` is the physical initial state *before* any event at
+      ``t0``; ``solve_physical_states`` applies a sample or bolus scheduled
+      there afterwards. The module's ``initial_latent`` sees the solve's own
+      ``t0``, controls evaluated at it, and an empty ``SCL_latent``.
+
+      A stateless module (``n_latent == 0``) returns the physical block
+      unchanged, without building any inputs.
 
 
 

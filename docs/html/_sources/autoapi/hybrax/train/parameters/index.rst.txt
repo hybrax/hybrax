@@ -1,0 +1,73 @@
+hybrax.train.parameters
+=======================
+
+.. py:module:: hybrax.train.parameters
+
+.. autoapi-nested-parse::
+
+   Trainable parameters that stay inside physical bounds.
+
+
+
+Classes
+-------
+
+.. autoapisummary::
+
+   hybrax.train.parameters.BoundedParameter
+
+
+Module Contents
+---------------
+
+.. py:class:: BoundedParameter(value, bounds, *, log = False)
+
+   Bases: :py:obj:`equinox.Module`
+
+
+   A parameter whose physical value stays between two bounds.
+
+   Build it from a physical starting value, tag the field that holds it with
+   ``trainable_field()`` like any other parameter, and read the physical value
+   with ``.value``::
+
+       class Monod(RateModule):
+           mu_max: BoundedParameter = trainable_field()
+
+           def __init__(self, **scale_kwargs):
+               super().__init__(**scale_kwargs)
+               self.mu_max = BoundedParameter(0.1, (1e-4, 2.0), log=True)
+
+           def __call__(self, t, inputs):
+               mu = self.mu_max.value * ...
+
+   The optimizer updates ``unconstrained``, and a sigmoid maps it between the
+   bounds, so one learning rate suits parameters of very different magnitudes.
+   With ``log=True`` the sigmoid interpolates between the logarithms of the
+   bounds: use it for positive parameters whose bounds span orders of magnitude.
+   The gradient vanishes towards either bound, so start well inside.
+
+   ``value`` may be an array; its elements then share the bounds. ``bounds`` and
+   ``log`` are static, so checkpoints store only ``unconstrained`` and the bounds
+   come from the copy of ``custom.py`` bundled with the checkpoint.
+
+
+   .. py:attribute:: bounds
+      :type:  tuple[float, float]
+
+
+   .. py:attribute:: log
+      :type:  bool
+
+
+   .. py:attribute:: unconstrained
+      :type:  jax.Array
+
+
+   .. py:property:: value
+      :type: jax.Array
+
+
+      The physical value, between ``bounds`` up to rounding.
+
+

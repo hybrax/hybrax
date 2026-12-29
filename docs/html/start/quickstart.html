@@ -296,6 +296,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../autoapi/hybrax/format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -335,6 +336,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/preflight/index.html">hybrax.train.preflight</a></li>
@@ -450,7 +452,7 @@ setting.</p></li>
 <div class="cell tag_remove-input docutils container">
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>INFO hybrax.train.prepare: prepare hooks detected: none
-INFO hybrax.train.prepare: prepare hooks default: transform_process_collection, augment_state_values
+INFO hybrax.train.prepare: prepare hooks default: transform_process_collection, augment_state_values, transform_augmented_child, transform_augmented_process_collection
 INFO hybrax.format.serialization: Saved to ./prepared/prepared.json
 </pre></div>
 </div>
@@ -473,7 +475,7 @@ look at them the first time you prepare your own data.</p>
 </div>
 <div class="cell tag_remove-input docutils container">
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>INFO __main__: training complete: first_mean_loss=38.6222 last_mean_loss=0.0552837 delta=-38.5669
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>INFO __main__: training complete: first_mean_loss=41.3809 last_mean_loss=0.0592364 delta=-41.3217
 </pre></div>
 </div>
 </div>
@@ -493,11 +495,11 @@ off, since a dense re-solve and a rendered figure cost more than a bare loss num
 <div class="cell tag_remove-input docutils container">
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>process,total,biomass,glucose,product,split
-run_1,0.0387076,0.0346508,0.0814304,4.15679e-05,train
-run_2,0.0499952,0.032496,0.116492,0.000997792,train
-run_3,0.0765684,0.0742779,0.152164,0.00326365,train
-total (mean),0.0550904,0.0471416,0.116695,0.00143434,
-train (mean),0.0550904,0.0471416,0.116695,0.00143434,train
+run_1,0.041467,0.037108,0.0872488,4.41879e-05,train
+run_2,0.0535681,0.0348029,0.124829,0.00107212,train
+run_3,0.0820513,0.079529,0.163122,0.00350357,train
+total (mean),0.0590288,0.05048,0.125066,0.00153996,
+train (mean),0.0590288,0.05048,0.125066,0.00153996,train
 </pre></div>
 </div>
 </div>
@@ -510,7 +512,7 @@ gives you a number; forward gives you something you can plot and hand to a colle
 <h2>5. Look at it<a class="headerlink" href="#look-at-it" title="Link to this heading">¶</a></h2>
 <div class="cell tag_remove-input docutils container">
 <div class="cell_output docutils container">
-<img alt="../_images/0dab40b91cc3bada3c716521b3b511955a16979b64a0aec851650324837dbb76.png" src="../_images/0dab40b91cc3bada3c716521b3b511955a16979b64a0aec851650324837dbb76.png" />
+<img alt="../_images/3d1dc6a87aa58ab5986c8353e27c2cf0495a4a6670e13ec8ea141e97f1abcc66.png" src="../_images/3d1dc6a87aa58ab5986c8353e27c2cf0495a4a6670e13ec8ea141e97f1abcc66.png" />
 </div>
 </div>
 <p>Left column: measurements (dots) against the integrated trajectory (line), with R² per

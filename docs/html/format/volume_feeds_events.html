@@ -296,6 +296,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../autoapi/hybrax/format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -335,6 +336,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/preflight/index.html">hybrax.train.preflight</a></li>
@@ -599,6 +601,37 @@ dilution and sampling. If something moves that shouldn’t (or a <code class="do
 trace jumps at a pure sampling event) the volume accounting is wrong, and you have found
 it before fitting anything.</p>
 </section>
+<section id="cropping-a-process-to-a-window">
+<h2>Cropping a process to a window<a class="headerlink" href="#cropping-a-process-to-a-window" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">hxf.crop_process(process,</span> <span class="pre">start,</span> <span class="pre">end)</span></code> returns a copy of a process restricted to the
+time window <code class="docutils literal notranslate"><span class="pre">[start,</span> <span class="pre">end]</span></code>. Solving the copy from the original’s pre-event state at
+<code class="docutils literal notranslate"><span class="pre">start</span></code> reproduces the original on the window (when controls are spline-backed and
+dynamics do not depend on cumulative-flow offsets, since cumulative flows restart at
+<code class="docutils literal notranslate"><span class="pre">0</span></code>), so the volume bookkeeping has to be cut consistently:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">window</span> <span class="o">=</span> <span class="n">hxf</span><span class="o">.</span><span class="n">crop_process</span><span class="p">(</span><span class="n">process</span><span class="p">,</span> <span class="n">start</span><span class="o">=</span><span class="mf">48.0</span><span class="p">,</span> <span class="n">end</span><span class="o">=</span><span class="mf">96.0</span><span class="p">)</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p>The copy keeps absolute time: its <code class="docutils literal notranslate"><span class="pre">time_axis</span></code> runs from <code class="docutils literal notranslate"><span class="pre">start</span></code> to <code class="docutils literal notranslate"><span class="pre">end</span></code>.</p></li>
+<li><p>Every time series is cut to the window. A spline keeps its pieces inside the window,
+and a series with samples gets a sample at each end if it has none there. Jump and
+kink times at the window ends are dropped, since they are no longer interior.</p></li>
+<li><p>Continuous volume changes (feeds, outflows) are cumulative, so they restart at
+exactly <code class="docutils literal notranslate"><span class="pre">0</span></code> at <code class="docutils literal notranslate"><span class="pre">start</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">volume.initial_volume</span></code> becomes the volume just <em>before</em> any event at <code class="docutils literal notranslate"><span class="pre">start</span></code>: the
+original initial volume plus everything fed, added and removed before <code class="docutils literal notranslate"><span class="pre">start</span></code>.</p></li>
+<li><p>Samples and boluses at <code class="docutils literal notranslate"><span class="pre">start</span></code> stay in the copy and apply there, as they would
+in the original. Samples at <code class="docutils literal notranslate"><span class="pre">end</span></code> stay too; boluses at <code class="docutils literal notranslate"><span class="pre">end</span></code> are dropped, since
+they cannot change anything inside the window.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">pseudobatch_concentration</span></code> and <code class="docutils literal notranslate"><span class="pre">pseudobatch_transform</span></code> are dropped: they depend on
+the feeds since the original start. Rebuild them on the copy if you need them.</p></li>
+<li><p><a class="reference internal" href="data_model.html#constants"><span class="std std-ref">Constants</span></a> and other static process variables are copied
+unchanged. One whose value depends on where the window starts — generations completed
+so far, say — has to be recomputed on the copy.</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">hybrax.train</span></code> augmentation uses it to build
+<a class="reference internal" href="../train/prepare.html#window-children"><span class="std std-ref">window children</span></a>.</p>
+</section>
 <section id="gotchas">
 <h2>Gotchas<a class="headerlink" href="#gotchas" title="Link to this heading">¶</a></h2>
 <ul class="simple">
@@ -690,6 +723,7 @@ dilution from measured concentrations.</p></li>
 <li><a class="reference internal" href="#event-ordering-at-a-shared-timestamp">Event ordering at a shared timestamp</a></li>
 <li><a class="reference internal" href="#checking-your-bookkeeping">Checking your bookkeeping</a></li>
 <li><a class="reference internal" href="#a-transport-only-sanity-check">A transport-only sanity check</a></li>
+<li><a class="reference internal" href="#cropping-a-process-to-a-window">Cropping a process to a window</a></li>
 <li><a class="reference internal" href="#gotchas">Gotchas</a></li>
 <li><a class="reference internal" href="#see-also">See also</a></li>
 </ul>

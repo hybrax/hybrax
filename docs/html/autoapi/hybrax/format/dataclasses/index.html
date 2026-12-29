@@ -3,7 +3,7 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="../../../../genindex.html"><link rel="search" title="Search" href="../../../../search.html"><link rel="next" title="hybrax.format.inspect" href="../inspect/index.html"><link rel="prev" title="hybrax.format" href="../index.html">
+<link rel="index" title="Index" href="../../../../genindex.html"><link rel="search" title="Search" href="../../../../search.html"><link rel="next" title="hybrax.format.inspect" href="../inspect/index.html"><link rel="prev" title="hybrax.format.crop" href="../crop/index.html">
         <link rel="prefetch" href="../../../../_static/hybrax_logo.png" as="image">
 
     <link rel="shortcut icon" href="../../../../_static/favicon.png"><!-- Generated with Sphinx 9.1.0 and Furo 2025.12.19 -->
@@ -296,6 +296,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul class="current">
 <li class="toctree-l1 current has-children"><a class="reference internal" href="../index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" checked="" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="../crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2 current current-page"><a class="current reference internal" href="#">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../json_io/index.html">hybrax.format.json_io</a></li>
@@ -335,6 +336,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../train/loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../train/parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../train/preflight/index.html">hybrax.train.preflight</a></li>
@@ -513,6 +515,23 @@ parent is held out.</p>
 <code class="docutils literal notranslate"><span class="pre">process_variables</span></code> if not supplied; see
 <code class="docutils literal notranslate"><span class="pre">_auto_generate_reaction_ode</span></code>. <code class="docutils literal notranslate"><span class="pre">other_discrete_events</span></code> lists extra
 solver stop times; see <code class="code docutils literal notranslate"><span class="pre">OtherDiscreteEvent</span></code> for what belongs there.</p>
+<dl class="py property">
+<dt class="sig sig-object py" id="hybrax.format.dataclasses.BioProcess.constants">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">constants</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference internal" href="#hybrax.format.dataclasses.ProcessVariable" title="hybrax.format.dataclasses.ProcessVariable"><span class="pre">ProcessVariable</span></a><span class="p"><span class="pre">]</span></span></span><a class="reference internal" href="../../../../_modules/hybrax/format/dataclasses.html#BioProcess.constants"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.format.dataclasses.BioProcess.constants" title="Link to this definition">¶</a></dt>
+<dd><p>The process’s constants, in <code class="docutils literal notranslate"><span class="pre">process_variables</span></code> order.</p>
+<p>A constant is a controlled process variable whose values are a
+<a class="reference internal" href="#hybrax.format.dataclasses.StaticVariable" title="hybrax.format.dataclasses.StaticVariable"><code class="xref py py-class docutils literal notranslate"><span class="pre">StaticVariable</span></code></a> — see <a class="reference internal" href="#hybrax.format.dataclasses.ProcessVariable.constant" title="hybrax.format.dataclasses.ProcessVariable.constant"><code class="xref py py-meth docutils literal notranslate"><span class="pre">ProcessVariable.constant()</span></code></a>. This is
+a filtered view built on each access: the variables in it are the
+process’s own objects, so changing one changes the process, but adding
+or removing an entry does not. Add a constant by putting it in
+<code class="docutils literal notranslate"><span class="pre">process_variables</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>dict[str, <a class="reference internal" href="#hybrax.format.dataclasses.ProcessVariable" title="hybrax.format.dataclasses.ProcessVariable">ProcessVariable</a>]</p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py attribute">
 <dt class="sig sig-object py" id="hybrax.format.dataclasses.BioProcess.metadata">
 <span class="sig-name descname"><span class="pre">metadata</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="#hybrax.format.dataclasses.BioProcessMetadata" title="hybrax.format.dataclasses.BioProcessMetadata"><span class="pre">BioProcessMetadata</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#hybrax.format.dataclasses.BioProcess.metadata" title="Link to this definition">¶</a></dt>
@@ -806,6 +825,34 @@ derivatives); the remaining <code class="docutils literal notranslate"><span cla
 <dt class="sig sig-object py" id="hybrax.format.dataclasses.ProcessVariable">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">hybrax.format.dataclasses.</span></span><span class="sig-name descname"><span class="pre">ProcessVariable</span></span><a class="reference internal" href="../../../../_modules/hybrax/format/dataclasses.html#ProcessVariable"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.format.dataclasses.ProcessVariable" title="Link to this definition">¶</a></dt>
 <dd><p>One process variable: a controlled input, or a modeled state.</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="hybrax.format.dataclasses.ProcessVariable.constant">
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">constant</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unit</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/format/dataclasses.html#ProcessVariable.constant"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.format.dataclasses.ProcessVariable.constant" title="Link to this definition">¶</a></dt>
+<dd><p>A process variable with one value for the whole run.</p>
+<p>Shorthand for a controlled variable whose values are a
+<a class="reference internal" href="#hybrax.format.dataclasses.StaticVariable" title="hybrax.format.dataclasses.StaticVariable"><code class="xref py py-class docutils literal notranslate"><span class="pre">StaticVariable</span></code></a>: a known quantity that does not change during
+the process, such as an inoculum property, a setpoint held throughout,
+or a value derived from the run’s history before its start. Use <code class="docutils literal notranslate"><span class="pre">&quot;-&quot;</span></code>
+as the unit for a dimensionless quantity.</p>
+<p>Constants are ordinary controlled process variables — same storage,
+validation, scaling and serialization — so a reaction module reads one
+with <code class="docutils literal notranslate"><span class="pre">inputs.raw(name)</span></code> / <code class="docutils literal notranslate"><span class="pre">inputs.scaled(name)</span></code> and the default
+<code class="docutils literal notranslate"><span class="pre">input_features</span></code> already includes it. <a class="reference internal" href="#hybrax.format.dataclasses.BioProcess.constants" title="hybrax.format.dataclasses.BioProcess.constants"><code class="xref py py-attr docutils literal notranslate"><span class="pre">BioProcess.constants</span></code></a>
+lists the ones a process carries.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>name</strong> (<em>str</em>)</p></li>
+<li><p><strong>value</strong> (<em>float</em>)</p></li>
+<li><p><strong>unit</strong> (<em>str</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="#hybrax.format.dataclasses.ProcessVariable" title="hybrax.format.dataclasses.ProcessVariable">ProcessVariable</a></p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py attribute">
 <dt class="sig sig-object py" id="hybrax.format.dataclasses.ProcessVariable.bounds">
 <span class="sig-name descname"><span class="pre">bounds</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="#hybrax.format.dataclasses.Bounds" title="hybrax.format.dataclasses.Bounds"><span class="pre">Bounds</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">(None,</span> <span class="pre">None)</span></span><a class="headerlink" href="#hybrax.format.dataclasses.ProcessVariable.bounds" title="Link to this definition">¶</a></dt>
@@ -1106,14 +1153,14 @@ notice would otherwise repeat once per dataset.</p>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
-          <a class="prev-page" href="../index.html">
+          <a class="prev-page" href="../crop/index.html">
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
               <div class="page-info">
                 <div class="context">
                   <span>Previous</span>
                 </div>
                 
-                <div class="title">hybrax.format</div>
+                <div class="title">hybrax.format.crop</div>
                 
               </div>
             </a>
@@ -1157,6 +1204,7 @@ notice would otherwise repeat once per dataset.</p>
 </ul>
 </li>
 <li><a class="reference internal" href="#hybrax.format.dataclasses.BioProcess"><code class="docutils literal notranslate"><span class="pre">BioProcess</span></code></a><ul>
+<li><a class="reference internal" href="#hybrax.format.dataclasses.BioProcess.constants"><code class="docutils literal notranslate"><span class="pre">BioProcess.constants</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.dataclasses.BioProcess.metadata"><code class="docutils literal notranslate"><span class="pre">BioProcess.metadata</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.dataclasses.BioProcess.other_discrete_events"><code class="docutils literal notranslate"><span class="pre">BioProcess.other_discrete_events</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.dataclasses.BioProcess.process_variables"><code class="docutils literal notranslate"><span class="pre">BioProcess.process_variables</span></code></a></li>
@@ -1221,6 +1269,7 @@ notice would otherwise repeat once per dataset.</p>
 </ul>
 </li>
 <li><a class="reference internal" href="#hybrax.format.dataclasses.ProcessVariable"><code class="docutils literal notranslate"><span class="pre">ProcessVariable</span></code></a><ul>
+<li><a class="reference internal" href="#hybrax.format.dataclasses.ProcessVariable.constant"><code class="docutils literal notranslate"><span class="pre">ProcessVariable.constant()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.dataclasses.ProcessVariable.bounds"><code class="docutils literal notranslate"><span class="pre">ProcessVariable.bounds</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.dataclasses.ProcessVariable.is_controlled"><code class="docutils literal notranslate"><span class="pre">ProcessVariable.is_controlled</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.format.dataclasses.ProcessVariable.name"><code class="docutils literal notranslate"><span class="pre">ProcessVariable.name</span></code></a></li>

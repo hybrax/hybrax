@@ -33,6 +33,7 @@ Submodules
    /autoapi/hybrax/train/loo/index
    /autoapi/hybrax/train/loo_metrics/index
    /autoapi/hybrax/train/model_api/index
+   /autoapi/hybrax/train/parameters/index
    /autoapi/hybrax/train/physical_solve/index
    /autoapi/hybrax/train/postprocessing/index
    /autoapi/hybrax/train/preflight/index

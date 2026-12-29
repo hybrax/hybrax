@@ -15,6 +15,7 @@ Submodules
 .. toctree::
    :maxdepth: 1
 
+   /autoapi/hybrax/format/crop/index
    /autoapi/hybrax/format/dataclasses/index
    /autoapi/hybrax/format/inspect/index
    /autoapi/hybrax/format/json_io/index

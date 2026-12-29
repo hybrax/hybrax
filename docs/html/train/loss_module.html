@@ -296,6 +296,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../autoapi/hybrax/format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -335,6 +336,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/preflight/index.html">hybrax.train.preflight</a></li>
@@ -436,26 +438,112 @@ the optimum. On a stiff neural ODE that overshoots and diverges.</p>
 If you want weighted-sum behaviour, scale the individual terms inside <code class="docutils literal notranslate"><span class="pre">__call__</span></code> and
 retune the clip.</p>
 </section>
-<section id="changing-the-reduction-only">
-<h2>Changing the reduction only<a class="headerlink" href="#changing-the-reduction-only" title="Link to this heading">¶</a></h2>
-<p>The cheapest useful customisation. <code class="docutils literal notranslate"><span class="pre">DefaultLossModule</span></code> factors its per-target reduction
-into an overridable method, so MAE or Huber is a subclass:</p>
+<section id="mse-mae-or-huber">
+<h2>MSE, MAE or Huber<a class="headerlink" href="#mse-mae-or-huber" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">DefaultLossModule</span></code> applies an elementwise <code class="docutils literal notranslate"><span class="pre">penalty</span></code> to every measured residual and
+averages per target. The default is <code class="docutils literal notranslate"><span class="pre">jnp.square</span></code> (MSE). For another loss, pass another
+function from your <code class="docutils literal notranslate"><span class="pre">build_loss_module</span></code> hook:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">jax.numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jnp</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.train.defaults</span><span class="w"> </span><span class="kn">import</span> <span class="n">DefaultLossModule</span>
-
-<span class="k">class</span><span class="w"> </span><span class="nc">MAELossModule</span><span class="p">(</span><span class="n">DefaultLossModule</span><span class="p">):</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">residual_reduction</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">residual</span><span class="p">,</span> <span class="n">mask</span><span class="p">):</span>
-        <span class="n">absolute</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">mask</span><span class="p">,</span> <span class="n">jnp</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">residual</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">)</span>
-        <span class="n">n_active</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">mask</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span> <span class="mi">1</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">jnp</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">absolute</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="o">/</span> <span class="n">n_active</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.train</span><span class="w"> </span><span class="kn">import</span> <span class="n">DefaultLossModule</span>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">build_loss_module</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">target_names</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
-    <span class="k">return</span> <span class="n">MAELossModule</span><span class="p">(</span><span class="n">target_names</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">target_names</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">DefaultLossModule</span><span class="p">(</span><span class="n">target_names</span><span class="o">=</span><span class="n">target_names</span><span class="p">,</span> <span class="n">penalty</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">abs</span><span class="p">)</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">residual</span></code> and <code class="docutils literal notranslate"><span class="pre">mask</span></code> are <code class="docutils literal notranslate"><span class="pre">(n_meas,</span> <span class="pre">n_target)</span></code>; you return <code class="docutils literal notranslate"><span class="pre">(n_target,)</span></code>. Note the
-per-column normalisation: each target is divided by <em>its own</em> active-cell count, so a
-sparsely measured species is not diluted by padding rows.</p>
+<p>Common choices (Huber needs <code class="docutils literal notranslate"><span class="pre">import</span> <span class="pre">functools</span></code> and <code class="docutils literal notranslate"><span class="pre">import</span> <span class="pre">optax</span></code>):</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Loss</p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">penalty</span></code></p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>MSE</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">jnp.square</span></code> (default)</p></td>
+</tr>
+<tr class="row-odd"><td><p>MAE</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">jnp.abs</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>Huber</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">functools.partial(optax.huber_loss,</span> <span class="pre">delta=0.5)</span></code>: quadratic up to a residual of 0.5 in scaled units, linear beyond</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>MAE and Huber let single large residuals, such as outliers, pull less on the fit than MSE
+does.</p>
+<p><code class="docutils literal notranslate"><span class="pre">penalty</span></code> receives the whole <code class="docutils literal notranslate"><span class="pre">(n_meas,</span> <span class="pre">n_target)</span></code> residual array in SCL space, so it can
+also weight targets, in the order of <code class="docutils literal notranslate"><span class="pre">target_names</span></code>:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">weights</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">5.0</span><span class="p">])</span>  <span class="c1"># one per target</span>
+<span class="n">DefaultLossModule</span><span class="p">(</span>
+    <span class="n">target_names</span><span class="o">=</span><span class="n">target_names</span><span class="p">,</span> <span class="n">penalty</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="n">weights</span> <span class="o">*</span> <span class="n">jnp</span><span class="o">.</span><span class="n">square</span><span class="p">(</span><span class="n">r</span><span class="p">)</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p>The function must be elementwise (each output cell depends only on its own input cell),
+return 0 at 0, never be negative and have finite values and gradients.
+<code class="docutils literal notranslate"><span class="pre">DefaultLossModule</span></code> tests this on a small sample input when it is built and raises a
+<code class="docutils literal notranslate"><span class="pre">ValueError</span></code> if it fails. <code class="docutils literal notranslate"><span class="pre">jnp.sqrt(jnp.abs(r))</span></code>, for example, is rejected because its
+gradient at 0 is infinite.</p>
+<p>Two things stay the same for every penalty:</p>
+<ul class="simple">
+<li><p>Each target is divided by <em>its own</em> active-cell count, so a sparsely measured species
+is not diluted by padding rows.</p></li>
+<li><p>Row 0 is left out. That row is the solve’s initial time: its measurements seed the
+initial state and the solve reports that state back there, so its residual is constant
+and carries no gradient. Counting it would only dilute the mean.</p></li>
+</ul>
+<section id="losses-that-are-not-a-mean-of-penalties">
+<h3>Losses that are not a mean of penalties<a class="headerlink" href="#losses-that-are-not-a-mean-of-penalties" title="Link to this heading">¶</a></h3>
+<p>Override <code class="docutils literal notranslate"><span class="pre">residual_reduction</span></code> when the loss is not a per-target mean of cell penalties.
+RMSE, for example, takes a root after the mean:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">RMSELossModule</span><span class="p">(</span><span class="n">DefaultLossModule</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">residual_reduction</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">residual</span><span class="p">,</span> <span class="n">mask</span><span class="p">):</span>
+        <span class="n">mse</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">residual_reduction</span><span class="p">(</span><span class="n">residual</span><span class="p">,</span> <span class="n">mask</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">jnp</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">mse</span> <span class="o">+</span> <span class="mf">1e-12</span><span class="p">)</span>  <span class="c1"># keeps the gradient finite at 0</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">residual</span></code> and <code class="docutils literal notranslate"><span class="pre">mask</span></code> are <code class="docutils literal notranslate"><span class="pre">(n_meas,</span> <span class="pre">n_target)</span></code>; you return <code class="docutils literal notranslate"><span class="pre">(n_target,)</span></code>. The <code class="docutils literal notranslate"><span class="pre">mask</span></code> you
+receive already excludes row 0.</p>
+</section>
+</section>
+<section id="penalizing-bound-violations">
+<h2>Penalizing bound violations<a class="headerlink" href="#penalizing-bound-violations" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">BoundsViolationLossModule</span></code> adds one term for every finite bound that
+<a class="reference internal" href="../format/data_model.html"><span class="std std-doc">the data</span></a> declares on a modeled component, a modeled process
+variable, the volume or a reaction rate. It takes the same <code class="docutils literal notranslate"><span class="pre">penalty</span></code> for the fit and a
+separate <code class="docutils literal notranslate"><span class="pre">bound_penalty</span></code> for the violations, which also defaults to <code class="docutils literal notranslate"><span class="pre">jnp.square</span></code>:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">jax.numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jnp</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.train</span><span class="w"> </span><span class="kn">import</span> <span class="n">BoundsViolationLossModule</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">build_loss_module</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">target_names</span><span class="p">,</span> <span class="n">training_parent_collection</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+    <span class="k">return</span> <span class="n">BoundsViolationLossModule</span><span class="o">.</span><span class="n">from_collection</span><span class="p">(</span>
+        <span class="n">training_parent_collection</span><span class="p">,</span>
+        <span class="n">target_names</span><span class="o">=</span><span class="n">target_names</span><span class="p">,</span>
+        <span class="n">weight</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span>
+        <span class="n">penalty</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">abs</span><span class="p">,</span>  <span class="c1"># MAE on the measurements</span>
+        <span class="c1"># bound_penalty=jnp.abs for absolute instead of squared violations</span>
+    <span class="p">)</span>
+</pre></div>
+</div>
+<p>A squared violation has almost no gradient close to the bound, so small violations
+remain. An absolute one pushes with constant strength until the bound holds. Retune
+<code class="docutils literal notranslate"><span class="pre">weight</span></code> when you change <code class="docutils literal notranslate"><span class="pre">bound_penalty</span></code>.</p>
+<p>By default, violations are only evaluated at measurement times. Set <code class="docutils literal notranslate"><span class="pre">dense_grid_n</span></code> to
+also evaluate them <a class="reference internal" href="#the-dense-grid">between measurements</a>.</p>
+<p>To penalize only some bounds, filter the records and pass them to the constructor. The
+first entry of each record is its loss name, <code class="docutils literal notranslate"><span class="pre">lwr_bnd/&lt;name&gt;</span></code> or <code class="docutils literal notranslate"><span class="pre">upr_bnd/&lt;name&gt;</span></code>:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.train</span><span class="w"> </span><span class="kn">import</span> <span class="n">BoundsViolationLossModule</span><span class="p">,</span> <span class="n">bound_records_from_collection</span>
+
+<span class="n">records</span> <span class="o">=</span> <span class="n">bound_records_from_collection</span><span class="p">(</span><span class="n">training_parent_collection</span><span class="p">)</span>
+<span class="n">BoundsViolationLossModule</span><span class="p">(</span>
+    <span class="n">target_names</span><span class="o">=</span><span class="n">target_names</span><span class="p">,</span>
+    <span class="n">bound_records</span><span class="o">=</span><span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">records</span> <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"lwr_bnd/"</span><span class="p">)],</span>
+    <span class="n">weight</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span>
+<span class="p">)</span>
+</pre></div>
+</div>
 </section>
 <section id="what-you-get-in-lossinputs">
 <h2>What you get in <code class="docutils literal notranslate"><span class="pre">LossInputs</span></code><a class="headerlink" href="#what-you-get-in-lossinputs" title="Link to this heading">¶</a></h2>
@@ -486,7 +574,7 @@ targets are comparable; physical penalties belong in RAW, where the units mean s
 <td><p>Volume.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">mask_measured</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">(n_meas,</span> <span class="pre">n_target)</span></code>: is this cell a real measurement?</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(n_meas,</span> <span class="pre">n_target)</span></code>: is this cell a real measurement? Row 0 is the initial time, where every species target is measured.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">mask_measured_any</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(n_meas,)</span></code> float: is this <em>row</em> real? Multiply trajectory-wide penalties by it.</p></td>
@@ -515,36 +603,40 @@ targets are comparable; physical penalties belong in RAW, where the units mean s
 common length. A term that ignores <code class="docutils literal notranslate"><span class="pre">mask_measured</span></code> is fitting padding.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">residual</span> <span class="o">=</span> <span class="n">inputs</span><span class="o">.</span><span class="n">SCL_target_pred</span> <span class="o">-</span> <span class="n">jnp</span><span class="o">.</span><span class="n">where</span><span class="p">(</span>
     <span class="n">inputs</span><span class="o">.</span><span class="n">mask_measured</span><span class="p">,</span> <span class="n">inputs</span><span class="o">.</span><span class="n">SCL_target_measured</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
-<span class="n">squared</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">inputs</span><span class="o">.</span><span class="n">mask_measured</span><span class="p">,</span> <span class="n">jnp</span><span class="o">.</span><span class="n">square</span><span class="p">(</span><span class="n">residual</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">)</span>
-<span class="n">per_target</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">squared</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="o">/</span> <span class="n">jnp</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span>
-    <span class="n">jnp</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">inputs</span><span class="o">.</span><span class="n">mask_measured</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span> <span class="mi">1</span><span class="p">)</span>
+<span class="c1"># Row 0 is the initial time: fixed by the data, no gradient. Leave it out of the mean.</span>
+<span class="n">fit_mask</span> <span class="o">=</span> <span class="n">inputs</span><span class="o">.</span><span class="n">mask_measured</span><span class="o">.</span><span class="n">at</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
+<span class="n">squared</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">fit_mask</span><span class="p">,</span> <span class="n">jnp</span><span class="o">.</span><span class="n">square</span><span class="p">(</span><span class="n">residual</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">)</span>
+<span class="n">per_target</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">squared</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="o">/</span> <span class="n">jnp</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">fit_mask</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span> <span class="mi">1</span><span class="p">)</span>
 </pre></div>
 </div>
+<p>This is what <code class="docutils literal notranslate"><span class="pre">DefaultLossModule</span></code> computes by default.</p>
 <p>For a penalty that applies to the whole trajectory rather than to specific measurements,
 multiply by <code class="docutils literal notranslate"><span class="pre">mask_measured_any</span></code>.</p>
 <div class="note admonition">
-<p class="admonition-title"><code class="docutils literal notranslate"><span class="pre">penalty</span> <span class="pre">*</span> <span class="pre">mask</span></code> is safe</p>
+<p class="admonition-title"><code class="docutils literal notranslate"><span class="pre">penalty</span> <span class="pre">*</span> <span class="pre">mask</span></code> is safe for finite penalties</p>
 <p>If a solve bailed partway (a stiff segment hitting the step cap) every point past the
 failure is masked out <em>before</em> <code class="docutils literal notranslate"><span class="pre">LossInputs</span></code> is built, and the trajectory values carry a
 finite fallback rather than <code class="docutils literal notranslate"><span class="pre">inf</span></code>/<code class="docutils literal notranslate"><span class="pre">nan</span></code>. So the <code class="docutils literal notranslate"><span class="pre">penalty</span> <span class="pre">*</span> <span class="pre">mask</span></code> idiom cannot produce
-<code class="docutils literal notranslate"><span class="pre">0</span> <span class="pre">*</span> <span class="pre">inf</span></code>. Dense penalties are the exception: gate those by <code class="docutils literal notranslate"><span class="pre">dense_valid_time</span></code>.</p>
+<code class="docutils literal notranslate"><span class="pre">0</span> <span class="pre">*</span> <span class="pre">inf</span></code> as long as the penalty itself stays finite. If it can overflow, like
+<code class="docutils literal notranslate"><span class="pre">log(cosh(x))</span></code>, mask its input instead: <code class="docutils literal notranslate"><span class="pre">penalty(x</span> <span class="pre">*</span> <span class="pre">mask)</span></code>. Dense penalties need a
+different mask: gate those by <code class="docutils literal notranslate"><span class="pre">dense_valid_time</span></code>.</p>
 </div>
 </section>
 </section>
 <section id="adding-a-physical-penalty">
 <h2>Adding a physical penalty<a class="headerlink" href="#adding-a-physical-penalty" title="Link to this heading">¶</a></h2>
-<p>A bounds hinge, using the <code class="docutils literal notranslate"><span class="pre">bounds</span></code> you declared once in the data:</p>
+<p>For a penalty of your own, extend <code class="docutils literal notranslate"><span class="pre">DefaultLossModule</span></code>. This one is a minimal hinge on
+negative concentrations:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">inputs</span><span class="p">):</span>
-    <span class="n">residual</span> <span class="o">=</span> <span class="n">inputs</span><span class="o">.</span><span class="n">SCL_target_pred</span> <span class="o">-</span> <span class="n">jnp</span><span class="o">.</span><span class="n">where</span><span class="p">(</span>
-        <span class="n">inputs</span><span class="o">.</span><span class="n">mask_measured</span><span class="p">,</span> <span class="n">inputs</span><span class="o">.</span><span class="n">SCL_target_measured</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
-    <span class="n">fit</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">residual_reduction</span><span class="p">(</span><span class="n">residual</span><span class="p">,</span> <span class="n">inputs</span><span class="o">.</span><span class="n">mask_measured</span><span class="p">)</span>
+    <span class="c1"># The inherited per-target fit terms (row 0 already excluded).</span>
+    <span class="n">fit</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__call__</span><span class="p">(</span><span class="n">inputs</span><span class="p">)</span><span class="o">.</span><span class="n">named_losses</span>
 
     <span class="c1"># Concentrations must not go negative: in RAW space, where it means something.</span>
     <span class="n">below</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="o">-</span><span class="n">inputs</span><span class="o">.</span><span class="n">RAW_states</span><span class="p">,</span> <span class="nb">min</span><span class="o">=</span><span class="mf">0.0</span><span class="p">)</span>
     <span class="n">hinge</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">square</span><span class="p">(</span><span class="n">below</span><span class="p">)</span> <span class="o">*</span> <span class="n">inputs</span><span class="o">.</span><span class="n">mask_measured_any</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">])</span>
 
     <span class="k">return</span> <span class="n">LossOutputs</span><span class="p">(</span><span class="n">named_losses</span><span class="o">=</span><span class="p">{</span>
-        <span class="o">**</span><span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">fit</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">target_names</span><span class="p">)},</span>
+        <span class="o">**</span><span class="n">fit</span><span class="p">,</span>
         <span class="s2">"negativity"</span><span class="p">:</span> <span class="n">hinge</span><span class="p">,</span>
     <span class="p">})</span>
 </pre></div>
@@ -666,7 +758,11 @@ reads it.</p></li>
 <li><a class="reference internal" href="#what-it-is">What it is</a></li>
 <li><a class="reference internal" href="#the-hook">The hook</a></li>
 <li><a class="reference internal" href="#mean-not-sum">Mean, not sum</a></li>
-<li><a class="reference internal" href="#changing-the-reduction-only">Changing the reduction only</a></li>
+<li><a class="reference internal" href="#mse-mae-or-huber">MSE, MAE or Huber</a><ul>
+<li><a class="reference internal" href="#losses-that-are-not-a-mean-of-penalties">Losses that are not a mean of penalties</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#penalizing-bound-violations">Penalizing bound violations</a></li>
 <li><a class="reference internal" href="#what-you-get-in-lossinputs">What you get in <code class="docutils literal notranslate"><span class="pre">LossInputs</span></code></a><ul>
 <li><a class="reference internal" href="#the-masks-are-not-optional">The masks are not optional</a></li>
 </ul>

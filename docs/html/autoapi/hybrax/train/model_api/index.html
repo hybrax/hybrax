@@ -3,7 +3,7 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="../../../../genindex.html"><link rel="search" title="Search" href="../../../../search.html"><link rel="next" title="hybrax.train.physical_solve" href="../physical_solve/index.html"><link rel="prev" title="hybrax.train.loo_metrics" href="../loo_metrics/index.html">
+<link rel="index" title="Index" href="../../../../genindex.html"><link rel="search" title="Search" href="../../../../search.html"><link rel="next" title="hybrax.train.parameters" href="../parameters/index.html"><link rel="prev" title="hybrax.train.loo_metrics" href="../loo_metrics/index.html">
         <link rel="prefetch" href="../../../../_static/hybrax_logo.png" as="image">
 
     <link rel="shortcut icon" href="../../../../_static/favicon.png"><!-- Generated with Sphinx 9.1.0 and Furo 2025.12.19 -->
@@ -296,6 +296,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul class="current">
 <li class="toctree-l1 has-children"><a class="reference internal" href="../../format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -335,6 +336,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2 current current-page"><a class="current reference internal" href="#">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../preflight/index.html">hybrax.train.preflight</a></li>
@@ -403,6 +405,8 @@ tags that mark which array leaves of a user module receive optimizer updates.</p
 <code class="docutils literal notranslate"><span class="pre">RateModule</span></code> — the reaction-model contract: subclass
 <code class="docutils literal notranslate"><span class="pre">RateModule</span></code>, implement <code class="docutils literal notranslate"><span class="pre">__call__</span></code>, and the <code class="docutils literal notranslate"><span class="pre">scale_*</span></code>/<code class="docutils literal notranslate"><span class="pre">unscale_*</span></code>
 delegates handle every RAW/SCL conversion the ODE RHS needs.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">supports_mid_run_latent</span></code> — marks an <code class="docutils literal notranslate"><span class="pre">initial_latent</span></code> override that can
+start a stateful solve part-way through a run.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">LossInputs</span></code> / <code class="docutils literal notranslate"><span class="pre">LossOutputs</span></code> / <code class="docutils literal notranslate"><span class="pre">UserLossModule</span></code> — the loss contract:
 subclass <code class="docutils literal notranslate"><span class="pre">UserLossModule</span></code> and implement <code class="docutils literal notranslate"><span class="pre">__call__</span></code> to turn one sample’s
 predictions and measurements into named loss terms.</p></li>
@@ -417,7 +421,10 @@ through the shared ODE solve; this module defines the contract, not the solve.</
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.model_api.TRAINABLE_METADATA_KEY" title="hybrax.train.model_api.TRAINABLE_METADATA_KEY"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TRAINABLE_METADATA_KEY</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.model_api.MID_RUN_LATENT_ATTRIBUTE" title="hybrax.train.model_api.MID_RUN_LATENT_ATTRIBUTE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MID_RUN_LATENT_ATTRIBUTE</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.model_api.TRAINABLE_METADATA_KEY" title="hybrax.train.model_api.TRAINABLE_METADATA_KEY"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TRAINABLE_METADATA_KEY</span></code></a></p></td>
 <td><p></p></td>
 </tr>
 </tbody>
@@ -474,7 +481,10 @@ through the shared ODE solve; this module defines the contract, not the solve.</
 <tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.model_api.partition_trainable" title="hybrax.train.model_api.partition_trainable"><code class="xref py py-obj docutils literal notranslate"><span class="pre">partition_trainable</span></code></a>(module)</p></td>
 <td><p>Return (trainable, static) pytrees from field metadata.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.model_api.trainable_field" title="hybrax.train.model_api.trainable_field"><code class="xref py py-obj docutils literal notranslate"><span class="pre">trainable_field</span></code></a>(**kwargs)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.model_api.supports_mid_run_latent" title="hybrax.train.model_api.supports_mid_run_latent"><code class="xref py py-obj docutils literal notranslate"><span class="pre">supports_mid_run_latent</span></code></a>(initial_latent)</p></td>
+<td><p>Mark a <a class="reference internal" href="#hybrax.train.model_api.RateModule.initial_latent" title="hybrax.train.model_api.RateModule.initial_latent"><code class="xref py py-meth docutils literal notranslate"><span class="pre">RateModule.initial_latent()</span></code></a> override as mid-run capable.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.model_api.trainable_field" title="hybrax.train.model_api.trainable_field"><code class="xref py py-obj docutils literal notranslate"><span class="pre">trainable_field</span></code></a>(**kwargs)</p></td>
 <td><p>eqx.field whose array leaves are included in optimizer updates.</p></td>
 </tr>
 </tbody>
@@ -804,7 +814,8 @@ built — <code class="docutils literal notranslate"><span class="pre">mask_meas
 rows, and <code class="docutils literal notranslate"><span class="pre">dense_valid_time</span></code> (below) marks the valid dense rows. All predicted
 trajectories here (measurement AND dense) are guaranteed finite: post-failure
 rows carry a finite fallback, never <code class="docutils literal notranslate"><span class="pre">inf</span></code>/<code class="docutils literal notranslate"><span class="pre">nan</span></code>. So the <code class="docutils literal notranslate"><span class="pre">penalty</span> <span class="pre">*</span> <span class="pre">mask</span></code>
-idiom is safe (no <code class="docutils literal notranslate"><span class="pre">0</span> <span class="pre">*</span> <span class="pre">inf</span></code>); just remember to gate DENSE penalties by
+idiom is safe (no <code class="docutils literal notranslate"><span class="pre">0</span> <span class="pre">*</span> <span class="pre">inf</span></code>) as long as the penalty itself stays finite; if it
+can overflow, mask its input instead. Remember to gate DENSE penalties by
 <code class="docutils literal notranslate"><span class="pre">dense_valid_time</span></code> (the dense grid has no other failure mask).</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="hybrax.train.model_api.LossInputs.RAW_V">
@@ -1029,11 +1040,29 @@ derivative must NOT subtract the offset (<code class="docutils literal notransla
 </dl>
 <dl class="py method">
 <dt class="sig sig-object py" id="hybrax.train.model_api.RateModule.initial_latent">
-<span class="sig-name descname"><span class="pre">initial_latent</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">RAW_phys_y0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/model_api.html#RateModule.initial_latent"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.model_api.RateModule.initial_latent" title="Link to this definition">¶</a></dt>
-<dd><p>Initial RAW latent state appended to the physical initial state.</p>
+<span class="sig-name descname"><span class="pre">initial_latent</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">t0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">inputs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/model_api.html#RateModule.initial_latent"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.model_api.RateModule.initial_latent" title="Link to this definition">¶</a></dt>
+<dd><p>Initial RAW latent state, of shape <code class="docutils literal notranslate"><span class="pre">(n_latent,)</span></code>. Default zeros.</p>
+<p>Called once per solve of a stateful module, on the physical initial
+state before any event at <code class="docutils literal notranslate"><span class="pre">t0</span></code> (a sample or bolus scheduled there is
+applied afterwards) and with the solve’s actual <code class="docutils literal notranslate"><span class="pre">t0</span></code>. <code class="docutils literal notranslate"><span class="pre">inputs</span></code> is
+the same <a class="reference internal" href="#hybrax.train.model_api.ReactionInputs" title="hybrax.train.model_api.ReactionInputs"><code class="xref py py-class docutils literal notranslate"><span class="pre">ReactionInputs</span></code></a> <code class="docutils literal notranslate"><span class="pre">__call__</span></code> receives — named lookups,
+controls evaluated at <code class="docutils literal notranslate"><span class="pre">t0</span></code>, unclipped states — except that
+<code class="docutils literal notranslate"><span class="pre">inputs.SCL_latent</span></code> is empty: there is no latent state yet.</p>
+<p>The return value is RAW, not SCL: the wrapper scales it with the rest
+of the state. An encoder here is differentiated through like any other
+part of the module, so its parameters train.</p>
+<p>An override that can start a solve part-way through a run — it reads
+the start time or a value describing the history before it, rather
+than assuming the run starts at the beginning — should be marked with
+<a class="reference internal" href="#hybrax.train.model_api.supports_mid_run_latent" title="hybrax.train.model_api.supports_mid_run_latent"><code class="xref py py-func docutils literal notranslate"><span class="pre">supports_mid_run_latent()</span></code></a>. Training and evaluation reject an
+unmarked stateful module on augmented children that start after their
+parent, whose history it would otherwise silently ignore.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>RAW_phys_y0</strong> (<em>jax.Array</em>)</p>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>t0</strong> (<em>jax.Array</em>)</p></li>
+<li><p><strong>inputs</strong> (<a class="reference internal" href="#hybrax.train.model_api.ReactionInputs" title="hybrax.train.model_api.ReactionInputs"><em>ReactionInputs</em></a>)</p></li>
+</ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p>jax.Array</p>
@@ -1534,6 +1563,40 @@ unclipped so gradient flow survives transient negative excursions near
 depletion. Modeled and controlled cumulative-volume and flow-rate axes are
 split into Inflows and Outflows. Inflow-composition matrices are scaled;
 Outflow-retention matrices remain raw dimensionless fractions.</p>
+<p>Use <code class="docutils literal notranslate"><span class="pre">inputs.raw(&quot;biomass&quot;)</span></code> or <code class="docutils literal notranslate"><span class="pre">inputs.scaled(&quot;temperature&quot;)</span></code> for a
+modeled RMC or a modeled or controlled PV (including static values).
+Names are resolved in Python at trace time. For flows, select the
+cumulative or rate array explicitly. The reactor volume has fields of its
+own, <code class="docutils literal notranslate"><span class="pre">RAW_modeled_V</span></code> (physical) and <code class="docutils literal notranslate"><span class="pre">SCL_modeled_V</span></code>: a name such as “V”
+could also belong to an RMC or PV.</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="hybrax.train.model_api.ReactionInputs.raw">
+<span class="sig-name descname"><span class="pre">raw</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/model_api.html#ReactionInputs.raw"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.model_api.ReactionInputs.raw" title="Link to this definition">¶</a></dt>
+<dd><p>Return the physical value before scaling or clipping.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>name</strong> (<em>str</em>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>jax.Array</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="hybrax.train.model_api.ReactionInputs.scaled">
+<span class="sig-name descname"><span class="pre">scaled</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/model_api.html#ReactionInputs.scaled"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.model_api.ReactionInputs.scaled" title="Link to this definition">¶</a></dt>
+<dd><p>Return the same scalar as indexing the corresponding SCL array.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>name</strong> (<em>str</em>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>jax.Array</p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py attribute">
 <dt class="sig sig-object py" id="hybrax.train.model_api.ReactionInputs.RAW_controlled_Outflows_retention">
 <span class="sig-name descname"><span class="pre">RAW_controlled_Outflows_retention</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">jax.Array</span></span><a class="headerlink" href="#hybrax.train.model_api.ReactionInputs.RAW_controlled_Outflows_retention" title="Link to this definition">¶</a></dt>
@@ -1542,6 +1605,11 @@ Outflow-retention matrices remain raw dimensionless fractions.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="hybrax.train.model_api.ReactionInputs.RAW_modeled_Outflows_retention">
 <span class="sig-name descname"><span class="pre">RAW_modeled_Outflows_retention</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">jax.Array</span></span><a class="headerlink" href="#hybrax.train.model_api.ReactionInputs.RAW_modeled_Outflows_retention" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="hybrax.train.model_api.ReactionInputs.RAW_modeled_V">
+<span class="sig-name descname"><span class="pre">RAW_modeled_V</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">jax.Array</span></span><a class="headerlink" href="#hybrax.train.model_api.ReactionInputs.RAW_modeled_V" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute">
@@ -1877,6 +1945,38 @@ container fields let their children’s tags through, so the wrapper’s
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="hybrax.train.model_api.supports_mid_run_latent">
+<span class="sig-prename descclassname"><span class="pre">hybrax.train.model_api.</span></span><span class="sig-name descname"><span class="pre">supports_mid_run_latent</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">initial_latent</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/model_api.html#supports_mid_run_latent"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.model_api.supports_mid_run_latent" title="Link to this definition">¶</a></dt>
+<dd><p>Mark a <a class="reference internal" href="#hybrax.train.model_api.RateModule.initial_latent" title="hybrax.train.model_api.RateModule.initial_latent"><code class="xref py py-meth docutils literal notranslate"><span class="pre">RateModule.initial_latent()</span></code></a> override as mid-run capable.</p>
+<p>A solve that starts part-way through a run — an augmented child cut from a
+window of its parent — has no latent history to carry over. The default
+zero initializer would silently pretend there was none, so training and
+forward evaluation reject a stateful module on such a process unless its
+initializer carries this marker:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">MyModule</span><span class="p">(</span><span class="n">RateModule</span><span class="p">):</span>
+    <span class="nd">@supports_mid_run_latent</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">initial_latent</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">t0</span><span class="p">,</span> <span class="n">inputs</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">([</span><span class="n">inputs</span><span class="o">.</span><span class="n">raw</span><span class="p">(</span><span class="s2">"g0"</span><span class="p">)])</span>
+</pre></div>
+</div>
+<p>Put it on an <code class="docutils literal notranslate"><span class="pre">initial_latent</span></code> that reads the start time or a value
+describing what happened before it. The resolved class method is what
+counts, so a subclass inherits the marker with the implementation and
+loses it by overriding <code class="docutils literal notranslate"><span class="pre">initial_latent</span></code> without marking the override.</p>
+<p>Use it as a decorator on a method of your own: it marks the function
+object it is handed, so calling it on another class’s <code class="docutils literal notranslate"><span class="pre">initial_latent</span></code>
+marks that class too.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>initial_latent</strong> (<em>collections.abc.Callable</em><em>[</em><em>...</em><em>, </em><em>jax.Array</em><em>]</em>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>collections.abc.Callable[…, jax.Array]</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="hybrax.train.model_api.trainable_field">
 <span class="sig-prename descclassname"><span class="pre">hybrax.train.model_api.</span></span><span class="sig-name descname"><span class="pre">trainable_field</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/model_api.html#trainable_field"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.model_api.trainable_field" title="Link to this definition">¶</a></dt>
 <dd><p>eqx.field whose array leaves are included in optimizer updates.</p>
@@ -1893,6 +1993,11 @@ Untagged array leaves default to frozen.</p>
 </dd></dl>
 
 <dl class="py data">
+<dt class="sig sig-object py" id="hybrax.train.model_api.MID_RUN_LATENT_ATTRIBUTE">
+<span class="sig-prename descclassname"><span class="pre">hybrax.train.model_api.</span></span><span class="sig-name descname"><span class="pre">MID_RUN_LATENT_ATTRIBUTE</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'_hybrax_supports_mid_run_latent'</span></span><a class="headerlink" href="#hybrax.train.model_api.MID_RUN_LATENT_ATTRIBUTE" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
 <dt class="sig sig-object py" id="hybrax.train.model_api.TRAINABLE_METADATA_KEY">
 <span class="sig-prename descclassname"><span class="pre">hybrax.train.model_api.</span></span><span class="sig-name descname"><span class="pre">TRAINABLE_METADATA_KEY</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'hybrax_train_trainable'</span></span><a class="headerlink" href="#hybrax.train.model_api.TRAINABLE_METADATA_KEY" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
@@ -1905,12 +2010,12 @@ Untagged array leaves default to frozen.</p>
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="../physical_solve/index.html">
+          <a class="next-page" href="../parameters/index.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">hybrax.train.physical_solve</div>
+                <div class="title">hybrax.train.parameters</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
@@ -2110,8 +2215,11 @@ Untagged array leaves default to frozen.</p>
 </ul>
 </li>
 <li><a class="reference internal" href="#hybrax.train.model_api.ReactionInputs"><code class="docutils literal notranslate"><span class="pre">ReactionInputs</span></code></a><ul>
+<li><a class="reference internal" href="#hybrax.train.model_api.ReactionInputs.raw"><code class="docutils literal notranslate"><span class="pre">ReactionInputs.raw()</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.model_api.ReactionInputs.scaled"><code class="docutils literal notranslate"><span class="pre">ReactionInputs.scaled()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.model_api.ReactionInputs.RAW_controlled_Outflows_retention"><code class="docutils literal notranslate"><span class="pre">ReactionInputs.RAW_controlled_Outflows_retention</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.model_api.ReactionInputs.RAW_modeled_Outflows_retention"><code class="docutils literal notranslate"><span class="pre">ReactionInputs.RAW_modeled_Outflows_retention</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.model_api.ReactionInputs.RAW_modeled_V"><code class="docutils literal notranslate"><span class="pre">ReactionInputs.RAW_modeled_V</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.model_api.ReactionInputs.SCL_controlled_Inflows_Cin"><code class="docutils literal notranslate"><span class="pre">ReactionInputs.SCL_controlled_Inflows_Cin</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.model_api.ReactionInputs.SCL_controlled_Inflows_cumulative"><code class="docutils literal notranslate"><span class="pre">ReactionInputs.SCL_controlled_Inflows_cumulative</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.model_api.ReactionInputs.SCL_controlled_Inflows_rates"><code class="docutils literal notranslate"><span class="pre">ReactionInputs.SCL_controlled_Inflows_rates</span></code></a></li>
@@ -2152,7 +2260,9 @@ Untagged array leaves default to frozen.</p>
 </li>
 <li><a class="reference internal" href="#hybrax.train.model_api.frozen_field"><code class="docutils literal notranslate"><span class="pre">frozen_field()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.model_api.partition_trainable"><code class="docutils literal notranslate"><span class="pre">partition_trainable()</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.model_api.supports_mid_run_latent"><code class="docutils literal notranslate"><span class="pre">supports_mid_run_latent()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.model_api.trainable_field"><code class="docutils literal notranslate"><span class="pre">trainable_field()</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.model_api.MID_RUN_LATENT_ATTRIBUTE"><code class="docutils literal notranslate"><span class="pre">MID_RUN_LATENT_ATTRIBUTE</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.model_api.TRAINABLE_METADATA_KEY"><code class="docutils literal notranslate"><span class="pre">TRAINABLE_METADATA_KEY</span></code></a></li>
 </ul>
 </li>

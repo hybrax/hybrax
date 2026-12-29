@@ -296,6 +296,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../autoapi/hybrax/format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -335,6 +336,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/preflight/index.html">hybrax.train.preflight</a></li>
@@ -407,18 +409,25 @@ files it produced.</p>
 <section id="configuration">
 <h2>Configuration<a class="headerlink" href="#configuration" title="Link to this heading">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">prepare.augmentation</span></code> is most of it: how many synthetic children per parent, how many
-resampled timepoints each has, and an additive Gaussian noise standard deviation
-per state, expressed in that state’s units. Here, <code class="docutils literal notranslate"><span class="pre">0.05</span></code> means 0.05 g/L.</p>
+resampled timepoints each has, and the standard deviation of the Gaussian noise on their
+values. Here, every modeled state gets multiplicative noise of 5% of its value.</p>
 <div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
-<span class="w">  </span><span class="nt">"n_children_per_process"</span><span class="p">:</span><span class="w"> </span><span class="mi">5</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"children"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">"n"</span><span class="p">:</span><span class="w"> </span><span class="mi">5</span><span class="p">}],</span>
 <span class="w">  </span><span class="nt">"n_time_points"</span><span class="p">:</span><span class="w"> </span><span class="mi">11</span><span class="p">,</span>
-<span class="w">  </span><span class="nt">"noise_std"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"biomass"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.05</span><span class="p">,</span><span class="w"> </span><span class="nt">"glucose"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.05</span><span class="p">,</span><span class="w"> </span><span class="nt">"lactate"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.05</span><span class="p">,</span><span class="w"> </span><span class="nt">"product"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.05</span><span class="p">}</span>
+<span class="w">  </span><span class="nt">"noise_std"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"multiplicative"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.05</span><span class="p">}</span>
 <span class="p">}</span>
 </pre></div>
 </div>
-<p>Only states named in <code class="docutils literal notranslate"><span class="pre">noise_std</span></code> receive noise. Other modeled states with fitted
-splines are resampled without noise; states without splines are copied unchanged.
-<code class="docutils literal notranslate"><span class="pre">n_time_points</span></code> need not match the parent’s own sampling.</p>
+<p>Levels can also differ between states or be absolute, in a state’s own units; see
+<a class="reference internal" href="../train/prepare.html#noise"><span class="std std-ref">noise</span></a>. By default, the values each child starts from are
+<a class="reference internal" href="../train/prepare.html#initial-state"><span class="std std-ref">noised too</span></a>, like measured start values. This run
+starts from only 0.15 g/L biomass, which is one reason to use multiplicative noise here:
+an absolute 0.05 g/L would change the inoculum by a third.
+<code class="docutils literal notranslate"><span class="pre">n_time_points</span></code> need not match the parent’s own sampling.
+Children can also cover only a window of the parent’s run, keep its real
+measurement times instead of resampling, or differ between parents; see
+<a class="reference internal" href="../train/prepare.html#children-per-parent"><span class="std std-ref">children per parent</span></a> and
+<a class="reference internal" href="../train/prepare.html#window-children"><span class="std std-ref">window children</span></a>.</p>
 </section>
 <section id="splines-first">
 <h2>Splines First<a class="headerlink" href="#splines-first" title="Link to this heading">¶</a></h2>
@@ -432,9 +441,9 @@ splines are resampled without noise; states without splines are copied unchanged
 <span class="linenos">8</span>    <span class="k">return</span> <span class="n">collection</span>
 </pre></div>
 </div>
-<p>Every state named in <code class="docutils literal notranslate"><span class="pre">noise_std</span></code> needs a fitted spline. This example’s raw
-<code class="docutils literal notranslate"><span class="pre">data.json</span></code> has none, so the hook fits them before augmentation. Files can also
-contain splines saved earlier. Without this hook, <code class="docutils literal notranslate"><span class="pre">prepare</span></code> fails fast with
+<p>Children are resampled from splines here, so every noised state needs a fitted one. This
+example’s raw <code class="docutils literal notranslate"><span class="pre">data.json</span></code> has none, so the hook fits them before augmentation. Files can
+also contain splines saved earlier. Without this hook, <code class="docutils literal notranslate"><span class="pre">prepare</span></code> fails fast with
 <code class="docutils literal notranslate"><span class="pre">&quot;modeled</span> <span class="pre">state</span> <span class="pre">'biomass'</span> <span class="pre">requires</span> <span class="pre">a</span> <span class="pre">spline&quot;</span></code>. Set <code class="docutils literal notranslate"><span class="pre">custom_py</span></code> at the top level
 of the config to load the hook.</p>
 <div class="cell tag_remove-input docutils container">
@@ -449,7 +458,7 @@ of the config to load the hook.</p>
 <h2>What Got Generated<a class="headerlink" href="#what-got-generated" title="Link to this heading">¶</a></h2>
 <div class="cell tag_remove-input docutils container">
 <div class="cell_output docutils container">
-<img alt="../_images/79bc26faafe94db6acbecc40e13b14ab31ce1301b91c92f4bb4c7a81ba41ed25.png" src="../_images/79bc26faafe94db6acbecc40e13b14ab31ce1301b91c92f4bb4c7a81ba41ed25.png" />
+<img alt="../_images/01a8a4cac0bb351ba6cec0165f19dd2f31cb91d746f9f06d65fc1a2689a3745c.png" src="../_images/01a8a4cac0bb351ba6cec0165f19dd2f31cb91d746f9f06d65fc1a2689a3745c.png" />
 </div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">hybrax</span> <span class="pre">prepare</span></code> writes this diagnostic automatically whenever <code class="docutils literal notranslate"><span class="pre">augmentation</span></code> is
@@ -495,7 +504,7 @@ noised values after clipping and applies this chosen shape constraint.</p>
 <h2>Training on the Enlarged Dataset<a class="headerlink" href="#training-on-the-enlarged-dataset" title="Link to this heading">¶</a></h2>
 <div class="cell tag_remove-input docutils container">
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>INFO __main__: training complete: first_mean_loss=359.365 last_mean_loss=290.022 delta=-69.3432
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>INFO __main__: training complete: first_mean_loss=392.555 last_mean_loss=6.80608 delta=-385.749
 </pre></div>
 </div>
 </div>
@@ -514,14 +523,13 @@ prepared augmentation diagnostic: ./docs/source/_data/out/runs/gallery_augmentat
 <section id="gotchas">
 <h2>Gotchas<a class="headerlink" href="#gotchas" title="Link to this heading">¶</a></h2>
 <ul class="simple">
-<li><p><strong>Every state named in <code class="docutils literal notranslate"><span class="pre">noise_std</span></code> needs a fitted spline.</strong> This example’s raw
-<code class="docutils literal notranslate"><span class="pre">data.json</span></code> has none, so <code class="docutils literal notranslate"><span class="pre">transform_process_collection</span></code> fits them. Loading a file
-with saved splines restores them.</p></li>
+<li><p><strong>Every noised state needs a fitted spline</strong>, unless <code class="docutils literal notranslate"><span class="pre">points</span></code> is <code class="docutils literal notranslate"><span class="pre">&quot;measurements&quot;</span></code>. This
+example’s raw <code class="docutils literal notranslate"><span class="pre">data.json</span></code> has none, so <code class="docutils literal notranslate"><span class="pre">transform_process_collection</span></code> fits them. Loading
+a file with saved splines restores them.</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">custom_py</span></code> is a top-level config key.</strong> Nesting it inside <code class="docutils literal notranslate"><span class="pre">prepare</span></code> raises
 a validation error for an extra field.</p></li>
-<li><p><strong>Only states named in <code class="docutils literal notranslate"><span class="pre">noise_std</span></code> receive noise.</strong> Other modeled states with
-fitted splines are resampled without noise; states without splines are copied
-unchanged. Resampled reactor-medium values are clipped before the hook.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">noise_std</span></code> must cover every modeled state.</strong> Set a state to 0 to resample it without
+noise. Resampled reactor-medium values are clipped before the hook.</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">augment_state_values</span></code> runs after the default noise</strong>: it receives <code class="docutils literal notranslate"><span class="pre">augmented_values</span></code>
 already populated, so it adjusts rather than replaces them outright.</p></li>
 <li><p><strong>A spline can dip below zero between measurements</strong>, especially near sharp features

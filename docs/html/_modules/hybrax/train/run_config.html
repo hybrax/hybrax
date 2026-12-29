@@ -295,6 +295,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../../../autoapi/hybrax/format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -334,6 +335,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/preflight/index.html">hybrax.train.preflight</a></li>
@@ -402,7 +404,7 @@ overview of what Hybrax can do, see the
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">types</span><span class="w"> </span><span class="kn">import</span> <span class="n">ModuleType</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Literal</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Annotated</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Literal</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">pydantic</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">BaseModel</span><span class="p">,</span>
@@ -454,8 +456,11 @@ overview of what Hybrax can do, see the
     <span class="s2">"loo"</span><span class="p">:</span> <span class="n">_TRAIN_SECTIONS</span> <span class="o">|</span> <span class="p">{</span><span class="s2">"loo"</span><span class="p">},</span>
 <span class="p">}</span>
 <span class="n">_Command</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"prepare"</span><span class="p">,</span> <span class="s2">"train"</span><span class="p">,</span> <span class="s2">"loo"</span><span class="p">]</span>
-<span class="n">InitialValueSource</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"measured"</span><span class="p">,</span> <span class="s2">"spline"</span><span class="p">,</span> <span class="s2">"augmented"</span><span class="p">]</span>
+<span class="n">AugmentationPoints</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"spline"</span><span class="p">,</span> <span class="s2">"measurements"</span><span class="p">]</span>
 <span class="n">PredictionScope</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"none"</span><span class="p">,</span> <span class="s2">"parents"</span><span class="p">,</span> <span class="s2">"all"</span><span class="p">]</span>
+<span class="c1"># Key in the `prepare.augmentation` mappings for every parent (`children`) or modeled</span>
+<span class="c1"># state (noise settings) that the mapping does not name.</span>
+<span class="n">ALL_OTHERS</span> <span class="o">=</span> <span class="s2">"*"</span>
 
 
 <div class="viewcode-block" id="ConfigBase">
@@ -577,14 +582,6 @@ overview of what Hybrax can do, see the
     <span class="p">)</span>
     <span class="c1"># Ordinary train only; LOO defines holdouts through its folds.</span>
     <span class="n">holdout_processes</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">min_length</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-
-    <span class="nd">@model_validator</span><span class="p">(</span><span class="n">mode</span><span class="o">=</span><span class="s2">"before"</span><span class="p">)</span>
-    <span class="nd">@classmethod</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">_drop_legacy_devices</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">value</span><span class="p">):</span>
-        <span class="c1"># Old saved configs carry devices; it affected execution, not the model.</span>
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
-            <span class="n">value</span> <span class="o">=</span> <span class="p">{</span><span class="n">key</span><span class="p">:</span> <span class="n">item</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">value</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">key</span> <span class="o">!=</span> <span class="s2">"devices"</span><span class="p">}</span>
-        <span class="k">return</span> <span class="n">value</span>
 
     <span class="nd">@field_validator</span><span class="p">(</span><span class="s2">"seed"</span><span class="p">)</span>
     <span class="nd">@classmethod</span>
@@ -735,70 +732,218 @@ overview of what Hybrax can do, see the
 
 
 
+<div class="viewcode-block" id="WindowFractionRange">
+<a class="viewcode-back" href="../../../autoapi/hybrax/train/run_config/index.html#hybrax.train.run_config.WindowFractionRange">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">WindowFractionRange</span><span class="p">(</span><span class="n">ConfigBase</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""A range of augmentation window fractions, drawn uniformly per child.</span>
+
+<span class="sd">    Used in ``ChildGroup.window_fraction``: each child gets its own fraction</span>
+<span class="sd">    ``f ~ Uniform[min, max]``, with ``0 &lt; min &lt;= max &lt;= 1``.</span>
+<span class="sd">    """</span>
+
+    <span class="nb">min</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">gt</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">le</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="nb">max</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">gt</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">le</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+    <span class="nd">@model_validator</span><span class="p">(</span><span class="n">mode</span><span class="o">=</span><span class="s2">"after"</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_validate_order</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">WindowFractionRange</span><span class="p">:</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">min</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">max</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"window_fraction min (</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">min</span><span class="si">}</span><span class="s2">) must not exceed max (</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">max</span><span class="si">}</span><span class="s2">)"</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span></div>
+
+
+
+<span class="n">WindowFraction</span> <span class="o">=</span> <span class="n">Annotated</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="n">Field</span><span class="p">(</span><span class="n">gt</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">le</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)]</span>
+<span class="n">WindowFractionSpec</span> <span class="o">=</span> <span class="n">WindowFraction</span> <span class="o">|</span> <span class="n">WindowFractionRange</span>
+
+
+<div class="viewcode-block" id="ChildGroup">
+<a class="viewcode-back" href="../../../autoapi/hybrax/train/run_config/index.html#hybrax.train.run_config.ChildGroup">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">ChildGroup</span><span class="p">(</span><span class="n">ConfigBase</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""``n`` augmented children of one parent that share a window length.</span>
+
+<span class="sd">    ``window_fraction`` (default ``1.0``, the whole run) is the part of the</span>
+<span class="sd">    parent's run each child covers, as a fraction of its duration: a float in</span>
+<span class="sd">    ``(0, 1]``, or a ``{min, max}`` range that each child draws its own</span>
+<span class="sd">    fraction from. See :class:`AugmentationConfig` for how windows are placed.</span>
+<span class="sd">    """</span>
+
+    <span class="n">n</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">gt</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="n">window_fraction</span><span class="p">:</span> <span class="n">WindowFractionSpec</span> <span class="o">=</span> <span class="mf">1.0</span></div>
+
+
+
+<span class="n">ChildGroups</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">ChildGroup</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
+<span class="n">NoiseLevel</span> <span class="o">=</span> <span class="n">Annotated</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="n">Field</span><span class="p">(</span><span class="n">ge</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">allow_inf_nan</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)]</span>
+
+
+<div class="viewcode-block" id="NoiseStd">
+<a class="viewcode-back" href="../../../autoapi/hybrax/train/run_config/index.html#hybrax.train.run_config.NoiseStd">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">NoiseStd</span><span class="p">(</span><span class="n">ConfigBase</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Standard deviation of the Gaussian noise on each modeled state.</span>
+
+<span class="sd">    ``multiplicative`` is relative to the value (``0.05`` is 5% of it),</span>
+<span class="sd">    ``additive`` is absolute, in the state's units. Each maps state names to</span>
+<span class="sd">    levels, where ``"*"`` stands for every modeled state the mapping does not</span>
+<span class="sd">    name; a plain number is short for ``{"*": number}``. A state's noise has</span>
+<span class="sd">    the standard deviation ``sqrt((multiplicative * value)**2 + additive**2)``,</span>
+<span class="sd">    with 0 for a level that does not cover it.</span>
+<span class="sd">    """</span>
+
+    <span class="n">multiplicative</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">NoiseLevel</span><span class="p">]</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
+    <span class="n">additive</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">NoiseLevel</span><span class="p">]</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
+
+    <span class="nd">@field_validator</span><span class="p">(</span><span class="s2">"multiplicative"</span><span class="p">,</span> <span class="s2">"additive"</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s2">"before"</span><span class="p">)</span>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_expand_number</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+        <span class="n">is_number</span> <span class="o">=</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">int</span> <span class="o">|</span> <span class="nb">float</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">{</span><span class="n">ALL_OTHERS</span><span class="p">:</span> <span class="n">value</span><span class="p">}</span> <span class="k">if</span> <span class="n">is_number</span> <span class="k">else</span> <span class="n">value</span>
+
+    <span class="nd">@model_validator</span><span class="p">(</span><span class="n">mode</span><span class="o">=</span><span class="s2">"after"</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_validate_not_empty</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">NoiseStd</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">multiplicative</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">additive</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"noise_std needs a multiplicative or an additive entry"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span>
+
+<div class="viewcode-block" id="NoiseStd.levels">
+<a class="viewcode-back" href="../../../autoapi/hybrax/train/run_config/index.html#hybrax.train.run_config.NoiseStd.levels">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">levels</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Return the ``(multiplicative, additive)`` levels of a state."""</span>
+        <span class="n">multiplicative</span><span class="p">,</span> <span class="n">additive</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">levels</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">state_name</span><span class="p">,</span> <span class="n">levels</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">ALL_OTHERS</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">))</span>
+            <span class="k">for</span> <span class="n">levels</span> <span class="ow">in</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">multiplicative</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">additive</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">multiplicative</span><span class="p">,</span> <span class="n">additive</span></div>
+
+
+<div class="viewcode-block" id="NoiseStd.is_noised">
+<a class="viewcode-back" href="../../../autoapi/hybrax/train/run_config/index.html#hybrax.train.run_config.NoiseStd.is_noised">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">is_noised</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Whether a state gets any noise; one with only 0 levels does not."""</span>
+        <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">levels</span><span class="p">(</span><span class="n">state_name</span><span class="p">))</span></div>
+</div>
+
+
+
 <div class="viewcode-block" id="AugmentationConfig">
 <a class="viewcode-back" href="../../../autoapi/hybrax/train/run_config/index.html#hybrax.train.run_config.AugmentationConfig">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">AugmentationConfig</span><span class="p">(</span><span class="n">ConfigBase</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Synthetic sibling-process generation for ``prepare.augmentation``.</span>
 
-<span class="sd">    Generates ``n_children_per_process`` synthetic children per real</span>
-<span class="sd">    (parent) process. ``seed`` seeds the augmentation RNG independently of</span>
-<span class="sd">    ``train.seed``. ``n_time_points`` (&gt;= 2) is how many points each child</span>
-<span class="sd">    is resampled onto, from the parent's fitted spline.</span>
+<span class="sd">    ``children`` says which synthetic children to generate from each real</span>
+<span class="sd">    (parent) process, as a list of :class:`ChildGroup`. A plain list applies</span>
+<span class="sd">    to every parent. A dict gives parents their own lists by name, and its</span>
+<span class="sd">    ``"*"`` entry applies to every parent it does not name::</span>
+
+<span class="sd">        {"*": [{"n": 10, "window_fraction": 0.2}, {"n": 5}],</span>
+<span class="sd">         "short_run": [{"n": 15}]}</span>
+
+<span class="sd">    A named parent uses only its own list. An empty list, or a missing</span>
+<span class="sd">    ``"*"``, leaves the parents concerned without children. Names are those</span>
+<span class="sd">    after ``prepare.process_rename_map`` and ``transform_process_collection``;</span>
+<span class="sd">    one that matches no parent is an error. Children are numbered through</span>
+<span class="sd">    their parent's groups in order. ``seed`` seeds the augmentation RNG</span>
+<span class="sd">    independently of ``train.seed``.</span>
+
+<span class="sd">    ``points`` (default ``"spline"``) chooses where a child's state values</span>
+<span class="sd">    come from. ``"spline"`` resamples the parent's fitted splines onto</span>
+<span class="sd">    ``n_time_points`` (&gt;= 2, required) new, randomly jittered points.</span>
 <span class="sd">    ``min_spacing_fraction`` (default 0.1, in ``(0, 1]``) sets a floor on</span>
-<span class="sd">    the spacing between consecutive points in that resampled grid, as a</span>
-<span class="sd">    fraction of the uniform spacing; the remaining duration is distributed</span>
-<span class="sd">    as random jitter between the interior points, and ``1.0`` forces</span>
-<span class="sd">    exactly uniform spacing. `noise_std` (required, non-empty) maps each</span>
-<span class="sd">    modeled state name to the standard deviation of the Gaussian noise</span>
-<span class="sd">    added to its resampled trajectory. Every name must be a modeled (not</span>
-<span class="sd">    controlled) state with a fitted spline. Only named states receive</span>
-<span class="sd">    noise; other modeled states with fitted splines are resampled without</span>
-<span class="sd">    noise, and all remaining states are copied unchanged.</span>
-<span class="sd">    ``initial_value_source`` (default ``"measured"``) decides how each</span>
-<span class="sd">    noised state's value at the process start is set: `"measured"` pins it</span>
-<span class="sd">    to the parent's actual measurement there (raising if there is none),</span>
-<span class="sd">    `"spline"` pins it to the parent's fitted spline value there, and</span>
-<span class="sd">    `"augmented"` leaves it noised like every other point; it can be one</span>
-<span class="sd">    value applied to every state in `noise_std`, or a per-state dict whose</span>
-<span class="sd">    keys must exactly match `noise_std`'s.</span>
+<span class="sd">    the spacing between consecutive points in that grid, as a fraction of the</span>
+<span class="sd">    uniform spacing; the remaining duration is distributed as random jitter</span>
+<span class="sd">    between the interior points, and ``1.0`` forces exactly uniform spacing.</span>
+<span class="sd">    ``"measurements"`` keeps the parent's real measurement times instead and</span>
+<span class="sd">    must leave ``n_time_points`` unset.</span>
+
+<span class="sd">    A group's ``window_fraction`` below ``1.0`` makes its children cover only</span>
+<span class="sd">    a window of their parent's run. Such a child is cut from the parent with</span>
+<span class="sd">    :func:`hybrax.format.crop_process`, so it keeps absolute time and starts</span>
+<span class="sd">    from the parent's state at the window start. With</span>
+<span class="sd">    ``points="spline"``, the window start is drawn uniformly so that the</span>
+<span class="sd">    window lies inside the parent's time axis. With</span>
+<span class="sd">    ``points="measurements"``, it is drawn uniformly from the parent's</span>
+<span class="sd">    measurement times at which every noised state is measured, up</span>
+<span class="sd">    to the first one whose window reaches the last measurement. The window</span>
+<span class="sd">    then keeps the parent's measurement times inside it, or reaches to the</span>
+<span class="sd">    next one if it would otherwise contain no measurement after its start.</span>
+
+<span class="sd">    ``noise_std`` (required) sets the noise on each modeled state; see</span>
+<span class="sd">    :class:`NoiseStd`. It must cover every modeled state, by name or with</span>
+<span class="sd">    ``"*"``, in at least one of its two mappings, so that no state is left</span>
+<span class="sd">    without noise by accident. A state whose levels are 0 is not noised: it is</span>
+<span class="sd">    resampled or cut like the others, without noise.</span>
+
+<span class="sd">    A child needs a value for every modeled state at its start. With</span>
+<span class="sd">    ``points="spline"``, a noised state needs a fitted spline, and so does</span>
+<span class="sd">    every modeled state of a parent with window children. With</span>
+<span class="sd">    ``points="measurements"``, a state needs one only if it is not measured at</span>
+<span class="sd">    every time where a child can start. Constant states (a ``StaticVariable``)</span>
+<span class="sd">    are copied unchanged and cannot be noised.</span>
+
+<span class="sd">    ``add_noise_to_initial_state`` (default ``True``) decides whether a noised</span>
+<span class="sd">    state's value at the child's start is noised too, like every other point.</span>
+<span class="sd">    ``False`` keeps the value ``points`` gives it there: the parent's spline</span>
+<span class="sd">    value, or its measurement with ``points="measurements"``.</span>
+<span class="sd">    It is one bool for every noised state, or a dict that covers each of them</span>
+<span class="sd">    by name or with ``"*"``.</span>
+
+<span class="sd">    The states are only known once the data is loaded, so prepare checks the</span>
+<span class="sd">    state names in these settings, not the config.</span>
 <span class="sd">    """</span>
 
     <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
-    <span class="n">n_children_per_process</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">gt</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
-    <span class="n">n_time_points</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">ge</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+    <span class="n">children</span><span class="p">:</span> <span class="n">ChildGroups</span> <span class="o">|</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">ChildGroups</span><span class="p">]</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">min_length</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">points</span><span class="p">:</span> <span class="n">AugmentationPoints</span> <span class="o">=</span> <span class="s2">"spline"</span>
+    <span class="n">n_time_points</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">ge</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
     <span class="n">min_spacing_fraction</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="mf">0.1</span><span class="p">,</span> <span class="n">gt</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">le</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-    <span class="n">noise_std</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">min_length</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-    <span class="n">initial_value_source</span><span class="p">:</span> <span class="n">InitialValueSource</span> <span class="o">|</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">InitialValueSource</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
-        <span class="s2">"measured"</span>
-    <span class="p">)</span>
-
-    <span class="nd">@field_validator</span><span class="p">(</span><span class="s2">"noise_std"</span><span class="p">)</span>
-    <span class="nd">@classmethod</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">_validate_noise_std</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
-        <span class="n">invalid</span> <span class="o">=</span> <span class="p">[</span>
-            <span class="n">name</span>
-            <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">noise_std</span> <span class="ow">in</span> <span class="n">value</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-            <span class="k">if</span> <span class="ow">not</span> <span class="n">math</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">noise_std</span><span class="p">)</span> <span class="ow">or</span> <span class="n">noise_std</span> <span class="o">&lt;</span> <span class="mf">0.0</span>
-        <span class="p">]</span>
-        <span class="k">if</span> <span class="n">invalid</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                <span class="s2">"noise_std values must be finite and nonnegative: "</span> <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">invalid</span><span class="p">)</span>
-            <span class="p">)</span>
-        <span class="k">return</span> <span class="n">value</span>
+    <span class="n">noise_std</span><span class="p">:</span> <span class="n">NoiseStd</span>
+    <span class="n">add_noise_to_initial_state</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
 
     <span class="nd">@model_validator</span><span class="p">(</span><span class="n">mode</span><span class="o">=</span><span class="s2">"after"</span><span class="p">)</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">_validate_initial_value_source</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AugmentationConfig</span><span class="p">:</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">initial_value_source</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
-            <span class="k">return</span> <span class="bp">self</span>
-        <span class="n">configured</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">noise_std</span><span class="p">)</span>
-        <span class="n">specified</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">initial_value_source</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">configured</span> <span class="o">!=</span> <span class="n">specified</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_validate_points</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AugmentationConfig</span><span class="p">:</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">points</span> <span class="o">==</span> <span class="s2">"spline"</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_time_points</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"points='spline' requires n_time_points"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">points</span> <span class="o">==</span> <span class="s2">"measurements"</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_time_points</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                <span class="s2">"initial_value_source keys must match noise_std; "</span>
-                <span class="sa">f</span><span class="s2">"missing=</span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">configured</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">specified</span><span class="p">)</span><span class="si">}</span><span class="s2">, "</span>
-                <span class="sa">f</span><span class="s2">"unexpected=</span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">specified</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">configured</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+                <span class="s2">"points='measurements' keeps the parent's measurement times; "</span>
+                <span class="s2">"leave n_time_points unset"</span>
             <span class="p">)</span>
-        <span class="k">return</span> <span class="bp">self</span></div>
+        <span class="k">return</span> <span class="bp">self</span>
+
+<div class="viewcode-block" id="AugmentationConfig.adds_noise_to_initial_state">
+<a class="viewcode-back" href="../../../autoapi/hybrax/train/run_config/index.html#hybrax.train.run_config.AugmentationConfig.adds_noise_to_initial_state">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">adds_noise_to_initial_state</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Whether a noised state's value at a child's start is noised too."""</span>
+        <span class="n">setting</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">add_noise_to_initial_state</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">setting</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">setting</span><span class="p">[</span><span class="n">state_name</span> <span class="k">if</span> <span class="n">state_name</span> <span class="ow">in</span> <span class="n">setting</span> <span class="k">else</span> <span class="n">ALL_OTHERS</span><span class="p">]</span>
+        <span class="k">return</span> <span class="n">setting</span></div>
+
+
+<div class="viewcode-block" id="AugmentationConfig.child_window_fractions">
+<a class="viewcode-back" href="../../../autoapi/hybrax/train/run_config/index.html#hybrax.train.run_config.AugmentationConfig.child_window_fractions">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">child_window_fractions</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">parent_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">WindowFractionSpec</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Return the ``window_fraction`` of each child of ``parent_name``."""</span>
+        <span class="n">groups</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">children</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">groups</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+            <span class="n">groups</span> <span class="o">=</span> <span class="n">groups</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">parent_name</span><span class="p">,</span> <span class="n">groups</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">ALL_OTHERS</span><span class="p">,</span> <span class="p">()))</span>
+        <span class="k">return</span> <span class="p">[</span><span class="n">group</span><span class="o">.</span><span class="n">window_fraction</span> <span class="k">for</span> <span class="n">group</span> <span class="ow">in</span> <span class="n">groups</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">group</span><span class="o">.</span><span class="n">n</span><span class="p">)]</span></div>
+
+
+<div class="viewcode-block" id="AugmentationConfig.windows_active">
+<a class="viewcode-back" href="../../../autoapi/hybrax/train/run_config/index.html#hybrax.train.run_config.AugmentationConfig.windows_active">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">windows_active</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">parent_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Whether any child of ``parent_name`` can differ from a full-run</span>
+<span class="sd">        spline resample.</span>
+
+<span class="sd">        True for ``points="measurements"`` or any ``window_fraction`` other</span>
+<span class="sd">        than the fixed default ``1.0``.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">points</span> <span class="o">==</span> <span class="s2">"measurements"</span> <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span>
+            <span class="n">spec</span> <span class="o">!=</span> <span class="mf">1.0</span> <span class="k">for</span> <span class="n">spec</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">child_window_fractions</span><span class="p">(</span><span class="n">parent_name</span><span class="p">)</span>
+        <span class="p">)</span></div>
+</div>
 
 
 
@@ -820,9 +965,9 @@ overview of what Hybrax can do, see the
 <span class="sd">    controls into the same inflow/outflow/process-variable layout; disable</span>
 <span class="sd">    it to allow processes with heterogeneous control layouts in the same</span>
 <span class="sd">    prepare run. ``process_rename_map`` (default empty) renames processes</span>
-<span class="sd">    by key, applied by the default ``transform_process_collection`` hook —</span>
-<span class="sd">    a custom hook of that name in ``custom.py`` overrides this default</span>
-<span class="sd">    entirely. ``diagnostics`` (default ``True``) emits per-process control</span>
+<span class="sd">    by key; prepare applies it before the ``transform_process_collection``</span>
+<span class="sd">    hook, whether that hook is the default or defined in ``custom.py``.</span>
+<span class="sd">    ``diagnostics`` (default ``True``) emits per-process control</span>
 <span class="sd">    diagnostic plots (raw data vs. the stored control spline) into</span>
 <span class="sd">    ``&lt;output-dir&gt;/prepare_diagnostics/`` at the end of prepare.</span>
 <span class="sd">    """</span>
@@ -867,15 +1012,7 @@ overview of what Hybrax can do, see the
 <span class="sd">    ``parallel`` section sets how many folds train at once.</span>
 <span class="sd">    """</span>
 
-    <span class="n">per_fold_holdout_sets</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">HoldoutSet</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-
-    <span class="nd">@model_validator</span><span class="p">(</span><span class="n">mode</span><span class="o">=</span><span class="s2">"before"</span><span class="p">)</span>
-    <span class="nd">@classmethod</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">_drop_legacy_devices_per_fold</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">value</span><span class="p">):</span>
-        <span class="c1"># Old saved configs carry devices_per_fold; it only affected execution.</span>
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
-            <span class="n">value</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">value</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="o">!=</span> <span class="s2">"devices_per_fold"</span><span class="p">}</span>
-        <span class="k">return</span> <span class="n">value</span></div>
+    <span class="n">per_fold_holdout_sets</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">HoldoutSet</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span></div>
 
 
 

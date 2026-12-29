@@ -29,7 +29,7 @@ prepared/                prepare's output
 ├── prepared.json
 ├── prepare_config.json
 ├── prepare_diagnostics/ if diagnostics are on and there are controls
-└── augmented-data.png   if augmentation is configured
+└── augmented-data.png   if augmentation produced children
 
 run/                     train's output
 ├── config.json

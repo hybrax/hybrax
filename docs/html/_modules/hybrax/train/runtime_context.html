@@ -295,6 +295,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../../../autoapi/hybrax/format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -334,6 +335,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/preflight/index.html">hybrax.train.preflight</a></li>
@@ -393,6 +395,7 @@ overview of what Hybrax can do, see the
 <span class="kn">from</span><span class="w"> </span><span class="nn">copy</span><span class="w"> </span><span class="kn">import</span> <span class="n">deepcopy</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">replace</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">jax</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
@@ -426,6 +429,24 @@ overview of what Hybrax can do, see the
 
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_jax_arrays</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">seen</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">int</span><span class="p">]):</span>
+<span class="w">    </span><span class="sd">"""Yield the JAX arrays held by nested dataclasses and containers."""</span>
+    <span class="k">if</span> <span class="nb">id</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
+        <span class="k">return</span>
+    <span class="n">seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="n">obj</span><span class="p">))</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">jax</span><span class="o">.</span><span class="n">Array</span><span class="p">):</span>
+        <span class="k">yield</span> <span class="n">obj</span>
+        <span class="k">return</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+        <span class="n">children</span> <span class="o">=</span> <span class="n">obj</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
+    <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)):</span>
+        <span class="n">children</span> <span class="o">=</span> <span class="n">obj</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">children</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="s2">"__dict__"</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
+    <span class="k">for</span> <span class="n">child</span> <span class="ow">in</span> <span class="n">children</span><span class="p">:</span>
+        <span class="k">yield from</span> <span class="n">_jax_arrays</span><span class="p">(</span><span class="n">child</span><span class="p">,</span> <span class="n">seen</span><span class="p">)</span>
+
+
 <div class="viewcode-block" id="select_parent_collection">
 <a class="viewcode-back" href="../../../autoapi/hybrax/train/runtime_context/index.html#hybrax.train.runtime_context.select_parent_collection">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">select_parent_collection</span><span class="p">(</span>
@@ -451,13 +472,14 @@ overview of what Hybrax can do, see the
         <span class="n">metadata</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">metadata</span> <span class="ow">or</span> <span class="p">{})</span>
         <span class="n">metadata</span><span class="p">[</span><span class="s2">"hybrax.train"</span><span class="p">]</span> <span class="o">=</span> <span class="n">filtered_hybrax_train_metadata</span>
 
-    <span class="k">return</span> <span class="n">deepcopy</span><span class="p">(</span>
-        <span class="n">replace</span><span class="p">(</span>
-            <span class="n">collection</span><span class="p">,</span>
-            <span class="n">processes</span><span class="o">=</span><span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">collection</span><span class="o">.</span><span class="n">processes</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">parent_names</span><span class="p">},</span>
-            <span class="n">metadata</span><span class="o">=</span><span class="n">metadata</span><span class="p">,</span>
-        <span class="p">)</span>
-    <span class="p">)</span></div>
+    <span class="n">selected</span> <span class="o">=</span> <span class="n">replace</span><span class="p">(</span>
+        <span class="n">collection</span><span class="p">,</span>
+        <span class="n">processes</span><span class="o">=</span><span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">collection</span><span class="o">.</span><span class="n">processes</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">parent_names</span><span class="p">},</span>
+        <span class="n">metadata</span><span class="o">=</span><span class="n">metadata</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="c1"># JAX arrays are immutable, so the copy can share them. Copying them would</span>
+    <span class="c1"># compile one copy operation per distinct shape.</span>
+    <span class="k">return</span> <span class="n">deepcopy</span><span class="p">(</span><span class="n">selected</span><span class="p">,</span> <span class="p">{</span><span class="nb">id</span><span class="p">(</span><span class="n">a</span><span class="p">):</span> <span class="n">a</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">_jax_arrays</span><span class="p">(</span><span class="n">selected</span><span class="p">,</span> <span class="nb">set</span><span class="p">())})</span></div>
 
 
 
@@ -557,7 +579,6 @@ overview of what Hybrax can do, see the
 <span class="sd">    """</span>
 
     <span class="n">training_data</span><span class="p">:</span> <span class="n">TrainingDataStore</span>
-    <span class="n">augmentation_parents</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
     <span class="n">process_time_bounds</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span> <span class="o">...</span><span class="p">]</span>
     <span class="n">modeled_volume_change_traces</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">RawTrace</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="o">...</span><span class="p">]</span>
     <span class="n">raw_state_traces</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">RawTrace</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="o">...</span><span class="p">]</span>
@@ -569,6 +590,14 @@ overview of what Hybrax can do, see the
     <span class="k">def</span><span class="w"> </span><span class="nf">process_order</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""Every process (parents and augmented children), in canonical order."""</span>
         <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">training_data</span><span class="o">.</span><span class="n">process_order</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="ProducerCollectionData.augmentation_parents">
+<a class="viewcode-back" href="../../../autoapi/hybrax/train/runtime_context/index.html#hybrax.train.runtime_context.ProducerCollectionData.augmentation_parents">[docs]</a>
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">augmentation_parents</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Each process's parent (``None`` for an original); see the store."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">training_data</span><span class="o">.</span><span class="n">augmentation_parents</span></div>
 
 
 <div class="viewcode-block" id="ProducerCollectionData.parent_process_order">
@@ -617,16 +646,15 @@ overview of what Hybrax can do, see the
         <span class="n">volume_change_names</span> <span class="o">=</span> <span class="p">(</span>
             <span class="n">training_data</span><span class="o">.</span><span class="n">name_modeled_Inflows</span> <span class="o">+</span> <span class="n">training_data</span><span class="o">.</span><span class="n">name_modeled_Outflows</span>
         <span class="p">)</span>
-        <span class="n">parents</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="c1"># One source of truth for provenance: the store already carries it.</span>
+        <span class="n">parents</span> <span class="o">=</span> <span class="n">training_data</span><span class="o">.</span><span class="n">augmentation_parents</span>
         <span class="n">time_bounds</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="n">modeled_traces</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">RawTrace</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="n">state_traces</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">RawTrace</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="n">sample_traces</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">RawTrace</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
 
-        <span class="k">for</span> <span class="n">process_name</span> <span class="ow">in</span> <span class="n">process_order</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">process_name</span><span class="p">,</span> <span class="n">parent</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">process_order</span><span class="p">,</span> <span class="n">parents</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
             <span class="n">process</span> <span class="o">=</span> <span class="n">collection</span><span class="o">.</span><span class="n">processes</span><span class="p">[</span><span class="n">process_name</span><span class="p">]</span>
-            <span class="n">parent</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">process</span><span class="p">,</span> <span class="s2">"parent_process"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-            <span class="n">parents</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">parent</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">parent</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="k">continue</span>
 
@@ -653,7 +681,6 @@ overview of what Hybrax can do, see the
 
         <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span>
             <span class="n">training_data</span><span class="o">=</span><span class="n">training_data</span><span class="p">,</span>
-            <span class="n">augmentation_parents</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">parents</span><span class="p">),</span>
             <span class="n">process_time_bounds</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">time_bounds</span><span class="p">),</span>
             <span class="n">modeled_volume_change_traces</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">modeled_traces</span><span class="p">),</span>
             <span class="n">raw_state_traces</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">state_traces</span><span class="p">),</span>

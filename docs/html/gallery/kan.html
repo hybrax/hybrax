@@ -296,6 +296,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../autoapi/hybrax/format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -335,6 +336,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/preflight/index.html">hybrax.train.preflight</a></li>
@@ -512,7 +514,7 @@ switch.</p>
 <h2>Training<a class="headerlink" href="#training" title="Link to this heading">¶</a></h2>
 <div class="cell tag_remove-input docutils container">
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>INFO __main__: training complete: first_mean_loss=0.235398 last_mean_loss=0.000211724 delta=-0.235187
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>INFO __main__: training complete: first_mean_loss=0.252212 last_mean_loss=0.000226509 delta=-0.251986
 run directory: ./docs/source/_data/out/runs/gallery_kan/run
 </pre></div>
 </div>
@@ -529,7 +531,7 @@ product    R2 = 0.9988
 </div>
 <div class="cell tag_remove-input docutils container">
 <div class="cell_output docutils container">
-<img alt="../_images/dac3c8dd4866e8279ee9d9c81a8005d03066c3709f0a567f73a0e8117bd8ebcf.png" src="../_images/dac3c8dd4866e8279ee9d9c81a8005d03066c3709f0a567f73a0e8117bd8ebcf.png" />
+<img alt="../_images/62143cf28ad66da9ca125332a54f5c3df8abaff308ce4a144eb365415a796dd5.png" src="../_images/62143cf28ad66da9ca125332a54f5c3df8abaff308ce4a144eb365415a796dd5.png" />
 </div>
 </div>
 <p>R² above 0.99 on all three species: the KAN found a good fit to this page’s own
@@ -542,7 +544,7 @@ their integral does.</p>
 <h2>What Each Edge Learned<a class="headerlink" href="#what-each-edge-learned" title="Link to this heading">¶</a></h2>
 <div class="cell tag_remove-input docutils container">
 <div class="cell_output docutils container">
-<img alt="../_images/be58944e005f1eedacdd4a53918192ed578f4681785466a6b7550a27bbe95e63.png" src="../_images/be58944e005f1eedacdd4a53918192ed578f4681785466a6b7550a27bbe95e63.png" />
+<img alt="../_images/bf6c0c140439fefff8dd6b96c8a9f387930b43852a902657fa6542aaf6e4e61c.png" src="../_images/bf6c0c140439fefff8dd6b96c8a9f387930b43852a902657fa6542aaf6e4e61c.png" />
 </div>
 </div>
 <p>Each panel is one edge, <code class="docutils literal notranslate"><span class="pre">φ_oi(x_i)</span></code>, evaluated directly over that input’s own
@@ -582,10 +584,10 @@ combinations of the three inputs, picked to isolate one input at a time, and see
 whether its own behavior matches.</p>
 <div class="cell tag_remove-input docutils container">
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Varying biomass or product alone moves a rate by at most 17.1% of what glucose does.
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Varying biomass or product alone moves a rate by at most 17.2% of what glucose does.
 
 q_biomass   learned: +0.431 * S / (0.943 + S) +0.057   true: +0.450 * S / (0.050 + S) + 0
-q_glucose   learned: -0.760 * S / (0.616 + S) -0.235   true: -1.020 * S / (0.050 + S) + 0
+q_glucose   learned: -0.760 * S / (0.617 + S) -0.235   true: -1.020 * S / (0.050 + S) + 0
 q_product   learned: +0.034 * S / (0.684 + S) +0.008   true: +0.042 * S / (0.050 + S) + 0
 </pre></div>
 </div>

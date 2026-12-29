@@ -295,6 +295,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../../../autoapi/hybrax/format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -334,6 +335,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/preflight/index.html">hybrax.train.preflight</a></li>
@@ -453,8 +455,8 @@ overview of what Hybrax can do, see the
 <span class="sd">        collection: Process collection to validate.</span>
 <span class="sd">        strict: Raise instead of returning a report containing failures.</span>
 <span class="sd">        require_reaction_ode: Also fail any process missing</span>
-<span class="sd">            ``reaction_ode`` (checked after ``transform_process_collection``</span>
-<span class="sd">            would have added one).</span>
+<span class="sd">            ``reaction_ode`` (checked after the prepare hooks would have added</span>
+<span class="sd">            one).</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        One report entry per process name (plus ``"__consistency__"`` for the</span>
@@ -476,7 +478,7 @@ overview of what Hybrax can do, see the
                 <span class="n">_check_result</span><span class="p">(</span>
                     <span class="s2">"FAIL"</span><span class="p">,</span>
                     <span class="s2">"reaction_ode_required"</span><span class="p">,</span>
-                    <span class="s2">"reaction_ode is missing after transform_process_collection"</span><span class="p">,</span>
+                    <span class="s2">"reaction_ode is missing after the prepare hooks"</span><span class="p">,</span>
                 <span class="p">)</span>
             <span class="p">)</span>
         <span class="n">report</span><span class="p">[</span><span class="n">process_name</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
@@ -570,9 +572,8 @@ overview of what Hybrax can do, see the
 <span class="w">    </span><span class="sd">"""Snapshot one process's reactor/feed component structure for provenance diffing.</span>
 
 <span class="sd">    Used by :func:`~hybrax.train.prepare.prepare_artifact` to compare a</span>
-<span class="sd">    process's semantics before and after the ``transform_process_collection``</span>
-<span class="sd">    hook, and by :func:`ensure_prepared_training_semantics` to check the</span>
-<span class="sd">    prepared result.</span>
+<span class="sd">    process's semantics before and after the prepare hooks, and by</span>
+<span class="sd">    :func:`ensure_prepared_training_semantics` to check the prepared result.</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        process: Process to summarize.</span>
@@ -646,7 +647,7 @@ overview of what Hybrax can do, see the
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sd">"""Check every process still has reactor/biomass/feed-medium semantics after prep.</span>
 
-<span class="sd">    Runs after ``transform_process_collection`` and augmentation, to catch a</span>
+<span class="sd">    Runs after all prepare hooks and augmentation, to catch a</span>
 <span class="sd">    hook that silently dropped required structure (an empty</span>
 <span class="sd">    ``reactor_medium.components``, a missing biomass component, or a feed with</span>
 <span class="sd">    no ``feed_medium``/component metadata).</span>

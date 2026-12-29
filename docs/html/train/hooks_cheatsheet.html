@@ -296,6 +296,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../autoapi/hybrax/format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -335,6 +336,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/preflight/index.html">hybrax.train.preflight</a></li>
@@ -413,8 +415,8 @@ custom module isn’t doing anything”. <code class="docutils literal notransla
 prints the <code class="docutils literal notranslate"><span class="pre">train</span></code> lines (and the resulting model) without training.</p>
 </div>
 </section>
-<section id="the-eight-hooks">
-<h2>The eight hooks<a class="headerlink" href="#the-eight-hooks" title="Link to this heading">¶</a></h2>
+<section id="the-ten-hooks">
+<h2>The ten hooks<a class="headerlink" href="#the-ten-hooks" title="Link to this heading">¶</a></h2>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -428,11 +430,21 @@ prints the <code class="docutils literal notranslate"><span class="pre">train</s
 <tr class="row-even"><td><p><a class="reference internal" href="prepare.html#hook-transform-process-collection"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">transform_process_collection</span></code></span></a></p></td>
 <td><p>prepare</p></td>
 <td><p>the collection</p></td>
-<td><p>applies <code class="docutils literal notranslate"><span class="pre">prepare.process_rename_map</span></code></p></td>
+<td><p>no-op</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">augment_state_values</span></code></p></td>
 <td><p>prepare</p></td>
 <td><p>an array of values</p></td>
+<td><p>no-op</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="prepare.html#hook-transform-augmented-child"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">transform_augmented_child</span></code></span></a></p></td>
+<td><p>prepare</p></td>
+<td><p>one augmented child</p></td>
+<td><p>no-op</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="prepare.html#hook-transform-augmented-process-collection"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">transform_augmented_process_collection</span></code></span></a></p></td>
+<td><p>prepare</p></td>
+<td><p>the collection</p></td>
 <td><p>no-op</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="scaling.html#the-hook"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">estimate_all_scales</span></code></span></a></p></td>
@@ -468,23 +480,38 @@ prints the <code class="docutils literal notranslate"><span class="pre">train</s
 </tbody>
 </table>
 </div>
+<p><strong>Prepare order:</strong> <code class="docutils literal notranslate"><span class="pre">prepare.process_rename_map</span></code> → <code class="docutils literal notranslate"><span class="pre">transform_process_collection</span></code> →
+augmentation, which calls <code class="docutils literal notranslate"><span class="pre">augment_state_values</span></code> and then
+<code class="docutils literal notranslate"><span class="pre">transform_augmented_child</span></code> once per finished child →
+<code class="docutils literal notranslate"><span class="pre">transform_augmented_process_collection</span></code>.</p>
 <p><strong>Setup order:</strong> <code class="docutils literal notranslate"><span class="pre">estimate_all_scales</span></code> → <code class="docutils literal notranslate"><span class="pre">build_reaction_module</span></code> →
 <code class="docutils literal notranslate"><span class="pre">build_loss_module</span></code> → <code class="docutils literal notranslate"><span class="pre">build_learning_rate</span></code> → <code class="docutils literal notranslate"><span class="pre">build_optimizer</span></code>.</p>
 <p>That ordering is why scales arrive at the reaction module as <code class="docutils literal notranslate"><span class="pre">**scale_kwargs</span></code>: they
 already exist by the time it is built.</p>
-<p><strong>Type-checked:</strong> <code class="docutils literal notranslate"><span class="pre">estimate_all_scales</span></code>, <code class="docutils literal notranslate"><span class="pre">build_reaction_module</span></code>, <code class="docutils literal notranslate"><span class="pre">build_loss_module</span></code>
-and <code class="docutils literal notranslate"><span class="pre">build_solver</span></code>
-raise <code class="docutils literal notranslate"><span class="pre">TypeError</span></code> if they return the wrong type. The other four do not.</p>
+<p><strong>Type-checked:</strong> <code class="docutils literal notranslate"><span class="pre">transform_process_collection</span></code>, <code class="docutils literal notranslate"><span class="pre">transform_augmented_child</span></code>,
+<code class="docutils literal notranslate"><span class="pre">transform_augmented_process_collection</span></code>, <code class="docutils literal notranslate"><span class="pre">estimate_all_scales</span></code>,
+<code class="docutils literal notranslate"><span class="pre">build_reaction_module</span></code>, <code class="docutils literal notranslate"><span class="pre">build_loss_module</span></code> and <code class="docutils literal notranslate"><span class="pre">build_solver</span></code> raise <code class="docutils literal notranslate"><span class="pre">TypeError</span></code> if
+they return the wrong type. <code class="docutils literal notranslate"><span class="pre">augment_state_values</span></code> raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> for a wrong
+shape or non-finite values. <code class="docutils literal notranslate"><span class="pre">build_learning_rate</span></code> and <code class="docutils literal notranslate"><span class="pre">build_optimizer</span></code> are not
+checked.</p>
 </section>
 <section id="signatures">
 <h2>Signatures<a class="headerlink" href="#signatures" title="Link to this heading">¶</a></h2>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">transform_process_collection</span><span class="p">(</span><span class="n">collection</span><span class="p">,</span> <span class="n">config</span><span class="p">):</span> <span class="o">...</span>
-    <span class="c1"># -&gt; collection.  Must RETURN it; mutating in place and returning None</span>
-    <span class="c1">#    hands None downstream.</span>
+    <span class="c1"># -&gt; collection.  Must RETURN it, even after changing it in place.</span>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">augment_state_values</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">parent_name</span><span class="p">,</span> <span class="n">child_name</span><span class="p">,</span> <span class="n">state_name</span><span class="p">,</span>
                          <span class="n">times</span><span class="p">,</span> <span class="n">base_values</span><span class="p">,</span> <span class="n">augmented_values</span><span class="p">,</span> <span class="n">config</span><span class="p">):</span> <span class="o">...</span>
-    <span class="c1"># -&gt; ndarray of values for this synthetic child's state.</span>
+    <span class="c1"># -&gt; ndarray of values for this synthetic child's state.  Called for every</span>
+    <span class="c1">#    state whose values augmentation sets, also for those without noise.</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">transform_augmented_child</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">child</span><span class="p">,</span> <span class="n">parent</span><span class="p">,</span> <span class="n">config</span><span class="p">):</span> <span class="o">...</span>
+    <span class="c1"># -&gt; the child, after changing it in place.  Called once per augmented</span>
+    <span class="c1">#    child, with the parent it came from (read-only).</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">transform_augmented_process_collection</span><span class="p">(</span><span class="n">collection</span><span class="p">,</span> <span class="n">config</span><span class="p">):</span> <span class="o">...</span>
+    <span class="c1"># -&gt; collection, parents plus augmented children.  Runs even without</span>
+    <span class="c1">#    prepare.augmentation.  Must RETURN it, even after changing it in place.</span>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">estimate_all_scales</span><span class="p">(</span><span class="n">runtime_data</span><span class="p">,</span> <span class="n">target_names</span><span class="p">,</span> <span class="n">config</span><span class="p">):</span> <span class="o">...</span>
     <span class="c1"># -&gt; EstimatedScales.  runtime_data is a RuntimeDataContext: collection-free</span>
@@ -584,9 +611,12 @@ imports made by other packages or built at runtime.</p></li>
 <li><p><strong>A missing <code class="docutils literal notranslate"><span class="pre">custom_py</span></code> <em>path</em></strong> is a <code class="docutils literal notranslate"><span class="pre">FileNotFoundError</span></code>; a missing <em>hook inside</em> it is
 silent. Two very different failure modes.</p></li>
 <li><p><strong>Treat hook arguments as read-only.</strong> Hooks must not modify the objects they receive:
-collections, <code class="docutils literal notranslate"><span class="pre">runtime_data</span></code>, controls metadata, arrays. Two exceptions.
-<code class="docutils literal notranslate"><span class="pre">transform_process_collection</span></code> gets its own copy of the collection and may change it
-in place, but must still return it. <code class="docutils literal notranslate"><span class="pre">augment_state_values</span></code> gets copies of its arrays.</p></li>
+collections, <code class="docutils literal notranslate"><span class="pre">runtime_data</span></code>, controls metadata, arrays. Four exceptions.
+<code class="docutils literal notranslate"><span class="pre">transform_process_collection</span></code> and <code class="docutils literal notranslate"><span class="pre">transform_augmented_process_collection</span></code> get
+prepare’s own working collection and may change it in place, but must still return
+it. <code class="docutils literal notranslate"><span class="pre">transform_augmented_child</span></code> gets the child it may change and must return, plus
+the parent, which stays read-only.
+<code class="docutils literal notranslate"><span class="pre">augment_state_values</span></code> gets copies of its arrays.</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">config</span></code> is shared within one model, not across models.</strong> The hooks of one <code class="docutils literal notranslate"><span class="pre">train</span></code>
 run receive the same <code class="docutils literal notranslate"><span class="pre">config</span></code> object, so one hook can leave state on <code class="docutils literal notranslate"><span class="pre">config.custom</span></code>
 for a later one. Each LOO fold and each ensemble model gets its own copy, so nothing
@@ -663,7 +693,7 @@ state it leaves on <code class="docutils literal notranslate"><span class="pre">
             <ul>
 <li><a class="reference internal" href="#">Customization</a><ul>
 <li><a class="reference internal" href="#how-discovery-works">How discovery works</a></li>
-<li><a class="reference internal" href="#the-eight-hooks">The eight hooks</a></li>
+<li><a class="reference internal" href="#the-ten-hooks">The ten hooks</a></li>
 <li><a class="reference internal" href="#signatures">Signatures</a></li>
 <li><a class="reference internal" href="#three-things-that-are-not-get-hook-hooks">Three things that are not <code class="docutils literal notranslate"><span class="pre">get_hook</span></code> hooks</a></li>
 <li><a class="reference internal" href="#a-minimal-complete-custom-py">A minimal complete <code class="docutils literal notranslate"><span class="pre">custom.py</span></code></a></li>

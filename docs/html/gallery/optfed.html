@@ -296,6 +296,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../autoapi/hybrax/format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -335,6 +336,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/preflight/index.html">hybrax.train.preflight</a></li>
@@ -823,13 +825,14 @@ bounds are <code class="docutils literal notranslate"><span class="pre">(None,</
 When setting up the model in <code class="docutils literal notranslate"><span class="pre">custom.py</span></code> later we have to define a <code class="docutils literal notranslate"><span class="pre">RateModule</span></code>
 that supplies these rates. The <code class="docutils literal notranslate"><span class="pre">RateModule</span></code> can wrap a neural network (or many
 other things), but here we use the OptFed mechanistic model.</p>
-<p>The <code class="docutils literal notranslate"><span class="pre">RateModule</span></code> holds the trainable <code class="docutils literal notranslate"><span class="pre">raw_parameters</span></code>. These parameters are
-fields of the module, not symbols in <code class="docutils literal notranslate"><span class="pre">reaction_ode</span></code>. Each raw parameter is
-unconstrained, and a sigmoid maps it into its physical bounds. For every
-parameter except <code class="docutils literal notranslate"><span class="pre">equilibrium_temperature</span></code>, the sigmoid output interpolates
-between the logarithms of the bounds (because the bounds span many orders of
-magnitudes). Equilibrium temperature interpolates linearly between 300 and 315
-K:</p>
+<p>The <code class="docutils literal notranslate"><span class="pre">RateModule</span></code> holds the trainable <code class="docutils literal notranslate"><span class="pre">bounded_parameters</span></code>. These parameters are
+fields of the module, not symbols in <code class="docutils literal notranslate"><span class="pre">reaction_ode</span></code>. Each is a
+<code class="docutils literal notranslate"><span class="pre">BoundedParameter</span></code> from <code class="docutils literal notranslate"><span class="pre">hybrax.train</span></code>: the optimizer updates an unconstrained
+value, and a sigmoid maps it into its physical bounds. For every parameter
+except <code class="docutils literal notranslate"><span class="pre">equilibrium_temperature</span></code>, the parameter uses <code class="docutils literal notranslate"><span class="pre">log=True</span></code>, so the sigmoid
+output interpolates between the logarithms of the bounds (because the bounds
+span many orders of magnitudes). Equilibrium temperature interpolates linearly
+between 300 and 315 K:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">BOUNDS</span> <span class="o">=</span> <span class="p">{</span>
     <span class="s2">"uptake_max"</span><span class="p">:</span> <span class="p">(</span><span class="mf">1e-12</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">),</span>  <span class="c1"># g glycerol / (g active biomass h)</span>
     <span class="s2">"glycerol_inhibition"</span><span class="p">:</span> <span class="p">(</span><span class="mf">1e-5</span><span class="p">,</span> <span class="mf">1e4</span><span class="p">),</span>  <span class="c1"># g/kg</span>
@@ -855,13 +858,12 @@ allocations into biomass and product formation rates. It returns
 <p>Hybrax solves the ODE in scaled units: each quantity is divided by a
 characteristic magnitude so that values in the solve are roughly 1 (see
 <a class="reference internal" href="../train/scaling.html"><span class="std std-doc">Scaling</span></a>). Names starting with <code class="docutils literal notranslate"><span class="pre">SCL_</span></code> hold scaled values.
-The module therefore receives scaled inputs and converts them back to physical
-units with its <code class="docutils literal notranslate"><span class="pre">unscale_*</span></code> helpers:</p>
+When the module needs physical units, it reads individual variables directly
+with <code class="docutils literal notranslate"><span class="pre">inputs.raw(name)</span></code> and unscales the latent axis with <code class="docutils literal notranslate"><span class="pre">unscale_latent</span></code>:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">unscale_modeled_RMCs</span></code> for the reactor medium components (RMCs): biomass,
-glycerol, and product.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">unscale_controlled_PVs</span></code> for the controlled process variables (PVs): here
-only temperature.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">inputs.raw(&quot;biomass&quot;)</span></code>, <code class="docutils literal notranslate"><span class="pre">inputs.raw(&quot;glycerol&quot;)</span></code>, and
+<code class="docutils literal notranslate"><span class="pre">inputs.raw(&quot;product&quot;)</span></code> for the reactor medium components (RMCs).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">inputs.raw(&quot;temperature&quot;)</span></code> for the controlled process variable (PV).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">unscale_latent</span></code> for the generation count.</p></li>
 </ul>
 <p>It computes the rates in physical units and converts them back to scaled units
@@ -943,30 +945,24 @@ terms declared in <code class="docutils literal notranslate"><span class="pre">R
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">OptFedReactionModule</span><span class="p">(</span><span class="n">RateModule</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Eleven bounded kinetic parameters and one latent generation state."""</span>
 
-    <span class="n">raw_parameters</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="n">trainable_field</span><span class="p">()</span>
-    <span class="n">i_biomass</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">eqx</span><span class="o">.</span><span class="n">field</span><span class="p">(</span><span class="n">static</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-    <span class="n">i_glycerol</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">eqx</span><span class="o">.</span><span class="n">field</span><span class="p">(</span><span class="n">static</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-    <span class="n">i_product</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">eqx</span><span class="o">.</span><span class="n">field</span><span class="p">(</span><span class="n">static</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-    <span class="n">i_temperature</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">eqx</span><span class="o">.</span><span class="n">field</span><span class="p">(</span><span class="n">static</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">bounded_parameters</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">BoundedParameter</span><span class="p">]</span> <span class="o">=</span> <span class="n">trainable_field</span><span class="p">()</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">SCALE_latent</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">parameters</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-        <span class="k">return</span> <span class="n">_map_bounds</span><span class="p">(</span><span class="n">_from_raw</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">raw_parameters</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">p</span><span class="o">.</span><span class="n">value</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">p</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">bounded_parameters</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">_t</span><span class="p">,</span> <span class="n">inputs</span><span class="p">):</span>
-        <span class="n">states</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">unscale_modeled_RMCs</span><span class="p">(</span><span class="n">inputs</span><span class="o">.</span><span class="n">SCL_modeled_RMCs</span><span class="p">)</span>
-        <span class="n">biomass</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">states</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">i_biomass</span><span class="p">],</span> <span class="mf">1e-8</span><span class="p">)</span>
-        <span class="n">glycerol</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">states</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">i_glycerol</span><span class="p">],</span> <span class="mf">0.0</span><span class="p">)</span>
-        <span class="n">product</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">states</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">i_product</span><span class="p">],</span> <span class="mf">0.0</span><span class="p">)</span>
+        <span class="n">biomass</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">inputs</span><span class="o">.</span><span class="n">raw</span><span class="p">(</span><span class="s2">"biomass"</span><span class="p">),</span> <span class="mf">1e-8</span><span class="p">)</span>
+        <span class="n">glycerol</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">inputs</span><span class="o">.</span><span class="n">raw</span><span class="p">(</span><span class="s2">"glycerol"</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">)</span>
+        <span class="n">product</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">inputs</span><span class="o">.</span><span class="n">raw</span><span class="p">(</span><span class="s2">"product"</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">)</span>
         <span class="n">active_biomass</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">biomass</span> <span class="o">-</span> <span class="n">product</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
         <span class="n">product_biomass</span> <span class="o">=</span> <span class="n">product</span> <span class="o">/</span> <span class="n">biomass</span>
         <span class="n">generations</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">unscale_latent</span><span class="p">(</span><span class="n">inputs</span><span class="o">.</span><span class="n">SCL_latent</span><span class="p">)[</span><span class="mi">0</span><span class="p">],</span> <span class="mf">0.0</span><span class="p">)</span>
 
-        <span class="n">controls</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">unscale_controlled_PVs</span><span class="p">(</span><span class="n">inputs</span><span class="o">.</span><span class="n">SCL_controlled_PVs</span><span class="p">)</span>
-        <span class="n">temperature</span> <span class="o">=</span> <span class="n">controls</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">i_temperature</span><span class="p">]</span>
+        <span class="n">temperature</span> <span class="o">=</span> <span class="n">inputs</span><span class="o">.</span><span class="n">raw</span><span class="p">(</span><span class="s2">"temperature"</span><span class="p">)</span>
         <span class="n">p</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">parameters</span>
 
         <span class="n">uptake</span> <span class="o">=</span> <span class="n">p</span><span class="p">[</span><span class="s2">"uptake_max"</span><span class="p">]</span>
@@ -1101,10 +1097,8 @@ training setup, after <code class="docutils literal notranslate"><span class="pr
 arguments: the training collection, the run config, the target and process
 names, a random seed, and the scales as <code class="docutils literal notranslate"><span class="pre">SCALE_*</span></code> keywords. A mechanistic model
 needs no random initialization, so this hook discards the arguments it does not
-use. It looks up the positions of biomass, glycerol, product, and temperature
-in the state and control vectors, converts the starting values in
-<code class="docutils literal notranslate"><span class="pre">NEUTRAL_INITIAL</span></code> to raw parameters, and passes the scales on to the module.
-The module holds the scales for the rest of the run.</p>
+use. It wraps the starting values in <code class="docutils literal notranslate"><span class="pre">NEUTRAL_INITIAL</span></code> in <code class="docutils literal notranslate"><span class="pre">BoundedParameter</span></code>s
+and passes the scales on to the module, which holds them for the rest of the run.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">build_reaction_module</span><span class="p">(</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">training_parent_collection</span><span class="p">,</span>
@@ -1115,24 +1109,20 @@ The module holds the scales for the rest of the run.</p>
     <span class="o">**</span><span class="n">scale_kwargs</span><span class="p">,</span>
 <span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Build the eleven-parameter model from neutral physical values."""</span>
-    <span class="k">del</span> <span class="n">config</span><span class="p">,</span> <span class="n">target_names</span><span class="p">,</span> <span class="n">process_names</span><span class="p">,</span> <span class="n">seed</span>
-    <span class="n">process</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="n">training_parent_collection</span><span class="o">.</span><span class="n">processes</span><span class="o">.</span><span class="n">values</span><span class="p">()))</span>
-    <span class="n">rhs</span> <span class="o">=</span> <span class="n">build_rhs_ode</span><span class="p">(</span><span class="n">process</span><span class="p">)</span>
-    <span class="n">states</span> <span class="o">=</span> <span class="n">rhs</span><span class="o">.</span><span class="n">name_modeled_RMCs</span>
-    <span class="n">controls</span> <span class="o">=</span> <span class="n">rhs</span><span class="o">.</span><span class="n">name_controlled_PVs</span>
+    <span class="k">del</span> <span class="n">training_parent_collection</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="n">target_names</span><span class="p">,</span> <span class="n">process_names</span><span class="p">,</span> <span class="n">seed</span>
     <span class="k">return</span> <span class="n">OptFedReactionModule</span><span class="p">(</span>
-        <span class="n">raw_parameters</span><span class="o">=</span><span class="n">_map_bounds</span><span class="p">(</span><span class="n">_to_raw</span><span class="p">,</span> <span class="n">NEUTRAL_INITIAL</span><span class="p">),</span>
-        <span class="n">i_biomass</span><span class="o">=</span><span class="n">states</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="s2">"biomass"</span><span class="p">),</span>
-        <span class="n">i_glycerol</span><span class="o">=</span><span class="n">states</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="s2">"glycerol"</span><span class="p">),</span>
-        <span class="n">i_product</span><span class="o">=</span><span class="n">states</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="s2">"product"</span><span class="p">),</span>
-        <span class="n">i_temperature</span><span class="o">=</span><span class="n">controls</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="s2">"temperature"</span><span class="p">),</span>
+        <span class="n">bounded_parameters</span><span class="o">=</span><span class="p">{</span>
+            <span class="n">name</span><span class="p">:</span> <span class="n">BoundedParameter</span><span class="p">(</span>
+                <span class="n">value</span><span class="p">,</span> <span class="n">BOUNDS</span><span class="p">[</span><span class="n">name</span><span class="p">],</span> <span class="n">log</span><span class="o">=</span><span class="n">name</span> <span class="o">!=</span> <span class="s2">"equilibrium_temperature"</span>
+            <span class="p">)</span>
+            <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">NEUTRAL_INITIAL</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+        <span class="p">},</span>
         <span class="o">**</span><span class="n">scale_kwargs</span><span class="p">,</span>
     <span class="p">)</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">raw_parameters</span></code> is declared with <code class="docutils literal notranslate"><span class="pre">trainable_field()</span></code>, so the optimizer updates
-it. Array fields without this tag stay frozen. The index fields are static
-integers rather than arrays, so they are not trained either.</p>
+<p><code class="docutils literal notranslate"><span class="pre">bounded_parameters</span></code> is declared with <code class="docutils literal notranslate"><span class="pre">trainable_field()</span></code>, so the optimizer
+updates it. Array fields without this tag stay frozen.</p>
 <p>The complete implementation, including the other hooks, is shown below.</p>
 <details class="sd-sphinx-override sd-dropdown sd-card sd-mb-3">
 <summary class="sd-summary-title sd-card-header">
@@ -1140,13 +1130,17 @@ integers rather than arrays, so they are not trained either.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="sd">"""Reduced OptFed kinetics for direct concentration-trajectory fitting."""</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">diffrax</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">equinox</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">eqx</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">jax</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">jax.numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jnp</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.mechanistic</span><span class="w"> </span><span class="kn">import</span> <span class="n">build_rhs_ode</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.train</span><span class="w"> </span><span class="kn">import</span> <span class="n">EstimatedScales</span><span class="p">,</span> <span class="n">RateModule</span><span class="p">,</span> <span class="n">ReactionOutputs</span><span class="p">,</span> <span class="n">trainable_field</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.train</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">BoundedParameter</span><span class="p">,</span>
+    <span class="n">EstimatedScales</span><span class="p">,</span>
+    <span class="n">RateModule</span><span class="p">,</span>
+    <span class="n">ReactionOutputs</span><span class="p">,</span>
+    <span class="n">trainable_field</span><span class="p">,</span>
+<span class="p">)</span>
 
 <span class="n">R</span> <span class="o">=</span> <span class="mf">8.314</span>  <span class="c1"># J/(mol K)</span>
 <span class="n">K_B</span> <span class="o">=</span> <span class="mf">1.38e-23</span>  <span class="c1"># J/K</span>
@@ -1155,8 +1149,8 @@ integers rather than arrays, so they are not trained either.</p>
 <span class="n">Y_PG</span> <span class="o">=</span> <span class="mf">0.652</span>  <span class="c1"># g product / g glycerol, fixed as in OptFed</span>
 <span class="n">K_GLYCEROL</span> <span class="o">=</span> <span class="mf">0.001</span>  <span class="c1"># g/kg, fixed OptFed ODE saturation constant</span>
 
-<span class="c1"># Bounds keep every fitted physical parameter in a meaningful range. Parameters</span>
-<span class="c1"># are optimized in unconstrained raw space and mapped through a sigmoid.</span>
+<span class="c1"># Bounds keep every fitted physical parameter in a meaningful range. Each one is</span>
+<span class="c1"># a BoundedParameter: optimized unconstrained and mapped through a sigmoid.</span>
 <span class="n">BOUNDS</span> <span class="o">=</span> <span class="p">{</span>
     <span class="s2">"uptake_max"</span><span class="p">:</span> <span class="p">(</span><span class="mf">1e-12</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">),</span>  <span class="c1"># g glycerol / (g active biomass h)</span>
     <span class="s2">"glycerol_inhibition"</span><span class="p">:</span> <span class="p">(</span><span class="mf">1e-5</span><span class="p">,</span> <span class="mf">1e4</span><span class="p">),</span>  <span class="c1"># g/kg</span>
@@ -1186,33 +1180,6 @@ integers rather than arrays, so they are not trained either.</p>
 <span class="p">}</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_to_raw</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">bounds</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">linear</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
-    <span class="c1"># Keep scalar types stable across the first optimizer update.</span>
-    <span class="n">value</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
-    <span class="n">low</span><span class="p">,</span> <span class="n">high</span> <span class="o">=</span> <span class="n">bounds</span>
-    <span class="k">if</span> <span class="n">linear</span><span class="p">:</span>
-        <span class="n">fraction</span> <span class="o">=</span> <span class="p">(</span><span class="n">value</span> <span class="o">-</span> <span class="n">low</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="n">high</span> <span class="o">-</span> <span class="n">low</span><span class="p">)</span>
-    <span class="k">else</span><span class="p">:</span>
-        <span class="n">fraction</span> <span class="o">=</span> <span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">-</span> <span class="n">jnp</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">low</span><span class="p">))</span> <span class="o">/</span> <span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">high</span><span class="p">)</span> <span class="o">-</span> <span class="n">jnp</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">low</span><span class="p">))</span>
-    <span class="k">return</span> <span class="n">jnp</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">fraction</span><span class="p">)</span> <span class="o">-</span> <span class="n">jnp</span><span class="o">.</span><span class="n">log1p</span><span class="p">(</span><span class="o">-</span><span class="n">fraction</span><span class="p">)</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">_from_raw</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="n">bounds</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">linear</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
-    <span class="n">low</span><span class="p">,</span> <span class="n">high</span> <span class="o">=</span> <span class="n">bounds</span>
-    <span class="n">fraction</span> <span class="o">=</span> <span class="n">jax</span><span class="o">.</span><span class="n">nn</span><span class="o">.</span><span class="n">sigmoid</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">linear</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">low</span> <span class="o">+</span> <span class="n">fraction</span> <span class="o">*</span> <span class="p">(</span><span class="n">high</span> <span class="o">-</span> <span class="n">low</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">jnp</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">low</span><span class="p">)</span> <span class="o">+</span> <span class="n">fraction</span> <span class="o">*</span> <span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">high</span><span class="p">)</span> <span class="o">-</span> <span class="n">jnp</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">low</span><span class="p">)))</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">_map_bounds</span><span class="p">(</span><span class="n">transform</span><span class="p">,</span> <span class="n">values</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Map the named scalars between bounded physical and raw coordinates."""</span>
-    <span class="k">return</span> <span class="p">{</span>
-        <span class="n">name</span><span class="p">:</span> <span class="n">transform</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">BOUNDS</span><span class="p">[</span><span class="n">name</span><span class="p">],</span> <span class="n">linear</span><span class="o">=</span><span class="n">name</span> <span class="o">==</span> <span class="s2">"equilibrium_temperature"</span><span class="p">)</span>
-        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">values</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-    <span class="p">}</span>
-
-
 <span class="k">def</span><span class="w"> </span><span class="nf">_temperature_ceiling</span><span class="p">(</span><span class="n">temperature</span><span class="p">,</span> <span class="n">p</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Eyring production ceiling with thermal inactivation."""</span>
     <span class="k">return</span> <span class="p">(</span>
@@ -1237,30 +1204,24 @@ integers rather than arrays, so they are not trained either.</p>
 <span class="k">class</span><span class="w"> </span><span class="nc">OptFedReactionModule</span><span class="p">(</span><span class="n">RateModule</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Eleven bounded kinetic parameters and one latent generation state."""</span>
 
-    <span class="n">raw_parameters</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="n">trainable_field</span><span class="p">()</span>
-    <span class="n">i_biomass</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">eqx</span><span class="o">.</span><span class="n">field</span><span class="p">(</span><span class="n">static</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-    <span class="n">i_glycerol</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">eqx</span><span class="o">.</span><span class="n">field</span><span class="p">(</span><span class="n">static</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-    <span class="n">i_product</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">eqx</span><span class="o">.</span><span class="n">field</span><span class="p">(</span><span class="n">static</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-    <span class="n">i_temperature</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">eqx</span><span class="o">.</span><span class="n">field</span><span class="p">(</span><span class="n">static</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">bounded_parameters</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">BoundedParameter</span><span class="p">]</span> <span class="o">=</span> <span class="n">trainable_field</span><span class="p">()</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">SCALE_latent</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">parameters</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-        <span class="k">return</span> <span class="n">_map_bounds</span><span class="p">(</span><span class="n">_from_raw</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">raw_parameters</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">p</span><span class="o">.</span><span class="n">value</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">p</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">bounded_parameters</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">_t</span><span class="p">,</span> <span class="n">inputs</span><span class="p">):</span>
-        <span class="n">states</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">unscale_modeled_RMCs</span><span class="p">(</span><span class="n">inputs</span><span class="o">.</span><span class="n">SCL_modeled_RMCs</span><span class="p">)</span>
-        <span class="n">biomass</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">states</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">i_biomass</span><span class="p">],</span> <span class="mf">1e-8</span><span class="p">)</span>
-        <span class="n">glycerol</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">states</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">i_glycerol</span><span class="p">],</span> <span class="mf">0.0</span><span class="p">)</span>
-        <span class="n">product</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">states</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">i_product</span><span class="p">],</span> <span class="mf">0.0</span><span class="p">)</span>
+        <span class="n">biomass</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">inputs</span><span class="o">.</span><span class="n">raw</span><span class="p">(</span><span class="s2">"biomass"</span><span class="p">),</span> <span class="mf">1e-8</span><span class="p">)</span>
+        <span class="n">glycerol</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">inputs</span><span class="o">.</span><span class="n">raw</span><span class="p">(</span><span class="s2">"glycerol"</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">)</span>
+        <span class="n">product</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">inputs</span><span class="o">.</span><span class="n">raw</span><span class="p">(</span><span class="s2">"product"</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">)</span>
         <span class="n">active_biomass</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">biomass</span> <span class="o">-</span> <span class="n">product</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
         <span class="n">product_biomass</span> <span class="o">=</span> <span class="n">product</span> <span class="o">/</span> <span class="n">biomass</span>
         <span class="n">generations</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">unscale_latent</span><span class="p">(</span><span class="n">inputs</span><span class="o">.</span><span class="n">SCL_latent</span><span class="p">)[</span><span class="mi">0</span><span class="p">],</span> <span class="mf">0.0</span><span class="p">)</span>
 
-        <span class="n">controls</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">unscale_controlled_PVs</span><span class="p">(</span><span class="n">inputs</span><span class="o">.</span><span class="n">SCL_controlled_PVs</span><span class="p">)</span>
-        <span class="n">temperature</span> <span class="o">=</span> <span class="n">controls</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">i_temperature</span><span class="p">]</span>
+        <span class="n">temperature</span> <span class="o">=</span> <span class="n">inputs</span><span class="o">.</span><span class="n">raw</span><span class="p">(</span><span class="s2">"temperature"</span><span class="p">)</span>
         <span class="n">p</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">parameters</span>
 
         <span class="n">uptake</span> <span class="o">=</span> <span class="n">p</span><span class="p">[</span><span class="s2">"uptake_max"</span><span class="p">]</span>
@@ -1307,17 +1268,14 @@ integers rather than arrays, so they are not trained either.</p>
     <span class="o">**</span><span class="n">scale_kwargs</span><span class="p">,</span>
 <span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Build the eleven-parameter model from neutral physical values."""</span>
-    <span class="k">del</span> <span class="n">config</span><span class="p">,</span> <span class="n">target_names</span><span class="p">,</span> <span class="n">process_names</span><span class="p">,</span> <span class="n">seed</span>
-    <span class="n">process</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="n">training_parent_collection</span><span class="o">.</span><span class="n">processes</span><span class="o">.</span><span class="n">values</span><span class="p">()))</span>
-    <span class="n">rhs</span> <span class="o">=</span> <span class="n">build_rhs_ode</span><span class="p">(</span><span class="n">process</span><span class="p">)</span>
-    <span class="n">states</span> <span class="o">=</span> <span class="n">rhs</span><span class="o">.</span><span class="n">name_modeled_RMCs</span>
-    <span class="n">controls</span> <span class="o">=</span> <span class="n">rhs</span><span class="o">.</span><span class="n">name_controlled_PVs</span>
+    <span class="k">del</span> <span class="n">training_parent_collection</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="n">target_names</span><span class="p">,</span> <span class="n">process_names</span><span class="p">,</span> <span class="n">seed</span>
     <span class="k">return</span> <span class="n">OptFedReactionModule</span><span class="p">(</span>
-        <span class="n">raw_parameters</span><span class="o">=</span><span class="n">_map_bounds</span><span class="p">(</span><span class="n">_to_raw</span><span class="p">,</span> <span class="n">NEUTRAL_INITIAL</span><span class="p">),</span>
-        <span class="n">i_biomass</span><span class="o">=</span><span class="n">states</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="s2">"biomass"</span><span class="p">),</span>
-        <span class="n">i_glycerol</span><span class="o">=</span><span class="n">states</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="s2">"glycerol"</span><span class="p">),</span>
-        <span class="n">i_product</span><span class="o">=</span><span class="n">states</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="s2">"product"</span><span class="p">),</span>
-        <span class="n">i_temperature</span><span class="o">=</span><span class="n">controls</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="s2">"temperature"</span><span class="p">),</span>
+        <span class="n">bounded_parameters</span><span class="o">=</span><span class="p">{</span>
+            <span class="n">name</span><span class="p">:</span> <span class="n">BoundedParameter</span><span class="p">(</span>
+                <span class="n">value</span><span class="p">,</span> <span class="n">BOUNDS</span><span class="p">[</span><span class="n">name</span><span class="p">],</span> <span class="n">log</span><span class="o">=</span><span class="n">name</span> <span class="o">!=</span> <span class="s2">"equilibrium_temperature"</span>
+            <span class="p">)</span>
+            <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">NEUTRAL_INITIAL</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+        <span class="p">},</span>
         <span class="o">**</span><span class="n">scale_kwargs</span><span class="p">,</span>
     <span class="p">)</span>
 
@@ -1472,7 +1430,7 @@ hybrax<span class="w"> </span>train<span class="w"> </span>--config<span class="
 </div>
 <div class="cell tag_remove-input docutils container">
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>INFO __main__: training complete: first_mean_loss=0.144833 last_mean_loss=0.00631882 delta=-0.138514
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>INFO __main__: training complete: first_mean_loss=0.169074 last_mean_loss=0.00737683 delta=-0.161697
 Run directory: docs/source/_data/out/runs/gallery_optfed/run/
 </pre></div>
 </div>
@@ -1508,10 +1466,10 @@ uses the pooled, scaled scores.</p>
 </details><div class="cell tag_remove-input docutils container">
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Selected checkpoint: step_00500
-biomass    R2 = 0.8732
-glycerol   R2 = 0.9509
-product    R2 = 0.8492
-P_X        R2 = 0.8200
+biomass    R2 = 0.8723
+glycerol   R2 = 0.9510
+product    R2 = 0.8495
+P_X        R2 = 0.8203
 </pre></div>
 </div>
 </div>
@@ -1555,7 +1513,7 @@ P_X        R2 = 0.8200
       <td id="T_optfed_parameters_row2_col0" class="data row2 col0" >generation_inhibition</td>
       <td id="T_optfed_parameters_row2_col1" class="data row2 col1" >generations</td>
       <td id="T_optfed_parameters_row2_col2" class="data row2 col2" >1e-12</td>
-      <td id="T_optfed_parameters_row2_col3" class="data row2 col3" >1.73</td>
+      <td id="T_optfed_parameters_row2_col3" class="data row2 col3" >1.72</td>
       <td id="T_optfed_parameters_row2_col4" class="data row2 col4" >1e+04</td>
     </tr>
     <tr>
@@ -1563,7 +1521,7 @@ P_X        R2 = 0.8200
       <td id="T_optfed_parameters_row3_col0" class="data row3 col0" >glycerol_inhibition</td>
       <td id="T_optfed_parameters_row3_col1" class="data row3 col1" >g/kg</td>
       <td id="T_optfed_parameters_row3_col2" class="data row3 col2" >1e-05</td>
-      <td id="T_optfed_parameters_row3_col3" class="data row3 col3" >626</td>
+      <td id="T_optfed_parameters_row3_col3" class="data row3 col3" >623</td>
       <td id="T_optfed_parameters_row3_col4" class="data row3 col4" >1e+04</td>
     </tr>
     <tr>
@@ -1571,7 +1529,7 @@ P_X        R2 = 0.8200
       <td id="T_optfed_parameters_row4_col0" class="data row4 col0" >inactivation_enthalpy</td>
       <td id="T_optfed_parameters_row4_col1" class="data row4 col1" >J/mol</td>
       <td id="T_optfed_parameters_row4_col2" class="data row4 col2" >1e+05</td>
-      <td id="T_optfed_parameters_row4_col3" class="data row4 col3" >3.91e+06</td>
+      <td id="T_optfed_parameters_row4_col3" class="data row4 col3" >3.85e+06</td>
       <td id="T_optfed_parameters_row4_col4" class="data row4 col4" >1e+07</td>
     </tr>
     <tr>
@@ -1579,7 +1537,7 @@ P_X        R2 = 0.8200
       <td id="T_optfed_parameters_row5_col0" class="data row5 col0" >maintenance</td>
       <td id="T_optfed_parameters_row5_col1" class="data row5 col1" >g_G/(g_A h)</td>
       <td id="T_optfed_parameters_row5_col2" class="data row5 col2" >1e-12</td>
-      <td id="T_optfed_parameters_row5_col3" class="data row5 col3" >0.00409</td>
+      <td id="T_optfed_parameters_row5_col3" class="data row5 col3" >0.00412</td>
       <td id="T_optfed_parameters_row5_col4" class="data row5 col4" >1</td>
     </tr>
     <tr>
@@ -1587,7 +1545,7 @@ P_X        R2 = 0.8200
       <td id="T_optfed_parameters_row6_col0" class="data row6 col0" >product_maintenance</td>
       <td id="T_optfed_parameters_row6_col1" class="data row6 col1" >g_X/g_P</td>
       <td id="T_optfed_parameters_row6_col2" class="data row6 col2" >1e-12</td>
-      <td id="T_optfed_parameters_row6_col3" class="data row6 col3" >36.1</td>
+      <td id="T_optfed_parameters_row6_col3" class="data row6 col3" >35.4</td>
       <td id="T_optfed_parameters_row6_col4" class="data row6 col4" >1e+06</td>
     </tr>
     <tr>
@@ -1595,7 +1553,7 @@ P_X        R2 = 0.8200
       <td id="T_optfed_parameters_row7_col0" class="data row7 col0" >production_half_saturation</td>
       <td id="T_optfed_parameters_row7_col1" class="data row7 col1" >g_G/(g_A h)</td>
       <td id="T_optfed_parameters_row7_col2" class="data row7 col2" >1e-12</td>
-      <td id="T_optfed_parameters_row7_col3" class="data row7 col3" >0.245</td>
+      <td id="T_optfed_parameters_row7_col3" class="data row7 col3" >0.243</td>
       <td id="T_optfed_parameters_row7_col4" class="data row7 col4" >100</td>
     </tr>
     <tr>
@@ -1611,7 +1569,7 @@ P_X        R2 = 0.8200
       <td id="T_optfed_parameters_row9_col0" class="data row9 col0" >uptake_maintenance</td>
       <td id="T_optfed_parameters_row9_col1" class="data row9 col1" >g_A h/g_G</td>
       <td id="T_optfed_parameters_row9_col2" class="data row9 col2" >1e-12</td>
-      <td id="T_optfed_parameters_row9_col3" class="data row9 col3" >22</td>
+      <td id="T_optfed_parameters_row9_col3" class="data row9 col3" >22.1</td>
       <td id="T_optfed_parameters_row9_col4" class="data row9 col4" >1e+06</td>
     </tr>
     <tr>
@@ -1619,7 +1577,7 @@ P_X        R2 = 0.8200
       <td id="T_optfed_parameters_row10_col0" class="data row10 col0" >uptake_max</td>
       <td id="T_optfed_parameters_row10_col1" class="data row10 col1" >g_G/(g_A h)</td>
       <td id="T_optfed_parameters_row10_col2" class="data row10 col2" >1e-12</td>
-      <td id="T_optfed_parameters_row10_col3" class="data row10 col3" >0.422</td>
+      <td id="T_optfed_parameters_row10_col3" class="data row10 col3" >0.423</td>
       <td id="T_optfed_parameters_row10_col4" class="data row10 col4" >1</td>
     </tr>
   </tbody>
@@ -1628,7 +1586,7 @@ P_X        R2 = 0.8200
 </div>
 <div class="cell tag_remove-input docutils container">
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Maximum reactor-mass error at exported times: 0.00136428 kg
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Maximum reactor-mass error at exported times: 0.00132005 kg
 </pre></div>
 </div>
 </div>
@@ -1685,8 +1643,8 @@ unseen processes.</p>
       <th id="T_optfed_comparison_level0_row1" class="row_heading level0 row1" >Hybrax</th>
       <td id="T_optfed_comparison_row1_col0" class="data row1 col0" >0.884</td>
       <td id="T_optfed_comparison_row1_col1" class="data row1 col1" >0.0796</td>
-      <td id="T_optfed_comparison_row1_col2" class="data row1 col2" >0.873</td>
-      <td id="T_optfed_comparison_row1_col3" class="data row1 col3" >0.849</td>
+      <td id="T_optfed_comparison_row1_col2" class="data row1 col2" >0.872</td>
+      <td id="T_optfed_comparison_row1_col3" class="data row1 col3" >0.85</td>
       <td id="T_optfed_comparison_row1_col4" class="data row1 col4" >0.82</td>
       <td id="T_optfed_comparison_row1_col5" class="data row1 col5" >0.125</td>
     </tr>
@@ -1733,7 +1691,7 @@ The bundled <a class="reference download internal" download="" href="../_downloa
 comparison run without downloading or refitting OptFed.</p>
 <div class="cell tag_remove-input docutils container">
 <div class="cell_output docutils container">
-<img alt="../_images/96f7d80cfd890ce7dd49cce0faf95bbb7733dedcb739d02321ee22968fff8573.png" src="../_images/96f7d80cfd890ce7dd49cce0faf95bbb7733dedcb739d02321ee22968fff8573.png" />
+<img alt="../_images/7825209effaf58349035d4541220c5fc6cdf6d77a3072eb12c141f9df2f08b2a.png" src="../_images/7825209effaf58349035d4541220c5fc6cdf6d77a3072eb12c141f9df2f08b2a.png" />
 </div>
 </div>
 </section>

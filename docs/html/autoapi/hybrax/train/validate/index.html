@@ -296,6 +296,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul class="current">
 <li class="toctree-l1 has-children"><a class="reference internal" href="../../format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -335,6 +336,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../preflight/index.html">hybrax.train.preflight</a></li>
@@ -423,7 +425,7 @@ overview of what Hybrax can do, see the
 <dt class="sig sig-object py" id="hybrax.train.validate.ensure_prepared_training_semantics">
 <span class="sig-prename descclassname"><span class="pre">hybrax.train.validate.</span></span><span class="sig-name descname"><span class="pre">ensure_prepared_training_semantics</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">collection</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/validate.html#ensure_prepared_training_semantics"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.validate.ensure_prepared_training_semantics" title="Link to this definition">¶</a></dt>
 <dd><p>Check every process still has reactor/biomass/feed-medium semantics after prep.</p>
-<p>Runs after <code class="docutils literal notranslate"><span class="pre">transform_process_collection</span></code> and augmentation, to catch a
+<p>Runs after all prepare hooks and augmentation, to catch a
 hook that silently dropped required structure (an empty
 <code class="docutils literal notranslate"><span class="pre">reactor_medium.components</span></code>, a missing biomass component, or a feed with
 no <code class="docutils literal notranslate"><span class="pre">feed_medium</span></code>/component metadata).</p>
@@ -490,9 +492,8 @@ still be fixed by <code class="docutils literal notranslate"><span class="pre">p
 <span class="sig-prename descclassname"><span class="pre">hybrax.train.validate.</span></span><span class="sig-name descname"><span class="pre">summarize_process_semantics</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">process</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/validate.html#summarize_process_semantics"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.validate.summarize_process_semantics" title="Link to this definition">¶</a></dt>
 <dd><p>Snapshot one process’s reactor/feed component structure for provenance diffing.</p>
 <p>Used by <a class="reference internal" href="../prepare/index.html#hybrax.train.prepare.prepare_artifact" title="hybrax.train.prepare.prepare_artifact"><code class="xref py py-func docutils literal notranslate"><span class="pre">prepare_artifact()</span></code></a> to compare a
-process’s semantics before and after the <code class="docutils literal notranslate"><span class="pre">transform_process_collection</span></code>
-hook, and by <a class="reference internal" href="#hybrax.train.validate.ensure_prepared_training_semantics" title="hybrax.train.validate.ensure_prepared_training_semantics"><code class="xref py py-func docutils literal notranslate"><span class="pre">ensure_prepared_training_semantics()</span></code></a> to check the
-prepared result.</p>
+process’s semantics before and after the prepare hooks, and by
+<a class="reference internal" href="#hybrax.train.validate.ensure_prepared_training_semantics" title="hybrax.train.validate.ensure_prepared_training_semantics"><code class="xref py py-func docutils literal notranslate"><span class="pre">ensure_prepared_training_semantics()</span></code></a> to check the prepared result.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>process</strong> – Process to summarize.</p>
@@ -524,8 +525,8 @@ case study by default.</p>
 <li><p><strong>collection</strong> (<a class="reference internal" href="../../format/dataclasses/index.html#hybrax.format.dataclasses.BioProcessCollection" title="hybrax.format.dataclasses.BioProcessCollection"><em>hybrax.format.dataclasses.BioProcessCollection</em></a>) – Process collection to validate.</p></li>
 <li><p><strong>strict</strong> (<em>bool</em>) – Raise instead of returning a report containing failures.</p></li>
 <li><p><strong>require_reaction_ode</strong> (<em>bool</em>) – Also fail any process missing
-<code class="docutils literal notranslate"><span class="pre">reaction_ode</span></code> (checked after <code class="docutils literal notranslate"><span class="pre">transform_process_collection</span></code>
-would have added one).</p></li>
+<code class="docutils literal notranslate"><span class="pre">reaction_ode</span></code> (checked after the prepare hooks would have added
+one).</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>

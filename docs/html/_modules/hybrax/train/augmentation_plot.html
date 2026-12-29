@@ -295,6 +295,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../../../autoapi/hybrax/format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -334,6 +335,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/preflight/index.html">hybrax.train.preflight</a></li>
@@ -384,7 +386,7 @@ overview of what Hybrax can do, see the
         </div>
         <article role="main" id="furo-main-content">
           <h1>Source code for hybrax.train.augmentation_plot</h1><div class="highlight"><pre>
-<span></span><span class="sd">"""Preview plot of augmented children against their parent's fitted spline."""</span>
+<span></span><span class="sd">"""Preview plot of augmented children against their parent's data and spline."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -392,13 +394,18 @@ overview of what Hybrax can do, see the
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">AugmentedBioProcess</span><span class="p">,</span> <span class="n">BioProcessCollection</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">AugmentedBioProcess</span><span class="p">,</span>
+    <span class="n">BioProcessCollection</span><span class="p">,</span>
+    <span class="n">TimeSeries</span><span class="p">,</span>
+<span class="p">)</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">.augmentation</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">_initial_value_source</span><span class="p">,</span>
-    <span class="n">_measured_initial_value</span><span class="p">,</span>
     <span class="n">_parent_processes</span><span class="p">,</span>
     <span class="n">_state_series</span><span class="p">,</span>
+    <span class="n">modeled_state_names</span><span class="p">,</span>
+    <span class="n">noise_sigma</span><span class="p">,</span>
+    <span class="n">state_unit</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.run_config</span><span class="w"> </span><span class="kn">import</span> <span class="n">AugmentationConfig</span>
 
@@ -410,12 +417,6 @@ overview of what Hybrax can do, see the
 <span class="n">_NORMAL_95_INTERVAL_Z</span> <span class="o">=</span> <span class="mf">1.96</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_state_unit</span><span class="p">(</span><span class="n">process</span><span class="p">,</span> <span class="n">state_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-    <span class="k">if</span> <span class="n">state_name</span> <span class="ow">in</span> <span class="n">process</span><span class="o">.</span><span class="n">reactor_medium</span><span class="o">.</span><span class="n">components</span><span class="p">:</span>
-        <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">process</span><span class="o">.</span><span class="n">reactor_medium</span><span class="o">.</span><span class="n">components</span><span class="p">[</span><span class="n">state_name</span><span class="p">]</span><span class="o">.</span><span class="n">unit</span><span class="p">)</span>
-    <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">process</span><span class="o">.</span><span class="n">process_variables</span><span class="p">[</span><span class="n">state_name</span><span class="p">]</span><span class="o">.</span><span class="n">unit</span><span class="p">)</span>
-
-
 <div class="viewcode-block" id="render_augmentation_plot">
 <a class="viewcode-back" href="../../../autoapi/hybrax/train/augmentation_plot/index.html#hybrax.train.augmentation_plot.render_augmentation_plot">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">render_augmentation_plot</span><span class="p">(</span>
@@ -423,17 +424,33 @@ overview of what Hybrax can do, see the
     <span class="n">augmentation</span><span class="p">:</span> <span class="n">AugmentationConfig</span><span class="p">,</span>
     <span class="n">output_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Plot parent spline fit quality, data, and augmented observations."""</span>
+<span class="w">    </span><span class="sd">"""Plot the data and augmented observations of every modeled time series.</span>
+
+<span class="sd">    A state with a fitted spline also gets its curve and, if it is noised, the</span>
+<span class="sd">    95% interval of the noise around it.</span>
+<span class="sd">    """</span>
     <span class="c1"># Keep non-plotting CLI commands from paying matplotlib's import cost.</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">matplotlib.figure</span><span class="w"> </span><span class="kn">import</span> <span class="n">Figure</span>
 
-    <span class="n">parent_items</span> <span class="o">=</span> <span class="n">_parent_processes</span><span class="p">(</span><span class="n">collection</span><span class="p">)</span>
-    <span class="n">parents</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">parent_items</span><span class="p">)</span>
-    <span class="n">state_names</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">augmentation</span><span class="o">.</span><span class="n">noise_std</span><span class="p">)</span>
-    <span class="n">children_by_parent</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="p">[]</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">parents</span><span class="p">}</span>
+    <span class="n">children_by_parent</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="n">AugmentedBioProcess</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="k">for</span> <span class="n">process</span> <span class="ow">in</span> <span class="n">collection</span><span class="o">.</span><span class="n">processes</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">process</span><span class="p">,</span> <span class="n">AugmentedBioProcess</span><span class="p">):</span>
-            <span class="n">children_by_parent</span><span class="p">[</span><span class="n">process</span><span class="o">.</span><span class="n">parent_process</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">process</span><span class="p">)</span>
+            <span class="n">children_by_parent</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">process</span><span class="o">.</span><span class="n">parent_process</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">process</span><span class="p">)</span>
+    <span class="c1"># A process without children (none configured, or added by</span>
+    <span class="c1"># `transform_augmented_process_collection`) was never checked by augmentation, so</span>
+    <span class="c1"># it gets no row.</span>
+    <span class="n">parents</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="n">name</span><span class="p">:</span> <span class="n">process</span>
+        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">process</span> <span class="ow">in</span> <span class="n">_parent_processes</span><span class="p">(</span><span class="n">collection</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">children_by_parent</span>
+    <span class="p">}</span>
+    <span class="c1"># Validation requires the same modeled states, stored alike, in every process.</span>
+    <span class="n">first_parent</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="n">parents</span><span class="o">.</span><span class="n">values</span><span class="p">()))</span>
+    <span class="n">state_names</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="n">name</span>
+        <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">modeled_state_names</span><span class="p">(</span><span class="n">first_parent</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">_state_series</span><span class="p">(</span><span class="n">first_parent</span><span class="p">,</span> <span class="n">name</span><span class="p">),</span> <span class="n">TimeSeries</span><span class="p">)</span>
+    <span class="p">]</span>
 
     <span class="n">figure</span> <span class="o">=</span> <span class="n">Figure</span><span class="p">(</span>
         <span class="n">figsize</span><span class="o">=</span><span class="p">(</span>
@@ -464,64 +481,60 @@ overview of what Hybrax can do, see the
                     <span class="n">zorder</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
                 <span class="p">)</span>
 
-            <span class="n">smooth_times</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span>
-                <span class="nb">float</span><span class="p">(</span><span class="n">parent</span><span class="o">.</span><span class="n">time_axis</span><span class="o">.</span><span class="n">start</span><span class="p">),</span>
-                <span class="nb">float</span><span class="p">(</span><span class="n">parent</span><span class="o">.</span><span class="n">time_axis</span><span class="o">.</span><span class="n">end</span><span class="p">),</span>
-                <span class="n">_SPLINE_GRID_POINTS</span><span class="p">,</span>
-            <span class="p">)</span>
-            <span class="n">spline_values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
-                <span class="n">parent_series</span><span class="o">.</span><span class="n">evaluate_many</span><span class="p">(</span><span class="n">smooth_times</span><span class="p">),</span>
-                <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">,</span>
-            <span class="p">)</span>
-            <span class="n">noise_std</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full_like</span><span class="p">(</span>
-                <span class="n">spline_values</span><span class="p">,</span>
-                <span class="n">augmentation</span><span class="o">.</span><span class="n">noise_std</span><span class="p">[</span><span class="n">state_name</span><span class="p">],</span>
-            <span class="p">)</span>
-            <span class="n">band_center</span> <span class="o">=</span> <span class="n">spline_values</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
-            <span class="n">initial_value_source</span> <span class="o">=</span> <span class="n">_initial_value_source</span><span class="p">(</span><span class="n">augmentation</span><span class="p">,</span> <span class="n">state_name</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">initial_value_source</span> <span class="o">!=</span> <span class="s2">"augmented"</span><span class="p">:</span>
-                <span class="n">noise_std</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="mf">0.0</span>
-            <span class="k">if</span> <span class="n">initial_value_source</span> <span class="o">==</span> <span class="s2">"measured"</span><span class="p">:</span>
-                <span class="n">band_center</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="n">_measured_initial_value</span><span class="p">(</span>
-                    <span class="n">parent_name</span><span class="p">,</span>
-                    <span class="n">state_name</span><span class="p">,</span>
-                    <span class="n">parent_series</span><span class="p">,</span>
+            <span class="k">if</span> <span class="n">parent_series</span><span class="o">.</span><span class="n">breaks</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">smooth_times</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span>
                     <span class="nb">float</span><span class="p">(</span><span class="n">parent</span><span class="o">.</span><span class="n">time_axis</span><span class="o">.</span><span class="n">start</span><span class="p">),</span>
+                    <span class="nb">float</span><span class="p">(</span><span class="n">parent</span><span class="o">.</span><span class="n">time_axis</span><span class="o">.</span><span class="n">end</span><span class="p">),</span>
+                    <span class="n">_SPLINE_GRID_POINTS</span><span class="p">,</span>
                 <span class="p">)</span>
-            <span class="n">lower</span> <span class="o">=</span> <span class="n">band_center</span> <span class="o">-</span> <span class="n">_NORMAL_95_INTERVAL_Z</span> <span class="o">*</span> <span class="n">noise_std</span>
-            <span class="n">upper</span> <span class="o">=</span> <span class="n">band_center</span> <span class="o">+</span> <span class="n">_NORMAL_95_INTERVAL_Z</span> <span class="o">*</span> <span class="n">noise_std</span>
-            <span class="k">if</span> <span class="n">state_name</span> <span class="ow">in</span> <span class="n">parent</span><span class="o">.</span><span class="n">reactor_medium</span><span class="o">.</span><span class="n">components</span><span class="p">:</span>
-                <span class="n">lower</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">lower</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-                <span class="n">upper</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">upper</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-            <span class="n">axis</span><span class="o">.</span><span class="n">fill_between</span><span class="p">(</span>
-                <span class="n">smooth_times</span><span class="p">,</span>
-                <span class="n">lower</span><span class="p">,</span>
-                <span class="n">upper</span><span class="p">,</span>
-                <span class="n">color</span><span class="o">=</span><span class="s2">"#A23B72"</span><span class="p">,</span>
-                <span class="n">alpha</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span>
-                <span class="n">label</span><span class="o">=</span><span class="s2">"Spline fit 95% noise interval"</span><span class="p">,</span>
-                <span class="n">zorder</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
-            <span class="p">)</span>
-            <span class="n">axis</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span>
-                <span class="n">smooth_times</span><span class="p">,</span>
-                <span class="n">spline_values</span><span class="p">,</span>
-                <span class="n">color</span><span class="o">=</span><span class="s2">"#2E86AB"</span><span class="p">,</span>
-                <span class="n">linewidth</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
-                <span class="n">label</span><span class="o">=</span><span class="s2">"Spline fit"</span><span class="p">,</span>
-                <span class="n">zorder</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
-            <span class="p">)</span>
-            <span class="n">axis</span><span class="o">.</span><span class="n">scatter</span><span class="p">(</span>
-                <span class="n">parent_series</span><span class="o">.</span><span class="n">times</span><span class="p">,</span>
-                <span class="n">parent_series</span><span class="o">.</span><span class="n">values</span><span class="p">,</span>
-                <span class="n">s</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span>
-                <span class="n">color</span><span class="o">=</span><span class="s2">"#F24236"</span><span class="p">,</span>
-                <span class="n">alpha</span><span class="o">=</span><span class="mf">0.8</span><span class="p">,</span>
-                <span class="n">label</span><span class="o">=</span><span class="s2">"Original data"</span><span class="p">,</span>
-                <span class="n">zorder</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
-            <span class="p">)</span>
+                <span class="n">spline_values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
+                    <span class="n">parent_series</span><span class="o">.</span><span class="n">evaluate_many</span><span class="p">(</span><span class="n">smooth_times</span><span class="p">),</span>
+                    <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">,</span>
+                <span class="p">)</span>
+                <span class="k">if</span> <span class="n">augmentation</span><span class="o">.</span><span class="n">noise_std</span><span class="o">.</span><span class="n">is_noised</span><span class="p">(</span><span class="n">state_name</span><span class="p">):</span>
+                    <span class="n">sigma</span> <span class="o">=</span> <span class="n">noise_sigma</span><span class="p">(</span>
+                        <span class="n">augmentation</span><span class="o">.</span><span class="n">noise_std</span><span class="p">,</span> <span class="n">state_name</span><span class="p">,</span> <span class="n">spline_values</span>
+                    <span class="p">)</span>
+                    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span>
+                        <span class="n">augmentation</span><span class="o">.</span><span class="n">windows_active</span><span class="p">(</span><span class="n">parent_name</span><span class="p">)</span>
+                        <span class="ow">or</span> <span class="n">augmentation</span><span class="o">.</span><span class="n">adds_noise_to_initial_state</span><span class="p">(</span><span class="n">state_name</span><span class="p">)</span>
+                    <span class="p">):</span>
+                        <span class="n">sigma</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="mf">0.0</span>
+                    <span class="n">lower</span> <span class="o">=</span> <span class="n">spline_values</span> <span class="o">-</span> <span class="n">_NORMAL_95_INTERVAL_Z</span> <span class="o">*</span> <span class="n">sigma</span>
+                    <span class="n">upper</span> <span class="o">=</span> <span class="n">spline_values</span> <span class="o">+</span> <span class="n">_NORMAL_95_INTERVAL_Z</span> <span class="o">*</span> <span class="n">sigma</span>
+                    <span class="k">if</span> <span class="n">state_name</span> <span class="ow">in</span> <span class="n">parent</span><span class="o">.</span><span class="n">reactor_medium</span><span class="o">.</span><span class="n">components</span><span class="p">:</span>
+                        <span class="n">lower</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">lower</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+                        <span class="n">upper</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">upper</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+                    <span class="n">axis</span><span class="o">.</span><span class="n">fill_between</span><span class="p">(</span>
+                        <span class="n">smooth_times</span><span class="p">,</span>
+                        <span class="n">lower</span><span class="p">,</span>
+                        <span class="n">upper</span><span class="p">,</span>
+                        <span class="n">color</span><span class="o">=</span><span class="s2">"#A23B72"</span><span class="p">,</span>
+                        <span class="n">alpha</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span>
+                        <span class="n">label</span><span class="o">=</span><span class="s2">"Spline fit 95% noise interval"</span><span class="p">,</span>
+                        <span class="n">zorder</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+                    <span class="p">)</span>
+                <span class="n">axis</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span>
+                    <span class="n">smooth_times</span><span class="p">,</span>
+                    <span class="n">spline_values</span><span class="p">,</span>
+                    <span class="n">color</span><span class="o">=</span><span class="s2">"#2E86AB"</span><span class="p">,</span>
+                    <span class="n">linewidth</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+                    <span class="n">label</span><span class="o">=</span><span class="s2">"Spline fit"</span><span class="p">,</span>
+                    <span class="n">zorder</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
+                <span class="p">)</span>
+            <span class="k">if</span> <span class="n">parent_series</span><span class="o">.</span><span class="n">times</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">axis</span><span class="o">.</span><span class="n">scatter</span><span class="p">(</span>
+                    <span class="n">parent_series</span><span class="o">.</span><span class="n">times</span><span class="p">,</span>
+                    <span class="n">parent_series</span><span class="o">.</span><span class="n">values</span><span class="p">,</span>
+                    <span class="n">s</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span>
+                    <span class="n">color</span><span class="o">=</span><span class="s2">"#F24236"</span><span class="p">,</span>
+                    <span class="n">alpha</span><span class="o">=</span><span class="mf">0.8</span><span class="p">,</span>
+                    <span class="n">label</span><span class="o">=</span><span class="s2">"Original data"</span><span class="p">,</span>
+                    <span class="n">zorder</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
+                <span class="p">)</span>
             <span class="k">if</span> <span class="n">row</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
                 <span class="n">axis</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="n">state_name</span><span class="p">)</span>
-            <span class="n">unit_label</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"[</span><span class="si">{</span><span class="n">_state_unit</span><span class="p">(</span><span class="n">parent</span><span class="p">,</span><span class="w"> </span><span class="n">state_name</span><span class="p">)</span><span class="si">}</span><span class="s2">]"</span>
+            <span class="n">unit_label</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"[</span><span class="si">{</span><span class="n">state_unit</span><span class="p">(</span><span class="n">parent</span><span class="p">,</span><span class="w"> </span><span class="n">state_name</span><span class="p">)</span><span class="si">}</span><span class="s2">]"</span>
             <span class="n">axis</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">parent_name</span><span class="si">}</span><span class="se">\n</span><span class="si">{</span><span class="n">unit_label</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">column</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">unit_label</span>
             <span class="p">)</span>
@@ -530,13 +543,17 @@ overview of what Hybrax can do, see the
             <span class="n">axis</span><span class="o">.</span><span class="n">set_xlim</span><span class="p">(</span><span class="n">parent</span><span class="o">.</span><span class="n">time_axis</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="n">parent</span><span class="o">.</span><span class="n">time_axis</span><span class="o">.</span><span class="n">end</span><span class="p">)</span>
             <span class="n">axis</span><span class="o">.</span><span class="n">grid</span><span class="p">(</span><span class="n">alpha</span><span class="o">=</span><span class="mf">0.3</span><span class="p">)</span>
 
-    <span class="n">handles</span><span class="p">,</span> <span class="n">labels</span> <span class="o">=</span> <span class="n">axes</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">get_legend_handles_labels</span><span class="p">()</span>
+    <span class="c1"># States differ in what they show, so collect the legend over all panels.</span>
+    <span class="n">legend</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">axis</span> <span class="ow">in</span> <span class="n">axes</span><span class="o">.</span><span class="n">flat</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">handle</span><span class="p">,</span> <span class="n">label</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="o">*</span><span class="n">axis</span><span class="o">.</span><span class="n">get_legend_handles_labels</span><span class="p">(),</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+            <span class="n">legend</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">label</span><span class="p">,</span> <span class="n">handle</span><span class="p">)</span>
     <span class="n">figure</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span>
-        <span class="n">handles</span><span class="p">,</span>
-        <span class="n">labels</span><span class="p">,</span>
+        <span class="n">legend</span><span class="o">.</span><span class="n">values</span><span class="p">(),</span>
+        <span class="n">legend</span><span class="o">.</span><span class="n">keys</span><span class="p">(),</span>
         <span class="n">loc</span><span class="o">=</span><span class="s2">"upper center"</span><span class="p">,</span>
         <span class="n">bbox_to_anchor</span><span class="o">=</span><span class="p">(</span><span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.99</span><span class="p">),</span>
-        <span class="n">ncol</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">labels</span><span class="p">),</span>
+        <span class="n">ncol</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">legend</span><span class="p">),</span>
     <span class="p">)</span>
     <span class="n">figure</span><span class="o">.</span><span class="n">suptitle</span><span class="p">(</span><span class="s2">"Spline fits and augmented observations"</span><span class="p">,</span> <span class="n">y</span><span class="o">=</span><span class="mf">0.999</span><span class="p">)</span>
     <span class="n">figure</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">(</span><span class="n">rect</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mf">0.98</span><span class="p">))</span>

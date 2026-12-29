@@ -112,8 +112,11 @@ Module Contents
 
 
 
-   .. py:attribute:: augmentation_parents
-      :type:  tuple[str | None, ...]
+   .. py:property:: augmentation_parents
+      :type: tuple[str | None, ...]
+
+
+      Each process's parent (``None`` for an original); see the store.
 
 
    .. py:attribute:: modeled_volume_change_traces

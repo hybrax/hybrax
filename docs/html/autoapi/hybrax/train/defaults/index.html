@@ -296,6 +296,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul class="current">
 <li class="toctree-l1 has-children"><a class="reference internal" href="../../format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -335,6 +336,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../preflight/index.html">hybrax.train.preflight</a></li>
@@ -401,6 +403,9 @@ overview of what Hybrax can do, see the
 <tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.defaults.DefaultStatefulReactionModule" title="hybrax.train.defaults.DefaultStatefulReactionModule"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DefaultStatefulReactionModule</span></code></a></p></td>
 <td><p></p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.defaults.PENALTY_PROBE_ROWS" title="hybrax.train.defaults.PENALTY_PROBE_ROWS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PENALTY_PROBE_ROWS</span></code></a></p></td>
+<td><p></p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -431,14 +436,17 @@ overview of what Hybrax can do, see the
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.defaults.default_build_loss_module" title="hybrax.train.defaults.default_build_loss_module"><code class="xref py py-obj docutils literal notranslate"><span class="pre">default_build_loss_module</span></code></a>(*, target_names, ...)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.defaults.check_penalty" title="hybrax.train.defaults.check_penalty"><code class="xref py py-obj docutils literal notranslate"><span class="pre">check_penalty</span></code></a>(name, penalty, probe)</p></td>
+<td><p>Raise <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> unless <code class="docutils literal notranslate"><span class="pre">penalty</span></code> can serve as an elementwise loss.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.defaults.default_build_loss_module" title="hybrax.train.defaults.default_build_loss_module"><code class="xref py py-obj docutils literal notranslate"><span class="pre">default_build_loss_module</span></code></a>(*, target_names, ...)</p></td>
 <td><p>Default train hook for loss-module construction (per-target MSE).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.defaults.default_build_reaction_module" title="hybrax.train.defaults.default_build_reaction_module"><code class="xref py py-obj docutils literal notranslate"><span class="pre">default_build_reaction_module</span></code></a>(*, target_names, ...)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.defaults.default_build_reaction_module" title="hybrax.train.defaults.default_build_reaction_module"><code class="xref py py-obj docutils literal notranslate"><span class="pre">default_build_reaction_module</span></code></a>(*, target_names, ...)</p></td>
 <td><p>Default train hook for reaction-module construction.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.defaults.default_transform_process_collection" title="hybrax.train.defaults.default_transform_process_collection"><code class="xref py py-obj docutils literal notranslate"><span class="pre">default_transform_process_collection</span></code></a>(collection, config)</p></td>
-<td><p>Default prep hook for process-collection transformation.</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.defaults.default_transform_process_collection" title="hybrax.train.defaults.default_transform_process_collection"><code class="xref py py-obj docutils literal notranslate"><span class="pre">default_transform_process_collection</span></code></a>(collection, config)</p></td>
+<td><p>Default <code class="docutils literal notranslate"><span class="pre">transform_process_collection</span></code> hook: return the collection unchanged.</p></td>
 </tr>
 </tbody>
 </table>
@@ -487,15 +495,26 @@ kernels are per-gate orthogonal, and internal biases start at zero.</p>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="hybrax.train.defaults.DefaultLossModule">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">hybrax.train.defaults.</span></span><span class="sig-name descname"><span class="pre">DefaultLossModule</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">target_names</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/defaults.html#DefaultLossModule"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.defaults.DefaultLossModule" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">hybrax.train.defaults.</span></span><span class="sig-name descname"><span class="pre">DefaultLossModule</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">target_names</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">penalty</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">jnp.square</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/defaults.html#DefaultLossModule"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.defaults.DefaultLossModule" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <a class="reference internal" href="../model_api/index.html#hybrax.train.model_api.UserLossModule" title="hybrax.train.model_api.UserLossModule"><code class="xref py py-obj docutils literal notranslate"><span class="pre">hybrax.train.model_api.UserLossModule</span></code></a></p>
 <p>Per-target SCL-space measurement loss — the default when no loss hook.</p>
-<p>Emits one named term per measured target (named after the target). Override
-<code class="docutils literal notranslate"><span class="pre">residual_reduction</span></code> to swap the per-target reduction (MSE → MAE / Huber).</p>
+<p>Emits one named term per measured target (named after the target): <code class="docutils literal notranslate"><span class="pre">penalty</span></code>
+of every measured residual, averaged per target. The default is MSE; pass
+another elementwise function for other losses:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">DefaultLossModule</span><span class="p">(</span><span class="n">target_names</span><span class="o">=</span><span class="n">target_names</span><span class="p">,</span> <span class="n">penalty</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">abs</span><span class="p">)</span>  <span class="c1"># MAE</span>
+<span class="n">DefaultLossModule</span><span class="p">(</span>  <span class="c1"># Huber</span>
+    <span class="n">target_names</span><span class="o">=</span><span class="n">target_names</span><span class="p">,</span>
+    <span class="n">penalty</span><span class="o">=</span><span class="n">functools</span><span class="o">.</span><span class="n">partial</span><span class="p">(</span><span class="n">optax</span><span class="o">.</span><span class="n">huber_loss</span><span class="p">,</span> <span class="n">delta</span><span class="o">=</span><span class="mf">0.5</span><span class="p">),</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p>Override <code class="docutils literal notranslate"><span class="pre">residual_reduction</span></code> for a loss that is not a per-target mean of
+cell penalties, such as RMSE. The initial-time row <code class="docutils literal notranslate"><span class="pre">t0</span></code> is excluded from
+every term (see <code class="docutils literal notranslate"><span class="pre">__call__</span></code>).</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="hybrax.train.defaults.DefaultLossModule.residual_reduction">
 <span class="sig-name descname"><span class="pre">residual_reduction</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">residual</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mask</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/defaults.html#DefaultLossModule.residual_reduction"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.defaults.DefaultLossModule.residual_reduction" title="Link to this definition">¶</a></dt>
-<dd><p>Per-column reduction of the masked residual; default mean-squared.</p>
+<dd><p>Per-column mean of <code class="docutils literal notranslate"><span class="pre">penalty</span></code> over the active cells.</p>
 <p><code class="docutils literal notranslate"><span class="pre">residual</span></code> / <code class="docutils literal notranslate"><span class="pre">mask</span></code> are <code class="docutils literal notranslate"><span class="pre">(n_meas,</span> <span class="pre">n_target)</span></code>; returns
 <code class="docutils literal notranslate"><span class="pre">(n_target,)</span></code>. Each column is normalised by its own active-cell count
 so sparsely-measured targets are not diluted by padding rows.</p>
@@ -511,6 +530,11 @@ so sparsely-measured targets are not diluted by padding rows.</p>
 </dd>
 </dl>
 </dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="hybrax.train.defaults.DefaultLossModule.penalty">
+<span class="sig-name descname"><span class="pre">penalty</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">collections.abc.Callable</span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><span class="pre">jax.Array</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">jax.Array</span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#hybrax.train.defaults.DefaultLossModule.penalty" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="hybrax.train.defaults.DefaultLossModule.target_names">
@@ -596,6 +620,28 @@ networks and SiLU/He for deeper networks. The rate head starts near zero.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="hybrax.train.defaults.check_penalty">
+<span class="sig-prename descclassname"><span class="pre">hybrax.train.defaults.</span></span><span class="sig-name descname"><span class="pre">check_penalty</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">penalty</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">probe</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/defaults.html#check_penalty"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.defaults.check_penalty" title="Link to this definition">¶</a></dt>
+<dd><p>Raise <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> unless <code class="docutils literal notranslate"><span class="pre">penalty</span></code> can serve as an elementwise loss.</p>
+<p>Evaluates <code class="docutils literal notranslate"><span class="pre">penalty</span></code> and its Jacobian at 0 and at <code class="docutils literal notranslate"><span class="pre">probe</span></code>, an array with the
+layout and sign range of the real inputs. The loss modules set masked cells to 0
+before they apply the penalty, so the value and gradient at 0 must not disturb
+the loss.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>name</strong> (<em>str</em>)</p></li>
+<li><p><strong>penalty</strong> (<em>collections.abc.Callable</em>)</p></li>
+<li><p><strong>probe</strong> (<em>jax.Array</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="hybrax.train.defaults.default_build_loss_module">
 <span class="sig-prename descclassname"><span class="pre">hybrax.train.defaults.</span></span><span class="sig-name descname"><span class="pre">default_build_loss_module</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">target_names</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">process_names</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">config</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">seed</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">training_parent_collection</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/defaults.html#default_build_loss_module"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.defaults.default_build_loss_module" title="Link to this definition">¶</a></dt>
 <dd><p>Default train hook for loss-module construction (per-target MSE).</p>
@@ -645,7 +691,10 @@ scale axes default to unit scales (no scaling).</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="hybrax.train.defaults.default_transform_process_collection">
 <span class="sig-prename descclassname"><span class="pre">hybrax.train.defaults.</span></span><span class="sig-name descname"><span class="pre">default_transform_process_collection</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">collection</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">config</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/defaults.html#default_transform_process_collection"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.defaults.default_transform_process_collection" title="Link to this definition">¶</a></dt>
-<dd><p>Default prep hook for process-collection transformation.</p>
+<dd><p>Default <code class="docutils literal notranslate"><span class="pre">transform_process_collection</span></code> hook: return the collection unchanged.</p>
+<p><code class="docutils literal notranslate"><span class="pre">prepare</span></code> applies <code class="docutils literal notranslate"><span class="pre">prepare.process_rename_map</span></code> before calling this hook,
+so a custom hook that chains to this default sees renamed processes and is
+not renamed a second time.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>config</strong> (<a class="reference internal" href="../run_config/index.html#hybrax.train.run_config.RunConfig" title="hybrax.train.run_config.RunConfig"><em>hybrax.train.run_config.RunConfig</em></a>)</p>
@@ -656,6 +705,11 @@ scale axes default to unit scales (no scaling).</p>
 <dl class="py data">
 <dt class="sig sig-object py" id="hybrax.train.defaults.DefaultStatefulReactionModule">
 <span class="sig-prename descclassname"><span class="pre">hybrax.train.defaults.</span></span><span class="sig-name descname"><span class="pre">DefaultStatefulReactionModule</span></span><a class="headerlink" href="#hybrax.train.defaults.DefaultStatefulReactionModule" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="hybrax.train.defaults.PENALTY_PROBE_ROWS">
+<span class="sig-prename descclassname"><span class="pre">hybrax.train.defaults.</span></span><span class="sig-name descname"><span class="pre">PENALTY_PROBE_ROWS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">4</span></span><a class="headerlink" href="#hybrax.train.defaults.PENALTY_PROBE_ROWS" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 </section>
@@ -731,6 +785,7 @@ scale axes default to unit scales (no scaling).</p>
 <li><a class="reference internal" href="#hybrax.train.defaults.DefaultLossModule"><code class="docutils literal notranslate"><span class="pre">DefaultLossModule</span></code></a><ul>
 <li><a class="reference internal" href="#hybrax.train.defaults.DefaultLossModule.residual_reduction"><code class="docutils literal notranslate"><span class="pre">DefaultLossModule.residual_reduction()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.defaults.DefaultLossModule.loss_names"><code class="docutils literal notranslate"><span class="pre">DefaultLossModule.loss_names</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.defaults.DefaultLossModule.penalty"><code class="docutils literal notranslate"><span class="pre">DefaultLossModule.penalty</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.defaults.DefaultLossModule.target_names"><code class="docutils literal notranslate"><span class="pre">DefaultLossModule.target_names</span></code></a></li>
 </ul>
 </li>
@@ -746,10 +801,12 @@ scale axes default to unit scales (no scaling).</p>
 <li><a class="reference internal" href="#hybrax.train.defaults.DefaultReactionModule.model"><code class="docutils literal notranslate"><span class="pre">DefaultReactionModule.model</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#hybrax.train.defaults.check_penalty"><code class="docutils literal notranslate"><span class="pre">check_penalty()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.defaults.default_build_loss_module"><code class="docutils literal notranslate"><span class="pre">default_build_loss_module()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.defaults.default_build_reaction_module"><code class="docutils literal notranslate"><span class="pre">default_build_reaction_module()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.defaults.default_transform_process_collection"><code class="docutils literal notranslate"><span class="pre">default_transform_process_collection()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.defaults.DefaultStatefulReactionModule"><code class="docutils literal notranslate"><span class="pre">DefaultStatefulReactionModule</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.defaults.PENALTY_PROBE_ROWS"><code class="docutils literal notranslate"><span class="pre">PENALTY_PROBE_ROWS</span></code></a></li>
 </ul>
 </li>
 </ul>

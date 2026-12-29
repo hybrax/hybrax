@@ -296,6 +296,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../autoapi/hybrax/format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -335,6 +336,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../autoapi/hybrax/train/preflight/index.html">hybrax.train.preflight</a></li>
@@ -451,7 +453,7 @@ trainer and loss module all read them off it.</p>
 </section>
 <section id="what-you-get-in-reactioninputs">
 <h2>What you get in <code class="docutils literal notranslate"><span class="pre">ReactionInputs</span></code><a class="headerlink" href="#what-you-get-in-reactioninputs" title="Link to this heading">¶</a></h2>
-<p>Everything is in SCL space. Stop guessing at shapes, ask:</p>
+<p>Every field is in SCL space, except those named <code class="docutils literal notranslate"><span class="pre">RAW_*</span></code>. Stop guessing at shapes, ask:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">hxt</span><span class="o">.</span><span class="n">print_reaction_schema</span><span class="p">(</span><span class="n">wrapper</span><span class="p">)</span>
 </pre></div>
 </div>
@@ -476,19 +478,22 @@ prints the same table before any training. There is a worked example in
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SCL_modeled_V</span></code></p></td>
 <td><p>Reactor volume (scalar).</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">SCL_controlled_PVs</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">RAW_modeled_V</span></code></p></td>
+<td><p>The same volume in physical units.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SCL_controlled_PVs</span></code></p></td>
 <td><p>Controlled process variables at this <code class="docutils literal notranslate"><span class="pre">t</span></code>: pH, temperature, DO. Real inputs to the biology.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SCL_controlled_Inflows_rates</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">SCL_controlled_Inflows_rates</span></code></p></td>
 <td><p>Current flow rate of each controlled feed.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">SCL_controlled_Inflows_cumulative</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SCL_controlled_Inflows_cumulative</span></code></p></td>
 <td><p>Cumulative volume delivered so far.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SCL_controlled_Inflows_Cin</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">SCL_controlled_Inflows_Cin</span></code></p></td>
 <td><p>Feed composition matrix (feeds × species).</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">SCL_modeled_Inflows_*</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SCL_modeled_Inflows_*</span></code></p></td>
 <td><p>The same, for feeds the model itself predicts.</p></td>
 </tr>
 </tbody>
@@ -496,6 +501,19 @@ prints the same table before any training. There is a worked example in
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">t</span></code> is passed separately. Most models ignore it: an explicit time dependence is a model
 that knows what hour it is, which is rarely what you mean.</p>
+<p>For individual modeled RMCs, modeled PVs, or controlled PVs (including static
+values), look them up by biological name instead of storing integer indices:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">S</span> <span class="o">=</span> <span class="n">inputs</span><span class="o">.</span><span class="n">raw</span><span class="p">(</span><span class="s2">"glucose"</span><span class="p">)</span>             <span class="c1"># physical value, before scaling or clipping</span>
+<span class="n">T_scl</span> <span class="o">=</span> <span class="n">inputs</span><span class="o">.</span><span class="n">scaled</span><span class="p">(</span><span class="s2">"temperature"</span><span class="p">)</span>  <span class="c1"># same scalar as indexing SCL_controlled_PVs</span>
+</pre></div>
+</div>
+<p>Names are resolved in Python at trace time, so they lower to the same compiled
+code as integer indexing. Unknown names raise <code class="docutils literal notranslate"><span class="pre">KeyError</span></code>. Flows are not looked
+up by name because a flow can mean either a cumulative volume or a flow rate;
+index the <code class="docutils literal notranslate"><span class="pre">SCL_*_cumulative</span></code> or <code class="docutils literal notranslate"><span class="pre">SCL_*_rates</span></code> arrays explicitly. The reactor volume
+is not looked up by name either, since an RMC or PV may itself be called <code class="docutils literal notranslate"><span class="pre">V</span></code>: read
+<code class="docutils literal notranslate"><span class="pre">inputs.RAW_modeled_V</span></code> for the physical volume and <code class="docutils literal notranslate"><span class="pre">inputs.SCL_modeled_V</span></code> for the
+scaled one.</p>
 </section>
 <section id="what-you-must-return">
 <h2>What you must return<a class="headerlink" href="#what-you-must-return" title="Link to this heading">¶</a></h2>
@@ -531,12 +549,12 @@ return SCL.</strong></p>
 units. A network trained to emit SCL rates returns them directly; if you <em>also</em> call a
 <code class="docutils literal notranslate"><span class="pre">scale_*</span></code> helper on that output, your rates are off by the scale factor: with no error,
 just a model that will not fit.</p>
-<p>When you <em>do</em> need physical units (a Monod term with a real <code class="docutils literal notranslate"><span class="pre">K_s</span></code> in g/L, say) unscale
-the inputs, compute in RAW, then scale the result back:</p>
+<p>When you <em>do</em> need physical units (a Monod term with a real <code class="docutils literal notranslate"><span class="pre">K_s</span></code> in g/L, say),
+read named scalars with <code class="docutils literal notranslate"><span class="pre">inputs.raw(name)</span></code> (or unscale a whole axis with
+<code class="docutils literal notranslate"><span class="pre">self.unscale_*</span></code>), compute in RAW, then scale the result back:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">inputs</span><span class="p">):</span>
     <span class="k">del</span> <span class="n">t</span>
-    <span class="n">RAW</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">unscale_modeled_RMCs</span><span class="p">(</span><span class="n">inputs</span><span class="o">.</span><span class="n">SCL_modeled_RMCs</span><span class="p">)</span>
-    <span class="n">S</span> <span class="o">=</span> <span class="n">RAW</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>                                   <span class="c1"># glucose, g/L</span>
+    <span class="n">S</span> <span class="o">=</span> <span class="n">inputs</span><span class="o">.</span><span class="n">raw</span><span class="p">(</span><span class="s2">"glucose"</span><span class="p">)</span>                    <span class="c1"># glucose, g/L</span>
     <span class="n">mu</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">mu_max</span> <span class="o">*</span> <span class="n">S</span> <span class="o">/</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">K_s</span> <span class="o">+</span> <span class="n">S</span><span class="p">)</span>        <span class="c1"># honest physical units</span>
     <span class="n">RAW_rates</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">mu</span><span class="p">,</span> <span class="o">-</span><span class="n">mu</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">Y_xs</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">alpha</span> <span class="o">*</span> <span class="n">mu</span><span class="p">])</span>
     <span class="k">return</span> <span class="n">ReactionOutputs</span><span class="p">(</span>
@@ -572,9 +590,41 @@ schema and the scale values. In Python:</p>
 <span class="n">hxt</span><span class="o">.</span><span class="n">print_trainable_structure</span><span class="p">(</span><span class="n">wrapper</span><span class="p">)</span>
 </pre></div>
 </div>
+<section id="bounded-parameters">
+<h3>Bounded parameters<a class="headerlink" href="#bounded-parameters" title="Link to this heading">¶</a></h3>
+<p>A kinetic constant usually has a physical range, and its plausible values can span
+orders of magnitude. <code class="docutils literal notranslate"><span class="pre">BoundedParameter</span></code> keeps it in range: the optimizer updates an
+unconstrained number, and a sigmoid maps it between the bounds every time you read
+<code class="docutils literal notranslate"><span class="pre">.value</span></code>. With <code class="docutils literal notranslate"><span class="pre">log=True</span></code> it interpolates between the logarithms of the bounds, so a
+range of <code class="docutils literal notranslate"><span class="pre">(1e-6,</span> <span class="pre">1.0)</span></code> is covered evenly decade by decade.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.train</span><span class="w"> </span><span class="kn">import</span> <span class="n">BoundedParameter</span><span class="p">,</span> <span class="n">RateModule</span><span class="p">,</span> <span class="n">trainable_field</span>
+
+<span class="k">class</span><span class="w"> </span><span class="nc">Monod</span><span class="p">(</span><span class="n">RateModule</span><span class="p">):</span>
+    <span class="n">mu_max</span><span class="p">:</span> <span class="n">BoundedParameter</span> <span class="o">=</span> <span class="n">trainable_field</span><span class="p">()</span>
+    <span class="n">K_s</span><span class="p">:</span> <span class="n">BoundedParameter</span> <span class="o">=</span> <span class="n">trainable_field</span><span class="p">()</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">**</span><span class="n">scale_kwargs</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="o">**</span><span class="n">scale_kwargs</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">mu_max</span> <span class="o">=</span> <span class="n">BoundedParameter</span><span class="p">(</span><span class="mf">0.3</span><span class="p">,</span> <span class="p">(</span><span class="mf">0.01</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">))</span>            <span class="c1"># 1/h</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">K_s</span> <span class="o">=</span> <span class="n">BoundedParameter</span><span class="p">(</span><span class="mf">0.1</span><span class="p">,</span> <span class="p">(</span><span class="mf">1e-4</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">),</span> <span class="n">log</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>    <span class="c1"># g/L</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">inputs</span><span class="p">):</span>
+        <span class="n">S</span> <span class="o">=</span> <span class="n">inputs</span><span class="o">.</span><span class="n">raw</span><span class="p">(</span><span class="s2">"glucose"</span><span class="p">)</span>
+        <span class="n">mu</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">mu_max</span><span class="o">.</span><span class="n">value</span> <span class="o">*</span> <span class="n">S</span> <span class="o">/</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">K_s</span><span class="o">.</span><span class="n">value</span> <span class="o">+</span> <span class="n">S</span><span class="p">)</span>
+        <span class="o">...</span>
+</pre></div>
+</div>
+<p>Tag the holding field like any other parameter: <code class="docutils literal notranslate"><span class="pre">trainable_field()</span></code> trains it,
+<code class="docutils literal notranslate"><span class="pre">frozen_field()</span></code> or no tag fixes it. Start well inside the bounds, because the
+gradient vanishes towards either one. A checkpoint stores only the unconstrained
+number; the bounds come from the copy of <code class="docutils literal notranslate"><span class="pre">custom.py</span></code> bundled with it. <code class="docutils literal notranslate"><span class="pre">--init-from</span></code>
+is the exception: it maps the saved numbers through the new <code class="docutils literal notranslate"><span class="pre">custom.py</span></code>, so keep the
+bounds unchanged there.
+<a class="reference internal" href="../gallery/optfed.html"><span class="std std-doc">Gallery: OptFed</span></a> fits eleven bounded parameters this way.</p>
 <p>For “freeze these layers, train those” (e.g. a fixed encoder feeding a trainable head),
 split the MLP into separate fields with their own tags rather than one field mixing
 both. See <a class="reference internal" href="../gallery/freezing.html"><span class="std std-doc">Freezing parameters</span></a> for a full worked example.</p>
+</section>
 </section>
 <section id="passing-auxiliary-values-to-the-loss">
 <h2>Passing auxiliary values to the loss<a class="headerlink" href="#passing-auxiliary-values-to-the-loss" title="Link to this heading">¶</a></h2>
@@ -589,6 +639,8 @@ intermediate flux) rather than recomputing it.</p>
 features are scaled modeled RMCs, modeled PVs, volume, cumulative modeled
 inflows and outflows, cumulative controlled inflows and their rates, cumulative
 controlled outflows and their rates, and controlled PVs. Time and latent state are excluded.</p>
+<p>A <a class="reference internal" href="../format/data_model.html#constants"><span class="std std-ref">constant</span></a> is a controlled PV, so it is already in
+that default vector, once, for the whole run.</p>
 <p>Each constructor accepts optional keyword-only <code class="docutils literal notranslate"><span class="pre">input_size</span></code>. Omit it to infer
 the default feature count from the scale axes. To change features without
 rewriting the forward pass, override <code class="docutils literal notranslate"><span class="pre">input_features(t,</span> <span class="pre">inputs)</span></code> and set
@@ -612,7 +664,10 @@ rewriting the forward pass, override <code class="docutils literal notranslate">
 <span class="p">)</span>
 </pre></div>
 </div>
-<p>The method must return a one-dimensional array. Constructors do not call it, so
+<p>The method must return a one-dimensional array. To pick out one named RMC, modeled PV or
+controlled PV — a constant such as <code class="docutils literal notranslate"><span class="pre">g0</span></code>, say — use <code class="docutils literal notranslate"><span class="pre">jnp.atleast_1d(inputs.scaled(&quot;g0&quot;))</span></code>
+instead of indexing an axis by position; every name you add or drop changes <code class="docutils literal notranslate"><span class="pre">input_size</span></code>
+by one. Constructors do not call it, so
 it can use attributes initialized after <code class="docutils literal notranslate"><span class="pre">super().__init__</span></code>. The FFNN consumes
 these features directly. GRU and LSTM cells consume them with their separate
 hidden state; their output heads consume the current hidden state concatenated
@@ -636,6 +691,58 @@ different model class, and it requires explicit opt-in:</p>
 <code class="docutils literal notranslate"><span class="pre">DefaultGruReactionModule</span></code> and <code class="docutils literal notranslate"><span class="pre">DefaultLstmReactionModule</span></code> for the standard
 recurrent cases; the LSTM integrates <code class="docutils literal notranslate"><span class="pre">[hidden</span> <span class="pre">|</span> <span class="pre">cell]</span></code>, so its latent width is
 twice <code class="docutils literal notranslate"><span class="pre">hidden_width</span></code>. See the <a class="reference internal" href="../gallery/stateful.html"><span class="std std-doc">stateful gallery</span></a>.</p>
+<section id="where-the-latent-state-starts">
+<h3>Where the latent state starts<a class="headerlink" href="#where-the-latent-state-starts" title="Link to this heading">¶</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">initial_latent(t0,</span> <span class="pre">inputs)</span></code> returns the RAW latent vector the solve starts from, zeros
+by default. It runs once per solve, on the physical state <em>before</em> any sample or bolus
+at <code class="docutils literal notranslate"><span class="pre">t0</span></code>, with the solve’s own <code class="docutils literal notranslate"><span class="pre">t0</span></code> and with controls evaluated there; <code class="docutils literal notranslate"><span class="pre">inputs</span></code> is the
+same <code class="docutils literal notranslate"><span class="pre">ReactionInputs</span></code> the forward pass gets, except that <code class="docutils literal notranslate"><span class="pre">inputs.SCL_latent</span></code> is empty,
+since there is no latent state yet. Gradients flow through it, so an encoder there is
+trained like the rest of the module.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">jax.numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jnp</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">hybrax.train</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">hxt</span>
+
+<span class="k">class</span><span class="w"> </span><span class="nc">GenerationCount</span><span class="p">(</span><span class="n">hxt</span><span class="o">.</span><span class="n">DefaultGruReactionModule</span><span class="p">):</span>
+    <span class="nd">@hxt</span><span class="o">.</span><span class="n">supports_mid_run_latent</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">initial_latent</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">t0</span><span class="p">,</span> <span class="n">inputs</span><span class="p">):</span>
+        <span class="k">del</span> <span class="n">t0</span>
+        <span class="c1"># g0: generations completed before this solve started, a constant.</span>
+        <span class="k">return</span> <span class="n">jnp</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">jnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">([</span><span class="n">inputs</span><span class="o">.</span><span class="n">raw</span><span class="p">(</span><span class="s2">"g0"</span><span class="p">)]),</span> <span class="n">jnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">n_latent</span> <span class="o">-</span> <span class="mi">1</span>
+        <span class="p">)])</span>
+</pre></div>
+</div>
+<p>A solve that starts part-way through a run — an <a class="reference internal" href="prepare.html#window-children"><span class="std std-ref">augmentation window
+child</span></a> — has history the default zeros silently ignore. So
+training, holdout and forward evaluation reject a stateful module on such a process
+unless its <code class="docutils literal notranslate"><span class="pre">initial_latent</span></code> carries <code class="docutils literal notranslate"><span class="pre">&#64;supports_mid_run_latent</span></code>, which declares that it
+reconstructs the start state. The marker is read off the resolved class method: a
+subclass inherits it with the implementation and loses it by overriding <code class="docutils literal notranslate"><span class="pre">initial_latent</span></code>
+without marking the override.</p>
+</section>
+</section>
+<section id="writing-a-fast-call">
+<h2>Writing a fast <code class="docutils literal notranslate"><span class="pre">__call__</span></code><a class="headerlink" href="#writing-a-fast-call" title="Link to this heading">¶</a></h2>
+<p>The solver evaluates <code class="docutils literal notranslate"><span class="pre">__call__</span></code> many thousands of times per update, and once more in
+reverse for the gradient. Write it the way the biology reads; one thing is worth
+knowing.</p>
+<p>On CPU, JAX can compile the whole solver loop into a single function, which can halve
+the gradient time when each worker process solves one process at a time
+(<code class="docutils literal notranslate"><span class="pre">parallel.workers_per_run</span></code>). Indexing with an <em>array</em> of positions can prevent that:
+<code class="docutils literal notranslate"><span class="pre">x[index_array]</span></code>, <code class="docutils literal notranslate"><span class="pre">jnp.take(x,</span> <span class="pre">index_array)</span></code>, <code class="docutils literal notranslate"><span class="pre">x.at[index_array].set(...)</span></code>. A single
+position, such as <code class="docutils literal notranslate"><span class="pre">x[2]</span></code> or <code class="docutils literal notranslate"><span class="pre">x[jnp.argmax(y)]</span></code>, is always fine.</p>
+<p><strong>Fixed positions are handled for you.</strong> When the positions do not depend on the state
+or on trainable values, Hybrax replaces such indexing with equivalent slices. These are
+all fine:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">fluxes</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">take</span><span class="p">(</span><span class="n">all_fluxes</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">flux_idx</span><span class="p">)</span>      <span class="c1"># a frozen index array</span>
+<span class="n">rates</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span><span class="o">.</span><span class="n">at</span><span class="p">[</span><span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mi">2</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">])]</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">jnp</span><span class="o">.</span><span class="n">stack</span><span class="p">([</span><span class="n">q_X</span><span class="p">,</span> <span class="n">q_S</span><span class="p">,</span> <span class="n">q_P</span><span class="p">]))</span>
+</pre></div>
+</div>
+<p><strong>Arrays of positions computed during the solve are left as written</strong>, for example
+<code class="docutils literal notranslate"><span class="pre">x[jnp.argsort(y)[:2]]</span></code>. So is indexing inside <code class="docutils literal notranslate"><span class="pre">jax.lax.cond</span></code> or <code class="docutils literal notranslate"><span class="pre">jax.lax.scan</span></code>, and
+indexing that would need more than 32 separate slices. The results are correct, only
+the gradient can be slower. Where speed matters, choose between values with <code class="docutils literal notranslate"><span class="pre">jnp.where</span></code>
+or index one position at a time.</p>
 </section>
 <section id="gotchas">
 <h2>Gotchas<a class="headerlink" href="#gotchas" title="Link to this heading">¶</a></h2>
@@ -722,10 +829,17 @@ and <code class="docutils literal notranslate"><span class="pre">SCL_modeled_PVs
 <li><a class="reference internal" href="#what-you-get-in-reactioninputs">What you get in <code class="docutils literal notranslate"><span class="pre">ReactionInputs</span></code></a></li>
 <li><a class="reference internal" href="#what-you-must-return">What you must return</a></li>
 <li><a class="reference internal" href="#the-scl-raw-convention">The SCL/RAW convention</a></li>
-<li><a class="reference internal" href="#trainable-and-frozen">Trainable and frozen</a></li>
+<li><a class="reference internal" href="#trainable-and-frozen">Trainable and frozen</a><ul>
+<li><a class="reference internal" href="#bounded-parameters">Bounded parameters</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#passing-auxiliary-values-to-the-loss">Passing auxiliary values to the loss</a></li>
 <li><a class="reference internal" href="#customize-built-in-ann-inputs">Customize built-in ANN inputs</a></li>
-<li><a class="reference internal" href="#stateful-latent-ode-modules">Stateful (latent-ODE) modules</a></li>
+<li><a class="reference internal" href="#stateful-latent-ode-modules">Stateful (latent-ODE) modules</a><ul>
+<li><a class="reference internal" href="#where-the-latent-state-starts">Where the latent state starts</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#writing-a-fast-call">Writing a fast <code class="docutils literal notranslate"><span class="pre">__call__</span></code></a></li>
 <li><a class="reference internal" href="#gotchas">Gotchas</a></li>
 <li><a class="reference internal" href="#see-also">See also</a></li>
 </ul>

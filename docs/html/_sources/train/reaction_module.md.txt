@@ -64,7 +64,7 @@ trainer and loss module all read them off it.
 
 ## What you get in `ReactionInputs`
 
-Everything is in SCL space. Stop guessing at shapes, ask:
+Every field is in SCL space, except those named `RAW_*`. Stop guessing at shapes, ask:
 
 ```python
 hxt.print_reaction_schema(wrapper)
@@ -80,6 +80,7 @@ prints the same table before any training. There is a worked example in
 | `SCL_modeled_RMCs` | The modeled concentrations: usually your main features. |
 | `SCL_modeled_PVs` | Modeled process variables. |
 | `SCL_modeled_V` | Reactor volume (scalar). |
+| `RAW_modeled_V` | The same volume in physical units. |
 | `SCL_controlled_PVs` | Controlled process variables at this `t`: pH, temperature, DO. Real inputs to the biology. |
 | `SCL_controlled_Inflows_rates` | Current flow rate of each controlled feed. |
 | `SCL_controlled_Inflows_cumulative` | Cumulative volume delivered so far. |
@@ -88,6 +89,22 @@ prints the same table before any training. There is a worked example in
 
 `t` is passed separately. Most models ignore it: an explicit time dependence is a model
 that knows what hour it is, which is rarely what you mean.
+
+For individual modeled RMCs, modeled PVs, or controlled PVs (including static
+values), look them up by biological name instead of storing integer indices:
+
+```python
+S = inputs.raw("glucose")             # physical value, before scaling or clipping
+T_scl = inputs.scaled("temperature")  # same scalar as indexing SCL_controlled_PVs
+```
+
+Names are resolved in Python at trace time, so they lower to the same compiled
+code as integer indexing. Unknown names raise `KeyError`. Flows are not looked
+up by name because a flow can mean either a cumulative volume or a flow rate;
+index the `SCL_*_cumulative` or `SCL_*_rates` arrays explicitly. The reactor volume
+is not looked up by name either, since an RMC or PV may itself be called `V`: read
+`inputs.RAW_modeled_V` for the physical volume and `inputs.SCL_modeled_V` for the
+scaled one.
 
 ## What you must return
 
@@ -129,14 +146,14 @@ units. A network trained to emit SCL rates returns them directly; if you *also* 
 `scale_*` helper on that output, your rates are off by the scale factor: with no error,
 just a model that will not fit.
 
-When you *do* need physical units (a Monod term with a real `K_s` in g/L, say) unscale
-the inputs, compute in RAW, then scale the result back:
+When you *do* need physical units (a Monod term with a real `K_s` in g/L, say),
+read named scalars with `inputs.raw(name)` (or unscale a whole axis with
+`self.unscale_*`), compute in RAW, then scale the result back:
 
 ```python
 def __call__(self, t, inputs):
     del t
-    RAW = self.unscale_modeled_RMCs(inputs.SCL_modeled_RMCs)
-    S = RAW[1]                                   # glucose, g/L
+    S = inputs.raw("glucose")                    # glucose, g/L
     mu = self.mu_max * S / (self.K_s + S)        # honest physical units
     RAW_rates = jnp.array([mu, -mu / self.Y_xs, self.alpha * mu])
     return ReactionOutputs(
@@ -179,6 +196,40 @@ wrapper = hxt.build_untrained_wrapper("train-config.json")
 hxt.print_trainable_structure(wrapper)
 ```
 
+### Bounded parameters
+
+A kinetic constant usually has a physical range, and its plausible values can span
+orders of magnitude. `BoundedParameter` keeps it in range: the optimizer updates an
+unconstrained number, and a sigmoid maps it between the bounds every time you read
+`.value`. With `log=True` it interpolates between the logarithms of the bounds, so a
+range of `(1e-6, 1.0)` is covered evenly decade by decade.
+
+```python
+from hybrax.train import BoundedParameter, RateModule, trainable_field
+
+class Monod(RateModule):
+    mu_max: BoundedParameter = trainable_field()
+    K_s: BoundedParameter = trainable_field()
+
+    def __init__(self, **scale_kwargs):
+        super().__init__(**scale_kwargs)
+        self.mu_max = BoundedParameter(0.3, (0.01, 2.0))            # 1/h
+        self.K_s = BoundedParameter(0.1, (1e-4, 10.0), log=True)    # g/L
+
+    def __call__(self, t, inputs):
+        S = inputs.raw("glucose")
+        mu = self.mu_max.value * S / (self.K_s.value + S)
+        ...
+```
+
+Tag the holding field like any other parameter: `trainable_field()` trains it,
+`frozen_field()` or no tag fixes it. Start well inside the bounds, because the
+gradient vanishes towards either one. A checkpoint stores only the unconstrained
+number; the bounds come from the copy of `custom.py` bundled with it. `--init-from`
+is the exception: it maps the saved numbers through the new `custom.py`, so keep the
+bounds unchanged there.
+[Gallery: OptFed](../gallery/optfed.md) fits eleven bounded parameters this way.
+
 For "freeze these layers, train those" (e.g. a fixed encoder feeding a trainable head),
 split the MLP into separate fields with their own tags rather than one field mixing
 both. See [Freezing parameters](../gallery/freezing.md) for a full worked example.
@@ -196,6 +247,9 @@ intermediate flux) rather than recomputing it.
 features are scaled modeled RMCs, modeled PVs, volume, cumulative modeled
 inflows and outflows, cumulative controlled inflows and their rates, cumulative
 controlled outflows and their rates, and controlled PVs. Time and latent state are excluded.
+
+A [constant](../format/data_model.md#constants) is a controlled PV, so it is already in
+that default vector, once, for the whole run.
 
 Each constructor accepts optional keyword-only `input_size`. Omit it to infer
 the default feature count from the scale axes. To change features without
@@ -222,7 +276,10 @@ module = TimeLstm(
 )
 ```
 
-The method must return a one-dimensional array. Constructors do not call it, so
+The method must return a one-dimensional array. To pick out one named RMC, modeled PV or
+controlled PV — a constant such as `g0`, say — use `jnp.atleast_1d(inputs.scaled("g0"))`
+instead of indexing an axis by position; every name you add or drop changes `input_size`
+by one. Constructors do not call it, so
 it can use attributes initialized after `super().__init__`. The FFNN consumes
 these features directly. GRU and LSTM cells consume them with their separate
 hidden state; their output heads consume the current hidden state concatenated
@@ -250,6 +307,64 @@ Without it you get a clear `ValueError`. Hybrax exports
 `DefaultGruReactionModule` and `DefaultLstmReactionModule` for the standard
 recurrent cases; the LSTM integrates `[hidden | cell]`, so its latent width is
 twice `hidden_width`. See the [stateful gallery](../gallery/stateful.md).
+
+### Where the latent state starts
+
+`initial_latent(t0, inputs)` returns the RAW latent vector the solve starts from, zeros
+by default. It runs once per solve, on the physical state *before* any sample or bolus
+at `t0`, with the solve's own `t0` and with controls evaluated there; `inputs` is the
+same `ReactionInputs` the forward pass gets, except that `inputs.SCL_latent` is empty,
+since there is no latent state yet. Gradients flow through it, so an encoder there is
+trained like the rest of the module.
+
+```python
+import jax.numpy as jnp
+import hybrax.train as hxt
+
+class GenerationCount(hxt.DefaultGruReactionModule):
+    @hxt.supports_mid_run_latent
+    def initial_latent(self, t0, inputs):
+        del t0
+        # g0: generations completed before this solve started, a constant.
+        return jnp.concatenate([jnp.asarray([inputs.raw("g0")]), jnp.zeros(
+            self.n_latent - 1
+        )])
+```
+
+A solve that starts part-way through a run — an [augmentation window
+child](prepare.md#window-children) — has history the default zeros silently ignore. So
+training, holdout and forward evaluation reject a stateful module on such a process
+unless its `initial_latent` carries `@supports_mid_run_latent`, which declares that it
+reconstructs the start state. The marker is read off the resolved class method: a
+subclass inherits it with the implementation and loses it by overriding `initial_latent`
+without marking the override.
+
+## Writing a fast `__call__`
+
+The solver evaluates `__call__` many thousands of times per update, and once more in
+reverse for the gradient. Write it the way the biology reads; one thing is worth
+knowing.
+
+On CPU, JAX can compile the whole solver loop into a single function, which can halve
+the gradient time when each worker process solves one process at a time
+(`parallel.workers_per_run`). Indexing with an *array* of positions can prevent that:
+`x[index_array]`, `jnp.take(x, index_array)`, `x.at[index_array].set(...)`. A single
+position, such as `x[2]` or `x[jnp.argmax(y)]`, is always fine.
+
+**Fixed positions are handled for you.** When the positions do not depend on the state
+or on trainable values, Hybrax replaces such indexing with equivalent slices. These are
+all fine:
+
+```python
+fluxes = jnp.take(all_fluxes, self.flux_idx)      # a frozen index array
+rates = jnp.zeros(3).at[jnp.array([2, 0, 1])].set(jnp.stack([q_X, q_S, q_P]))
+```
+
+**Arrays of positions computed during the solve are left as written**, for example
+`x[jnp.argsort(y)[:2]]`. So is indexing inside `jax.lax.cond` or `jax.lax.scan`, and
+indexing that would need more than 32 separate slices. The results are correct, only
+the gradient can be slower. Where speed matters, choose between values with `jnp.where`
+or index one position at a time.
 
 ## Gotchas
 

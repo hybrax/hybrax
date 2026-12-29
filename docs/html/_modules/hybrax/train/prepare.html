@@ -295,6 +295,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../../../autoapi/hybrax/format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -334,6 +335,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../autoapi/hybrax/train/preflight/index.html">hybrax.train.preflight</a></li>
@@ -406,6 +408,7 @@ overview of what Hybrax can do, see the
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format</span><span class="w"> </span><span class="kn">import</span> <span class="n">validate_augmented_parent_refs</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">hybrax.format.dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">AugmentedBioProcess</span><span class="p">,</span>
     <span class="n">BioProcess</span><span class="p">,</span>
     <span class="n">BioProcessCollection</span><span class="p">,</span>
     <span class="n">StaticVariable</span><span class="p">,</span>
@@ -501,23 +504,86 @@ overview of what Hybrax can do, see the
     <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">name</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">shared</span> <span class="k">if</span> <span class="n">before</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">!=</span> <span class="n">after</span><span class="p">[</span><span class="n">name</span><span class="p">])</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_run_collection_hook</span><span class="p">(</span>
+    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">hook</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">collection</span><span class="p">:</span> <span class="n">BioProcessCollection</span><span class="p">,</span> <span class="n">config</span><span class="p">:</span> <span class="n">Any</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">BioProcessCollection</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Call a ``(collection, config) -&gt; collection`` hook and check its return type."""</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">hook</span><span class="p">(</span><span class="n">collection</span><span class="p">,</span> <span class="n">config</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">BioProcessCollection</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must return a BioProcessCollection, got </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">result</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">result</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_rename_processes</span><span class="p">(</span>
+    <span class="n">collection</span><span class="p">:</span> <span class="n">BioProcessCollection</span><span class="p">,</span> <span class="n">rename_map</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Apply ``prepare.process_rename_map`` to ``collection`` in place.</span>
+
+<span class="sd">    Renames are simultaneous, so ``{"a": "b", "b": "a"}`` swaps two processes.</span>
+<span class="sd">    A renamed process with metadata gets the new name there too, and augmented</span>
+<span class="sd">    children already in the collection follow their renamed parent. Names</span>
+<span class="sd">    missing from the map are kept.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        ValueError: If two processes end up with the same name.</span>
+<span class="sd">    """</span>
+    <span class="n">renamed_processes</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">BioProcess</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">process_name</span><span class="p">,</span> <span class="n">process</span> <span class="ow">in</span> <span class="n">collection</span><span class="o">.</span><span class="n">processes</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">new_name</span> <span class="o">=</span> <span class="n">process_name</span>
+        <span class="k">if</span> <span class="n">process_name</span> <span class="ow">in</span> <span class="n">rename_map</span><span class="p">:</span>
+            <span class="n">new_name</span> <span class="o">=</span> <span class="n">rename_map</span><span class="p">[</span><span class="n">process_name</span><span class="p">]</span>
+            <span class="k">if</span> <span class="n">process</span><span class="o">.</span><span class="n">metadata</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">process</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="n">new_name</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">process</span><span class="p">,</span> <span class="n">AugmentedBioProcess</span><span class="p">):</span>
+            <span class="n">process</span><span class="o">.</span><span class="n">parent_process</span> <span class="o">=</span> <span class="n">rename_map</span><span class="o">.</span><span class="n">get</span><span class="p">(</span>
+                <span class="n">process</span><span class="o">.</span><span class="n">parent_process</span><span class="p">,</span> <span class="n">process</span><span class="o">.</span><span class="n">parent_process</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="n">new_name</span> <span class="ow">in</span> <span class="n">renamed_processes</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"duplicate renamed process key: </span><span class="si">{</span><span class="n">new_name</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="n">renamed_processes</span><span class="p">[</span><span class="n">new_name</span><span class="p">]</span> <span class="o">=</span> <span class="n">process</span>
+    <span class="n">collection</span><span class="o">.</span><span class="n">processes</span> <span class="o">=</span> <span class="n">renamed_processes</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_build_semantics_provenance</span><span class="p">(</span>
     <span class="n">raw_snapshots</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]],</span>
+    <span class="n">augmented_snapshots</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]],</span>
     <span class="n">prepared_snapshots</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]],</span>
     <span class="n">reverse_rename_map</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span>
     <span class="n">augmentation_created_names</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Diff each prepared process against its raw input and attribute the changes.</span>
+
+<span class="sd">    ``augmented_snapshots`` are taken after augmentation and before</span>
+<span class="sd">    ``transform_augmented_process_collection``, so changes before and after that point</span>
+<span class="sd">    are attributed to the right hook. A process missing from them was created</span>
+<span class="sd">    by ``transform_augmented_process_collection``.</span>
+<span class="sd">    """</span>
     <span class="n">provenance</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
 
     <span class="k">for</span> <span class="n">process_name</span><span class="p">,</span> <span class="n">prepared_summary</span> <span class="ow">in</span> <span class="n">prepared_snapshots</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-        <span class="n">old_name</span> <span class="o">=</span> <span class="n">reverse_rename_map</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">process_name</span><span class="p">,</span> <span class="n">process_name</span><span class="p">)</span>
-        <span class="n">raw_summary</span> <span class="o">=</span> <span class="n">raw_snapshots</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">old_name</span><span class="p">)</span>
+        <span class="n">augmented_summary</span> <span class="o">=</span> <span class="n">augmented_snapshots</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">process_name</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">augmented_summary</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">raw_summary</span> <span class="o">=</span> <span class="kc">None</span>
+            <span class="n">changed_by_hooks</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"transform_augmented_process_collection"</span><span class="p">]</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">old_name</span> <span class="o">=</span> <span class="n">reverse_rename_map</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">process_name</span><span class="p">,</span> <span class="n">process_name</span><span class="p">)</span>
+            <span class="n">raw_summary</span> <span class="o">=</span> <span class="n">raw_snapshots</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">old_name</span><span class="p">)</span>
+            <span class="n">changed_by_hooks</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="k">if</span> <span class="n">raw_summary</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">changed_by_hooks</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                    <span class="s2">"augmentation"</span>
+                    <span class="k">if</span> <span class="n">process_name</span> <span class="ow">in</span> <span class="n">augmentation_created_names</span>
+                    <span class="k">else</span> <span class="s2">"transform_process_collection"</span>
+                <span class="p">)</span>
+            <span class="c1"># A pure rename (no semantic changes) should still be flagged.</span>
+            <span class="k">elif</span> <span class="n">process_name</span> <span class="ow">in</span> <span class="n">reverse_rename_map</span> <span class="ow">or</span> <span class="n">augmented_summary</span> <span class="o">!=</span> <span class="n">raw_summary</span><span class="p">:</span>
+                <span class="n">changed_by_hooks</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"transform_process_collection"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">augmented_summary</span> <span class="o">!=</span> <span class="n">prepared_summary</span><span class="p">:</span>
+                <span class="n">changed_by_hooks</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"transform_augmented_process_collection"</span><span class="p">)</span>
+
         <span class="k">if</span> <span class="n">raw_summary</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">changed_by_hooks</span> <span class="o">=</span> <span class="p">[</span>
-                <span class="s2">"augmentation"</span>
-                <span class="k">if</span> <span class="n">process_name</span> <span class="ow">in</span> <span class="n">augmentation_created_names</span>
-                <span class="k">else</span> <span class="s2">"transform_process_collection"</span>
-            <span class="p">]</span>
             <span class="n">provenance</span><span class="p">[</span><span class="n">process_name</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
                 <span class="s2">"raw"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
                 <span class="s2">"prepared"</span><span class="p">:</span> <span class="n">prepared_summary</span><span class="p">,</span>
@@ -530,11 +596,6 @@ overview of what Hybrax can do, see the
                 <span class="s2">"feed_components_modified"</span><span class="p">:</span> <span class="p">{},</span>
             <span class="p">}</span>
             <span class="k">continue</span>
-        <span class="n">changed_by_hooks</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-        <span class="c1"># A pure rename (no semantic changes) should still be flagged.</span>
-        <span class="n">was_renamed</span> <span class="o">=</span> <span class="n">process_name</span> <span class="ow">in</span> <span class="n">reverse_rename_map</span>
-        <span class="k">if</span> <span class="n">was_renamed</span> <span class="ow">or</span> <span class="n">prepared_summary</span> <span class="o">!=</span> <span class="n">raw_summary</span><span class="p">:</span>
-            <span class="n">changed_by_hooks</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"transform_process_collection"</span><span class="p">)</span>
 
         <span class="n">raw_feed</span> <span class="o">=</span> <span class="n">raw_summary</span><span class="p">[</span><span class="s2">"feed_component_names_by_change"</span><span class="p">]</span>
         <span class="n">prepared_feed</span> <span class="o">=</span> <span class="n">prepared_summary</span><span class="p">[</span><span class="s2">"feed_component_names_by_change"</span><span class="p">]</span>
@@ -625,17 +686,20 @@ overview of what Hybrax can do, see the
 <span class="w">    </span><span class="sd">"""Run the full ``prepare`` pipeline and write ``output_dir/prepared.json``.</span>
 
 <span class="sd">    Loads the raw collection at ``config.prepare.raw_input``, validates it,</span>
-<span class="sd">    applies the ``transform_process_collection`` hook (default: identity),</span>
-<span class="sd">    generates augmented children via</span>
-<span class="sd">    :func:`~hybrax.train.augmentation.augment_process_collection`,</span>
-<span class="sd">    re-validates the result under strict training semantics, extracts and</span>
-<span class="sd">    validates each process's control sources, and assembles the</span>
-<span class="sd">    `hybrax.train` metadata block (provenance, semantics diffs vs. the raw</span>
-<span class="sd">    input, per-process control names, a stable ``content_hash``). Writes the</span>
-<span class="sd">    prepared collection to ``prepared.json``, a standalone</span>
-<span class="sd">    ``prepare_config.json`` record of the run, and (unless disabled) a</span>
-<span class="sd">    per-process control diagnostics plot and, if augmentation ran, an</span>
-<span class="sd">    augmentation preview plot.</span>
+<span class="sd">    applies ``prepare.process_rename_map``, then the</span>
+<span class="sd">    ``transform_process_collection`` hook (default: no-op), generates</span>
+<span class="sd">    augmented children via</span>
+<span class="sd">    :func:`~hybrax.train.augmentation.augment_process_collection` (passing the</span>
+<span class="sd">    optional per-child ``transform_augmented_child`` hook), applies the</span>
+<span class="sd">    optional ``transform_augmented_process_collection`` hook (whether or not</span>
+<span class="sd">    augmentation is configured), re-validates the result under strict</span>
+<span class="sd">    training semantics, extracts and validates each process's control sources,</span>
+<span class="sd">    and assembles the `hybrax.train` metadata block (provenance, semantics</span>
+<span class="sd">    diffs vs. the raw input, per-process control names, a stable</span>
+<span class="sd">    ``content_hash``). Writes the prepared collection to ``prepared.json``, a</span>
+<span class="sd">    standalone ``prepare_config.json`` record of the run, and (unless</span>
+<span class="sd">    disabled) a per-process control diagnostics plot and, if augmentation ran</span>
+<span class="sd">    and children remain, an augmentation preview plot.</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        loaded_config: A :func:`~hybrax.train.run_config.load_prepare_config`</span>
@@ -650,10 +714,14 @@ overview of what Hybrax can do, see the
 <span class="sd">        (the same object written to ``prepared.json``).</span>
 
 <span class="sd">    Raises:</span>
-<span class="sd">        ValueError: If ``loaded_config.config.prepare`` is unset, a</span>
-<span class="sd">            transform/augmentation hook produces an ambiguous rename, or the</span>
-<span class="sd">            prepared collection fails required-control or augmented-parent</span>
-<span class="sd">            validation.</span>
+<span class="sd">        ValueError: If ``loaded_config.config.prepare`` is unset, the rename</span>
+<span class="sd">            map or a transform/augmentation hook produces a duplicate or</span>
+<span class="sd">            ambiguous rename, or the prepared collection fails</span>
+<span class="sd">            required-control or augmented-parent validation.</span>
+<span class="sd">        TypeError: If ``transform_process_collection`` or</span>
+<span class="sd">            ``transform_augmented_process_collection`` does not return a</span>
+<span class="sd">            ``BioProcessCollection``, or ``transform_augmented_child`` does not</span>
+<span class="sd">            return an ``AugmentedBioProcess``.</span>
 <span class="sd">    """</span>
     <span class="n">config</span> <span class="o">=</span> <span class="n">loaded_config</span><span class="o">.</span><span class="n">config</span>
     <span class="n">custom_module</span> <span class="o">=</span> <span class="n">loaded_config</span><span class="o">.</span><span class="n">custom_module</span>
@@ -685,9 +753,20 @@ overview of what Hybrax can do, see the
         <span class="n">default_transform_process_collection</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="n">augment_state_values</span> <span class="o">=</span> <span class="n">get_hook</span><span class="p">(</span><span class="n">custom_module</span><span class="p">,</span> <span class="s2">"augment_state_values"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="n">transform_augmented_child</span> <span class="o">=</span> <span class="n">get_hook</span><span class="p">(</span>
+        <span class="n">custom_module</span><span class="p">,</span> <span class="s2">"transform_augmented_child"</span><span class="p">,</span> <span class="kc">None</span>
+    <span class="p">)</span>
+    <span class="n">transform_augmented_process_collection</span> <span class="o">=</span> <span class="n">get_hook</span><span class="p">(</span>
+        <span class="n">custom_module</span><span class="p">,</span> <span class="s2">"transform_augmented_process_collection"</span><span class="p">,</span> <span class="kc">None</span>
+    <span class="p">)</span>
     <span class="n">customized_hooks</span><span class="p">,</span> <span class="n">default_hooks</span> <span class="o">=</span> <span class="n">split_hooks_by_customization</span><span class="p">(</span>
         <span class="n">custom_module</span><span class="p">,</span>
-        <span class="p">(</span><span class="s2">"transform_process_collection"</span><span class="p">,</span> <span class="s2">"augment_state_values"</span><span class="p">),</span>
+        <span class="p">(</span>
+            <span class="s2">"transform_process_collection"</span><span class="p">,</span>
+            <span class="s2">"augment_state_values"</span><span class="p">,</span>
+            <span class="s2">"transform_augmented_child"</span><span class="p">,</span>
+            <span class="s2">"transform_augmented_process_collection"</span><span class="p">,</span>
+        <span class="p">),</span>
     <span class="p">)</span>
     <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"prepare hooks detected: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">customized_hooks</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"none"</span><span class="p">)</span>
     <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"prepare hooks default: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">default_hooks</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"none"</span><span class="p">)</span>
@@ -706,12 +785,21 @@ overview of what Hybrax can do, see the
             <span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">process</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">_pre_transform_key</span> <span class="o">=</span> <span class="n">process_name</span>
-    <span class="n">collection</span> <span class="o">=</span> <span class="n">transform_process_collection</span><span class="p">(</span><span class="n">collection</span><span class="p">,</span> <span class="n">config</span><span class="p">)</span>
+    <span class="c1"># The rename map applies before the hook, so the default and custom hooks</span>
+    <span class="c1"># see the same names. Provenance attributes it to transform_process_collection.</span>
+    <span class="n">_rename_processes</span><span class="p">(</span><span class="n">collection</span><span class="p">,</span> <span class="n">prepare</span><span class="o">.</span><span class="n">process_rename_map</span><span class="p">)</span>
+    <span class="n">collection</span> <span class="o">=</span> <span class="n">_run_collection_hook</span><span class="p">(</span>
+        <span class="s2">"transform_process_collection"</span><span class="p">,</span>
+        <span class="n">transform_process_collection</span><span class="p">,</span>
+        <span class="n">collection</span><span class="p">,</span>
+        <span class="n">config</span><span class="p">,</span>
+    <span class="p">)</span>
     <span class="n">transformed_process_names</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">collection</span><span class="o">.</span><span class="n">processes</span><span class="p">)</span>
     <span class="n">collection</span> <span class="o">=</span> <span class="n">augment_process_collection</span><span class="p">(</span>
         <span class="n">collection</span><span class="p">,</span>
         <span class="n">config</span><span class="p">,</span>
         <span class="n">augment_state_values</span><span class="p">,</span>
+        <span class="n">transform_augmented_child</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="n">augmentation_created_names</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">collection</span><span class="o">.</span><span class="n">processes</span><span class="p">)</span> <span class="o">-</span> <span class="n">transformed_process_names</span>
     <span class="n">tagged_processes</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
@@ -749,11 +837,28 @@ overview of what Hybrax can do, see the
         <span class="k">if</span> <span class="n">old_name</span> <span class="o">!=</span> <span class="n">process_name</span>
     <span class="p">}</span>
 
-    <span class="n">prepared_semantics</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
-    <span class="k">for</span> <span class="n">process_name</span><span class="p">,</span> <span class="n">process</span> <span class="ow">in</span> <span class="n">collection</span><span class="o">.</span><span class="n">processes</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-        <span class="n">prepared_semantics</span><span class="p">[</span><span class="n">process_name</span><span class="p">]</span> <span class="o">=</span> <span class="n">summarize_process_semantics</span><span class="p">(</span><span class="n">process</span><span class="p">)</span>
+    <span class="n">augmented_semantics</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="c1"># Runs after the rename breadcrumbs are cleared, so the hook never sees</span>
+    <span class="c1"># them; a process it renames counts as one it created.</span>
+    <span class="k">if</span> <span class="n">transform_augmented_process_collection</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">augmented_semantics</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="n">process_name</span><span class="p">:</span> <span class="n">summarize_process_semantics</span><span class="p">(</span><span class="n">process</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">process_name</span><span class="p">,</span> <span class="n">process</span> <span class="ow">in</span> <span class="n">collection</span><span class="o">.</span><span class="n">processes</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+        <span class="p">}</span>
+        <span class="n">collection</span> <span class="o">=</span> <span class="n">_run_collection_hook</span><span class="p">(</span>
+            <span class="s2">"transform_augmented_process_collection"</span><span class="p">,</span>
+            <span class="n">transform_augmented_process_collection</span><span class="p">,</span>
+            <span class="n">collection</span><span class="p">,</span>
+            <span class="n">config</span><span class="p">,</span>
+        <span class="p">)</span>
 
     <span class="n">semantics_validation_report</span> <span class="o">=</span> <span class="n">ensure_prepared_training_semantics</span><span class="p">(</span><span class="n">collection</span><span class="p">)</span>
+    <span class="n">prepared_semantics</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="n">process_name</span><span class="p">:</span> <span class="n">entry</span><span class="p">[</span><span class="s2">"summary"</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">process_name</span><span class="p">,</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">semantics_validation_report</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+    <span class="p">}</span>
+    <span class="k">if</span> <span class="n">augmented_semantics</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">augmented_semantics</span> <span class="o">=</span> <span class="n">prepared_semantics</span>
     <span class="n">augmented_parents_ok</span><span class="p">,</span> <span class="n">augmented_parent_results</span> <span class="o">=</span> <span class="n">validate_augmented_parent_refs</span><span class="p">(</span>
         <span class="n">collection</span>
     <span class="p">)</span>
@@ -770,6 +875,7 @@ overview of what Hybrax can do, see the
     <span class="p">)</span>
     <span class="n">semantics_provenance</span> <span class="o">=</span> <span class="n">_build_semantics_provenance</span><span class="p">(</span>
         <span class="n">raw_snapshots</span><span class="o">=</span><span class="n">raw_semantics</span><span class="p">,</span>
+        <span class="n">augmented_snapshots</span><span class="o">=</span><span class="n">augmented_semantics</span><span class="p">,</span>
         <span class="n">prepared_snapshots</span><span class="o">=</span><span class="n">prepared_semantics</span><span class="p">,</span>
         <span class="n">reverse_rename_map</span><span class="o">=</span><span class="n">reverse_rename_map</span><span class="p">,</span>
         <span class="n">augmentation_created_names</span><span class="o">=</span><span class="n">augmentation_created_names</span><span class="p">,</span>
@@ -813,12 +919,16 @@ overview of what Hybrax can do, see the
             <span class="nb">str</span><span class="p">(</span><span class="n">transform_process_collection</span><span class="p">),</span>
         <span class="p">),</span>
     <span class="p">}</span>
-    <span class="k">if</span> <span class="n">augment_state_values</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">transform_hooks</span><span class="p">[</span><span class="s2">"augment_state_values"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span>
-            <span class="n">augment_state_values</span><span class="p">,</span>
-            <span class="s2">"__name__"</span><span class="p">,</span>
-            <span class="nb">str</span><span class="p">(</span><span class="n">augment_state_values</span><span class="p">),</span>
-        <span class="p">)</span>
+    <span class="k">for</span> <span class="n">hook_name</span><span class="p">,</span> <span class="n">hook</span> <span class="ow">in</span> <span class="p">(</span>
+        <span class="p">(</span><span class="s2">"augment_state_values"</span><span class="p">,</span> <span class="n">augment_state_values</span><span class="p">),</span>
+        <span class="p">(</span><span class="s2">"transform_augmented_child"</span><span class="p">,</span> <span class="n">transform_augmented_child</span><span class="p">),</span>
+        <span class="p">(</span>
+            <span class="s2">"transform_augmented_process_collection"</span><span class="p">,</span>
+            <span class="n">transform_augmented_process_collection</span><span class="p">,</span>
+        <span class="p">),</span>
+    <span class="p">):</span>
+        <span class="k">if</span> <span class="n">hook</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">transform_hooks</span><span class="p">[</span><span class="n">hook_name</span><span class="p">]</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">hook</span><span class="p">,</span> <span class="s2">"__name__"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">hook</span><span class="p">))</span>
 
     <span class="n">hybrax_train_metadata</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
         <span class="s2">"prepared_at"</span><span class="p">:</span> <span class="n">_utc_now_iso</span><span class="p">(),</span>
@@ -869,14 +979,17 @@ overview of what Hybrax can do, see the
 
     <span class="n">output_dir</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="n">augmentation_plot_path</span> <span class="o">=</span> <span class="n">output_dir</span> <span class="o">/</span> <span class="n">AUGMENTATION_PLOT_FILENAME</span>
-    <span class="k">if</span> <span class="n">prepare</span><span class="o">.</span><span class="n">augmentation</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">augmentation_plot_path</span><span class="o">.</span><span class="n">unlink</span><span class="p">(</span><span class="n">missing_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="c1"># `transform_augmented_process_collection` may have removed every child.</span>
+    <span class="k">if</span> <span class="n">prepare</span><span class="o">.</span><span class="n">augmentation</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">any</span><span class="p">(</span>
+        <span class="nb">isinstance</span><span class="p">(</span><span class="n">process</span><span class="p">,</span> <span class="n">AugmentedBioProcess</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">process</span> <span class="ow">in</span> <span class="n">collection</span><span class="o">.</span><span class="n">processes</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
+    <span class="p">):</span>
         <span class="n">render_augmentation_plot</span><span class="p">(</span>
             <span class="n">collection</span><span class="p">,</span>
             <span class="n">prepare</span><span class="o">.</span><span class="n">augmentation</span><span class="p">,</span>
             <span class="n">augmentation_plot_path</span><span class="p">,</span>
         <span class="p">)</span>
-    <span class="k">elif</span> <span class="n">augmentation_plot_path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
-        <span class="n">augmentation_plot_path</span><span class="o">.</span><span class="n">unlink</span><span class="p">()</span>
 
     <span class="n">save_process_collection</span><span class="p">(</span><span class="n">collection</span><span class="p">,</span> <span class="n">output_path</span><span class="p">)</span>
     <span class="c1"># Standalone, inspectable record of how this prepare ran (clash-free with</span>

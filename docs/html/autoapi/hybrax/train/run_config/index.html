@@ -296,6 +296,7 @@ overview of what Hybrax can do, see the
 <p class="caption" role="heading"><span class="caption-text">API reference</span></p>
 <ul class="current">
 <li class="toctree-l1 has-children"><a class="reference internal" href="../../format/index.html">hybrax.format</a><input aria-label="Toggle navigation of hybrax.format" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../format/crop/index.html">hybrax.format.crop</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/dataclasses/index.html">hybrax.format.dataclasses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/inspect/index.html">hybrax.format.inspect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../format/json_io/index.html">hybrax.format.json_io</a></li>
@@ -335,6 +336,7 @@ overview of what Hybrax can do, see the
 <li class="toctree-l2"><a class="reference internal" href="../loo/index.html">hybrax.train.loo</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../loo_metrics/index.html">hybrax.train.loo_metrics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../model_api/index.html">hybrax.train.model_api</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../parameters/index.html">hybrax.train.parameters</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../physical_solve/index.html">hybrax.train.physical_solve</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../postprocessing/index.html">hybrax.train.postprocessing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../preflight/index.html">hybrax.train.preflight</a></li>
@@ -403,10 +405,25 @@ its fields.</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.run_config.InitialValueSource" title="hybrax.train.run_config.InitialValueSource"><code class="xref py py-obj docutils literal notranslate"><span class="pre">InitialValueSource</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.run_config.ALL_OTHERS" title="hybrax.train.run_config.ALL_OTHERS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ALL_OTHERS</span></code></a></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.run_config.PredictionScope" title="hybrax.train.run_config.PredictionScope"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PredictionScope</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.run_config.AugmentationPoints" title="hybrax.train.run_config.AugmentationPoints"><code class="xref py py-obj docutils literal notranslate"><span class="pre">AugmentationPoints</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.run_config.ChildGroups" title="hybrax.train.run_config.ChildGroups"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ChildGroups</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.run_config.NoiseLevel" title="hybrax.train.run_config.NoiseLevel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NoiseLevel</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.run_config.PredictionScope" title="hybrax.train.run_config.PredictionScope"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PredictionScope</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.run_config.WindowFraction" title="hybrax.train.run_config.WindowFraction"><code class="xref py py-obj docutils literal notranslate"><span class="pre">WindowFraction</span></code></a></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.run_config.WindowFractionSpec" title="hybrax.train.run_config.WindowFractionSpec"><code class="xref py py-obj docutils literal notranslate"><span class="pre">WindowFractionSpec</span></code></a></p></td>
 <td><p></p></td>
 </tr>
 </tbody>
@@ -424,38 +441,44 @@ its fields.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.run_config.CheckpointConfig" title="hybrax.train.run_config.CheckpointConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CheckpointConfig</span></code></a></p></td>
 <td><p>Checkpoint cadence for <code class="docutils literal notranslate"><span class="pre">train</span></code> and <code class="docutils literal notranslate"><span class="pre">loo</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.run_config.ConfigBase" title="hybrax.train.run_config.ConfigBase"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ConfigBase</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.run_config.ChildGroup" title="hybrax.train.run_config.ChildGroup"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ChildGroup</span></code></a></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">n</span></code> augmented children of one parent that share a window length.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.run_config.ConfigBase" title="hybrax.train.run_config.ConfigBase"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ConfigBase</span></code></a></p></td>
 <td><p>Shared pydantic base for every config section.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.run_config.DataConfig" title="hybrax.train.run_config.DataConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DataConfig</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.run_config.DataConfig" title="hybrax.train.run_config.DataConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DataConfig</span></code></a></p></td>
 <td><p>Where a training/loo run reads its prepared dataset from.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.run_config.DefaultCustomConfig" title="hybrax.train.run_config.DefaultCustomConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DefaultCustomConfig</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.run_config.DefaultCustomConfig" title="hybrax.train.run_config.DefaultCustomConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DefaultCustomConfig</span></code></a></p></td>
 <td><p>Permissive fallback wrapper for the top-level <code class="docutils literal notranslate"><span class="pre">custom</span></code> config block.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.run_config.ForwardDataConfig" title="hybrax.train.run_config.ForwardDataConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ForwardDataConfig</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.run_config.ForwardDataConfig" title="hybrax.train.run_config.ForwardDataConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ForwardDataConfig</span></code></a></p></td>
 <td><p>Where a <code class="docutils literal notranslate"><span class="pre">forward</span></code> run reads its dataset from, and how it differs</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.run_config.ForwardOutputConfig" title="hybrax.train.run_config.ForwardOutputConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ForwardOutputConfig</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.run_config.ForwardOutputConfig" title="hybrax.train.run_config.ForwardOutputConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ForwardOutputConfig</span></code></a></p></td>
 <td><p>Output settings for <code class="docutils literal notranslate"><span class="pre">forward</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.run_config.ForwardRunConfig" title="hybrax.train.run_config.ForwardRunConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ForwardRunConfig</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.run_config.ForwardRunConfig" title="hybrax.train.run_config.ForwardRunConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ForwardRunConfig</span></code></a></p></td>
 <td><p>Top-level config for <code class="docutils literal notranslate"><span class="pre">forward</span></code>: the models to evaluate, an optional</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.run_config.HoldoutSet" title="hybrax.train.run_config.HoldoutSet"><code class="xref py py-obj docutils literal notranslate"><span class="pre">HoldoutSet</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.run_config.HoldoutSet" title="hybrax.train.run_config.HoldoutSet"><code class="xref py py-obj docutils literal notranslate"><span class="pre">HoldoutSet</span></code></a></p></td>
 <td><p>One LOO fold.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.run_config.LoadedRunConfig" title="hybrax.train.run_config.LoadedRunConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LoadedRunConfig</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.run_config.LoadedRunConfig" title="hybrax.train.run_config.LoadedRunConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LoadedRunConfig</span></code></a></p></td>
 <td><p>A validated <a class="reference internal" href="#hybrax.train.run_config.RunConfig" title="hybrax.train.run_config.RunConfig"><code class="xref py py-class docutils literal notranslate"><span class="pre">RunConfig</span></code></a> plus its loaded <code class="docutils literal notranslate"><span class="pre">custom.py</span></code> (if any).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.run_config.LoggingConfig" title="hybrax.train.run_config.LoggingConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LoggingConfig</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.run_config.LoggingConfig" title="hybrax.train.run_config.LoggingConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LoggingConfig</span></code></a></p></td>
 <td><p>Console output formatting for <code class="docutils literal notranslate"><span class="pre">train</span></code> and <code class="docutils literal notranslate"><span class="pre">loo</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.run_config.LooConfig" title="hybrax.train.run_config.LooConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LooConfig</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.run_config.LooConfig" title="hybrax.train.run_config.LooConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LooConfig</span></code></a></p></td>
 <td><p>Leave-one/some-process-out cross-validation settings.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.run_config.ModelRef" title="hybrax.train.run_config.ModelRef"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ModelRef</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.run_config.ModelRef" title="hybrax.train.run_config.ModelRef"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ModelRef</span></code></a></p></td>
 <td><p>One <code class="docutils literal notranslate"><span class="pre">models</span></code> entry: a self-contained run/checkpoint dir. <code class="docutils literal notranslate"><span class="pre">name</span></code> defaults</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.run_config.NoiseStd" title="hybrax.train.run_config.NoiseStd"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NoiseStd</span></code></a></p></td>
+<td><p>Standard deviation of the Gaussian noise on each modeled state.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.run_config.OutputConfig" title="hybrax.train.run_config.OutputConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">OutputConfig</span></code></a></p></td>
 <td><p>Where a <code class="docutils literal notranslate"><span class="pre">train</span></code>/<code class="docutils literal notranslate"><span class="pre">loo</span></code> run writes its output, and what it exports.</p></td>
@@ -474,6 +497,9 @@ its fields.</p>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#hybrax.train.run_config.TrainConfig" title="hybrax.train.run_config.TrainConfig"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TrainConfig</span></code></a></p></td>
 <td><p>Optimizer and batching settings for one training run.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#hybrax.train.run_config.WindowFractionRange" title="hybrax.train.run_config.WindowFractionRange"><code class="xref py py-obj docutils literal notranslate"><span class="pre">WindowFractionRange</span></code></a></p></td>
+<td><p>A range of augmentation window fractions, drawn uniformly per child.</p></td>
 </tr>
 </tbody>
 </table>
@@ -528,35 +554,117 @@ its fields.</p>
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">hybrax.train.run_config.</span></span><span class="sig-name descname"><span class="pre">AugmentationConfig</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">/</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">**data</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/run_config.html#AugmentationConfig"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.run_config.AugmentationConfig" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <a class="reference internal" href="#hybrax.train.run_config.ConfigBase" title="hybrax.train.run_config.ConfigBase"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ConfigBase</span></code></a></p>
 <p>Synthetic sibling-process generation for <code class="docutils literal notranslate"><span class="pre">prepare.augmentation</span></code>.</p>
-<p>Generates <code class="docutils literal notranslate"><span class="pre">n_children_per_process</span></code> synthetic children per real
-(parent) process. <code class="docutils literal notranslate"><span class="pre">seed</span></code> seeds the augmentation RNG independently of
-<code class="docutils literal notranslate"><span class="pre">train.seed</span></code>. <code class="docutils literal notranslate"><span class="pre">n_time_points</span></code> (&gt;= 2) is how many points each child
-is resampled onto, from the parent’s fitted spline.
+<p><code class="docutils literal notranslate"><span class="pre">children</span></code> says which synthetic children to generate from each real
+(parent) process, as a list of <a class="reference internal" href="#hybrax.train.run_config.ChildGroup" title="hybrax.train.run_config.ChildGroup"><code class="xref py py-class docutils literal notranslate"><span class="pre">ChildGroup</span></code></a>. A plain list applies
+to every parent. A dict gives parents their own lists by name, and its
+<code class="docutils literal notranslate"><span class="pre">&quot;*&quot;</span></code> entry applies to every parent it does not name:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="s2">"*"</span><span class="p">:</span> <span class="p">[{</span><span class="s2">"n"</span><span class="p">:</span> <span class="mi">10</span><span class="p">,</span> <span class="s2">"window_fraction"</span><span class="p">:</span> <span class="mf">0.2</span><span class="p">},</span> <span class="p">{</span><span class="s2">"n"</span><span class="p">:</span> <span class="mi">5</span><span class="p">}],</span>
+ <span class="s2">"short_run"</span><span class="p">:</span> <span class="p">[{</span><span class="s2">"n"</span><span class="p">:</span> <span class="mi">15</span><span class="p">}]}</span>
+</pre></div>
+</div>
+<p>A named parent uses only its own list. An empty list, or a missing
+<code class="docutils literal notranslate"><span class="pre">&quot;*&quot;</span></code>, leaves the parents concerned without children. Names are those
+after <code class="docutils literal notranslate"><span class="pre">prepare.process_rename_map</span></code> and <code class="docutils literal notranslate"><span class="pre">transform_process_collection</span></code>;
+one that matches no parent is an error. Children are numbered through
+their parent’s groups in order. <code class="docutils literal notranslate"><span class="pre">seed</span></code> seeds the augmentation RNG
+independently of <code class="docutils literal notranslate"><span class="pre">train.seed</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">points</span></code> (default <code class="docutils literal notranslate"><span class="pre">&quot;spline&quot;</span></code>) chooses where a child’s state values
+come from. <code class="docutils literal notranslate"><span class="pre">&quot;spline&quot;</span></code> resamples the parent’s fitted splines onto
+<code class="docutils literal notranslate"><span class="pre">n_time_points</span></code> (&gt;= 2, required) new, randomly jittered points.
 <code class="docutils literal notranslate"><span class="pre">min_spacing_fraction</span></code> (default 0.1, in <code class="docutils literal notranslate"><span class="pre">(0,</span> <span class="pre">1]</span></code>) sets a floor on
-the spacing between consecutive points in that resampled grid, as a
-fraction of the uniform spacing; the remaining duration is distributed
-as random jitter between the interior points, and <code class="docutils literal notranslate"><span class="pre">1.0</span></code> forces
-exactly uniform spacing. <code class="code docutils literal notranslate"><span class="pre">noise_std</span></code> (required, non-empty) maps each
-modeled state name to the standard deviation of the Gaussian noise
-added to its resampled trajectory. Every name must be a modeled (not
-controlled) state with a fitted spline. Only named states receive
-noise; other modeled states with fitted splines are resampled without
-noise, and all remaining states are copied unchanged.
-<code class="docutils literal notranslate"><span class="pre">initial_value_source</span></code> (default <code class="docutils literal notranslate"><span class="pre">&quot;measured&quot;</span></code>) decides how each
-noised state’s value at the process start is set: <code class="code docutils literal notranslate"><span class="pre">&quot;measured&quot;</span></code> pins it
-to the parent’s actual measurement there (raising if there is none),
-<code class="code docutils literal notranslate"><span class="pre">&quot;spline&quot;</span></code> pins it to the parent’s fitted spline value there, and
-<code class="code docutils literal notranslate"><span class="pre">&quot;augmented&quot;</span></code> leaves it noised like every other point; it can be one
-value applied to every state in <code class="code docutils literal notranslate"><span class="pre">noise_std</span></code>, or a per-state dict whose
-keys must exactly match <code class="code docutils literal notranslate"><span class="pre">noise_std</span></code>’s.</p>
+the spacing between consecutive points in that grid, as a fraction of the
+uniform spacing; the remaining duration is distributed as random jitter
+between the interior points, and <code class="docutils literal notranslate"><span class="pre">1.0</span></code> forces exactly uniform spacing.
+<code class="docutils literal notranslate"><span class="pre">&quot;measurements&quot;</span></code> keeps the parent’s real measurement times instead and
+must leave <code class="docutils literal notranslate"><span class="pre">n_time_points</span></code> unset.</p>
+<p>A group’s <code class="docutils literal notranslate"><span class="pre">window_fraction</span></code> below <code class="docutils literal notranslate"><span class="pre">1.0</span></code> makes its children cover only
+a window of their parent’s run. Such a child is cut from the parent with
+<code class="xref py py-func docutils literal notranslate"><span class="pre">hybrax.format.crop_process()</span></code>, so it keeps absolute time and starts
+from the parent’s state at the window start. With
+<code class="docutils literal notranslate"><span class="pre">points=&quot;spline&quot;</span></code>, the window start is drawn uniformly so that the
+window lies inside the parent’s time axis. With
+<code class="docutils literal notranslate"><span class="pre">points=&quot;measurements&quot;</span></code>, it is drawn uniformly from the parent’s
+measurement times at which every noised state is measured, up
+to the first one whose window reaches the last measurement. The window
+then keeps the parent’s measurement times inside it, or reaches to the
+next one if it would otherwise contain no measurement after its start.</p>
+<p><code class="docutils literal notranslate"><span class="pre">noise_std</span></code> (required) sets the noise on each modeled state; see
+<a class="reference internal" href="#hybrax.train.run_config.NoiseStd" title="hybrax.train.run_config.NoiseStd"><code class="xref py py-class docutils literal notranslate"><span class="pre">NoiseStd</span></code></a>. It must cover every modeled state, by name or with
+<code class="docutils literal notranslate"><span class="pre">&quot;*&quot;</span></code>, in at least one of its two mappings, so that no state is left
+without noise by accident. A state whose levels are 0 is not noised: it is
+resampled or cut like the others, without noise.</p>
+<p>A child needs a value for every modeled state at its start. With
+<code class="docutils literal notranslate"><span class="pre">points=&quot;spline&quot;</span></code>, a noised state needs a fitted spline, and so does
+every modeled state of a parent with window children. With
+<code class="docutils literal notranslate"><span class="pre">points=&quot;measurements&quot;</span></code>, a state needs one only if it is not measured at
+every time where a child can start. Constant states (a <code class="docutils literal notranslate"><span class="pre">StaticVariable</span></code>)
+are copied unchanged and cannot be noised.</p>
+<p><code class="docutils literal notranslate"><span class="pre">add_noise_to_initial_state</span></code> (default <code class="docutils literal notranslate"><span class="pre">True</span></code>) decides whether a noised
+state’s value at the child’s start is noised too, like every other point.
+<code class="docutils literal notranslate"><span class="pre">False</span></code> keeps the value <code class="docutils literal notranslate"><span class="pre">points</span></code> gives it there: the parent’s spline
+value, or its measurement with <code class="docutils literal notranslate"><span class="pre">points=&quot;measurements&quot;</span></code>.
+It is one bool for every noised state, or a dict that covers each of them
+by name or with <code class="docutils literal notranslate"><span class="pre">&quot;*&quot;</span></code>.</p>
+<p>The states are only known once the data is loaded, so prepare checks the
+state names in these settings, not the config.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>data</strong> (<em>Any</em>)</p>
 </dd>
 </dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="hybrax.train.run_config.AugmentationConfig.adds_noise_to_initial_state">
+<span class="sig-name descname"><span class="pre">adds_noise_to_initial_state</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">state_name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/run_config.html#AugmentationConfig.adds_noise_to_initial_state"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.run_config.AugmentationConfig.adds_noise_to_initial_state" title="Link to this definition">¶</a></dt>
+<dd><p>Whether a noised state’s value at a child’s start is noised too.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>state_name</strong> (<em>str</em>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>bool</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="hybrax.train.run_config.AugmentationConfig.child_window_fractions">
+<span class="sig-name descname"><span class="pre">child_window_fractions</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">parent_name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/run_config.html#AugmentationConfig.child_window_fractions"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.run_config.AugmentationConfig.child_window_fractions" title="Link to this definition">¶</a></dt>
+<dd><p>Return the <code class="docutils literal notranslate"><span class="pre">window_fraction</span></code> of each child of <code class="docutils literal notranslate"><span class="pre">parent_name</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>parent_name</strong> (<em>str</em>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>list[<a class="reference internal" href="#hybrax.train.run_config.WindowFractionSpec" title="hybrax.train.run_config.WindowFractionSpec">WindowFractionSpec</a>]</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="hybrax.train.run_config.AugmentationConfig.windows_active">
+<span class="sig-name descname"><span class="pre">windows_active</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">parent_name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/run_config.html#AugmentationConfig.windows_active"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.run_config.AugmentationConfig.windows_active" title="Link to this definition">¶</a></dt>
+<dd><p>Whether any child of <code class="docutils literal notranslate"><span class="pre">parent_name</span></code> can differ from a full-run
+spline resample.</p>
+<p>True for <code class="docutils literal notranslate"><span class="pre">points=&quot;measurements&quot;</span></code> or any <code class="docutils literal notranslate"><span class="pre">window_fraction</span></code> other
+than the fixed default <code class="docutils literal notranslate"><span class="pre">1.0</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>parent_name</strong> (<em>str</em>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>bool</p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py attribute">
-<dt class="sig sig-object py" id="hybrax.train.run_config.AugmentationConfig.initial_value_source">
-<span class="sig-name descname"><span class="pre">initial_value_source</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="#hybrax.train.run_config.InitialValueSource" title="hybrax.train.run_config.InitialValueSource"><span class="pre">InitialValueSource</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference internal" href="#hybrax.train.run_config.InitialValueSource" title="hybrax.train.run_config.InitialValueSource"><span class="pre">InitialValueSource</span></a><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'measured'</span></span><a class="headerlink" href="#hybrax.train.run_config.AugmentationConfig.initial_value_source" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="hybrax.train.run_config.AugmentationConfig.add_noise_to_initial_state">
+<span class="sig-name descname"><span class="pre">add_noise_to_initial_state</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">bool</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">bool</span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">True</span></span><a class="headerlink" href="#hybrax.train.run_config.AugmentationConfig.add_noise_to_initial_state" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="hybrax.train.run_config.AugmentationConfig.children">
+<span class="sig-name descname"><span class="pre">children</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="#hybrax.train.run_config.ChildGroups" title="hybrax.train.run_config.ChildGroups"><span class="pre">ChildGroups</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference internal" href="#hybrax.train.run_config.ChildGroups" title="hybrax.train.run_config.ChildGroups"><span class="pre">ChildGroups</span></a><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#hybrax.train.run_config.AugmentationConfig.children" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute">
@@ -565,18 +673,18 @@ keys must exactly match <code class="code docutils literal notranslate"><span cl
 <dd></dd></dl>
 
 <dl class="py attribute">
-<dt class="sig sig-object py" id="hybrax.train.run_config.AugmentationConfig.n_children_per_process">
-<span class="sig-name descname"><span class="pre">n_children_per_process</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#hybrax.train.run_config.AugmentationConfig.n_children_per_process" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
-
-<dl class="py attribute">
 <dt class="sig sig-object py" id="hybrax.train.run_config.AugmentationConfig.n_time_points">
-<span class="sig-name descname"><span class="pre">n_time_points</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#hybrax.train.run_config.AugmentationConfig.n_time_points" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">n_time_points</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#hybrax.train.run_config.AugmentationConfig.n_time_points" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="hybrax.train.run_config.AugmentationConfig.noise_std">
-<span class="sig-name descname"><span class="pre">noise_std</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">float</span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#hybrax.train.run_config.AugmentationConfig.noise_std" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">noise_std</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="#hybrax.train.run_config.NoiseStd" title="hybrax.train.run_config.NoiseStd"><span class="pre">NoiseStd</span></a></span><a class="headerlink" href="#hybrax.train.run_config.AugmentationConfig.noise_std" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="hybrax.train.run_config.AugmentationConfig.points">
+<span class="sig-name descname"><span class="pre">points</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="#hybrax.train.run_config.AugmentationPoints" title="hybrax.train.run_config.AugmentationPoints"><span class="pre">AugmentationPoints</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'spline'</span></span><a class="headerlink" href="#hybrax.train.run_config.AugmentationConfig.points" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute">
@@ -637,6 +745,32 @@ clock, so set <code class="code docutils literal notranslate"><span class="pre">
 <dl class="py attribute">
 <dt class="sig sig-object py" id="hybrax.train.run_config.CheckpointConfig.select_by">
 <span class="sig-name descname"><span class="pre">select_by</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'holdout_loss'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'train_loss'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'epoch_mean_loss'</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#hybrax.train.run_config.CheckpointConfig.select_by" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="hybrax.train.run_config.ChildGroup">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">hybrax.train.run_config.</span></span><span class="sig-name descname"><span class="pre">ChildGroup</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">/</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">**data</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/run_config.html#ChildGroup"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.run_config.ChildGroup" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <a class="reference internal" href="#hybrax.train.run_config.ConfigBase" title="hybrax.train.run_config.ConfigBase"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ConfigBase</span></code></a></p>
+<p><code class="docutils literal notranslate"><span class="pre">n</span></code> augmented children of one parent that share a window length.</p>
+<p><code class="docutils literal notranslate"><span class="pre">window_fraction</span></code> (default <code class="docutils literal notranslate"><span class="pre">1.0</span></code>, the whole run) is the part of the
+parent’s run each child covers, as a fraction of its duration: a float in
+<code class="docutils literal notranslate"><span class="pre">(0,</span> <span class="pre">1]</span></code>, or a <code class="docutils literal notranslate"><span class="pre">{min,</span> <span class="pre">max}</span></code> range that each child draws its own
+fraction from. See <a class="reference internal" href="#hybrax.train.run_config.AugmentationConfig" title="hybrax.train.run_config.AugmentationConfig"><code class="xref py py-class docutils literal notranslate"><span class="pre">AugmentationConfig</span></code></a> for how windows are placed.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>data</strong> (<em>Any</em>)</p>
+</dd>
+</dl>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="hybrax.train.run_config.ChildGroup.n">
+<span class="sig-name descname"><span class="pre">n</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#hybrax.train.run_config.ChildGroup.n" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="hybrax.train.run_config.ChildGroup.window_fraction">
+<span class="sig-name descname"><span class="pre">window_fraction</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="#hybrax.train.run_config.WindowFractionSpec" title="hybrax.train.run_config.WindowFractionSpec"><span class="pre">WindowFractionSpec</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1.0</span></span><a class="headerlink" href="#hybrax.train.run_config.ChildGroup.window_fraction" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 </dd></dl>
@@ -978,6 +1112,62 @@ checkpoint) or <code class="docutils literal notranslate"><span class="pre">&quo
 </dd></dl>
 
 <dl class="py class">
+<dt class="sig sig-object py" id="hybrax.train.run_config.NoiseStd">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">hybrax.train.run_config.</span></span><span class="sig-name descname"><span class="pre">NoiseStd</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">/</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">**data</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/run_config.html#NoiseStd"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.run_config.NoiseStd" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <a class="reference internal" href="#hybrax.train.run_config.ConfigBase" title="hybrax.train.run_config.ConfigBase"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ConfigBase</span></code></a></p>
+<p>Standard deviation of the Gaussian noise on each modeled state.</p>
+<p><code class="docutils literal notranslate"><span class="pre">multiplicative</span></code> is relative to the value (<code class="docutils literal notranslate"><span class="pre">0.05</span></code> is 5% of it),
+<code class="docutils literal notranslate"><span class="pre">additive</span></code> is absolute, in the state’s units. Each maps state names to
+levels, where <code class="docutils literal notranslate"><span class="pre">&quot;*&quot;</span></code> stands for every modeled state the mapping does not
+name; a plain number is short for <code class="docutils literal notranslate"><span class="pre">{&quot;*&quot;:</span> <span class="pre">number}</span></code>. A state’s noise has
+the standard deviation <code class="docutils literal notranslate"><span class="pre">sqrt((multiplicative</span> <span class="pre">*</span> <span class="pre">value)**2</span> <span class="pre">+</span> <span class="pre">additive**2)</span></code>,
+with 0 for a level that does not cover it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>data</strong> (<em>Any</em>)</p>
+</dd>
+</dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="hybrax.train.run_config.NoiseStd.is_noised">
+<span class="sig-name descname"><span class="pre">is_noised</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">state_name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/run_config.html#NoiseStd.is_noised"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.run_config.NoiseStd.is_noised" title="Link to this definition">¶</a></dt>
+<dd><p>Whether a state gets any noise; one with only 0 levels does not.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>state_name</strong> (<em>str</em>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>bool</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="hybrax.train.run_config.NoiseStd.levels">
+<span class="sig-name descname"><span class="pre">levels</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">state_name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/run_config.html#NoiseStd.levels"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.run_config.NoiseStd.levels" title="Link to this definition">¶</a></dt>
+<dd><p>Return the <code class="docutils literal notranslate"><span class="pre">(multiplicative,</span> <span class="pre">additive)</span></code> levels of a state.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>state_name</strong> (<em>str</em>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>tuple[float, float]</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="hybrax.train.run_config.NoiseStd.additive">
+<span class="sig-name descname"><span class="pre">additive</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference internal" href="#hybrax.train.run_config.NoiseLevel" title="hybrax.train.run_config.NoiseLevel"><span class="pre">NoiseLevel</span></a><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#hybrax.train.run_config.NoiseStd.additive" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="hybrax.train.run_config.NoiseStd.multiplicative">
+<span class="sig-name descname"><span class="pre">multiplicative</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference internal" href="#hybrax.train.run_config.NoiseLevel" title="hybrax.train.run_config.NoiseLevel"><span class="pre">NoiseLevel</span></a><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#hybrax.train.run_config.NoiseStd.multiplicative" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
 <dt class="sig sig-object py" id="hybrax.train.run_config.OutputConfig">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">hybrax.train.run_config.</span></span><span class="sig-name descname"><span class="pre">OutputConfig</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">/</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">**data</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/run_config.html#OutputConfig"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.run_config.OutputConfig" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <a class="reference internal" href="#hybrax.train.run_config.ConfigBase" title="hybrax.train.run_config.ConfigBase"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ConfigBase</span></code></a></p>
@@ -1067,9 +1257,9 @@ process name to its own required list. <code class="docutils literal notranslate
 controls into the same inflow/outflow/process-variable layout; disable
 it to allow processes with heterogeneous control layouts in the same
 prepare run. <code class="docutils literal notranslate"><span class="pre">process_rename_map</span></code> (default empty) renames processes
-by key, applied by the default <code class="docutils literal notranslate"><span class="pre">transform_process_collection</span></code> hook —
-a custom hook of that name in <code class="docutils literal notranslate"><span class="pre">custom.py</span></code> overrides this default
-entirely. <code class="docutils literal notranslate"><span class="pre">diagnostics</span></code> (default <code class="docutils literal notranslate"><span class="pre">True</span></code>) emits per-process control
+by key; prepare applies it before the <code class="docutils literal notranslate"><span class="pre">transform_process_collection</span></code>
+hook, whether that hook is the default or defined in <code class="docutils literal notranslate"><span class="pre">custom.py</span></code>.
+<code class="docutils literal notranslate"><span class="pre">diagnostics</span></code> (default <code class="docutils literal notranslate"><span class="pre">True</span></code>) emits per-process control
 diagnostic plots (raw data vs. the stored control spline) into
 <code class="docutils literal notranslate"><span class="pre">&lt;output-dir&gt;/prepare_diagnostics/</span></code> at the end of prepare.</p>
 <dl class="field-list simple">
@@ -1345,6 +1535,30 @@ times the process volume scale. Both are independent of solver tolerances.</p>
 
 </dd></dl>
 
+<dl class="py class">
+<dt class="sig sig-object py" id="hybrax.train.run_config.WindowFractionRange">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">hybrax.train.run_config.</span></span><span class="sig-name descname"><span class="pre">WindowFractionRange</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">/</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">**data</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/run_config.html#WindowFractionRange"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.run_config.WindowFractionRange" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <a class="reference internal" href="#hybrax.train.run_config.ConfigBase" title="hybrax.train.run_config.ConfigBase"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ConfigBase</span></code></a></p>
+<p>A range of augmentation window fractions, drawn uniformly per child.</p>
+<p>Used in <code class="docutils literal notranslate"><span class="pre">ChildGroup.window_fraction</span></code>: each child gets its own fraction
+<code class="docutils literal notranslate"><span class="pre">f</span> <span class="pre">~</span> <span class="pre">Uniform[min,</span> <span class="pre">max]</span></code>, with <code class="docutils literal notranslate"><span class="pre">0</span> <span class="pre">&lt;</span> <span class="pre">min</span> <span class="pre">&lt;=</span> <span class="pre">max</span> <span class="pre">&lt;=</span> <span class="pre">1</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>data</strong> (<em>Any</em>)</p>
+</dd>
+</dl>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="hybrax.train.run_config.WindowFractionRange.max">
+<span class="sig-name descname"><span class="pre">max</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">float</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#hybrax.train.run_config.WindowFractionRange.max" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="hybrax.train.run_config.WindowFractionRange.min">
+<span class="sig-name descname"><span class="pre">min</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">float</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#hybrax.train.run_config.WindowFractionRange.min" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+</dd></dl>
+
 <dl class="py function">
 <dt class="sig sig-object py" id="hybrax.train.run_config.apply_xla_threads">
 <span class="sig-prename descclassname"><span class="pre">hybrax.train.run_config.</span></span><span class="sig-name descname"><span class="pre">apply_xla_threads</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">parallel</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/train/run_config.html#apply_xla_threads"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.train.run_config.apply_xla_threads" title="Link to this definition">¶</a></dt>
@@ -1557,13 +1771,38 @@ against the member’s config, as for a plain run with that seed.</p>
 </dd></dl>
 
 <dl class="py data">
-<dt class="sig sig-object py" id="hybrax.train.run_config.InitialValueSource">
-<span class="sig-prename descclassname"><span class="pre">hybrax.train.run_config.</span></span><span class="sig-name descname"><span class="pre">InitialValueSource</span></span><a class="headerlink" href="#hybrax.train.run_config.InitialValueSource" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py" id="hybrax.train.run_config.ALL_OTHERS">
+<span class="sig-prename descclassname"><span class="pre">hybrax.train.run_config.</span></span><span class="sig-name descname"><span class="pre">ALL_OTHERS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'*'</span></span><a class="headerlink" href="#hybrax.train.run_config.ALL_OTHERS" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="hybrax.train.run_config.AugmentationPoints">
+<span class="sig-prename descclassname"><span class="pre">hybrax.train.run_config.</span></span><span class="sig-name descname"><span class="pre">AugmentationPoints</span></span><a class="headerlink" href="#hybrax.train.run_config.AugmentationPoints" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="hybrax.train.run_config.ChildGroups">
+<span class="sig-prename descclassname"><span class="pre">hybrax.train.run_config.</span></span><span class="sig-name descname"><span class="pre">ChildGroups</span></span><a class="headerlink" href="#hybrax.train.run_config.ChildGroups" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="hybrax.train.run_config.NoiseLevel">
+<span class="sig-prename descclassname"><span class="pre">hybrax.train.run_config.</span></span><span class="sig-name descname"><span class="pre">NoiseLevel</span></span><a class="headerlink" href="#hybrax.train.run_config.NoiseLevel" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py data">
 <dt class="sig sig-object py" id="hybrax.train.run_config.PredictionScope">
 <span class="sig-prename descclassname"><span class="pre">hybrax.train.run_config.</span></span><span class="sig-name descname"><span class="pre">PredictionScope</span></span><a class="headerlink" href="#hybrax.train.run_config.PredictionScope" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="hybrax.train.run_config.WindowFraction">
+<span class="sig-prename descclassname"><span class="pre">hybrax.train.run_config.</span></span><span class="sig-name descname"><span class="pre">WindowFraction</span></span><a class="headerlink" href="#hybrax.train.run_config.WindowFraction" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="hybrax.train.run_config.WindowFractionSpec">
+<span class="sig-prename descclassname"><span class="pre">hybrax.train.run_config.</span></span><span class="sig-name descname"><span class="pre">WindowFractionSpec</span></span><a class="headerlink" href="#hybrax.train.run_config.WindowFractionSpec" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 </section>
@@ -1630,11 +1869,15 @@ against the member’s config, as for a plain run with that seed.</p>
 <li><a class="reference internal" href="#functions">Functions</a></li>
 <li><a class="reference internal" href="#module-contents">Module Contents</a><ul>
 <li><a class="reference internal" href="#hybrax.train.run_config.AugmentationConfig"><code class="docutils literal notranslate"><span class="pre">AugmentationConfig</span></code></a><ul>
-<li><a class="reference internal" href="#hybrax.train.run_config.AugmentationConfig.initial_value_source"><code class="docutils literal notranslate"><span class="pre">AugmentationConfig.initial_value_source</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.run_config.AugmentationConfig.adds_noise_to_initial_state"><code class="docutils literal notranslate"><span class="pre">AugmentationConfig.adds_noise_to_initial_state()</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.run_config.AugmentationConfig.child_window_fractions"><code class="docutils literal notranslate"><span class="pre">AugmentationConfig.child_window_fractions()</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.run_config.AugmentationConfig.windows_active"><code class="docutils literal notranslate"><span class="pre">AugmentationConfig.windows_active()</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.run_config.AugmentationConfig.add_noise_to_initial_state"><code class="docutils literal notranslate"><span class="pre">AugmentationConfig.add_noise_to_initial_state</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.run_config.AugmentationConfig.children"><code class="docutils literal notranslate"><span class="pre">AugmentationConfig.children</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.run_config.AugmentationConfig.min_spacing_fraction"><code class="docutils literal notranslate"><span class="pre">AugmentationConfig.min_spacing_fraction</span></code></a></li>
-<li><a class="reference internal" href="#hybrax.train.run_config.AugmentationConfig.n_children_per_process"><code class="docutils literal notranslate"><span class="pre">AugmentationConfig.n_children_per_process</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.run_config.AugmentationConfig.n_time_points"><code class="docutils literal notranslate"><span class="pre">AugmentationConfig.n_time_points</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.run_config.AugmentationConfig.noise_std"><code class="docutils literal notranslate"><span class="pre">AugmentationConfig.noise_std</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.run_config.AugmentationConfig.points"><code class="docutils literal notranslate"><span class="pre">AugmentationConfig.points</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.run_config.AugmentationConfig.seed"><code class="docutils literal notranslate"><span class="pre">AugmentationConfig.seed</span></code></a></li>
 </ul>
 </li>
@@ -1643,6 +1886,11 @@ against the member’s config, as for a plain run with that seed.</p>
 <li><a class="reference internal" href="#hybrax.train.run_config.CheckpointConfig.every"><code class="docutils literal notranslate"><span class="pre">CheckpointConfig.every</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.run_config.CheckpointConfig.keep_best"><code class="docutils literal notranslate"><span class="pre">CheckpointConfig.keep_best</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.run_config.CheckpointConfig.select_by"><code class="docutils literal notranslate"><span class="pre">CheckpointConfig.select_by</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#hybrax.train.run_config.ChildGroup"><code class="docutils literal notranslate"><span class="pre">ChildGroup</span></code></a><ul>
+<li><a class="reference internal" href="#hybrax.train.run_config.ChildGroup.n"><code class="docutils literal notranslate"><span class="pre">ChildGroup.n</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.run_config.ChildGroup.window_fraction"><code class="docutils literal notranslate"><span class="pre">ChildGroup.window_fraction</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#hybrax.train.run_config.ConfigBase"><code class="docutils literal notranslate"><span class="pre">ConfigBase</span></code></a><ul>
@@ -1703,6 +1951,13 @@ against the member’s config, as for a plain run with that seed.</p>
 <li><a class="reference internal" href="#hybrax.train.run_config.ModelRef.path"><code class="docutils literal notranslate"><span class="pre">ModelRef.path</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#hybrax.train.run_config.NoiseStd"><code class="docutils literal notranslate"><span class="pre">NoiseStd</span></code></a><ul>
+<li><a class="reference internal" href="#hybrax.train.run_config.NoiseStd.is_noised"><code class="docutils literal notranslate"><span class="pre">NoiseStd.is_noised()</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.run_config.NoiseStd.levels"><code class="docutils literal notranslate"><span class="pre">NoiseStd.levels()</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.run_config.NoiseStd.additive"><code class="docutils literal notranslate"><span class="pre">NoiseStd.additive</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.run_config.NoiseStd.multiplicative"><code class="docutils literal notranslate"><span class="pre">NoiseStd.multiplicative</span></code></a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#hybrax.train.run_config.OutputConfig"><code class="docutils literal notranslate"><span class="pre">OutputConfig</span></code></a><ul>
 <li><a class="reference internal" href="#hybrax.train.run_config.OutputConfig.dir"><code class="docutils literal notranslate"><span class="pre">OutputConfig.dir</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.run_config.OutputConfig.predictions"><code class="docutils literal notranslate"><span class="pre">OutputConfig.predictions</span></code></a></li>
@@ -1760,6 +2015,11 @@ against the member’s config, as for a plain run with that seed.</p>
 <li><a class="reference internal" href="#hybrax.train.run_config.TrainConfig.shuffle"><code class="docutils literal notranslate"><span class="pre">TrainConfig.shuffle</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#hybrax.train.run_config.WindowFractionRange"><code class="docutils literal notranslate"><span class="pre">WindowFractionRange</span></code></a><ul>
+<li><a class="reference internal" href="#hybrax.train.run_config.WindowFractionRange.max"><code class="docutils literal notranslate"><span class="pre">WindowFractionRange.max</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.run_config.WindowFractionRange.min"><code class="docutils literal notranslate"><span class="pre">WindowFractionRange.min</span></code></a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#hybrax.train.run_config.apply_xla_threads"><code class="docutils literal notranslate"><span class="pre">apply_xla_threads()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.run_config.load_forward_config"><code class="docutils literal notranslate"><span class="pre">load_forward_config()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.run_config.load_loo_config"><code class="docutils literal notranslate"><span class="pre">load_loo_config()</span></code></a></li>
@@ -1771,8 +2031,13 @@ against the member’s config, as for a plain run with that seed.</p>
 <li><a class="reference internal" href="#hybrax.train.run_config.run_seeds"><code class="docutils literal notranslate"><span class="pre">run_seeds()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.run_config.seed_dir"><code class="docutils literal notranslate"><span class="pre">seed_dir()</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.run_config.sweep_member"><code class="docutils literal notranslate"><span class="pre">sweep_member()</span></code></a></li>
-<li><a class="reference internal" href="#hybrax.train.run_config.InitialValueSource"><code class="docutils literal notranslate"><span class="pre">InitialValueSource</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.run_config.ALL_OTHERS"><code class="docutils literal notranslate"><span class="pre">ALL_OTHERS</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.run_config.AugmentationPoints"><code class="docutils literal notranslate"><span class="pre">AugmentationPoints</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.run_config.ChildGroups"><code class="docutils literal notranslate"><span class="pre">ChildGroups</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.run_config.NoiseLevel"><code class="docutils literal notranslate"><span class="pre">NoiseLevel</span></code></a></li>
 <li><a class="reference internal" href="#hybrax.train.run_config.PredictionScope"><code class="docutils literal notranslate"><span class="pre">PredictionScope</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.run_config.WindowFraction"><code class="docutils literal notranslate"><span class="pre">WindowFraction</span></code></a></li>
+<li><a class="reference internal" href="#hybrax.train.run_config.WindowFractionSpec"><code class="docutils literal notranslate"><span class="pre">WindowFractionSpec</span></code></a></li>
 </ul>
 </li>
 </ul>
