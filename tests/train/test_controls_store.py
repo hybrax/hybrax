@@ -35,10 +35,76 @@ from hybrax.train.controls_store import (
     BATCH_ROW_FIELDS,
     BatchControls,
     ControlsStore,
+    _eval_linear_columns,
 )
 from hybrax.train.prepare import prepare_artifact
 from hybrax.train.run_config import load_prepare_config
 from hybrax.train.trainer import _BatchIndexedControls
+
+
+@pytest.mark.parametrize("dtype", [jnp.float32, jnp.float64])
+def test_multi_knot_right_linear_controls_match_interp_and_gradients(dtype):
+    # Duplicate knot and a padded tail (repeated last knot) as in prepared stores.
+    grid = jnp.asarray([0.0, 1.0, 1.0, 2.5, 4.0, 4.0, 4.0], dtype=dtype)
+    values = jnp.asarray(
+        [
+            [1.0, -2.0],
+            [3.0, 4.0],
+            [5.0, 0.0],
+            [2.0, 2.0],
+            [-1.0, 6.0],
+            [-1.0, 6.0],
+            [-1.0, 6.0],
+        ],
+        dtype=dtype,
+    )
+    slopes = jnp.arange(12, dtype=dtype).reshape(6, 2)
+    ts = jnp.asarray([-1.0, 0.0, 0.5, 1.0, 1.7, 2.5, 3.9, 4.0, 5.0], dtype=dtype)
+
+    def reference(t, x, y):
+        return jax.vmap(
+            lambda column: jnp.interp(t, x, column, left=column[0], right=column[-1]),
+            in_axes=1,
+            out_axes=1,
+        )(y)
+
+    def actual(t, x, y):
+        return _eval_linear_columns(t, x, y, slopes, "right")[0]
+
+    np.testing.assert_array_equal(
+        jax.jit(actual)(ts, grid, values), jax.jit(reference)(ts, grid, values)
+    )
+    # Not compared with jnp.interp, which returns NaN here since JAX 0.12.1.
+    nan_time = jnp.asarray([jnp.nan], dtype=dtype)
+    np.testing.assert_array_equal(jax.jit(actual)(nan_time, grid, values), values[-1:])
+    for arg in (0, 2):
+        actual_grad = jax.jit(jax.grad(lambda *args: jnp.sum(actual(*args)), arg))(
+            ts, grid, values
+        )
+        expected_grad = jax.jit(jax.grad(lambda *args: jnp.sum(reference(*args)), arg))(
+            ts, grid, values
+        )
+        if arg == 2:
+            # JAX versions differ in which copy of the padded last knot gets the
+            # gradient; only the sum over the copies matters.
+            actual_grad, expected_grad = (
+                jnp.concatenate([g[:4], g[4:].sum(axis=0, keepdims=True)])
+                for g in (actual_grad, expected_grad)
+            )
+        np.testing.assert_array_equal(actual_grad, expected_grad)
+    # The same tables held as tuples of columns, as in a one-process solve.
+    columns = tuple(values.T), tuple(slopes.T)
+    for dense, split in zip(
+        jax.jit(lambda: _eval_linear_columns(ts, grid, values, slopes, "right"))(),
+        jax.jit(lambda: _eval_linear_columns(ts, grid, *columns, "right"))(),
+        strict=True,
+    ):
+        np.testing.assert_array_equal(split, dense)
+    _, rates = _eval_linear_columns(ts, grid, values, slopes, "right")
+    expected_rates = slopes[
+        jnp.clip(jnp.searchsorted(grid, ts, side="right") - 1, 0, 5)
+    ]
+    np.testing.assert_array_equal(rates, expected_rates)
 
 
 def _prepare_from_collection(

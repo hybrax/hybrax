@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 
 import diffrax
 import equinox as eqx
+import jax
 import jax.numpy as jnp
 
 from .constants import (
@@ -13,10 +15,41 @@ from .constants import (
     DEFAULT_FLOW_INTEGRAL_VOLUME_FRACTION,
     INITIAL_STEP_FRACTION,
 )
-from .controls_store import BatchControls
+from .controls_store import BATCH_ROW_FIELDS, BatchControls
 from .model_api import Scaler
 from .trainer import clamp_padded_time_rows
 from .training_data import TrainingDataStore
+
+
+@eqx.filter_jit
+def _gather_preflight_inputs(
+    controls: BatchControls,
+    index: jax.Array,
+    measured_times: jax.Array,
+    measured_lengths: jax.Array,
+    initial_states: jax.Array,
+    volume_index: int,
+    jump_times: jax.Array | None,
+):
+    row_controls = replace(
+        controls,
+        **{name: getattr(controls, name)[index][None] for name in BATCH_ROW_FIELDS},
+    )
+    last_index = measured_lengths[index] - 1
+    times = clamp_padded_time_rows(
+        measured_times[index][None], measured_lengths[index][None]
+    )[0]
+    # Padded slots hold +inf, which the controller never steps to.
+    jump_ts = None if jump_times is None else jump_times[index]
+    return (
+        row_controls,
+        times,
+        last_index,
+        initial_states[index, volume_index],
+        jump_ts,
+        times[0],
+        times[last_index],
+    )
 
 
 # It would be intuitive to also run this check during prepare, but prepared data
@@ -137,31 +170,32 @@ def check_continuous_flow_integration(
     rhs = store.rhs_ode
     volume_index = len(rhs.name_modeled_RMCs) + len(rhs.name_modeled_PVs)
     process_indices = {name: i for i, name in enumerate(store.process_order)}
+    all_controls = controls_store._gather_batch_rows(slice(None))
+    include_jumps = use_jump_ts and controls_store.jump_ts.shape[1] > 0
     for process_name in process_names:
         index = process_indices[process_name]
-        last_index = store.n_measured[index] - 1
-        t0, t1 = store.t_measured[index, 0], store.t_measured[index, last_index]
-        if bool(t0 == t1):
-            continue
-        times = clamp_padded_time_rows(
-            store.t_measured[index : index + 1],
-            store.n_measured[index : index + 1],
-        )[0]
         # A one-row batch avoids recompiling for per-process static names/metadata.
-        controls: BatchControls = controls_store.gather_batch(jnp.asarray([index]))
-        # Padded slots hold +inf, which the controller never steps to.
-        jump_ts = (
-            controls_store.jump_ts[index]
-            if use_jump_ts and controls_store.jump_ts.shape[1]
-            else None
+        controls, times, last_index, initial_volume, jump_ts, t0, t1 = (
+            _gather_preflight_inputs(
+                all_controls,
+                jnp.asarray(index, dtype=jnp.int32),
+                store.t_measured,
+                store.n_measured,
+                store.y0_measured,
+                volume_index,
+                controls_store.jump_ts if include_jumps else None,
+            )
         )
+        t0, t1 = jax.device_get((t0, t1))
+        if t0 == t1:
+            continue
         n_stops = int(controls_store.jump_ts_lengths[index]) if use_jump_ts else 0
         integrals, increments, volume_scale, result = _integrate_controls(
             controls,
             len(flow_names),
             times,
             last_index,
-            store.y0_measured[index, volume_index],
+            initial_volume,
             jump_ts,
             volume_scaler=volume_scaler,
             controlled_pv_scaler=controlled_pv_scaler,

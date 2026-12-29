@@ -7,6 +7,7 @@ from __future__ import annotations
 from copy import deepcopy
 from dataclasses import dataclass, replace
 
+import jax
 import numpy as np
 
 from hybrax.format.dataclasses import (
@@ -37,6 +38,24 @@ class ControlScaleEvidence:
     modeled_Inflow_Cin: np.ndarray
 
 
+def _jax_arrays(obj, seen: set[int]):
+    """Yield the JAX arrays held by nested dataclasses and containers."""
+    if id(obj) in seen:
+        return
+    seen.add(id(obj))
+    if isinstance(obj, jax.Array):
+        yield obj
+        return
+    if isinstance(obj, dict):
+        children = obj.values()
+    elif isinstance(obj, (list, tuple)):
+        children = obj
+    else:
+        children = getattr(obj, "__dict__", {}).values()
+    for child in children:
+        yield from _jax_arrays(child, seen)
+
+
 def select_parent_collection(
     collection: BioProcessCollection,
     parent_names: tuple[str, ...],
@@ -60,13 +79,14 @@ def select_parent_collection(
         metadata = dict(metadata or {})
         metadata["hybrax.train"] = filtered_hybrax_train_metadata
 
-    return deepcopy(
-        replace(
-            collection,
-            processes={name: collection.processes[name] for name in parent_names},
-            metadata=metadata,
-        )
+    selected = replace(
+        collection,
+        processes={name: collection.processes[name] for name in parent_names},
+        metadata=metadata,
     )
+    # JAX arrays are immutable, so the copy can share them. Copying them would
+    # compile one copy operation per distinct shape.
+    return deepcopy(selected, {id(a): a for a in _jax_arrays(selected, set())})
 
 
 def original_parent_processes(

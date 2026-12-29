@@ -25,7 +25,7 @@ from __future__ import annotations
 import itertools
 from collections.abc import Mapping
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -407,14 +407,66 @@ def _interp_columns(
     return jax.vmap(_interp_column, in_axes=1, out_axes=1)(values)
 
 
+def split_linear_columns(controls: BatchControls) -> BatchControls:
+    """Hold the linear tables of a one-process batch as tuples of columns.
+
+    XLA:CPU runs a compiled loop body kernel by kernel without scheduling cost
+    only while every buffer it touches is below 64 KiB. One dense control table
+    above that made each RHS gradient about 1.4x slower.
+    """
+    if controls.linear_grid.shape[1] == 2 or controls.continuity_side != "right":
+        return controls
+    split = lambda table: tuple(table[..., k] for k in range(table.shape[-1]))
+    return replace(
+        controls,
+        control_values=split(controls.control_values),
+        control_derivatives=split(controls.control_derivatives),
+    )
+
+
+def _take_rows(table: jax.Array | tuple[jax.Array, ...], indices: Any) -> jax.Array:
+    """Rows of a ``[n_grid, n_columns]`` table, dense or a tuple of its columns."""
+    if isinstance(table, tuple):
+        return jnp.stack([column[indices] for column in table], axis=-1)
+    return table[indices]
+
+
 def _eval_linear_columns(
     ts: jax.Array,
     grid: jax.Array,
-    values: jax.Array,
-    interval_slopes: jax.Array,
+    values: jax.Array | tuple[jax.Array, ...],
+    interval_slopes: jax.Array | tuple[jax.Array, ...],
     side: str,
 ) -> tuple[jax.Array, jax.Array]:
-    """Evaluate piecewise-linear values and exact per-interval slopes."""
+    """Evaluate piecewise-linear values and exact per-interval slopes.
+
+    Tables split by ``split_linear_columns`` always take the shared-search path.
+    """
+    values_dtype = jnp.result_type(*jax.tree.leaves(values))
+    same_float = ts.dtype == grid.dtype == values_dtype and grid.dtype in (
+        jnp.float32,
+        jnp.float64,
+    )
+    if isinstance(values, tuple) or (side == "right" and same_float):
+        # jnp.interp also searches with side="right", and its upper index is the
+        # slope interval's index + 1: one search serves both. jnp.interp's
+        # formula, applied to whole gathered rows instead of column by column.
+        upper = jnp.clip(jnp.searchsorted(grid, ts, side="right"), 1, grid.shape[0] - 1)
+        lower = upper - 1
+        lo, hi = _take_rows(values, lower), _take_rows(values, upper)
+        dx = (grid[upper] - grid[lower])[:, None]
+        delta = (ts - grid[lower])[:, None]
+        dx0 = jnp.abs(dx) <= np.spacing(np.finfo(grid.dtype).eps)
+        interpolated = jnp.where(
+            dx0, lo, lo + (delta / jnp.where(dx0, 1, dx)) * (hi - lo)
+        )
+        interpolated = jnp.where(
+            ts[:, None] < grid[0], _take_rows(values, 0), interpolated
+        )
+        interpolated = jnp.where(
+            ts[:, None] > grid[-1], _take_rows(values, -1), interpolated
+        )
+        return interpolated, _take_rows(interval_slopes, lower)
     indices = jnp.clip(
         jnp.searchsorted(grid, ts, side=side) - 1,
         0,
@@ -456,14 +508,16 @@ def _eval_hybrid_columns(
     continuity_side: str,
     n_controls: int,
 ) -> tuple[jax.Array, jax.Array]:
-    values = jnp.zeros((ts.shape[0], n_controls), dtype=linear_grid.dtype)
-    derivatives = jnp.zeros_like(values)
+    # spline_indices and linear_indices partition range(n_controls): concatenate
+    # both groups and reorder them with static column slices, which fuse (also
+    # under vmap) where a scatter into zeros or a column gather does not.
+    values, derivatives = [], []
     if spline_indices:
         spline_values, spline_derivatives = _eval_spline_columns(
             ts, spline_breaks, spline_coeffs, continuity_side
         )
-        values = values.at[:, spline_indices].set(spline_values)
-        derivatives = derivatives.at[:, spline_indices].set(spline_derivatives)
+        values.append(spline_values)
+        derivatives.append(spline_derivatives)
     if linear_indices:
         linear_values, linear_derivatives = _eval_linear_columns(
             ts,
@@ -472,9 +526,18 @@ def _eval_hybrid_columns(
             control_derivatives,
             continuity_side,
         )
-        values = values.at[:, linear_indices].set(linear_values)
-        derivatives = derivatives.at[:, linear_indices].set(linear_derivatives)
-    return values, derivatives
+        values.append(linear_values)
+        derivatives.append(linear_derivatives)
+    if not values:
+        empty = jnp.zeros((ts.shape[0], n_controls), dtype=linear_grid.dtype)
+        return empty, empty
+    order = np.argsort(spline_indices + linear_indices)
+    values = jnp.concatenate(values, axis=1)
+    derivatives = jnp.concatenate(derivatives, axis=1)
+    return (
+        jnp.concatenate([values[:, k : k + 1] for k in order], axis=1),
+        jnp.concatenate([derivatives[:, k : k + 1] for k in order], axis=1),
+    )
 
 
 class PerProcessControls(eqx.Module):
@@ -741,8 +804,8 @@ class BatchControls(eqx.Module):
             self.spline_breaks[row_idx],
             self.spline_coeffs[row_idx],
             grid,
-            self.control_values[row_idx],
-            self.control_derivatives[row_idx],
+            jax.tree.map(lambda table: table[row_idx], self.control_values),
+            jax.tree.map(lambda table: table[row_idx], self.control_derivatives),
             self.spline_indices,
             self.linear_indices,
             self.continuity_side,
@@ -1254,15 +1317,14 @@ class ControlsStore(eqx.Module):
         if tuple(collection.processes) != process_names:
             raise ValueError("selected collection order must match process_names")
         try:
-            indices = jnp.asarray(
-                [self.process_order.index(name) for name in process_names],
-                dtype=jnp.int32,
-            )
+            indices = [self.process_order.index(name) for name in process_names]
         except ValueError as error:
             raise KeyError(f"unknown selected process: {error.args[0]}") from error
 
-        def rows(array):
-            return array[indices]
+        def rows(array, width=None):
+            # On the host: JAX would compile one gather and one slice per shape.
+            selected = np.asarray(array)[indices]
+            return jnp.asarray(selected if width is None else selected[:, :width])
 
         spline_breaks = rows(self.spline_breaks)
         grid_lengths = rows(self.grid_lengths)
@@ -1306,22 +1368,22 @@ class ControlsStore(eqx.Module):
             spline_indices=self.spline_indices,
             linear_indices=self.linear_indices,
             continuity_side=self.continuity_side,
-            spline_breaks=spline_breaks[:, :max_spline_breaks],
-            spline_coeffs=rows(self.spline_coeffs)[:, : max(0, max_spline_breaks - 1)],
-            linear_grid=rows(self.linear_grid)[:, :max_grid_length],
-            control_values=rows(self.control_values)[:, :max_grid_length],
-            control_derivatives=rows(self.control_derivatives)[:, :max_grid_length],
-            jump_ts=rows(self.jump_ts)[:, :max_jump_ts_length],
+            spline_breaks=rows(self.spline_breaks, max_spline_breaks),
+            spline_coeffs=rows(self.spline_coeffs, max(0, max_spline_breaks - 1)),
+            linear_grid=rows(self.linear_grid, max_grid_length),
+            control_values=rows(self.control_values, max_grid_length),
+            control_derivatives=rows(self.control_derivatives, max_grid_length),
+            jump_ts=rows(self.jump_ts, max_jump_ts_length),
             grid_lengths=grid_lengths,
             jump_ts_lengths=jump_ts_lengths,
             min_V=rows(self.min_V),
-            sample_event_times=rows(self.sample_event_times)[:, :max_sample_events],
-            sample_event_volumes=rows(self.sample_event_volumes)[:, :max_sample_events],
-            sample_event_mask=sample_event_mask[:, :max_sample_events],
-            bolus_event_times=rows(self.bolus_event_times)[:, :max_bolus_events],
-            bolus_event_volumes=rows(self.bolus_event_volumes)[:, :max_bolus_events],
-            bolus_event_Cin=rows(self.bolus_event_Cin)[:, :max_bolus_events],
-            bolus_event_mask=bolus_event_mask[:, :max_bolus_events],
+            sample_event_times=rows(self.sample_event_times, max_sample_events),
+            sample_event_volumes=rows(self.sample_event_volumes, max_sample_events),
+            sample_event_mask=rows(self.sample_event_mask, max_sample_events),
+            bolus_event_times=rows(self.bolus_event_times, max_bolus_events),
+            bolus_event_volumes=rows(self.bolus_event_volumes, max_bolus_events),
+            bolus_event_Cin=rows(self.bolus_event_Cin, max_bolus_events),
+            bolus_event_mask=rows(self.bolus_event_mask, max_bolus_events),
             max_event_gap_fraction=gap_fraction,
             max_measurements_per_event_gap=measurements_per_gap,
             # Copied: the selection is handed to user hooks (``runtime_data``), and a

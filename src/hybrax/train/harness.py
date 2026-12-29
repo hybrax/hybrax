@@ -1647,7 +1647,12 @@ def train_collection(
             int(effective_batch_size),
         )
         pool = GradientWorkerPool(
-            n_workers, _build_worker_gradient, gradient_context, trainable_params
+            n_workers,
+            _build_worker_gradient,
+            gradient_context,
+            trainable_params,
+            # Compile at start-up (once, in the parent), not on a first job.
+            warmup_index=store.process_order.index(selected_processes[0]),
         )
         step_fn = _make_pool_step(pool)
     else:

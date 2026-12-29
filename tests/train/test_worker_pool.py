@@ -1,6 +1,11 @@
 from __future__ import annotations
 
+import multiprocessing
+import tempfile
 import threading
+import time
+from functools import partial
+from pathlib import Path
 
 import diffrax
 import equinox as eqx
@@ -14,7 +19,13 @@ from test_harness import _biomass_loss, _make_multi_process_collection
 from hybrax.train.harness import TrainHarnessConfig, train_collection
 from hybrax.train.training_data import TrainingDataStore
 from hybrax.train.utils import load_custom_module
-from hybrax.train.worker_pool import GradientWorkerPool, _flatten, _restore
+from hybrax.train.worker_pool import (
+    GradientWorkerPool,
+    _compile,
+    _flatten,
+    _load,
+    _restore,
+)
 
 _CUSTOM_PY = '''
 import equinox as eqx
@@ -163,6 +174,29 @@ def test_pool_averages_in_batch_order_and_propagates_worker_errors():
         assert int(outputs[0][0]) == 5
 
 
+def test_pool_submits_the_longest_solves_first(monkeypatch):
+    params = jnp.asarray([1.0, 2.0])
+    with GradientWorkerPool(2, _build_scaled_identity, (10.0,), params) as pool:
+        submitted = []
+        submit = pool._executor.submit
+
+        def record(job, index, *args):
+            submitted.append(index)
+            return submit(job, index, *args)
+
+        monkeypatch.setattr(pool._executor, "submit", record)
+        pool.mean_gradient(params, jnp.asarray([3, 1, 2]), 0)
+        assert submitted == [3, 1, 2]
+        assert set(pool._seconds) == {1, 2, 3}
+
+        submitted.clear()
+        pool._seconds = {1: 0.1, 2: 0.3, 3: 0.2}
+        outputs, _ = pool.mean_gradient(params, jnp.asarray([1, 2, 3, 4]), 1)
+        # Process 4 has no time yet.
+        assert submitted == [4, 2, 3, 1]
+        assert [int(i) for i, _ in outputs] == [1, 2, 3, 4]
+
+
 def test_pool_start_up_failure_raises_instead_of_hanging():
     params = jnp.asarray([1.0])
     with (
@@ -180,3 +214,97 @@ def test_pool_rejects_model_classes_it_cannot_send():
         GradientWorkerPool(2, _build_failing, (Local(jnp.ones(1)),), jnp.ones(1))
     with pytest.raises(TypeError, match="cannot be pickled: .*lock"):
         GradientWorkerPool(2, _build_failing, (threading.Lock(),), jnp.ones(1))
+
+
+def test_pool_compiles_in_every_worker_at_start_up():
+    # The warm-up solve runs in the initializer: a failing one breaks start-up.
+    params = jnp.asarray([1.0])
+    with (
+        GradientWorkerPool(
+            2, _build_scaled_identity, (10.0,), params, warmup_index=13
+        ) as pool,
+        pytest.raises(RuntimeError, match="failed to start or died"),
+    ):
+        pool.mean_gradient(params, jnp.asarray([0, 1]), 0)
+
+
+def _build_uncompilable(scale):
+    # Workers build it; compiling it in the parent fails.
+    if multiprocessing.parent_process() is None:
+        assert len(multiprocessing.active_children()) == 2, "workers start first"
+        raise RuntimeError("cannot compile")
+    return _build_scaled_identity(scale)
+
+
+def test_pool_starts_workers_before_compiling_and_cleans_up_after_failure(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    with pytest.raises(RuntimeError, match="cannot compile"):
+        GradientWorkerPool(
+            2, _build_uncompilable, (1.0,), jnp.asarray([1.0]), warmup_index=0
+        )
+    assert multiprocessing.active_children() == []
+    assert list(tmp_path.iterdir()) == []
+
+
+def _build_with_a_killed_worker(directory):
+    if multiprocessing.parent_process() is not None:
+        Path(directory, str(multiprocessing.current_process().pid)).touch()
+        return _build_scaled_identity(1.0)
+    # The parent compiles: kill a worker that already waits for it, as the
+    # system does when memory runs out.
+    while len(list(Path(directory).iterdir())) < 2:
+        time.sleep(0.05)
+    time.sleep(1.0)
+    worker = multiprocessing.active_children()[0]
+    worker.kill()
+    worker.join()
+    return _build_scaled_identity(1.0)
+
+
+def test_pool_worker_killed_during_the_compile_does_not_hang(tmp_path):
+    raised = []
+
+    def run():
+        params = jnp.asarray([1.0])
+        try:
+            with GradientWorkerPool(
+                2, _build_with_a_killed_worker, (str(tmp_path),), params, warmup_index=0
+            ) as pool:
+                pool.mean_gradient(params, jnp.asarray([0]), 0)
+        except RuntimeError as exc:
+            raised.append(str(exc))
+
+    thread = threading.Thread(target=run, daemon=True)
+    thread.start()
+    thread.join(timeout=60.0)
+    assert not thread.is_alive(), "the pool hangs"
+    assert "failed to start or died" in raised[0]
+
+
+def _jitted_gradient(params, batch_indices, step, *, scale):
+    # An Equinox runtime check puts a host callback into the executable.
+    params = eqx.error_if(params, step < 0, "negative step")
+    index = batch_indices[0].astype(params.dtype)
+    return (index, step), scale * index * params
+
+
+def test_parent_compiled_executable_runs_without_compiling():
+    params = jnp.asarray([1.0, 2.0])
+    gradient = partial(eqx.filter_jit(_jitted_gradient), scale=jnp.asarray(10.0))
+    executable = _compile(gradient, params, 0)
+    assert executable is not None
+    loaded = _load(
+        partial(eqx.filter_jit(_jitted_gradient), scale=jnp.asarray(10.0)), executable
+    )
+    # The pool sends int32 indices and steps, as compiled.
+    index, step = jnp.asarray([3], dtype=jnp.int32), jnp.asarray(7, dtype=jnp.int32)
+    expected = gradient(params, index, step)
+    actual = loaded(params, index, step)
+    for e, a in zip(jtu.tree_leaves(expected), jtu.tree_leaves(actual), strict=True):
+        np.testing.assert_array_equal(a, e)
+    with pytest.raises(Exception, match="negative step"):
+        loaded(params, index, -step)
+    # Plain functions cannot be compiled ahead: the workers compile them.
+    assert _compile(_build_scaled_identity(10.0), params, 0) is None

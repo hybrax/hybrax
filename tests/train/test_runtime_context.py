@@ -5,6 +5,7 @@ from copy import deepcopy
 from dataclasses import replace
 from types import SimpleNamespace
 
+import jax.numpy as jnp
 import numpy as np
 import pytest
 
@@ -295,7 +296,7 @@ def test_parent_collection_is_filtered_before_deepcopy(monkeypatch):
     )
     copied_inputs = []
 
-    def recording_deepcopy(value):
+    def recording_deepcopy(value, memo):
         if isinstance(value, BioProcessCollection):
             copied_inputs.append(
                 (
@@ -305,7 +306,7 @@ def test_parent_collection_is_filtered_before_deepcopy(monkeypatch):
                     value.metadata["trusted"],
                 )
             )
-        return deepcopy(value)
+        return deepcopy(value, memo)
 
     monkeypatch.setattr(runtime_context, "deepcopy", recording_deepcopy)
 
@@ -317,6 +318,20 @@ def test_parent_collection_is_filtered_before_deepcopy(monkeypatch):
     selected_metadata = selected.training_parent_collection.metadata
     assert selected_metadata["trusted"] == trusted_metadata
     assert selected_metadata["trusted"] is not trusted_metadata
+
+
+def test_parent_copy_shares_jax_arrays_but_not_mutable_data():
+    shared, own = jnp.arange(3.0), np.arange(3.0)
+    collection, _ = _runtime_data()
+    collection = replace(collection, metadata={"user": [{"jax": shared, "np": own}]})
+
+    copied = runtime_context.select_parent_collection(collection, ("P0",))
+
+    entry = copied.metadata["user"][0]
+    assert entry["jax"] is shared
+    assert entry["np"] is not own
+    np.testing.assert_array_equal(entry["np"], own)
+    assert copied.processes["P0"] is not collection.processes["P0"]
 
 
 def test_selected_scale_context_exposes_only_deep_copied_parents():

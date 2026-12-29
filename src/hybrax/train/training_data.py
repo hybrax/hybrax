@@ -822,15 +822,14 @@ class TrainingDataStore(eqx.Module):
         if tuple(collection.processes) != process_names:
             raise ValueError("selected collection order must match process_names")
         try:
-            indices = jnp.asarray(
-                [self.process_order.index(name) for name in process_names],
-                dtype=jnp.int32,
-            )
+            indices = [self.process_order.index(name) for name in process_names]
         except ValueError as error:
             raise KeyError(f"unknown selected process: {error.args[0]}") from error
 
-        def rows(array):
-            return array[indices]
+        def rows(array, width=None):
+            # On the host: JAX would compile one gather and one slice per shape.
+            selected = np.asarray(array)[indices]
+            return jnp.asarray(selected if width is None else selected[:, :width])
 
         controlled_cin = rows(self.Cin_controlled_Inflows)
         modeled_cin = rows(self.Cin_modeled_Inflows)
@@ -861,20 +860,23 @@ class TrainingDataStore(eqx.Module):
             Cin_modeled_Inflows=modeled_cin,
             retention_controlled_Outflows=controlled_retention,
             retention_modeled_Outflows=modeled_retention,
-            t_measured=rows(self.t_measured)[:, :max_measurements],
-            y_measured=rows(self.y_measured)[:, :max_measurements],
-            mask_measured=rows(self.mask_measured)[:, :max_measurements],
+            t_measured=rows(self.t_measured, max_measurements),
+            y_measured=rows(self.y_measured, max_measurements),
+            mask_measured=rows(self.mask_measured, max_measurements),
             n_measured=n_measured,
             y0_measured=rows(self.y0_measured),
         )
 
     def validate_control_support(self, process_names: tuple[str, ...]) -> None:
         """Validate measured solve spans for the processes about to be solved."""
+        # Validation reads endpoints on the host. Fetch the time metadata in
+        # bulk to avoid separate device indexing operations for every process.
+        times = np.asarray(self.t_measured)
+        lengths = np.asarray(self.n_measured)
         spans = {}
         for process_name in process_names:
             _, process_index = _coerce_process_index(process_name, self.process_order)
-            n_measured = int(np.asarray(self.n_measured[process_index]))
-            active_ts = np.asarray(self.t_measured[process_index, :n_measured])
+            active_ts = times[process_index, : lengths[process_index]]
             spans[process_name] = (float(active_ts[0]), float(active_ts[-1]))
         self.controls_store.validate_supports(spans)
 

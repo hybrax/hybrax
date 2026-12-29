@@ -220,6 +220,67 @@ def test_selected_process_uses_its_own_jump_row():
     _check(store, ("second",), **SETTINGS)
     with pytest.raises(ValueError, match="process 'first'.*integrated=0"):
         _check(store, ("first",), **SETTINGS)
+    with pytest.raises(ValueError, match="process 'first'.*integrated=0"):
+        _check(store, ("second", "first"), **SETTINGS)
+
+
+def test_preflight_input_gather_reuses_compilation_for_selected_rows(monkeypatch):
+    processes = [
+        _process(
+            name,
+            {"feed": _flow("feed", TimeSeries(times=[0.0, 2.0], values=[0.0, amount]))},
+        )
+        for name, amount in (("first", 0.1), ("second", 0.2))
+    ]
+    store = _store(*processes)
+    traces = []
+    original = preflight._gather_preflight_inputs.__wrapped__
+
+    def record_trace(*args, **kwargs):
+        traces.append(True)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(
+        preflight, "_gather_preflight_inputs", eqx.filter_jit(record_trace)
+    )
+    _check(store, ("second", "first", "second"), **SETTINGS)
+    assert len(traces) == 1
+
+
+def test_preflight_gathers_padded_inputs_from_selected_processes(monkeypatch):
+    flows = {"feed": _flow("feed", TimeSeries(times=[0.0, 2.0], values=[0.0, 0.1]))}
+    store = _store(
+        _process("long", flows, measured=(0.0, 1.0, 2.0), jumps=(0.4, 0.8)),
+        _process(
+            "short",
+            flows,
+            measured=(0.5, 1.5),
+            jumps=(0.6,),
+            initial_volume=3.0,
+        ),
+    )
+    observed = []
+
+    def record(controls, n_flows, times, last_index, initial_volume, jump_ts, **kwargs):
+        observed.append(
+            (
+                np.asarray(times),
+                int(last_index),
+                float(initial_volume),
+                np.asarray(jump_ts),
+            )
+        )
+        return jnp.zeros(1), jnp.zeros(1), initial_volume, diffrax.RESULTS.successful
+
+    monkeypatch.setattr(preflight, "_integrate_controls", record)
+    _check(store, ("short", "long"), **SETTINGS)
+
+    np.testing.assert_array_equal(observed[0][0], [0.5, 1.5, 1.5])
+    assert observed[0][1:3] == (1, 3.0)
+    np.testing.assert_array_equal(observed[0][3], [0.6, np.inf])  # padded with +inf
+    np.testing.assert_array_equal(observed[1][0], [0.0, 1.0, 2.0])
+    assert observed[1][1:3] == (2, 1.0)
+    np.testing.assert_array_equal(observed[1][3], [0.4, 0.8])
 
 
 def test_different_jump_counts_reuse_solver_compilation(monkeypatch):

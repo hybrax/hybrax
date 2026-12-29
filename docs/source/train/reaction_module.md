@@ -251,6 +251,33 @@ Without it you get a clear `ValueError`. Hybrax exports
 recurrent cases; the LSTM integrates `[hidden | cell]`, so its latent width is
 twice `hidden_width`. See the [stateful gallery](../gallery/stateful.md).
 
+## Writing a fast `__call__`
+
+The solver evaluates `__call__` many thousands of times per update, and once more in
+reverse for the gradient. Write it the way the biology reads; one thing is worth
+knowing.
+
+On CPU, JAX can compile the whole solver loop into a single function, which can halve
+the gradient time when each worker process solves one process at a time
+(`parallel.workers_per_run`). Indexing with an *array* of positions can prevent that:
+`x[index_array]`, `jnp.take(x, index_array)`, `x.at[index_array].set(...)`. A single
+position, such as `x[2]` or `x[jnp.argmax(y)]`, is always fine.
+
+**Fixed positions are handled for you.** When the positions do not depend on the state
+or on trainable values, Hybrax replaces such indexing with equivalent slices. These are
+all fine:
+
+```python
+fluxes = jnp.take(all_fluxes, self.flux_idx)      # a frozen index array
+rates = jnp.zeros(3).at[jnp.array([2, 0, 1])].set(jnp.stack([q_X, q_S, q_P]))
+```
+
+**Arrays of positions computed during the solve are left as written**, for example
+`x[jnp.argsort(y)[:2]]`. So is indexing inside `jax.lax.cond` or `jax.lax.scan`, and
+indexing that would need more than 32 separate slices. The results are correct, only
+the gradient can be slower. Where speed matters, choose between values with `jnp.where`
+or index one position at a time.
+
 ## Gotchas
 
 - **Forgetting `super().__init__(**scale_kwargs)`** leaves the module without scales.

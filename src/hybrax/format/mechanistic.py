@@ -878,17 +878,23 @@ def extract_volume_events(
     its Inflow's ``feed_medium``.
     """
     events: list[dict[str, Any]] = []
+    # Every bolus of one Inflow uses the same static feed medium.
+    feed_compositions: dict[str, Any] = {}
     for t, kind, dV, name, change in _discrete_volume_changes(process):
         Cin = None
         if kind == "bolus":
-            if change.feed_medium is None:
-                raise ValueError(
-                    f"Inflow {name!r} has a positive discrete (bolus) "
-                    "event but no feed_medium defined. There's no "
-                    "reasonable way to fabricate an entire medium's "
-                    "identity from nothing. Define feed_medium explicitly."
-                )
-            Cin = _build_cin(process, (name,), ordering.name_modeled_RMCs)[0]
+            if name not in feed_compositions:
+                if change.feed_medium is None:
+                    raise ValueError(
+                        f"Inflow {name!r} has a positive discrete (bolus) "
+                        "event but no feed_medium defined. There's no "
+                        "reasonable way to fabricate an entire medium's "
+                        "identity from nothing. Define feed_medium explicitly."
+                    )
+                feed_compositions[name] = _build_cin(
+                    process, (name,), ordering.name_modeled_RMCs
+                )[0]
+            Cin = feed_compositions[name]
         events.append({"t": t, "kind": kind, "dV": dV, "Cin": Cin, "source": name})
 
     events.sort(key=lambda e: (e["t"], 0 if e["kind"] == "sample" else 1))

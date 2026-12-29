@@ -1224,19 +1224,24 @@ class TestExtractVolumeEvents:
             is_controlled=False,
             is_continuous=False,
             feed_medium=_make_feed("bolus_feed", glucose_conc=200.0),
-            values=_ts([3.0], [0.1]),
+            values=_ts([3.0, 4.0], [0.1, 0.2]),
+        )
+        process.volume.volume_changes["second_bolus"] = Inflow(
+            name="second_bolus",
+            unit="L",
+            is_controlled=False,
+            is_continuous=False,
+            feed_medium=_make_feed("second_feed", glucose_conc=300.0),
+            values=_ts([5.0], [0.3]),
         )
         ordering = get_process_ordering(process)
         events = extract_volume_events(process, ordering)
         bolus = [e for e in events if e["kind"] == "bolus"]
-        assert len(bolus) == 1
-        ev = bolus[0]
-        assert ev["t"] == pytest.approx(3.0)
-        assert ev["dV"] == pytest.approx(0.1)
-        # RMCs alphabetical: (biomass, glucose); feed: biomass=0, glucose=200
-        assert ev["Cin"].shape == (2,)
-        assert float(ev["Cin"][0]) == pytest.approx(0.0)
-        assert float(ev["Cin"][1]) == pytest.approx(200.0)
+        assert [event["t"] for event in bolus] == [3.0, 4.0, 5.0]
+        assert [event["dV"] for event in bolus] == pytest.approx([0.1, 0.2, 0.3])
+        # RMCs are ordered as biomass, glucose. Each inflow keeps its own medium.
+        for event, glucose in zip(bolus, [200.0, 200.0, 300.0], strict=True):
+            assert event["Cin"] == pytest.approx([0.0, glucose])
 
     def test_sorted_by_time_sample_before_bolus(self):
         process = _make_process(with_discrete_VC=False)

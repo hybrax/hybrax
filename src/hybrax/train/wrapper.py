@@ -13,6 +13,7 @@ import jax.numpy as jnp
 from hybrax.format.dataclasses import BioProcess
 from hybrax.format.mechanistic import RhsOde, build_rhs_ode
 
+from ._static_indexing import with_static_indexing
 from .controls_store import PerProcessControls
 from .model_api import (
     RateModule,
@@ -395,7 +396,9 @@ class HybridOdeWrapper(eqx.Module):
             RAW_modeled_Outflows_retention=self.rhs_ode.retention_modeled_Outflows,
             SCL_latent=module.scale_latent(RAW_latent),
         )
-        outputs = _validate_reaction_output_shapes(module, module(t_arr, inputs))
+        outputs = _validate_reaction_output_shapes(
+            module, with_static_indexing(module)(t_arr, inputs)
+        )
         RAW_bio_rates = module.unscale_modeled_ReactionOde_rates(
             jnp.asarray(outputs.SCL_modeled_ReactionOde_rates, dtype=dtype)
         )

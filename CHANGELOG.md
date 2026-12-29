@@ -131,6 +131,20 @@ public API; such entries are marked **Breaking**.
   `LOOResult` replaces `summary_csv_path`, `aggregate_json_path` and `aggregate` with
   `run_dirs`, `seeds`, `n_folds` and `aggregates` (one entry per seed of a seed
   sweep); `fold_dirs` lists the folds of every seed.
+- Training with `parallel.workers_per_run > 1` is faster. The gradient is compiled once
+  and sent to all workers instead of being compiled in each of them, workers start
+  while it compiles, the longest solves of an update go first, and control evaluation
+  and run set-up do less work. With 8 workers on 8 cores, the 12-process OptFed example
+  with `Kvaerno5` (150 updates) took 42 s instead of 63 s, and a 61-process dataset
+  (50 updates) 68 s instead of 115 s. With 32 workers the latter took 54 s instead of
+  160 s. Results are unchanged except for rounding differences. Peak memory was about
+  9% higher for the OptFed example (4.0 instead of 3.7 GB) and a third lower with 32
+  workers.
+- Indexing with an array of fixed positions in a reaction module's `__call__`, such as
+  `x[index_array]`, `jnp.take` or `x.at[index_array].set(...)`, is replaced by
+  equivalent slices, because on CPU it can make the gradient about 2x slower. This
+  needs no change to `custom.py`. "Writing a fast `__call__`" in the reaction module
+  docs lists the indexing that is left as written.
 
 ### Removed
 

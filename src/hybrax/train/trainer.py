@@ -12,7 +12,7 @@ import jax.numpy as jnp
 import jax.tree_util as jtu
 
 from .constants import DEFAULT_SOLVER
-from .controls_store import BATCH_ROW_FIELDS, BatchControls
+from .controls_store import BATCH_ROW_FIELDS, BatchControls, split_linear_columns
 from .model_api import LossInputs
 from .training_data import (
     BatchTrainingData,
@@ -128,7 +128,13 @@ class _BatchIndexedControls(eqx.Module):
             name: getattr(batch_controls, name)[row_idx][None]
             for name in BATCH_ROW_FIELDS
         }
-        self.batch_controls = dataclasses.replace(batch_controls, **rows)
+        singleton = dataclasses.replace(batch_controls, **rows)
+        # Only a lone process: vmapped tables stay large however they are split.
+        self.batch_controls = (
+            split_linear_columns(singleton)
+            if batch_controls.linear_grid.shape[0] == 1
+            else singleton
+        )
 
     def evaluate(self, t_arr, states=None) -> tuple[jax.Array, jax.Array]:
         return self.batch_controls.evaluate(0, t_arr, states)
