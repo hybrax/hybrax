@@ -5,7 +5,13 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from hybrax.train import EstimatedScales, RateModule, ReactionOutputs, trainable_field
+from hybrax.train import (
+    BoundedParameter,
+    EstimatedScales,
+    RateModule,
+    ReactionOutputs,
+    trainable_field,
+)
 
 R = 8.314  # J/(mol K)
 K_B = 1.38e-23  # J/K
@@ -14,8 +20,8 @@ Y_XG = 0.627  # g active biomass / g glycerol, fixed as in OptFed
 Y_PG = 0.652  # g product / g glycerol, fixed as in OptFed
 K_GLYCEROL = 0.001  # g/kg, fixed OptFed ODE saturation constant
 
-# Bounds keep every fitted physical parameter in a meaningful range. Parameters
-# are optimized in unconstrained raw space and mapped through a sigmoid.
+# Bounds keep every fitted physical parameter in a meaningful range. Each one is
+# a BoundedParameter: optimized unconstrained and mapped through a sigmoid.
 BOUNDS = {
     "uptake_max": (1e-12, 1.0),  # g glycerol / (g active biomass h)
     "glycerol_inhibition": (1e-5, 1e4),  # g/kg
@@ -45,33 +51,6 @@ NEUTRAL_INITIAL = {
 }
 
 
-def _to_raw(value, bounds, *, linear=False):
-    # Keep scalar types stable across the first optimizer update.
-    value = jnp.asarray(value, dtype=jnp.float64)
-    low, high = bounds
-    if linear:
-        fraction = (value - low) / (high - low)
-    else:
-        fraction = (jnp.log(value) - jnp.log(low)) / (jnp.log(high) - jnp.log(low))
-    return jnp.log(fraction) - jnp.log1p(-fraction)
-
-
-def _from_raw(raw, bounds, *, linear=False):
-    low, high = bounds
-    fraction = jax.nn.sigmoid(raw)
-    if linear:
-        return low + fraction * (high - low)
-    return jnp.exp(jnp.log(low) + fraction * (jnp.log(high) - jnp.log(low)))
-
-
-def _map_bounds(transform, values):
-    """Map the named scalars between bounded physical and raw coordinates."""
-    return {
-        name: transform(value, BOUNDS[name], linear=name == "equilibrium_temperature")
-        for name, value in values.items()
-    }
-
-
 def _temperature_ceiling(temperature, p):
     """Eyring production ceiling with thermal inactivation."""
     return (
@@ -96,14 +75,14 @@ def _inhibition(value, constant):
 class OptFedReactionModule(RateModule):
     """Eleven bounded kinetic parameters and one latent generation state."""
 
-    raw_parameters: dict = trainable_field()
+    bounded_parameters: dict[str, BoundedParameter] = trainable_field()
 
     def __init__(self, **kwargs):
         super().__init__(SCALE_latent=jnp.ones(1), **kwargs)
 
     @property
     def parameters(self):
-        return _map_bounds(_from_raw, self.raw_parameters)
+        return {name: p.value for name, p in self.bounded_parameters.items()}
 
     def __call__(self, _t, inputs):
         biomass = jnp.maximum(inputs.raw("biomass"), 1e-8)
@@ -162,7 +141,12 @@ def build_reaction_module(
     """Build the eleven-parameter model from neutral physical values."""
     del training_parent_collection, config, target_names, process_names, seed
     return OptFedReactionModule(
-        raw_parameters=_map_bounds(_to_raw, NEUTRAL_INITIAL),
+        bounded_parameters={
+            name: BoundedParameter(
+                value, BOUNDS[name], log=name != "equilibrium_temperature"
+            )
+            for name, value in NEUTRAL_INITIAL.items()
+        },
         **scale_kwargs,
     )
 

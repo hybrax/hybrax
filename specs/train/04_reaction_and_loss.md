@@ -96,15 +96,18 @@ stateless one:
 
 ### `ReactionInputs`
 
-Built by the wrapper at each RHS evaluation; all in SCL space. Read only the
-axes you need — unused fields cost nothing under JIT.
+Built by the wrapper at each RHS evaluation; in SCL space except the `RAW_*`
+fields. Read only the axes you need — unused fields cost nothing under JIT.
 
 The input fields are:
 
 - `SCL_modeled_RMCs` (`n_RMC`): species concentrations, unclipped for gradient
   flow.
 - `SCL_modeled_PVs` (`n_modeled_PV`): modeled dynamic PV states.
-- `SCL_modeled_V` (scalar): reactor volume at `t`, including the `min_V` floor.
+- `SCL_modeled_V` (scalar): integrated reactor volume at `t`. The `min_V` floor
+  applies only to the transport divisor in the mass balance, not to this input.
+- `RAW_modeled_V` (scalar): the same volume in physical units, read directly from
+  the state rather than unscaled from `SCL_modeled_V`.
 - `SCL_modeled_Inflows_cumulative` (`n_modeled_Inflow`): non-negative
   cumulative inflows.
 - `SCL_modeled_Outflows_cumulative` (`n_modeled_Outflow`): non-positive
@@ -137,6 +140,8 @@ Named lookup helpers:
 - Names are resolved in Python at trace time using the cross-group uniqueness
   invariant of `get_process_ordering`. Unknown names and flow names raise
   `KeyError` (flows are selected explicitly via their cumulative or rate array).
+- The reactor volume has no name lookup, because an RMC or PV may itself be named
+  `V`; use `RAW_modeled_V` / `SCL_modeled_V`.
 
 ### `ReactionOutputs`
 
@@ -249,6 +254,13 @@ frozen leaves with `frozen_field()`; untagged array leaves default to frozen.
 `(trainable, static)`. The harness partitions the whole wrapper this way, so
 reaction- and loss-module trainable leaves are optimized together. Details in
 [01_design_rationale.md](01_design_rationale.md#5-trainable-partition-via-field-tags).
+
+[`BoundedParameter(value, bounds, *, log=False)`](../../src/hybrax/train/parameters.py)
+is a small `eqx.Module` for a parameter with physical bounds. Its one array leaf,
+`unconstrained`, is a strongly typed float64 that `.value` maps through a sigmoid
+between the bounds (between their logarithms with `log=True`). It carries no tag, so
+the field holding it decides trainability by the rule above; `bounds` and `log` are
+static, so checkpoints store only `unconstrained`.
 
 ### The `HybridOdeWrapper` bridge
 

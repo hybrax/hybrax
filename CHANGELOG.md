@@ -9,6 +9,12 @@ public API; such entries are marked **Breaking**.
 
 ### Added
 
+- `ReactionInputs.RAW_modeled_V` holds the reactor volume in physical units, next to
+  `SCL_modeled_V`, so a reaction module no longer unscales it by hand.
+- `hybrax.train.BoundedParameter(value, bounds, log=False)` is a trainable parameter
+  that stays between physical bounds: the optimizer updates an unconstrained value and
+  `.value` maps it through a sigmoid, between the logarithms of the bounds with
+  `log=True`.
 - `DefaultLossModule` takes a `penalty`, an elementwise function applied to the scaled
   residuals before the per-target mean: `jnp.square` (default, MSE), `jnp.abs` (MAE) or
   for example a Huber loss. `BoundsViolationLossModule` takes it too, plus a separate
@@ -85,6 +91,8 @@ public API; such entries are marked **Breaking**.
 
 ### Changed
 
+- **Breaking:** `ReactionInputs` requires `RAW_modeled_V`. Code that builds
+  `ReactionInputs` directly, for example in tests, must pass it.
 - **Breaking:** `prepare.augmentation.children` replaces `n_children_per_process`. It is
   a list of groups, each with `n` children and an optional `window_fraction`, for every
   parent, or a mapping from parent name to such a list, where `"*"` covers all other

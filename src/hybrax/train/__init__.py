@@ -28,6 +28,7 @@ _EXPORTS = {
     "supports_mid_run_latent": "model_api",
     "trainable_field": "model_api",
     "frozen_field": "model_api",
+    "BoundedParameter": "parameters",
     "format_trainable_structure": "inspect",
     "format_reaction_schema": "inspect",
     "print_trainable_structure": "inspect",

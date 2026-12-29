@@ -149,5 +149,6 @@ if __name__ == "__main__":
     for name, value in scores(points).items():
         print(f"{name:10s} R2 = {value:.4f}")
     model, _ = model_load(checkpoint)
-    count = sum(x.size for x in jax.tree.leaves(model.reaction_module.raw_parameters))
+    parameters = model.reaction_module.bounded_parameters
+    count = sum(x.size for x in jax.tree.leaves(parameters))
     print(f"Fitted parameters: {count}")

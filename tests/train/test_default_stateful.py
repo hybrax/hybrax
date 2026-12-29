@@ -40,6 +40,7 @@ def _inputs(
     return ReactionInputs(
         SCL_modeled_RMCs=values(n_rmcs, 1.0, default=1.0),
         SCL_modeled_V=jnp.asarray(21.0 if distinct else 1.0, dtype=h.dtype),
+        RAW_modeled_V=jnp.asarray(1.0, dtype=h.dtype),
         SCL_modeled_Inflows_cumulative=values(n_modeled_inflows, 31.0),
         SCL_modeled_Outflows_cumulative=values(n_modeled_outflows, 41.0),
         SCL_controlled_Inflows_cumulative=values(n_controlled_inflows, 51.0),

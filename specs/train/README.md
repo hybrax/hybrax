@@ -80,8 +80,8 @@ inputs) -> ReactionOutputs`, and `UserLossModule` (`loss_names`, `dense_grid_n`,
 
 The ODE integrates a **scaled (SCL)** state; the reaction module reads it (and
 the continuous controls) via
-[`ReactionInputs`](04_reaction_and_loss.md#reactioninputs) — all in SCL space —
-and returns scaled rates. Layout (see
+[`ReactionInputs`](04_reaction_and_loss.md#reactioninputs) — SCL apart from the
+`RAW_*` fields — and returns scaled rates. Layout (see
 [03](03_data_preparation.md#state-and-control-layout)):
 
 ```

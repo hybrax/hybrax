@@ -213,13 +213,14 @@ When setting up the model in `custom.py` later we have to define a `RateModule`
 that supplies these rates. The `RateModule` can wrap a neural network (or many
 other things), but here we use the OptFed mechanistic model.
 
-The `RateModule` holds the trainable `raw_parameters`. These parameters are
-fields of the module, not symbols in `reaction_ode`. Each raw parameter is
-unconstrained, and a sigmoid maps it into its physical bounds. For every
-parameter except `equilibrium_temperature`, the sigmoid output interpolates
-between the logarithms of the bounds (because the bounds span many orders of
-magnitudes). Equilibrium temperature interpolates linearly between 300 and 315
-K:
+The `RateModule` holds the trainable `bounded_parameters`. These parameters are
+fields of the module, not symbols in `reaction_ode`. Each is a
+`BoundedParameter` from `hybrax.train`: the optimizer updates an unconstrained
+value, and a sigmoid maps it into its physical bounds. For every parameter
+except `equilibrium_temperature`, the parameter uses `log=True`, so the sigmoid
+output interpolates between the logarithms of the bounds (because the bounds
+span many orders of magnitudes). Equilibrium temperature interpolates linearly
+between 300 and 315 K:
 
 ```{literalinclude} ../../../examples/gallery_optfed/custom.py
 :language: python
@@ -424,16 +425,16 @@ training setup, after `estimate_all_scales`. The hook receives keyword
 arguments: the training collection, the run config, the target and process
 names, a random seed, and the scales as `SCALE_*` keywords. A mechanistic model
 needs no random initialization, so this hook discards the arguments it does not
-use. It converts the starting values in `NEUTRAL_INITIAL` to raw parameters and
-passes the scales on to the module, which holds them for the rest of the run.
+use. It wraps the starting values in `NEUTRAL_INITIAL` in `BoundedParameter`s
+and passes the scales on to the module, which holds them for the rest of the run.
 
 ```{literalinclude} ../../../examples/gallery_optfed/custom.py
 :language: python
 :pyobject: build_reaction_module
 ```
 
-`raw_parameters` is declared with `trainable_field()`, so the optimizer updates
-it. Array fields without this tag stay frozen.
+`bounded_parameters` is declared with `trainable_field()`, so the optimizer
+updates it. Array fields without this tag stay frozen.
 
 The complete implementation, including the other hooks, is shown below.
 
@@ -608,7 +609,7 @@ display(
 :tags: [remove-input]
 
 parameter_count = sum(
-    value.size for value in jax.tree.leaves(model.reaction_module.raw_parameters)
+    value.size for value in jax.tree.leaves(model.reaction_module.bounded_parameters)
 )
 assert parameter_count == 11
 metrics = pd.read_csv(WORK / "run/metrics.csv")

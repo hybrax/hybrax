@@ -516,11 +516,14 @@ class ReactionInputs(eqx.Module):
     Use ``inputs.raw("biomass")`` or ``inputs.scaled("temperature")`` for a
     modeled RMC or a modeled or controlled PV (including static values).
     Names are resolved in Python at trace time. For flows, select the
-    cumulative or rate array explicitly.
+    cumulative or rate array explicitly. The reactor volume has fields of its
+    own, ``RAW_modeled_V`` (physical) and ``SCL_modeled_V``: a name such as "V"
+    could also belong to an RMC or PV.
     """
 
     SCL_modeled_RMCs: jax.Array
     SCL_modeled_V: jax.Array
+    RAW_modeled_V: jax.Array
     SCL_modeled_Inflows_cumulative: jax.Array
     SCL_modeled_Outflows_cumulative: jax.Array
     SCL_controlled_Inflows_cumulative: jax.Array
@@ -896,7 +899,8 @@ class RateModule(eqx.Module):
     def __call__(self, t: jax.Array, inputs: ReactionInputs) -> ReactionOutputs:
         """Override. Return rates in SCL space.
 
-        Use ``inputs.raw(name)`` for individual RMCs or PVs and ``.unscale_*``
+        Use ``inputs.raw(name)`` for individual RMCs or PVs,
+        ``inputs.RAW_modeled_V`` for the reactor volume and ``.unscale_*``
         for whole axes. Use ``.scale_*`` on the way back out.
         """
         raise NotImplementedError

@@ -267,6 +267,7 @@ def _reaction_schema_rows(
         ("SCL_modeled_RMCs", _shape_tuple_str(n_RMCs), name_RMCs),
         ("SCL_modeled_PVs", _shape_tuple_str(n_modeled_PVs), name_modeled_PVs),
         ("SCL_modeled_V", "()", ("V_real",)),
+        ("RAW_modeled_V", "()", ("V_real",)),
         (
             "SCL_modeled_Inflows_cumulative",
             _shape_tuple_str(n_modeled_Inflows),

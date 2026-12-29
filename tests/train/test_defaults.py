@@ -57,6 +57,7 @@ def test_stateless_default_emits_zero_rates_on_distinct_flow_axes():
     inputs = ReactionInputs(
         SCL_modeled_RMCs=jnp.ones(2),
         SCL_modeled_V=jnp.asarray(1.0),
+        RAW_modeled_V=jnp.asarray(1.0),
         SCL_modeled_Inflows_cumulative=jnp.ones(1),
         SCL_modeled_Outflows_cumulative=jnp.ones(2),
         SCL_controlled_Inflows_cumulative=jnp.zeros(0),

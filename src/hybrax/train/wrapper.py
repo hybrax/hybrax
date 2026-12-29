@@ -546,6 +546,7 @@ class HybridOdeWrapper(eqx.Module):
             SCL_modeled_RMCs=module.scale_modeled_RMCs(RAW_RMCs),
             SCL_modeled_PVs=module.scale_modeled_PVs(RAW_PVs),
             SCL_modeled_V=module.scale_modeled_V(RAW_V),
+            RAW_modeled_V=RAW_V,
             SCL_modeled_Inflows_cumulative=module.scale_modeled_Inflows_cumulative(
                 RAW_modeled_Inflows_cumulative
             ),

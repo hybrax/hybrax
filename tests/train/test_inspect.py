@@ -48,6 +48,7 @@ def test_format_reaction_schema_contains_all_axis_names():
         "SCL_modeled_RMCs",
         "SCL_modeled_PVs",
         "SCL_modeled_V",
+        "RAW_modeled_V",
         "SCL_modeled_Inflows_cumulative",
         "SCL_modeled_Outflows_cumulative",
         "SCL_controlled_Inflows_cumulative",

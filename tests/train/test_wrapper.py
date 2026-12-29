@@ -764,7 +764,7 @@ class _StartStateLatentModule(RateModule):
         return jnp.stack(
             [
                 inputs.raw("g0"),
-                self.unscale_modeled_V(inputs.SCL_modeled_V),
+                inputs.RAW_modeled_V,
                 jnp.asarray(t0, dtype=jnp.float64),
                 inputs.raw("temperature"),
             ]
@@ -808,6 +808,8 @@ def test_initial_latent_sees_the_pre_event_state_at_the_solve_t0():
         SCALE_controlled_PVs=AffineScaler(
             jnp.asarray([2.0, 1.0]), jnp.asarray([0.5, 0.0])
         ),
+        # Likewise, the scaled volume would be a quarter of the raw one.
+        SCALE_V_in_cumulative=jnp.asarray(4.0),
         SCALE_latent=jnp.ones(4),
     )
     wrapper = HybridOdeWrapper.from_process(
@@ -1729,6 +1731,7 @@ class NamedInputsModule(RateModule):
         values = jnp.array(
             [inputs.raw(name) for name in names]
             + [inputs.scaled(name) for name in names]
+            + [inputs.RAW_modeled_V, inputs.SCL_modeled_V]
         )
         return ReactionOutputs(
             SCL_modeled_ReactionOde_rates=jnp.zeros(2),
@@ -1757,29 +1760,32 @@ def test_named_inputs_raw_and_scaled_under_jit():
         SCALE_controlled_PVs=AffineScaler(
             jnp.array([3.0, 2.0]), jnp.array([6.0, 300.0])
         ),
-        SCALE_latent=jnp.ones(8),
+        SCALE_V_in_cumulative=jnp.array(2.0),
+        SCALE_latent=jnp.ones(10),
     )
     wrapper = HybridOdeWrapper.from_process(
         process=process, controls=controls, reaction_module=NamedInputsModule(**scales)
     )
     times = jnp.array([0.0, 1.0])
-    states = jnp.array([[-2.0, 8.0, 1.0] + [0.0] * 8, [6.0, 4.0, 1.0] + [0.0] * 8])
+    states = jnp.array([[-2.0, 8.0, 3.0] + [0.0] * 10, [6.0, 4.0, 1.0] + [0.0] * 10])
     expected = [
-        [-2, 8, 300, 12, -1, 2, 0, 2],
-        [6, 4, 302, 12, 3, 1, 1, 2],
+        [-2, 8, 300, 12, -1, 2, 0, 2, 3, 1.5],
+        [6, 4, 302, 12, 3, 1, 1, 2, 1, 0.5],
     ]
     rhs = jax.jit(jax.vmap(wrapper.physical_rhs))(times, states)
     saved = jax.jit(jax.vmap(wrapper.physical_save_outputs))(times, states)
-    np.testing.assert_allclose(rhs[:, -8:], expected)
+    np.testing.assert_allclose(rhs[:, -10:], expected)
     np.testing.assert_allclose(saved.auxiliary["values"], expected)
     np.testing.assert_allclose(
-        saved.auxiliary["features"], [[-1, 2, 1, 2, 0], [3, 1, 1, 2, 1]]
+        saved.auxiliary["features"], [[-1, 2, 1.5, 2, 0], [3, 1, 0.5, 2, 1]]
     )
 
     def total(state):
-        return wrapper.physical_rhs(0.0, state)[-8:].sum()
+        return wrapper.physical_rhs(0.0, state)[-10:].sum()
 
-    np.testing.assert_allclose(jax.jit(jax.grad(total))(states[0])[:3], [1.5, 1.25, 0])
+    np.testing.assert_allclose(
+        jax.jit(jax.grad(total))(states[0])[:3], [1.5, 1.25, 1.5]
+    )
 
 
 @pytest.mark.parametrize("lookup,name", [("raw", "missing"), ("scaled", "feed_A")])

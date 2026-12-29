@@ -318,6 +318,7 @@ def test_reaction_inputs_default_to_zero_width_latent():
     inputs = ReactionInputs(
         SCL_modeled_RMCs=jnp.ones(2),
         SCL_modeled_V=jnp.asarray(1.0),
+        RAW_modeled_V=jnp.asarray(1.0),
         SCL_modeled_Inflows_cumulative=jnp.zeros(1),
         SCL_modeled_Outflows_cumulative=jnp.zeros(2),
         SCL_controlled_Inflows_cumulative=jnp.zeros(3),
@@ -396,6 +397,7 @@ def _initialization_inputs(dtype=jnp.float64) -> ReactionInputs:
     return ReactionInputs(
         SCL_modeled_RMCs=jnp.asarray([1.0, 2.0], dtype=dtype),
         SCL_modeled_V=jnp.asarray(1.0, dtype=dtype),
+        RAW_modeled_V=jnp.asarray(1.0, dtype=dtype),
         SCL_modeled_Inflows_cumulative=empty,
         SCL_modeled_Outflows_cumulative=empty,
         SCL_controlled_Inflows_cumulative=empty,

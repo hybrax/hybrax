@@ -64,7 +64,7 @@ trainer and loss module all read them off it.
 
 ## What you get in `ReactionInputs`
 
-Every field is in SCL space. Stop guessing at shapes, ask:
+Every field is in SCL space, except those named `RAW_*`. Stop guessing at shapes, ask:
 
 ```python
 hxt.print_reaction_schema(wrapper)
@@ -80,6 +80,7 @@ prints the same table before any training. There is a worked example in
 | `SCL_modeled_RMCs` | The modeled concentrations: usually your main features. |
 | `SCL_modeled_PVs` | Modeled process variables. |
 | `SCL_modeled_V` | Reactor volume (scalar). |
+| `RAW_modeled_V` | The same volume in physical units. |
 | `SCL_controlled_PVs` | Controlled process variables at this `t`: pH, temperature, DO. Real inputs to the biology. |
 | `SCL_controlled_Inflows_rates` | Current flow rate of each controlled feed. |
 | `SCL_controlled_Inflows_cumulative` | Cumulative volume delivered so far. |
@@ -100,7 +101,10 @@ T_scl = inputs.scaled("temperature")  # same scalar as indexing SCL_controlled_P
 Names are resolved in Python at trace time, so they lower to the same compiled
 code as integer indexing. Unknown names raise `KeyError`. Flows are not looked
 up by name because a flow can mean either a cumulative volume or a flow rate;
-index the `SCL_*_cumulative` or `SCL_*_rates` arrays explicitly.
+index the `SCL_*_cumulative` or `SCL_*_rates` arrays explicitly. The reactor volume
+is not looked up by name either, since an RMC or PV may itself be called `V`: read
+`inputs.RAW_modeled_V` for the physical volume and `inputs.SCL_modeled_V` for the
+scaled one.
 
 ## What you must return
 
@@ -191,6 +195,40 @@ schema and the scale values. In Python:
 wrapper = hxt.build_untrained_wrapper("train-config.json")
 hxt.print_trainable_structure(wrapper)
 ```
+
+### Bounded parameters
+
+A kinetic constant usually has a physical range, and its plausible values can span
+orders of magnitude. `BoundedParameter` keeps it in range: the optimizer updates an
+unconstrained number, and a sigmoid maps it between the bounds every time you read
+`.value`. With `log=True` it interpolates between the logarithms of the bounds, so a
+range of `(1e-6, 1.0)` is covered evenly decade by decade.
+
+```python
+from hybrax.train import BoundedParameter, RateModule, trainable_field
+
+class Monod(RateModule):
+    mu_max: BoundedParameter = trainable_field()
+    K_s: BoundedParameter = trainable_field()
+
+    def __init__(self, **scale_kwargs):
+        super().__init__(**scale_kwargs)
+        self.mu_max = BoundedParameter(0.3, (0.01, 2.0))            # 1/h
+        self.K_s = BoundedParameter(0.1, (1e-4, 10.0), log=True)    # g/L
+
+    def __call__(self, t, inputs):
+        S = inputs.raw("glucose")
+        mu = self.mu_max.value * S / (self.K_s.value + S)
+        ...
+```
+
+Tag the holding field like any other parameter: `trainable_field()` trains it,
+`frozen_field()` or no tag fixes it. Start well inside the bounds, because the
+gradient vanishes towards either one. A checkpoint stores only the unconstrained
+number; the bounds come from the copy of `custom.py` bundled with it. `--init-from`
+is the exception: it maps the saved numbers through the new `custom.py`, so keep the
+bounds unchanged there.
+[Gallery: OptFed](../gallery/optfed.md) fits eleven bounded parameters this way.
 
 For "freeze these layers, train those" (e.g. a fixed encoder feeding a trainable head),
 split the MLP into separate fields with their own tags rather than one field mixing
