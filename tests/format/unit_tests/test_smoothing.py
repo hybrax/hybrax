@@ -520,6 +520,7 @@ def test_timeseries_wrapper_matches_core_fit(pin):
     assert info["interior_knots"] == fit.interior_knots
     assert info["degree"] == 3
     assert info["monotone"] is None
+    assert info["nonnegative"] is False
     assert info["pin_endpoints"] is pin
 
 
@@ -886,3 +887,591 @@ def test_timeseries_wrapper_fits_the_series_kinks():
     np.testing.assert_array_equal(breaks[starts[1:]], jumps)
     np.testing.assert_array_equal(breaks, fit.breaks)
     np.testing.assert_array_equal(np.asarray(fitted.coeffs), fit.coeffs)
+
+
+def _exact_spline_min(fit) -> float:
+    """Analytic global minimum of a piecewise cubic `SmoothingFit` on its domain."""
+    mins = []
+    for i, (a, b, c, d) in enumerate(fit.coeffs):
+        h = fit.breaks[i + 1] - fit.breaks[i]
+        cand = [0.0, h]
+        for root in np.roots([3.0 * d, 2.0 * c, b]):
+            if abs(root.imag) <= 1e-12 and 0.0 < root.real < h:
+                cand.append(float(root.real))
+        mins.extend(a + dt * (b + dt * (c + dt * d)) for dt in cand)
+    return float(min(mins))
+
+
+@pytest.mark.parametrize("degree", [1, 2, 3])
+def test_nonnegative_prevents_dips_between_samples_while_allowing_rises_and_falls(
+    degree,
+):
+    # All samples are >= 0, yet the unconstrained spline dips negative between
+    # samples near the zero valley (degree 2, 3) or when smoothing negative noise.
+    t = np.array([0.0, 1.0, 2.0, 3.0, 4.0, 6.0, 8.0, 10.0, 12.0, 14.0])
+    y = np.array([20.0, 8.0, 0.2, 0.0, 0.0, 0.1, 3.5, 1.0, 0.0, 0.0])
+    if degree == 1:
+        # Degree 1 cannot dip below 0 when all samples >= 0; add a small negative
+        # reading so the constraint is active for degree 1 too.
+        y = y.copy()
+        y[3] = -0.3
+    s = 2.0
+    free = fit_smoothing(t, y, s=s, degree=degree)
+    assert _exact_spline_min(free) < -0.05
+
+    fit = fit_smoothing(t, y, s=s, degree=degree, nonnegative=True)
+    assert fit.ssr <= s * (1 + 1e-6)
+    assert fit.ssr == pytest.approx(s, rel=5e-3)
+    assert _exact_spline_min(fit) >= -1e-12
+    grid = _dense(fit)
+    rates = fit.evaluate(grid, 1)
+    assert np.min(rates) < -1.0 and np.max(rates) > 0.5
+    # Smooth C^{k-1} spline: no clipping kinks or value jumps.
+    _, value_step, slope_step = _break_steps(fit, y)
+    assert not value_step.any()
+    if degree > 1:
+        assert not slope_step.any()
+
+
+def test_nonnegative_is_exact_and_does_not_alter_positive_curves(monkeypatch):
+    # A parabola touching near zero has negative B-spline control points on 0
+    # interior knots, so a coefficient-bound formulation would add knots and
+    # invoke Clarabel. Exact nonnegativity matches the unconstrained fit without
+    # ever calling Clarabel.
+    t = np.linspace(0.0, 1.0, 100)
+    y = (t - 0.5) ** 2 + 1e-3
+    s = 1e-4
+    free = fit_smoothing(t, y, s=s, degree=3)
+    # Also check y.min() > 0 where the spline dips strictly between 0 and y.min().
+    t_pos = np.array([0.0, 1.0, 2.0, 3.0])
+    y_pos = np.array([5.0, 1.0, 1.0, 5.0])
+    free_pos = fit_smoothing(t_pos, y_pos, s=0.0, degree=3)
+    assert 0.0 < _exact_spline_min(free_pos) < y_pos.min()
+
+    def forbid_conic(*args, **kwargs):
+        raise AssertionError("Clarabel called on an already nonnegative curve")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(smoothing, "_conic", forbid_conic)
+        fit = fit_smoothing(t, y, s=s, degree=3, nonnegative=True)
+        fit_pos = fit_smoothing(t_pos, y_pos, s=0.0, degree=3, nonnegative=True)
+
+    assert free.interior_knots == 0 and fit.interior_knots == 0
+    grid = _dense(fit)
+    np.testing.assert_allclose(fit.evaluate(grid), free.evaluate(grid), atol=1e-12)
+    np.testing.assert_allclose(
+        fit_pos.evaluate(_dense(fit_pos)),
+        free_pos.evaluate(_dense(fit_pos)),
+        atol=1e-12,
+    )
+
+    # On a sparse depletion-rebound curve at s=0.5, bounding B-spline
+    # coefficients c >= 0 is infeasible (least SSR ~0.55), whereas exact
+    # nonnegativity succeeds and stays >= 0 everywhere.
+    tg = np.array([0.0, 1.0, 2.0, 3.0, 4.0, 6.0, 8.0, 10.0, 12.0, 14.0])
+    yg = np.array([20.0, 8.0, 0.2, 0.0, 0.0, 0.1, 3.5, 1.0, 0.0, 0.0])
+    fit_g = fit_smoothing(tg, yg, s=0.5, degree=3, nonnegative=True)
+    assert fit_g.ssr <= 0.5 * (1 + 1e-6)
+    assert _exact_spline_min(fit_g) >= -1e-12
+
+
+@pytest.mark.parametrize("degree", [1, 2, 3])
+def test_nonnegative_with_jumps_and_kinks(degree):
+    t = np.linspace(0.0, 10.0, 25)
+    jumps = np.array([5.0])
+    kinks = np.array([2.5, 7.5])
+    y = np.where(
+        t < 5.0,
+        np.maximum(0.0, np.abs(t - 2.5) - 0.3),
+        np.maximum(0.0, 1.5 - np.abs(t - 7.5)),
+    )
+    y = y + 0.15 * np.random.default_rng(7).normal(size=len(t))
+    s = 2.0
+    free = fit_smoothing(t, y, s=s, jump_times=jumps, kink_times=kinks, degree=degree)
+    assert _exact_spline_min(free) < 0.0
+
+    fit = fit_smoothing(
+        t, y, s=s, jump_times=jumps, kink_times=kinks, degree=degree, nonnegative=True
+    )
+    assert fit.ssr <= s * (1 + 1e-6)
+    assert _exact_spline_min(fit) >= -1e-12
+    assert fit.evaluate(jumps, side="left")[0] >= -1e-12
+    assert fit.evaluate(jumps, side="right")[0] >= -1e-12
+    # Value step only at jump; continuous at kinks.
+    breaks, value_step, _ = _break_steps(fit, y)
+    assert not value_step[np.isin(breaks, kinks)].any()
+
+
+@pytest.mark.parametrize("degree", [1, 2, 3])
+@pytest.mark.parametrize("direction", ["increasing", "decreasing"])
+def test_nonnegative_combined_with_monotone(degree, direction):
+    t = np.linspace(0.0, 10.0, 25)
+    # Deep negative tail so the monotone-only fit is strongly negative, and a
+    # tight budget just above the combined floor so post-solve clamping alone
+    # cannot meet `s` without the lower bound inside Clarabel.
+    y = np.r_[np.full(10, -1.0), np.linspace(0.0, 5.0, 15)]
+    if direction == "decreasing":
+        y = y[::-1]
+    # Combined monotone + nonnegative floor is 10 * (-1)^2 = 10.0; pick s above
+    # the floor (and below the straight-line SSR) so the smoothing solve must
+    # enforce nonnegativity inside Clarabel to use the budget without clamping.
+    s = 11.5
+    fit = fit_smoothing(t, y, s=s, degree=degree, monotone=direction, nonnegative=True)
+    assert fit.ssr <= s * (1 + 1e-6)
+    assert fit.ssr == pytest.approx(s, rel=5e-3)
+    assert _exact_spline_min(fit) >= -1e-12
+    rates = fit.evaluate(_dense(fit), 1)
+    if direction == "increasing":
+        assert np.min(rates) >= -1e-12
+    else:
+        assert np.max(rates) <= 1e-12
+
+
+def test_nonnegative_with_mixed_monotone_segments():
+    t = np.linspace(0.0, 10.0, 60)
+    jumps = np.array([3.5, 7.0])
+    seg = np.searchsorted(jumps, t, side="right")
+    y = np.where(
+        seg == 0,
+        (t - 1.75) ** 2 - 0.15,
+        np.where(
+            seg == 1, np.maximum(0.0, t - 4.5) - 0.2, np.maximum(0.0, 8.5 - t) - 0.2
+        ),
+    )
+    s = 5.0
+    fit = fit_smoothing(
+        t,
+        y,
+        s=s,
+        jump_times=jumps,
+        monotone=(None, "increasing", "decreasing"),
+        nonnegative=True,
+    )
+    assert fit.ssr <= s * (1 + 1e-6)
+    assert _exact_spline_min(fit) >= -1e-12
+    grid = _dense(fit)
+    which = np.searchsorted(jumps, grid, side="right")
+    rate = fit.evaluate(grid, 1)
+    # Segment 0 rises and falls freely.
+    assert np.min(rate[which == 0]) < -0.5 and np.max(rate[which == 0]) > 0.5
+    assert np.min(rate[which == 1]) >= -1e-12
+    assert np.max(rate[which == 2]) <= 1e-12
+
+
+def test_nonnegative_monotone_high_offset_tiny_budget_stays_well_conditioned(
+    monkeypatch,
+):
+    # A nearly flat positive monotone trace (y >> ptp(y)) with tiny s:
+    # z_floor = -y.min() / ptp(y) << -1000. Trying the monotone-only fit first
+    # avoids passing a huge inactive z_floor into Clarabel alongside tiny s_norm.
+    t = np.linspace(0.0, 12.0, 400)
+    y = 0.05 + 3e-5 * np.maximum(0.0, t - 6.0) / 6.0
+    s = 1e-20
+    mono = fit_smoothing(t, y, s=s, monotone="increasing")
+
+    seen_floors = []
+    real_conic = smoothing._conic
+
+    def spy_conic(system, s_norm, edges, signs, z_floor, **kwargs):
+        seen_floors.append(z_floor)
+        return real_conic(system, s_norm, edges, signs, z_floor, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(smoothing, "_conic", spy_conic)
+        both = fit_smoothing(t, y, s=s, monotone="increasing", nonnegative=True)
+
+    assert seen_floors and all(floor is None for floor in seen_floors)
+    grid = _dense(mono)
+    np.testing.assert_allclose(both.evaluate(grid), mono.evaluate(grid), atol=1e-12)
+
+
+@pytest.mark.parametrize("degree", [1, 2, 3])
+@pytest.mark.parametrize("s", [0.05, 0.2])
+def test_nonnegative_pinned_zero_end_with_jump_and_mixed_monotone(degree, s):
+    # Regression: with monotone + pins + jump, _project's cumsum could leave
+    # c[-1] 1e-16 below the zero pin, making _project_nonnegative loop and
+    # blow up free coefficients.
+    t = np.linspace(0.0, 10.0, 20)
+    y = np.where(t < 4.03, 1.0 - t / 5.0, np.maximum(0.0, 1.5 - np.abs(t - 7.0)))
+    y[-1] = 0.0
+    fit = fit_smoothing(
+        t,
+        y,
+        s=s,
+        jump_times=[4.03],
+        degree=degree,
+        monotone=("decreasing", None),
+        nonnegative=True,
+        pin_endpoints=True,
+    )
+    assert fit.ssr <= s * (1 + 1e-6)
+    assert fit.ssr == pytest.approx(s, rel=5e-3)
+    np.testing.assert_allclose(fit.evaluate(t[[0, -1]]), y[[0, -1]], rtol=0, atol=1e-12)
+    assert _exact_spline_min(fit) >= -1e-12
+    left_grid = np.linspace(0.0, 4.02, 500)
+    assert np.max(fit.evaluate(left_grid, 1)) <= 1e-12
+
+
+def test_nonnegative_catches_dip_on_nearly_quadratic_cubic():
+    # Regression: naive quadratic root-finding for the cubic derivative lost
+    # precision when a3 was tiny (~1e-14), causing _piece_min to miss negative
+    # dips and skip Clarabel.
+    t1 = np.linspace(0.0, 1.0, 47)
+    y1 = (t1 - 0.5125223658163447) ** 2 - 3.780262653395378e-7
+    fit1 = fit_smoothing(t1, y1, s=1e-12, degree=3, nonnegative=True)
+    assert _exact_spline_min(fit1) >= -1e-12
+
+    t2 = np.linspace(0.0, 1.0, 50)
+    y2 = (t2 - 0.5) ** 2 - 2e-6 + 1e-14 * t2**3
+    fit2 = fit_smoothing(t2, y2, s=1e-10, degree=3, nonnegative=True)
+    assert _exact_spline_min(fit2) >= -1e-12
+
+
+def test_nonnegative_adaptive_knots_leaves_already_positive_fit_unchanged():
+    # Even if an intermediate adaptive-refinement fit dips below zero, when the
+    # final unconstrained fit is already nonnegative, nonnegative=True must
+    # return the exact same knots and curve.
+    t = np.linspace(0.0, 10.0, 30)
+    y = np.abs(
+        np.maximum(0.0, np.sin(t)) + 0.05 * np.random.default_rng(273).normal(size=30)
+    )
+    s = 30 * 0.05**2 * 1.2
+    free = fit_smoothing(t, y, s=s)
+    assert _exact_spline_min(free) > 0.0
+    fit = fit_smoothing(t, y, s=s, nonnegative=True)
+    assert fit.interior_knots == free.interior_knots
+    np.testing.assert_array_equal(fit.breaks, free.breaks)
+    np.testing.assert_array_equal(fit.coeffs, free.coeffs)
+
+
+@pytest.mark.parametrize(
+    ("seed", "flip", "clip", "s_mult", "degree"),
+    [
+        (27, False, True, 1.0, 3),
+        (1227, False, True, 1.0, 3),
+        (1694, False, True, 1.0, 3),
+        # Unclipped negative noise makes z_floor != 0, exposing left-end roundoff.
+        (29, True, False, 1.5, 3),
+        # Protects the zero-pin inward slope rows in _conic (right and left ends).
+        (15, False, False, 3.0, 2),
+        (17, True, True, 3.0, 2),
+        # Protects excluding the left pin from _project_nonnegative's lift.
+        (7, False, False, 1.5, 3),
+    ],
+)
+def test_nonnegative_pinned_zero_end_does_not_diverge_on_end_roundoff(
+    seed, flip, clip, s_mult, degree
+):
+    # Regression: Taylor evaluation at a zero-pinned trace end could round
+    # ~1e-16 below z_floor, causing _project_nonnegative's lift loop to diverge
+    # or fall back to an under-smoothed least-squares curve.
+    rng = np.random.default_rng(seed)
+    n = int(rng.choice([12, 24, 40]))
+    t = np.linspace(0.0, 12.0, n)
+    y = 20.0 * np.exp(-t / 2.0) + 0.5 * rng.normal(size=n)
+    if clip:
+        y = np.maximum(0.0, y)
+    y[-1] = 0.0
+    if flip:
+        y = y[::-1]
+    s = n * 0.5**2 * s_mult
+    fit = fit_smoothing(t, y, s=s, degree=degree, nonnegative=True, pin_endpoints=True)
+    assert fit.ssr <= s * (1 + 1e-6)
+    assert fit.ssr == pytest.approx(s, rel=5e-3)
+    np.testing.assert_allclose(fit.evaluate(t[[0, -1]]), y[[0, -1]], rtol=0, atol=1e-12)
+    assert _exact_spline_min(fit) >= -1e-12
+
+
+@pytest.mark.parametrize("degree", [1, 2, 3])
+@pytest.mark.parametrize("monotone", [None, "increasing"])
+def test_nonnegative_with_pinned_endpoints_including_zero_pins(degree, monotone):
+    t = np.linspace(0.0, 1.0, 15)
+    y = t**2 + 0.15 * np.random.default_rng(19).normal(size=len(t))
+    y[0] = 0.0
+    y[-1] = 1.0
+    s = 1.0
+    fit = fit_smoothing(
+        t,
+        y,
+        s=s,
+        degree=degree,
+        monotone=monotone,
+        nonnegative=True,
+        pin_endpoints=True,
+    )
+    assert fit.ssr <= s * (1 + 1e-6)
+    np.testing.assert_allclose(fit.evaluate(t[[0, -1]]), y[[0, -1]], rtol=0, atol=1e-12)
+    assert _exact_spline_min(fit) >= -1e-12
+    if monotone is not None:
+        assert np.min(fit.evaluate(_dense(fit), 1)) >= -1e-12
+
+
+@pytest.mark.parametrize("ends", [(-0.1, 1.0), (1.0, -0.1), (-1.0, -0.5)])
+def test_nonnegative_rejects_negative_pinned_endpoints(monkeypatch, ends):
+    y = np.linspace(0.0, 1.0, 10)
+    y[0], y[-1] = ends
+    _forbid_spline_solves(monkeypatch)
+    with pytest.raises(ValueError, match="Pinned endpoints.*nonnegative"):
+        fit_smoothing(T10, y, s=10.0, nonnegative=True, pin_endpoints=True)
+
+
+def test_nonnegative_floor_raises_before_spline_solves(monkeypatch):
+    t = np.array([0.0, 1.0, 2.0])
+    # Monotone-only increasing floor is 6.0 ([-1, -1, -1]); nonnegative-only
+    # floor is 8.0 ([1, 0, 0]); combined floor is 9.0 ([0, 0, 0]).
+    y = np.array([1.0, -2.0, -2.0])
+    with monkeypatch.context() as patch:
+        _forbid_spline_solves(patch)
+        with pytest.raises(ValueError, match="negative samples alone give SSR 8"):
+            fit_smoothing(t, y, s=7.9, nonnegative=True)
+        with pytest.raises(ValueError, match="monotone nonnegative sequence.*SSR 9"):
+            fit_smoothing(t, y, s=8.5, monotone="increasing", nonnegative=True)
+    # Each constraint alone is feasible at s = 8.5.
+    fit_smoothing(t, y, s=8.5, monotone="increasing", degree=1)
+    fit_smoothing(t, y, s=8.5, nonnegative=True, degree=1)
+    # Combined is feasible at s = 9.0.
+    fit = fit_smoothing(t, y, s=9.0, monotone="increasing", nonnegative=True, degree=1)
+    assert fit.ssr == pytest.approx(9.0)
+    np.testing.assert_allclose(fit.evaluate(t), 0.0, atol=1e-6)
+
+
+@pytest.mark.parametrize("degree", [1, 2, 3])
+def test_nonnegative_huge_budget_gives_closest_nonnegative_line(degree):
+    # All-negative constant trace: every constant C >= 0 has zero curvature, so
+    # the smoothest fit must return the closest nonnegative constant (0), not an
+    # arbitrary positive constant inside the SSR ball.
+    t = np.linspace(0.0, 1.0, 10)
+    y = np.full(10, -2.0)
+    fit = fit_smoothing(t, y, s=50.0, degree=degree, nonnegative=True)
+    np.testing.assert_allclose(fit.evaluate(_dense(fit)), 0.0, atol=1e-9)
+    assert fit.ssr == pytest.approx(40.0, rel=1e-6)
+
+    # Ramp whose unconstrained least-squares line dips negative at t=0:
+    # must hit the exact closest nonnegative line on [0, 1].
+    y2 = np.array([0.0, 0.0, 0.0, 1.0, 4.0, 9.0])
+    t2 = np.linspace(0.0, 1.0, len(y2))
+    fit2 = fit_smoothing(t2, y2, s=1e6, degree=degree, nonnegative=True)
+    assert _exact_spline_min(fit2) >= -1e-12
+    # Closest nonnegative line on [0, 1] has value 0 at t=0 and slope sum(t*y)/sum(t^2).
+    expected_slope = float(np.dot(t2, y2) / np.dot(t2, t2))
+    np.testing.assert_allclose(
+        fit2.evaluate(_dense(fit2)), expected_slope * _dense(fit2), rtol=1e-3, atol=1e-3
+    )
+
+    # Increasing data (both positive and zero-crossing) with monotone="decreasing",
+    # nonnegative=True and large s (including s=100, s=1e20, tiny y with s=1,
+    # and adaptive n=40 where degree 1 has 0 interior knots): the null-space
+    # shortcut must apply in both passes at unit residual scale and return the
+    # closest nonnegative constant mean(y).
+    for y3 in (np.linspace(-2.0, 4.0, 10), np.linspace(1.0, 10.0, 10)):
+        for y_scale, budget in ((1.0, 100.0), (1.0, 1e20), (1e-10, 1.0)):
+            fit3 = fit_smoothing(
+                t,
+                y3 * y_scale,
+                s=budget,
+                degree=degree,
+                monotone="decreasing",
+                nonnegative=True,
+            )
+            np.testing.assert_allclose(
+                fit3.evaluate(_dense(fit3)), np.mean(y3) * y_scale, rtol=1e-3, atol=0
+            )
+    t40 = np.linspace(0.0, 1.0, 40)
+    y40 = np.linspace(1.0, 10.0, 40)
+    fit40 = fit_smoothing(
+        t40, y40, s=1e20, degree=degree, monotone="decreasing", nonnegative=True
+    )
+    np.testing.assert_allclose(
+        fit40.evaluate(_dense(fit40)), np.mean(y40), rtol=1e-5, atol=0
+    )
+
+    # Zero-slack and tight-slack null-space checks: when a zero-curvature curve
+    # meets the SSR budget `s` (even inside the 0.1% smoothing margin or at zero
+    # slack), prefer it over a curved or arbitrarily peaked spline.
+    for pin_ends in (False, True):
+        fit0 = fit_smoothing(
+            np.arange(3.0),
+            np.array([0.0, -1.0, 0.0]),
+            s=1.0,
+            degree=degree,
+            nonnegative=True,
+            pin_endpoints=pin_ends,
+        )
+        np.testing.assert_allclose(fit0.evaluate(_dense(fit0)), 0.0, atol=1e-9)
+        assert fit0.ssr == pytest.approx(1.0, rel=1e-6)
+    fit_tight = fit_smoothing(
+        np.arange(4.0),
+        np.array([0.0, 1.0, -30.0, 0.0]),
+        s=901.0,
+        degree=degree,
+        nonnegative=True,
+        pin_endpoints=True,
+    )
+    np.testing.assert_allclose(fit_tight.evaluate(_dense(fit_tight)), 0.0, atol=1e-9)
+    assert fit_tight.ssr == pytest.approx(901.0, rel=1e-6)
+
+
+@pytest.mark.parametrize(
+    ("degree", "dip", "s", "pin_endpoints"),
+    [
+        (1, 1e-4, 1e-8, False),
+        (2, 1e-4, 1e-8, False),
+        (2, 5e-6, 2.5e-11, False),
+        (3, 0.01, 1e-4, False),
+        (3, 1e-4, 1e-8, True),
+        (3, 1e-4, 1.00002e-8, False),
+        (3, 1e-5, 1e-10, False),
+        (3, 2e-6, 4.0004e-12, False),
+        (3, 2e-6, 4e-12, False),
+    ],
+)
+def test_nonnegative_accepts_tight_feasible_budget_near_floor(
+    degree, dip, s, pin_endpoints
+):
+    # Regression: nonnegative least-SSR solves could miss tiny or tight feasible
+    # budgets by Clarabel's default gap/feasibility tolerance.
+    t = np.arange(3.0)
+    y = np.array([1.0, -dip, 1.0])
+    fit = fit_smoothing(
+        t, y, s=s, degree=degree, nonnegative=True, pin_endpoints=pin_endpoints
+    )
+    assert fit.ssr <= s * (1 + 1e-6)
+    assert _exact_spline_min(fit) >= -1e-12
+    if pin_endpoints:
+        np.testing.assert_allclose(fit.evaluate(t[[0, -1]]), y[[0, -1]], atol=1e-12)
+
+
+def test_nonnegative_handles_clarabel_retry_cases(monkeypatch):
+    # Regression (degree 2): ordinary-budget least-SSR solves stay unscaled
+    # first so Clarabel does not stall with InsufficientProgress.
+    t20 = np.linspace(0.0, 12.0, 20)
+    y20 = np.array(
+        [
+            0.0,
+            2.825,
+            3.231,
+            2.222,
+            1.843,
+            -0.19,
+            -0.088,
+            -0.639,
+            -0.009,
+            -1.184,
+            -0.996,
+            1.831,
+            2.785,
+            3.551,
+            1.388,
+            0.999,
+            -0.155,
+            0.251,
+            0.008,
+            0.638,
+        ]
+    )
+    fit2 = fit_smoothing(
+        t20, y20, s=5.8, degree=2, nonnegative=True, pin_endpoints=True
+    )
+    assert fit2.ssr <= 5.8 * (1 + 1e-6)
+    assert _exact_spline_min(fit2) >= -1e-12
+
+    # Regression (degree 1): energy solve that stalls at _CONIC_GAP_TOL retries
+    # at Clarabel's default gap tolerance instead of discarding a feasible fit.
+    t40 = np.linspace(0.0, 12.0, 40)
+    y40 = np.maximum(0.0, 8.0 - 1.5 * t40) + 0.5 * np.random.default_rng(130).normal(
+        size=40
+    )
+    s40 = 1.5 * float(np.sum(np.minimum(y40, 0.0) ** 2))
+    fit1 = fit_smoothing(t40, y40, s=s40, degree=1, nonnegative=True)
+    assert fit1.ssr == pytest.approx(s40, rel=5e-3)
+    assert _exact_spline_min(fit1) >= -1e-12
+
+    # Regression: when a nonnegative smoothing solve overshoots s while `best`
+    # still has substantial slack, raise rather than silently falling back to an
+    # unsmoothed least-squares curve. First test the guard deterministically
+    # (independent of Clarabel version), then check the real jump repro never
+    # returns a silently spiking curve.
+    real_smoothest = smoothing._smoothest
+
+    def overshooting_smoothest(best, s_norm, *args, **kwargs):
+        if kwargs.get("use_null_shortcut") and args[2] is not None:
+            return smoothing._Solution(best.system, best.c, s_norm * 1.05)
+        return real_smoothest(best, s_norm, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(smoothing, "_smoothest", overshooting_smoothest)
+        with pytest.raises(RuntimeError, match="overshot"):
+            fit_smoothing(t40, y40, s=s40, degree=1, nonnegative=True)
+
+    t12 = np.linspace(0.0, 12.0, 12)
+    y12 = np.array(
+        [
+            0.0249,
+            2.6736,
+            2.422,
+            0.01,
+            0.0924,
+            0.0535,
+            0.7583,
+            2.9752,
+            1.8272,
+            0.0506,
+            -0.073,
+            -0.0517,
+        ]
+    )
+    try:
+        fit12 = fit_smoothing(t12, y12, s=0.03, jump_times=[5.013], nonnegative=True)
+    except RuntimeError as exc:
+        assert "overshot" in str(exc) or "Clarabel failed" in str(exc)
+    else:
+        assert fit12.ssr <= 0.03 * (1 + 1e-6)
+        assert _exact_spline_min(fit12) >= -1e-12
+        assert np.max(fit12.evaluate(_dense(fit12))) < 1e3
+
+
+def test_nonnegative_adaptive_knots_refines_and_prunes():
+    t = np.linspace(0.0, 10.0, 300)
+    y = np.maximum(0.0, np.sin(t)) + 0.02 * np.random.default_rng(0).normal(size=len(t))
+    s = len(t) * 0.025**2
+    free = fit_smoothing(t, y, s=s)
+    assert _exact_spline_min(free) < -1e-2
+
+    fit = fit_smoothing(t, y, s=s, nonnegative=True)
+    assert fit.ssr <= s * (1 + 1e-6)
+    assert fit.interior_knots < 30
+    assert _exact_spline_min(fit) >= -1e-12
+
+
+def test_timeseries_wrapper_supports_nonnegative():
+    t = np.array([0.0, 2.0, 4.0, 6.0, 8.0, 10.0, 12.0])
+    y = np.array([0.0, 0.0, 1.5, 20.0, 53.0, 95.0, 141.0])
+    ts = TimeSeries(times=t, values=y)
+    s = 2.5
+    free = fit_smoothing_spline(ts, s=s)
+    assert float(np.min(free.evaluate_many(jnp.linspace(0.0, 12.0, 1001)))) < -0.1
+
+    fitted = fit_smoothing_spline(ts, s=s, nonnegative=True)
+    fit = fit_smoothing(t, y, s=s, nonnegative=True)
+    assert fitted.metadata["smoothing_fit"]["nonnegative"] is True
+    grid = np.linspace(0.0, 12.0, 1001)
+    np.testing.assert_allclose(
+        np.asarray(fitted.evaluate_many(jnp.asarray(grid))),
+        fit.evaluate(grid),
+        rtol=0,
+        atol=1e-12,
+    )
+    assert _exact_spline_min(fit) >= -1e-12
+    process = BioProcess(
+        metadata=None,
+        time_axis=TimeAxis(unit="h", start=0.0, end=12.0, time_reference="start"),
+        volume=Volume(initial_volume=1.0, unit="L"),
+        reactor_medium=ReactorMedium(name="m", density=1.0, density_unit="kg/L"),
+        process_variables={
+            "c": ProcessVariable(
+                name="c", unit="g/L", is_controlled=False, values=fitted
+            )
+        },
+    )
+    ok, msg = validate_breaks(process)
+    assert ok, msg

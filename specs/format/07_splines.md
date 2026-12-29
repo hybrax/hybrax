@@ -152,21 +152,34 @@ boundaries in the result's `jump_times`. The input's `jump_times` and
 break the fit at discontinuities. The chosen strategy per segment is recorded in
 `metadata["fit_strategies"]`.
 
-`fit_smoothing_spline(ts, *, s, degree=3, monotone=None, ...)` wraps
+`fit_smoothing_spline(ts, *, s, degree=3, monotone=None, nonnegative=False, ...)` wraps
 `hybrax.format.smoothing.fit_smoothing`: the smoothest spline whose total SSR is
-at most `s`, with adaptive knots and optional monotone segments and pinned
-endpoints. For degrees 2 and 3 smoothest means least integrated squared second
-derivative, integrated within knot intervals. For degree 1, where the second
-derivative vanishes between knots, the penalty is the sum of squared slope
-changes at the ordinary knots, each divided by the mean width of its two
-intervals; kinks are left out. It fits with the input's `jump_times` and
-`kink_times` and keeps both on the result:
+at most `s`, with adaptive knots and optional monotone segments, exact
+nonnegativity and pinned endpoints. For degrees 2 and 3 smoothest means least
+integrated squared second derivative, integrated within knot intervals. For
+degree 1, where the second derivative vanishes between knots, the penalty is the
+sum of squared slope changes at the ordinary knots, each divided by the mean
+width of its two intervals; kinks are left out. It fits with the input's
+`jump_times` and `kink_times` and keeps both on the result:
 
 - At a jump the value and all derivatives are free (a knot of multiplicity
   `degree + 1`); the segments between jumps are fitted independently.
 - At a kink the value is continuous and the slope is free (a knot of
   multiplicity `degree`). The penalty does not see the slope step, and adaptive
   knots keep away from kinks. Monotonicity holds across kinks.
+- With `nonnegative=True`, the fitted spline stays `>= 0` everywhere on
+  `[t[0], t[-1]]` (including between observations and on both sides of jumps),
+  up to floating-point roundoff, while rising and falling freely. It is
+  independent of `monotone` and may be combined with it. For degrees 2 and 3
+  nonnegativity is imposed as an exact per-piece polynomial constraint
+  (Markov-Lukacs sum-of-squares via 3D second-order cones in Clarabel), so an
+  already nonnegative fit is returned unchanged (except for monotone fits with
+  nonunique zero-curvature solutions, where `nonnegative=True` returns the
+  closest feasible line instead of an arbitrary one); on monotone segments and
+  for degree 1 linear coefficient lower bounds are already exact. Extrapolation
+  outside `[t[0], t[-1]]` is not constrained. Negative pinned endpoints or
+  budgets below the closest feasible sample sequence raise `ValueError` before
+  any spline solve.
 - The samples must determine the penalty's null space: per segment between
   jumps, a line with corners at the kinks. Each segment needs two samples, and
   every corner value must be fixed by samples around it; otherwise the fit

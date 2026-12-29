@@ -9,6 +9,10 @@ public API; such entries are marked **Breaking**.
 
 ### Added
 
+- `fit_smoothing` and `fit_smoothing_spline` accept `nonnegative=True` (default
+  `False`) to constrain the fitted spline to stay nonnegative everywhere on
+  `[t[0], t[-1]]` (including between observations and across jumps and kinks),
+  independently of `monotone` and without post-fit clipping.
 - `ReactionInputs.RAW_modeled_V` holds the reactor volume in physical units, next to
   `SCL_modeled_V`, so a reaction module no longer unscales it by hand.
 - `hybrax.train.BoundedParameter(value, bounds, log=False)` is a trainable parameter

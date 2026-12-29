@@ -445,6 +445,7 @@ def fit_smoothing_spline(
     s: float,
     degree: int = 3,
     monotone: Monotone | Sequence[Monotone | None] | None = None,
+    nonnegative: bool = False,
     max_knots: int | None = None,
     min_samples_for_adaptive_knots: int = _DEFAULT_MIN_SAMPLES_FOR_ADAPTIVE_KNOTS,
     pin_endpoints: bool = False,
@@ -472,10 +473,11 @@ def fit_smoothing_spline(
         fit's kinks (`SmoothingFit.kink_times`), the fitted spline (continuity
         side `"right"`, one segment per jump) and the fit details under the
         `"smoothing_fit"` metadata key: `s`, `ssr`, `interior_knots`,
-        `degree`, `monotone` and `pin_endpoints`. Input metadata is discarded.
+        `degree`, `monotone`, `nonnegative` and `pin_endpoints`. Input metadata
+        is discarded.
 
     Raises:
-        ValueError: For invalid input, a monotone budget below the isotonic
+        ValueError: For invalid input, a budget below the feasible-sequence
             lower bound (see `fit_smoothing`), or if `ts.continuity_side` is
             not `"right"`, since samples at a jump time belong to the right
             side.
@@ -492,6 +494,7 @@ def fit_smoothing_spline(
         kink_times=np.asarray(ts.kink_times),
         degree=degree,
         monotone=monotone,
+        nonnegative=nonnegative,
         max_knots=max_knots,
         min_samples_for_adaptive_knots=min_samples_for_adaptive_knots,
         pin_endpoints=pin_endpoints,
@@ -519,6 +522,7 @@ def fit_smoothing_spline(
                     if monotone is None or isinstance(monotone, str)
                     else list(monotone)
                 ),
+                "nonnegative": nonnegative,
                 "pin_endpoints": pin_endpoints,
             }
         },
