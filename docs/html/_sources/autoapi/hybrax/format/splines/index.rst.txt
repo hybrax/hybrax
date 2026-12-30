@@ -242,7 +242,7 @@ Module Contents
    :returns: array of backtransformed concentrations evaluated at t_eval
 
 
-.. py:function:: fit_smoothing_spline(ts, *, s, degree = 3, monotone = None, max_knots = None, min_samples_for_adaptive_knots = _DEFAULT_MIN_SAMPLES_FOR_ADAPTIVE_KNOTS, pin_endpoints = False)
+.. py:function:: fit_smoothing_spline(ts, *, s, degree = 3, monotone = None, nonnegative = False, max_knots = None, min_samples_for_adaptive_knots = _DEFAULT_MIN_SAMPLES_FOR_ADAPTIVE_KNOTS, pin_endpoints = False)
 
    Fit a smoothing spline with fixed jumps and kinks to a series' samples.
 
@@ -266,9 +266,10 @@ Module Contents
              fit's kinks (`SmoothingFit.kink_times`), the fitted spline (continuity
              side `"right"`, one segment per jump) and the fit details under the
              `"smoothing_fit"` metadata key: `s`, `ssr`, `interior_knots`,
-             `degree`, `monotone` and `pin_endpoints`. Input metadata is discarded.
+             `degree`, `monotone`, `nonnegative` and `pin_endpoints`. Input metadata
+             is discarded.
 
-   :raises ValueError: For invalid input, a monotone budget below the isotonic
+   :raises ValueError: For invalid input, a budget below the feasible-sequence
        lower bound (see `fit_smoothing`), or if `ts.continuity_side` is
        not `"right"`, since samples at a jump time belong to the right
        side.

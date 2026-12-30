@@ -537,6 +537,54 @@ next, not when within that interval the pump actually delivered. A large step be
 two adjacent readings therefore becomes a smooth rise across that interval and its
 neighbours.</p>
 </section>
+<section id="nonnegative-fits-for-physical-quantities">
+<h3>Nonnegative fits for physical quantities<a class="headerlink" href="#nonnegative-fits-for-physical-quantities" title="Link to this heading">¶</a></h3>
+<p>Concentrations, volumes, and other physical quantities cannot be negative, yet an
+unconstrained cubic smoothing spline near zero often dips below zero between samples.
+Passing <code class="docutils literal notranslate"><span class="pre">nonnegative=True</span></code> to <code class="docutils literal notranslate"><span class="pre">fit_smoothing_spline</span></code> (or <code class="docutils literal notranslate"><span class="pre">fit_smoothing</span></code>) constrains the
+fitted spline to stay <code class="docutils literal notranslate"><span class="pre">&gt;=</span> <span class="pre">0</span></code> across the entire fitted domain <code class="docutils literal notranslate"><span class="pre">[t[0],</span> <span class="pre">t[-1]]</span></code>, including
+between observations and on both sides of jumps, without restricting rises or falls:</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">t_conc</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="mf">4.0</span><span class="p">,</span> <span class="mf">6.0</span><span class="p">,</span> <span class="mf">8.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">,</span> <span class="mf">12.0</span><span class="p">])</span>
+<span class="n">y_conc</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">15.0</span><span class="p">,</span> <span class="mf">4.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.8</span><span class="p">,</span> <span class="mf">3.2</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">])</span>
+<span class="n">conc</span> <span class="o">=</span> <span class="n">hxf</span><span class="o">.</span><span class="n">TimeSeries</span><span class="p">(</span><span class="n">times</span><span class="o">=</span><span class="n">t_conc</span><span class="p">,</span> <span class="n">values</span><span class="o">=</span><span class="n">y_conc</span><span class="p">)</span>
+<span class="n">free_conc</span> <span class="o">=</span> <span class="n">fit_smoothing_spline</span><span class="p">(</span><span class="n">conc</span><span class="p">,</span> <span class="n">s</span><span class="o">=</span><span class="mf">0.5</span><span class="p">)</span>
+<span class="n">nn_conc</span> <span class="o">=</span> <span class="n">fit_smoothing_spline</span><span class="p">(</span><span class="n">conc</span><span class="p">,</span> <span class="n">s</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">nonnegative</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">grid</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">12.0</span><span class="p">,</span> <span class="mi">1001</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"unconstrained min:"</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">free_conc</span><span class="o">.</span><span class="n">evaluate_many</span><span class="p">(</span><span class="n">grid</span><span class="p">)</span><span class="o">.</span><span class="n">min</span><span class="p">()),</span> <span class="mi">3</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"nonnegative min  :"</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">nn_conc</span><span class="o">.</span><span class="n">evaluate_many</span><span class="p">(</span><span class="n">grid</span><span class="p">)</span><span class="o">.</span><span class="n">min</span><span class="p">()),</span> <span class="mi">6</span><span class="p">))</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>unconstrained min: -0.378
+nonnegative min  : 0.0
+</pre></div>
+</div>
+</div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">nonnegative=True</span></code> is independent of <code class="docutils literal notranslate"><span class="pre">monotone</span></code> and can be combined with it (as well as
+with <code class="docutils literal notranslate"><span class="pre">jump_times</span></code>, <code class="docutils literal notranslate"><span class="pre">kink_times</span></code>, and <code class="docutils literal notranslate"><span class="pre">pin_endpoints=True</span></code>). The constraint is exact for
+piecewise polynomials of degree 1, 2, and 3, so an already nonnegative fit is returned
+unchanged (except for monotone fits with nonunique zero-curvature solutions, where
+<code class="docutils literal notranslate"><span class="pre">nonnegative=True</span></code> returns the closest feasible line instead of an arbitrary one). A few
+boundaries to keep in mind:</p>
+<ul class="simple">
+<li><p>The guarantee holds over <code class="docutils literal notranslate"><span class="pre">[t[0],</span> <span class="pre">t[-1]]</span></code> up to floating-point roundoff; extrapolating
+outside the fitted domain is not constrained.</p></li>
+<li><p>With <code class="docutils literal notranslate"><span class="pre">pin_endpoints=True</span></code>, both end samples must be <code class="docutils literal notranslate"><span class="pre">&gt;=</span> <span class="pre">0</span></code>; otherwise the fit raises
+<code class="docutils literal notranslate"><span class="pre">ValueError</span></code> immediately.</p></li>
+<li><p>Budgets smaller than the sum of squared negative samples (or the closest monotone
+nonnegative sequence when combined with <code class="docutils literal notranslate"><span class="pre">monotone</span></code>) raise <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> before any
+spline solve. Very small budgets (including <code class="docutils literal notranslate"><span class="pre">s</span> <span class="pre">=</span> <span class="pre">0</span></code>) can still be infeasible for a
+smooth <code class="docutils literal notranslate"><span class="pre">degree</span> <span class="pre">&gt;=</span> <span class="pre">2</span></code> spline on fixed sample knots when sharp drops meet zero, and
+budgets barely above the feasibility limit can overshoot strongly between samples;
+inspect the fitted range and raise <code class="docutils literal notranslate"><span class="pre">s</span></code> or switch to <code class="docutils literal notranslate"><span class="pre">degree=1</span></code> if needed (and for
+small positive <code class="docutils literal notranslate"><span class="pre">s</span></code>, allowing adaptive knots or raising <code class="docutils literal notranslate"><span class="pre">max_knots</span></code> can help too,
+since clipped negative samples can otherwise attract knots near the cap).</p></li>
+</ul>
+</section>
 <section id="jumps-and-kinks">
 <h3>Jumps and kinks<a class="headerlink" href="#jumps-and-kinks" title="Link to this heading">¶</a></h3>
 <p>Where you know that a trace changes abruptly, declare it on the series. Both lists
@@ -689,6 +737,7 @@ built on the spline machinery above.</p></li>
 <li><a class="reference internal" href="#evaluating">Evaluating</a></li>
 <li><a class="reference internal" href="#fitting-one">Fitting one</a></li>
 <li><a class="reference internal" href="#monotone-fits-for-cumulative-signals">Monotone fits for cumulative signals</a></li>
+<li><a class="reference internal" href="#nonnegative-fits-for-physical-quantities">Nonnegative fits for physical quantities</a></li>
 <li><a class="reference internal" href="#jumps-and-kinks">Jumps and kinks</a></li>
 </ul>
 </li>

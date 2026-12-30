@@ -440,6 +440,16 @@ better conditioned.</p></li>
 each segment between jumps. Before any spline solve, isotonic regression per
 monotone segment gives the least SSR of any monotone curve; a budget below it
 raises at once instead of refining to the knot cap.</p></li>
+<li><p>Smoothing (nonnegative): exact polynomial nonnegativity on <code class="code docutils literal notranslate"><span class="pre">[t[0],</span> <span class="pre">t[-1]]</span></code>
+(necessary and sufficient for degrees 1, 2 and 3). Degree 1 constrains the
+B-spline coefficients directly (<code class="code docutils literal notranslate"><span class="pre">c</span> <span class="pre">&gt;=</span> <span class="pre">0</span></code> in data units); degrees 2 and 3
+express each piece’s Bernstein coefficients as convex combinations of its
+active B-spline coefficients and impose the Markov-Lukacs sum-of-squares
+characterization via 3D second-order cones in Clarabel. On segments that are
+also monotone, a single linear lower bound on the minimum-value end is
+already exact. Before any spline solve, negative samples (combined with
+isotonic regression on monotone segments) give an exact sequence SSR lower
+bound.</p></li>
 <li><p>Endpoint pinning: a clamped B-spline takes its first and last coefficients as
 end values, so pinning fixes those two coefficients.</p></li>
 </ul>
@@ -585,7 +595,7 @@ left limit. Outside <code class="code docutils literal notranslate"><span class=
 
 <dl class="py function">
 <dt class="sig sig-object py" id="hybrax.format.smoothing.fit_smoothing">
-<span class="sig-prename descclassname"><span class="pre">hybrax.format.smoothing.</span></span><span class="sig-name descname"><span class="pre">fit_smoothing</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">t</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">y</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">s</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">jump_times</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kink_times</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">degree</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">monotone</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_knots</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">min_samples_for_adaptive_knots</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">_DEFAULT_MIN_SAMPLES_FOR_ADAPTIVE_KNOTS</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pin_endpoints</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/format/smoothing.html#fit_smoothing"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.format.smoothing.fit_smoothing" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">hybrax.format.smoothing.</span></span><span class="sig-name descname"><span class="pre">fit_smoothing</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">t</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">y</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">s</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">jump_times</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kink_times</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">degree</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">monotone</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">nonnegative</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_knots</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">min_samples_for_adaptive_knots</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">_DEFAULT_MIN_SAMPLES_FOR_ADAPTIVE_KNOTS</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pin_endpoints</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/hybrax/format/smoothing.html#fit_smoothing"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#hybrax.format.smoothing.fit_smoothing" title="Link to this definition">¶</a></dt>
 <dd><p>Fit the smoothest spline with fixed jumps and kinks whose SSR is at most <code class="code docutils literal notranslate"><span class="pre">s</span></code>.</p>
 <p>Smoothest means least integrated squared second derivative (see the module
 docstring for the model, the degree-1 penalty and the kinks). Larger <code class="code docutils literal notranslate"><span class="pre">s</span></code>
@@ -606,7 +616,7 @@ cannot be met raises.</p>
 allowance of 1e-6 and a roundoff floor of <code class="code docutils literal notranslate"><span class="pre">1e-12</span> <span class="pre">*</span> <span class="pre">n</span> <span class="pre">*</span> <span class="pre">ptp(y)**2</span></code>
 (<code class="code docutils literal notranslate"><span class="pre">1e-12</span> <span class="pre">*</span> <span class="pre">n</span></code> for traces with <code class="code docutils literal notranslate"><span class="pre">ptp(y)</span> <span class="pre">&lt;=</span> <span class="pre">1e-12</span> <span class="pre">*</span> <span class="pre">max|y|</span></code>). <code class="code docutils literal notranslate"><span class="pre">s</span> <span class="pre">=</span> <span class="pre">0</span></code>
 puts a knot at every sample and requests interpolation, which
-monotone constraints can make impossible.</p></li>
+monotone or nonnegative constraints can make impossible.</p></li>
 <li><p><strong>jump_times</strong> – Sorted, unique jump times strictly inside <code class="code docutils literal notranslate"><span class="pre">(t[0],</span> <span class="pre">t[-1])</span></code>.
 Value and all derivatives are free there.</p></li>
 <li><p><strong>kink_times</strong> – Sorted, unique kink times strictly inside <code class="code docutils literal notranslate"><span class="pre">(t[0],</span> <span class="pre">t[-1])</span></code>
@@ -620,6 +630,17 @@ Monotonicity is not imposed across jumps but holds across kinks.
 The constraint orders the B-spline coefficients that act on a
 segment, which is sufficient for monotonicity (also with the
 repeated kink knots), not necessary.</p></li>
+<li><p><strong>nonnegative</strong> (<em>bool</em>) – If <code class="code docutils literal notranslate"><span class="pre">True</span></code>, constrain the fitted spline to stay <code class="code docutils literal notranslate"><span class="pre">&gt;=</span> <span class="pre">0</span></code>
+everywhere on <code class="code docutils literal notranslate"><span class="pre">[t[0],</span> <span class="pre">t[-1]]</span></code> (including between observations and
+on both sides of jumps), up to floating-point roundoff in the
+power-basis conversion. Independent of <code class="code docutils literal notranslate"><span class="pre">monotone</span></code>: the curve may
+rise and fall freely. The constraint is exact (necessary and
+sufficient for piecewise polynomials of degree 1, 2 or 3), so an
+already nonnegative fit is returned unchanged (except for monotone
+fits with nonunique zero-curvature solutions, where
+<code class="code docutils literal notranslate"><span class="pre">nonnegative=True</span></code> returns the closest feasible line instead of an
+arbitrary one). Extrapolation outside <code class="code docutils literal notranslate"><span class="pre">[t[0],</span> <span class="pre">t[-1]]</span></code> is not
+constrained.</p></li>
 <li><p><strong>max_knots</strong> (<em>int</em><em> | </em><em>None</em>) – Interior-knot cap for adaptive refinement. Defaults to
 <code class="code docutils literal notranslate"><span class="pre">max(64,</span> <span class="pre">n</span> <span class="pre">//</span> <span class="pre">10)</span></code>. Ignored when using all sample knots.</p></li>
 <li><p><strong>min_samples_for_adaptive_knots</strong> (<em>int</em>) – With fewer samples, every interior
@@ -646,13 +667,16 @@ two kinks is fine if its neighbours fix both ends. Jumps and kinks
 must stay distinct and inside the trace in normalized time
 <code class="code docutils literal notranslate"><span class="pre">(t</span> <span class="pre">-</span> <span class="pre">t[0])</span> <span class="pre">/</span> <span class="pre">(t[-1]</span> <span class="pre">-</span> <span class="pre">t[0])</span></code>, and every sample must stay on its
 side of each jump there. Pinned endpoints of a trace without
-jumps must agree with its direction. Also raised, before any
-spline solve, if even the closest monotone sequence (isotonic
-regression, respecting pinned endpoints) misses <code class="code docutils literal notranslate"><span class="pre">s</span></code>.</p></li>
+jumps must agree with its direction, and with <code class="code docutils literal notranslate"><span class="pre">nonnegative=True</span></code>
+both pinned endpoints must be <code class="code docutils literal notranslate"><span class="pre">&gt;=</span> <span class="pre">0</span></code>. Also raised, before any
+spline solve, if even the closest feasible sequence at the samples
+(isotonic regression and/or nonnegative clipping, respecting pinned
+endpoints) misses <code class="code docutils literal notranslate"><span class="pre">s</span></code>.</p></li>
 <li><p><strong>RuntimeError</strong> – If the least-squares SSR on the final knots still
 exceeds <code class="code docutils literal notranslate"><span class="pre">s</span></code> (adaptive knot cap reached, no interval left to split,
-or sample knots too few for the constraints), or if a Clarabel
-solve fails.</p></li>
+or sample knots too few for the constraints), if a Clarabel solve
+fails, if a nonnegative smoothing solve overshoots <code class="code docutils literal notranslate"><span class="pre">s</span></code> despite
+slack, or if nonnegative tolerance projection fails.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>

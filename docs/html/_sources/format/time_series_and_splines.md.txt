@@ -123,6 +123,45 @@ next, not when within that interval the pump actually delivered. A large step be
 two adjacent readings therefore becomes a smooth rise across that interval and its
 neighbours.
 
+### Nonnegative fits for physical quantities
+
+Concentrations, volumes, and other physical quantities cannot be negative, yet an
+unconstrained cubic smoothing spline near zero often dips below zero between samples.
+Passing `nonnegative=True` to `fit_smoothing_spline` (or `fit_smoothing`) constrains the
+fitted spline to stay `>= 0` across the entire fitted domain `[t[0], t[-1]]`, including
+between observations and on both sides of jumps, without restricting rises or falls:
+
+```{code-cell} ipython3
+t_conc = np.array([0.0, 2.0, 4.0, 6.0, 8.0, 10.0, 12.0])
+y_conc = np.array([15.0, 4.0, 0.0, 0.0, 0.8, 3.2, 1.0])
+conc = hxf.TimeSeries(times=t_conc, values=y_conc)
+free_conc = fit_smoothing_spline(conc, s=0.5)
+nn_conc = fit_smoothing_spline(conc, s=0.5, nonnegative=True)
+grid = np.linspace(0.0, 12.0, 1001)
+print("unconstrained min:", round(float(free_conc.evaluate_many(grid).min()), 3))
+print("nonnegative min  :", round(float(nn_conc.evaluate_many(grid).min()), 6))
+```
+
+`nonnegative=True` is independent of `monotone` and can be combined with it (as well as
+with `jump_times`, `kink_times`, and `pin_endpoints=True`). The constraint is exact for
+piecewise polynomials of degree 1, 2, and 3, so an already nonnegative fit is returned
+unchanged (except for monotone fits with nonunique zero-curvature solutions, where
+`nonnegative=True` returns the closest feasible line instead of an arbitrary one). A few
+boundaries to keep in mind:
+
+- The guarantee holds over `[t[0], t[-1]]` up to floating-point roundoff; extrapolating
+  outside the fitted domain is not constrained.
+- With `pin_endpoints=True`, both end samples must be `>= 0`; otherwise the fit raises
+  `ValueError` immediately.
+- Budgets smaller than the sum of squared negative samples (or the closest monotone
+  nonnegative sequence when combined with `monotone`) raise `ValueError` before any
+  spline solve. Very small budgets (including `s = 0`) can still be infeasible for a
+  smooth `degree >= 2` spline on fixed sample knots when sharp drops meet zero, and
+  budgets barely above the feasibility limit can overshoot strongly between samples;
+  inspect the fitted range and raise `s` or switch to `degree=1` if needed (and for
+  small positive `s`, allowing adaptive knots or raising `max_knots` can help too,
+  since clipped negative samples can otherwise attract knots near the cap).
+
 ### Jumps and kinks
 
 Where you know that a trace changes abruptly, declare it on the series. Both lists

@@ -55,6 +55,16 @@ hybrax.format.smoothing
      each segment between jumps. Before any spline solve, isotonic regression per
      monotone segment gives the least SSR of any monotone curve; a budget below it
      raises at once instead of refining to the knot cap.
+   - Smoothing (nonnegative): exact polynomial nonnegativity on `[t[0], t[-1]]`
+     (necessary and sufficient for degrees 1, 2 and 3). Degree 1 constrains the
+     B-spline coefficients directly (`c >= 0` in data units); degrees 2 and 3
+     express each piece's Bernstein coefficients as convex combinations of its
+     active B-spline coefficients and impose the Markov-Lukacs sum-of-squares
+     characterization via 3D second-order cones in Clarabel. On segments that are
+     also monotone, a single linear lower bound on the minimum-value end is
+     already exact. Before any spline solve, negative samples (combined with
+     isotonic regression on monotone segments) give an exact sequence SSR lower
+     bound.
    - Endpoint pinning: a clamped B-spline takes its first and last coefficients as
      end values, so pinning fixes those two coefficients.
 
@@ -168,7 +178,7 @@ Module Contents
       :type:  float
 
 
-.. py:function:: fit_smoothing(t, y, *, s, jump_times=(), kink_times=(), degree = 3, monotone = None, max_knots = None, min_samples_for_adaptive_knots = _DEFAULT_MIN_SAMPLES_FOR_ADAPTIVE_KNOTS, pin_endpoints = False)
+.. py:function:: fit_smoothing(t, y, *, s, jump_times=(), kink_times=(), degree = 3, monotone = None, nonnegative = False, max_knots = None, min_samples_for_adaptive_knots = _DEFAULT_MIN_SAMPLES_FOR_ADAPTIVE_KNOTS, pin_endpoints = False)
 
    Fit the smoothest spline with fixed jumps and kinks whose SSR is at most `s`.
 
@@ -190,7 +200,7 @@ Module Contents
              allowance of 1e-6 and a roundoff floor of `1e-12 * n * ptp(y)**2`
              (`1e-12 * n` for traces with `ptp(y) <= 1e-12 * max|y|`). `s = 0`
              puts a knot at every sample and requests interpolation, which
-             monotone constraints can make impossible.
+             monotone or nonnegative constraints can make impossible.
    :param jump_times: Sorted, unique jump times strictly inside `(t[0], t[-1])`.
                       Value and all derivatives are free there.
    :param kink_times: Sorted, unique kink times strictly inside `(t[0], t[-1])`
@@ -204,6 +214,17 @@ Module Contents
                     The constraint orders the B-spline coefficients that act on a
                     segment, which is sufficient for monotonicity (also with the
                     repeated kink knots), not necessary.
+   :param nonnegative: If `True`, constrain the fitted spline to stay `>= 0`
+                       everywhere on `[t[0], t[-1]]` (including between observations and
+                       on both sides of jumps), up to floating-point roundoff in the
+                       power-basis conversion. Independent of `monotone`: the curve may
+                       rise and fall freely. The constraint is exact (necessary and
+                       sufficient for piecewise polynomials of degree 1, 2 or 3), so an
+                       already nonnegative fit is returned unchanged (except for monotone
+                       fits with nonunique zero-curvature solutions, where
+                       `nonnegative=True` returns the closest feasible line instead of an
+                       arbitrary one). Extrapolation outside `[t[0], t[-1]]` is not
+                       constrained.
    :param max_knots: Interior-knot cap for adaptive refinement. Defaults to
                      `max(64, n // 10)`. Ignored when using all sample knots.
    :param min_samples_for_adaptive_knots: With fewer samples, every interior
@@ -226,13 +247,16 @@ Module Contents
        must stay distinct and inside the trace in normalized time
        `(t - t[0]) / (t[-1] - t[0])`, and every sample must stay on its
        side of each jump there. Pinned endpoints of a trace without
-       jumps must agree with its direction. Also raised, before any
-       spline solve, if even the closest monotone sequence (isotonic
-       regression, respecting pinned endpoints) misses `s`.
+       jumps must agree with its direction, and with `nonnegative=True`
+       both pinned endpoints must be `>= 0`. Also raised, before any
+       spline solve, if even the closest feasible sequence at the samples
+       (isotonic regression and/or nonnegative clipping, respecting pinned
+       endpoints) misses `s`.
    :raises RuntimeError: If the least-squares SSR on the final knots still
        exceeds `s` (adaptive knot cap reached, no interval left to split,
-       or sample knots too few for the constraints), or if a Clarabel
-       solve fails.
+       or sample knots too few for the constraints), if a Clarabel solve
+       fails, if a nonnegative smoothing solve overshoots `s` despite
+       slack, or if nonnegative tolerance projection fails.
 
 
 .. py:data:: Monotone
